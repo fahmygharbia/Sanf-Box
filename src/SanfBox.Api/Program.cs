@@ -35,7 +35,12 @@ var app = builder.Build();
 
 // The screen lives at the repository root in frontend/, and the API serves it in development so
 // there is one command to run: dotnet run --project src/SanfBox.Api, then open the printed URL.
-var frontendRoot = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, "..", "..", "frontend"));
+// The built screen wins when it exists (npm run build in frontend/), otherwise the source folder is
+// served so a quick look at the markup still works without a build.
+var repositoryRoot = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, "..", ".."));
+var builtFrontend = Path.Combine(repositoryRoot, "frontend", "dist", "web", "browser");
+var sourceFrontend = Path.Combine(repositoryRoot, "frontend");
+var frontendRoot = Directory.Exists(builtFrontend) ? builtFrontend : sourceFrontend;
 if (Directory.Exists(frontendRoot))
 {
     var files = new PhysicalFileProvider(frontendRoot);

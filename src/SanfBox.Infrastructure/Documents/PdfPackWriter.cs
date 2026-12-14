@@ -8,26 +8,11 @@ using SanfBox.Domain.Channels;
 namespace SanfBox.Infrastructure.Documents;
 
 /// <summary>
-/// The .pdf: a cover page of its own, then one table page after another. Columns are written in
-/// reverse so the first column sits at the right edge, which is where an Arabic reader starts.
+/// The .pdf: the approved cover page on its own, then one product per block on portrait pages, so the
+/// pack is readable on a phone without zooming or turning the screen.
 /// </summary>
 public sealed class PdfPackWriter
 {
-    private static readonly (string Header, float Weight)[] Columns =
-    [
-        ("#", 0.5f),
-        ("الصورة", 1.0f),
-        ("اسم المنتج", 2.6f),
-        ("الكود", 0.9f),
-        ("التصنيف", 1.0f),
-        ("سعر الوحدة", 0.9f),
-        ("سعر الكرتونة", 0.9f),
-        ("قطع/كرتونة", 0.8f),
-        ("المتاح", 0.7f),
-        ("المصدر", 2.1f),
-        ("الحالة", 0.8f),
-    ];
-
     public byte[] Write(SanfBoxDocument document, IReadOnlyDictionary<string, byte[]> pictures)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -38,7 +23,7 @@ public sealed class PdfPackWriter
         return Document.Create(container =>
         {
             container.Page(page => Cover(page, document));
-            container.Page(page => Table(page, document, pictures));
+            container.Page(page => Blocks(page, document, pictures));
         }).GeneratePdf();
     }
 
@@ -46,7 +31,7 @@ public sealed class PdfPackWriter
 
     private static void Cover(PageDescriptor page, SanfBoxDocument document)
     {
-        page.Size(PageSizes.A4.Landscape());
+        page.Size(PageSizes.A4);
         page.Margin(28);
         page.DefaultTextStyle(style => style.FontFamily(ArabicFont.Family).FontColor("#1B2A3A"));
 
@@ -111,93 +96,119 @@ public sealed class PdfPackWriter
         });
     }
 
-    private static void Table(PageDescriptor page, SanfBoxDocument document, IReadOnlyDictionary<string, byte[]> pictures)
+    /// <summary>
+    /// One product per block, on a portrait page, so the pack reads on a phone without zooming or
+    /// turning the screen. The picture sits at the right where an Arabic reader starts, the labelled
+    /// fields follow, and the post's full URL is the link, printed in blue and underlined.
+    /// </summary>
+    private static void Blocks(PageDescriptor page, SanfBoxDocument document, IReadOnlyDictionary<string, byte[]> pictures)
     {
-        page.Size(PageSizes.A4.Landscape());
-        page.Margin(16);
-        page.DefaultTextStyle(style => style.FontFamily(ArabicFont.Family).FontSize(8.5f));
+        page.Size(PageSizes.A4);
+        page.Margin(18);
+        page.DefaultTextStyle(style => style.FontFamily(ArabicFont.Family).FontColor("#1B2A3A").FontSize(9.5f));
 
-        page.Content().Table(table =>
+        page.Header().PaddingBottom(6).Row(row =>
         {
-            table.ColumnsDefinition(columns =>
+            row.RelativeItem().AlignRight().Text(text =>
             {
-                foreach (var column in Columns.Reverse())
-                {
-                    columns.RelativeColumn(column.Weight);
-                }
+                text.Span(PackText.Title + "  ·  ").FontSize(8).FontColor("#63727F");
+                text.Span(document.Supplier.Title).FontSize(8).Bold().FontColor("#63727F");
             });
-
-            table.Header(header =>
+            row.ConstantItem(60).AlignLeft().Text(text =>
             {
-                foreach (var column in Columns.Reverse())
-                {
-                    header.Cell()
-                        .Background("#1B2A3A")
-                        .PaddingVertical(6)
-                        .PaddingHorizontal(4)
-                        .AlignRight()
-                        .Text(column.Header)
-                        .FontColor(Colors.White)
-                        .FontSize(7.5f);
-                }
+                text.DefaultTextStyle(style => style.FontSize(8).FontColor("#63727F"));
+                text.CurrentPageNumber();
+                text.Span(" / ");
+                text.TotalPages();
             });
+        });
 
-            var row = 0;
+        page.Content().Column(column =>
+        {
+            column.Spacing(9);
             foreach (var product in document.Products)
             {
-                var background = row++ % 2 == 0 ? "#FFFFFF" : "#F7F9FB";
-                Cell(table, background, PackText.Status(product.Status));
-                SourceCell(table, background, product);
-                Cell(table, background, product.AvailabilityText);
-                Cell(table, background, PackText.Number(product.UnitsPerCarton));
-                Cell(table, background, PackText.Price(product.CartonPrice));
-                Cell(table, background, PackText.Price(product.UnitPrice));
-                Cell(table, background, PackText.Category(product.Category));
-                Cell(table, background, product.Sku ?? "—");
-                Cell(table, background, product.Name ?? "—", bold: true);
+                column.Item()
+                    .ShowEntire()
+                    .Border(0.7f)
+                    .BorderColor("#D5DDE5")
+                    .Padding(9)
+                    .Row(row =>
+                    {
+                        row.Spacing(10);
 
-                var image = table.Cell().Background(background).Padding(3);
-                if (product.ImageUrl is { } url && pictures.TryGetValue(url, out var bytes))
-                {
-                    image.Height(46).Hyperlink(product.Permalink).Image(bytes).FitArea();
-                }
-                else
-                {
-                    image.AlignCenter().Text("—").FontSize(8);
-                }
+                        row.RelativeItem().Column(details =>
+                        {
+                            details.Item().Text(text =>
+                            {
+                                text.Span(PackText.Number(product.Position) + "  ").FontSize(9).FontColor("#63727F");
+                                text.Span(product.Name ?? "—").FontSize(13).Bold();
+                                text.Span("   " + PackText.Status(product.Status)).FontSize(8).FontColor("#63727F");
+                            });
 
-                Cell(table, background, PackText.Number(product.Position));
+                            details.Item().PaddingTop(5).Row(fields =>
+                            {
+                                fields.Spacing(12);
+                                Field(fields, "سعر الوحدة", PackText.Price(product.UnitPrice), bold: true);
+                                Field(fields, "سعر الكرتونة", PackText.Price(product.CartonPrice));
+                                Field(fields, "قطع/كرتونة", PackText.Number(product.UnitsPerCarton));
+                                Field(fields, "الكمية", PackText.Number(product.Quantity));
+                            });
+
+                            details.Item().PaddingTop(3).Row(fields =>
+                            {
+                                fields.Spacing(12);
+                                Field(fields, "الكود", product.Sku ?? "—");
+                                Field(fields, "التصنيف", PackText.Category(product.Category));
+                                Field(fields, "المتاح", product.AvailabilityText);
+                                Field(fields, "مكرر", PackText.Number(product.RepostCount));
+                            });
+
+                            details.Item().PaddingTop(6).Text(text =>
+                            {
+                                text.Hyperlink(product.Permalink, product.Permalink)
+                                    .FontSize(9)
+                                    .FontColor("#0F4C81")
+                                    .Underline();
+                            });
+                        });
+                        row.ConstantItem(96).Column(picture =>
+                        {
+                            if (product.ImageUrl is { } url && pictures.TryGetValue(url, out var bytes))
+                            {
+                                picture.Item().Hyperlink(product.Permalink).Image(bytes).FitArea();
+                            }
+                            else
+                            {
+                                picture.Item().AlignCenter().Text("—").FontSize(9).FontColor("#63727F");
+                            }
+
+                            picture.Item().PaddingTop(3).AlignCenter().Text(PackText.Number(product.Position)).FontSize(8).FontColor("#63727F");
+                        });
+
+                    });
             }
+        });
+
+        page.Footer().PaddingTop(6).AlignCenter().Text(text =>
+        {
+            text.DefaultTextStyle(style => style.FontSize(7).FontColor("#63727F"));
+            text.Span(PackText.Legend());
         });
     }
 
-    private static void Cell(TableDescriptor table, string background, string value, bool bold = false)
+    /// <summary>One labelled value inside a product block.</summary>
+    private static void Field(RowDescriptor row, string label, string value, bool bold = false)
     {
-        var cell = table.Cell().Background(background).PaddingVertical(7).PaddingHorizontal(4).AlignRight();
-        if (bold)
+        row.RelativeItem().Column(column =>
         {
-            cell.Text(value).FontSize(8.5f).Bold();
-        }
-        else
-        {
-            cell.Text(value).FontSize(8.5f);
-        }
-    }
-
-    /// <summary>The source cell reads "تلجرام" and under it the post, and both open the post.</summary>
-    private static void SourceCell(TableDescriptor table, string background, ProductEntry product)
-    {
-        table.Cell()
-            .Background(background)
-            .PaddingVertical(5)
-            .PaddingHorizontal(4)
-            .AlignRight()
-            .Hyperlink(product.Permalink)
-            .Column(column =>
+            column.Item().Text(label).FontSize(7.5f).FontColor("#63727F");
+            var text = column.Item().Text(value).FontSize(bold ? 10.5f : 9.5f);
+            if (bold)
             {
-                column.Item().AlignRight().Text(product.SourceLabel).FontSize(7.5f).FontColor("#63727F");
-                column.Item().AlignRight().Text(product.Permalink).FontSize(6.8f).FontColor("#0F4C81").Underline();
-            });
+                text.Bold();
+            }
+        });
     }
 
     private static string FormatCount(int value) => value >= 1000

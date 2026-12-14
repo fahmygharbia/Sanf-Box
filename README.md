@@ -9,15 +9,29 @@ are involved. A private channel has no preview and is reported as private rather
 
 ## Run the screen
 
-The browser screen lives in `frontend/`, and the API serves it in development, so one command starts both:
+The screen is an Angular 20 app in `frontend/`. Build it once, then the API serves the built files:
 
 ```
-dotnet run --project src/SanfBox.Api
+cd frontend
+npm ci
+npm run build
+cd ..
+dotnet run --project src/SanfBox.Api --urls http://127.0.0.1:5210
 ```
 
-Then open the URL it prints (http://localhost:5xxx). Type a channel handle, choose how many days back to
-read, press «ابنِ الباك», and download the Word and PDF files from the page. The screen is Arabic right
-to left, with a dark and a light theme.
+Then open http://127.0.0.1:5210. Type a channel handle, choose how many days back to read, press
+«ابنِ الباك», and download the Word and PDF files from the page. The screen is Arabic right to left,
+with a dark and a light theme, and it is laid out for a phone first.
+
+To work on the screen itself, run the API and the dev server side by side; `proxy.conf.json` sends
+`/api` calls to the API on port 5210:
+
+```
+dotnet run --project src/SanfBox.Api --urls http://127.0.0.1:5210
+cd frontend && npm start
+```
+
+If `frontend/dist/web/browser` is missing, the API falls back to serving the `frontend/` folder as it is.
 
 The command line is a separate host for the same work:
 

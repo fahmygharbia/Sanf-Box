@@ -18,21 +18,6 @@ public sealed class DocxPackWriter
 {
     private const string Font = "Arial";
 
-    private static readonly (string Header, int Width)[] Columns =
-    [
-        ("#", 500),
-        ("الصورة", 800),
-        ("اسم المنتج", 2100),
-        ("الكود", 800),
-        ("التصنيف", 900),
-        ("سعر الوحدة", 800),
-        ("سعر الكرتونة", 800),
-        ("قطع/كرتونة", 700),
-        ("المتاح", 700),
-        ("المصدر", 1900),
-        ("الحالة", 600),
-    ];
-
     public byte[] Write(SanfBoxDocument document, IReadOnlyDictionary<string, byte[]> pictures)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -46,7 +31,7 @@ public sealed class DocxPackWriter
 
             AddCover(main, body, document);
             body.AppendChild(PageBreak());
-            AddTable(main, body, document, pictures);
+            AddBlocks(main, body, document, pictures);
             body.AppendChild(SectionProperties());
         }
 
@@ -121,69 +106,99 @@ public sealed class DocxPackWriter
             new ParagraphBorders(new BottomBorder { Val = BorderValues.Single, Size = 6, Color = "D5DDE5" }));
         return new Paragraph(properties);
     }
-
-    private static void AddTable(
+    /// <summary>
+    /// One product per block, portrait, matching the PDF block for block: the picture at the right,
+    /// the name and status, two rows of labelled fields, then the post's full URL on a line of its own.
+    /// </summary>
+    private static void AddBlocks(
         MainDocumentPart main,
         Body body,
         SanfBoxDocument document,
         IReadOnlyDictionary<string, byte[]> pictures)
     {
-        var table = new Table();
-        var properties = new TableProperties(
-            new TableStyle { Val = "TableGrid" },
-            new TableWidth { Width = "5000", Type = TableWidthUnitValues.Pct },
-            new BiDiVisual(),
-            new TableBorders(
-                new TopBorder { Val = BorderValues.Single, Size = 4 },
-                new BottomBorder { Val = BorderValues.Single, Size = 4 },
-                new LeftBorder { Val = BorderValues.Single, Size = 4 },
-                new RightBorder { Val = BorderValues.Single, Size = 4 },
-                new InsideHorizontalBorder { Val = BorderValues.Single, Size = 4 },
-                new InsideVerticalBorder { Val = BorderValues.Single, Size = 4 }));
-
-        var grid = new TableGrid();
-        foreach (var column in Columns)
-        {
-            grid.AppendChild(new GridColumn { Width = column.Width.ToString(CultureInfo.InvariantCulture) });
-        }
-
-        table.AppendChild(properties);
-        table.AppendChild(grid);
-        table.AppendChild(HeaderRow());
-
         foreach (var product in document.Products)
         {
-            var row = new TableRow();
-            row.AppendChild(TextCell(product.Position.ToString(CultureInfo.InvariantCulture)));
-            row.AppendChild(ImageCell(main, product.ImageUrl, pictures));
-            row.AppendChild(TextCell(product.Name ?? "—", bold: true));
-            row.AppendChild(TextCell(product.Sku ?? "—"));
-            row.AppendChild(TextCell("—"));
-            row.AppendChild(TextCell(PackText.Price(product.UnitPrice)));
-            row.AppendChild(TextCell(PackText.Price(product.CartonPrice)));
-            row.AppendChild(TextCell(PackText.Number(product.UnitsPerCarton)));
-            row.AppendChild(TextCell(product.AvailabilityText));
-            row.AppendChild(LinkCell(main, product.Permalink, product.Permalink));
-            row.AppendChild(TextCell(PackText.Status(product.Status)));
-            table.AppendChild(row);
-        }
+            var table = new Table(new TableProperties(
+                new TableWidth { Width = "5000", Type = TableWidthUnitValues.Pct },
+                new TableLayout { Type = TableLayoutValues.Fixed },
+                new BiDiVisual(),
+                new TableBorders(
+                    new TopBorder { Val = BorderValues.Single, Size = 4, Color = "D5DDE5" },
+                    new BottomBorder { Val = BorderValues.Single, Size = 4, Color = "D5DDE5" },
+                    new LeftBorder { Val = BorderValues.Single, Size = 4, Color = "D5DDE5" },
+                    new RightBorder { Val = BorderValues.Single, Size = 4, Color = "D5DDE5" },
+                    new InsideHorizontalBorder { Val = BorderValues.None },
+                    new InsideVerticalBorder { Val = BorderValues.None })));
 
-        body.AppendChild(table);
+            table.AppendChild(new TableGrid(
+                new GridColumn { Width = "2400" },
+                new GridColumn { Width = "7000" }));
+
+            var row = new TableRow();
+
+            var pictureCell = ImageCell(main, product.ImageUrl, pictures);
+            pictureCell.AppendChild(Paragraph(PackText.Number(product.Position), 14, center: true, grey: true));
+            row.AppendChild(pictureCell);
+
+            var details = new TableCell(new TableCellProperties(
+                new TableCellWidth { Type = TableWidthUnitValues.Dxa, Width = "7000" },
+                new TableCellMargin(
+                    new TopMargin { Width = "180", Type = TableWidthUnitValues.Dxa },
+                    new BottomMargin { Width = "180", Type = TableWidthUnitValues.Dxa },
+                    new LeftMargin { Width = "140", Type = TableWidthUnitValues.Dxa },
+                    new RightMargin { Width = "140", Type = TableWidthUnitValues.Dxa }),
+                new TableCellVerticalAlignment { Val = TableVerticalAlignmentValues.Center }));
+
+            details.AppendChild(NameWithStatus(product.Name ?? "—", PackText.Status(product.Status)));
+            details.AppendChild(FieldsTable(
+                ("سعر الوحدة", PackText.Price(product.UnitPrice), true),
+                ("سعر الكرتونة", PackText.Price(product.CartonPrice), false),
+                ("قطع/كرتونة", PackText.Number(product.UnitsPerCarton), false),
+                ("الكمية", PackText.Number(product.Quantity), false)));
+            details.AppendChild(FieldsTable(
+                ("الكود", product.Sku ?? "—", false),
+                ("التصنيف", PackText.Category(product.Category), false),
+                ("المتاح", product.AvailabilityText, false),
+                ("مكرر", PackText.Number(product.RepostCount), false)));
+            details.AppendChild(Paragraph(string.Empty, 8));
+            details.AppendChild(LinkedParagraph(main, product.Permalink, product.Permalink, 20));
+            details.AppendChild(Paragraph(string.Empty, 8));
+            row.AppendChild(details);
+
+            table.AppendChild(row);
+            body.AppendChild(table);
+            body.AppendChild(Paragraph(string.Empty, 10));
+        }
     }
 
-    private static TableRow HeaderRow()
+    /// <summary>One row of labelled values inside a product block, the same four columns the PDF uses.</summary>
+    private static Table FieldsTable(params (string Label, string Value, bool Bold)[] fields)
     {
-        var row = new TableRow(new TableRowProperties(new TableHeader()));
-        foreach (var column in Columns)
+        var table = new Table(new TableProperties(
+            new TableWidth { Width = "5000", Type = TableWidthUnitValues.Pct },
+            new TableLayout { Type = TableLayoutValues.Fixed },
+            new BiDiVisual(),
+            new TableBorders(
+                new TopBorder { Val = BorderValues.None },
+                new BottomBorder { Val = BorderValues.None },
+                new LeftBorder { Val = BorderValues.None },
+                new RightBorder { Val = BorderValues.None },
+                new InsideHorizontalBorder { Val = BorderValues.None },
+                new InsideVerticalBorder { Val = BorderValues.None })));
+
+        table.AppendChild(new TableGrid([.. fields.Select(_ => new GridColumn { Width = "2000" })]));
+
+        var row = new TableRow();
+        foreach (var (label, value, bold) in fields)
         {
-            var cell = new TableCell(new TableCellProperties(
-                new Shading { Fill = "0F4C81", Val = ShadingPatternValues.Clear },
-                new TableCellWidth { Type = TableWidthUnitValues.Auto }));
-            cell.AppendChild(Paragraph(column.Header, 18, bold: true, light: true));
+            var cell = new TableCell(new TableCellProperties(new TableCellVerticalAlignment { Val = TableVerticalAlignmentValues.Top }));
+            cell.AppendChild(Paragraph(label, 15, grey: true));
+            cell.AppendChild(Paragraph(value, bold ? 24 : 20, bold: bold));
             row.AppendChild(cell);
         }
 
-        return row;
+        table.AppendChild(row);
+        return table;
     }
 
     private static TableCell TextCell(string text, bool bold = false)
@@ -241,10 +256,10 @@ public sealed class DocxPackWriter
             return cell;
         }
 
-        const long targetWidthEmu = 500_000L; // about 14 mm
+        const long targetWidthEmu = 950_000L; // about 26 mm
         var ratio = (double)height / width;
         var widthEmu = targetWidthEmu;
-        var heightEmu = Math.Min((long)(targetWidthEmu * ratio), 900_000L);
+        var heightEmu = Math.Min((long)(targetWidthEmu * ratio), 1_400_000L);
 
         var imagePart = main.AddImagePart(ImagePartType.Jpeg);
         using (var imageStream = new MemoryStream(bytes))
@@ -301,6 +316,22 @@ public sealed class DocxPackWriter
         var properties = new ParagraphProperties(
             new BiDi(),
             new Justification { Val = center ? JustificationValues.Center : JustificationValues.Right });
+        var paragraph = new Paragraph(properties);
+        paragraph.AppendChild(TextRun(text, halfPoints, bold, light, grey));
+        return paragraph;
+    }
+
+    /// <summary>The product name with its status beside it, on one line, as the PDF draws it.</summary>
+    private static Paragraph NameWithStatus(string name, string status)
+    {
+        var paragraph = new Paragraph(new ParagraphProperties(new BiDi(), new Justification { Val = JustificationValues.Left }));
+        paragraph.AppendChild(TextRun(name, 34, bold: true));
+        paragraph.AppendChild(TextRun("   " + status, 16, grey: true));
+        return paragraph;
+    }
+
+    private static Run TextRun(string text, int halfPoints, bool bold = false, bool light = false, bool grey = false)
+    {
         var run = new Run();
         var runProperties = new RunProperties(
             new RunFonts { Ascii = Font, HighAnsi = Font, ComplexScript = Font },
@@ -325,9 +356,7 @@ public sealed class DocxPackWriter
 
         run.AppendChild(runProperties);
         run.AppendChild(new Text(text) { Space = SpaceProcessingModeValues.Preserve });
-        var paragraph = new Paragraph(properties);
-        paragraph.AppendChild(run);
-        return paragraph;
+        return run;
     }
 
     private static Paragraph PageBreak()
@@ -338,6 +367,6 @@ public sealed class DocxPackWriter
 
     private static SectionProperties SectionProperties() => new(
         new BiDi(),
-        new PageSize { Width = 16838U, Height = 11906U, Orient = PageOrientationValues.Landscape },
+        new PageSize { Width = 11906U, Height = 16838U, Orient = PageOrientationValues.Portrait },
         new PageMargin { Top = 720, Right = 720U, Bottom = 720, Left = 720U, Header = 360U, Footer = 360U, Gutter = 0U });
 }

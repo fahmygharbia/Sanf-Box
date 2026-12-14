@@ -1,0 +1,87 @@
+<form class="card" (ngSubmit)="build()">
+  <h1>اطلب باك مورد</h1>
+  <p class="hint">
+    اكتب اسم القناة بدون @، واختار عدد الأيام. الباك بيطلع لك ملف وورد وPDF بنفس التصميم.
+  </p>
+
+  <label>
+    <span>اسم القناة</span>
+    <input
+      type="text"
+      name="channel"
+      placeholder="kidsworldstore"
+      autocomplete="off"
+      required
+      [ngModel]="channel()"
+      (ngModelChange)="channel.set($event)"
+    />
+  </label>
+
+  <label>
+    <span>عدد الأيام</span>
+    <input
+      type="number"
+      name="days"
+      [min]="daysRange.min"
+      [max]="daysRange.max"
+      required
+      [ngModel]="days()"
+      (ngModelChange)="days.set($event)"
+    />
+  </label>
+
+  <label class="check">
+    <input
+      type="checkbox"
+      name="pictures"
+      [ngModel]="readPictures()"
+      (ngModelChange)="readPictures.set($event)"
+    />
+    <span>اقرا الصور (أبطأ، بس بيجيب الأسماء والأكواد من الصور)</span>
+  </label>
+
+  <button class="primary" type="submit" [disabled]="busy()">ابنِ الباك</button>
+  <p class="state" [class.error]="phase() === 'failed'" role="status">{{ message() }}</p>
+</form>
+
+@if (summary(); as pack) {
+  <section class="card" aria-live="polite">
+    <h2>{{ pack.supplier.title }}</h2>
+    <p class="hint">{{ stats() }}</p>
+
+    <div class="downloads">
+      <a class="primary" [href]="pack.docx" download="pack.docx">تحميل Word</a>
+      <a class="primary" [href]="pack.pdf" download="pack.pdf">تحميل PDF</a>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>المنتج</th>
+          <th>الكود</th>
+          <th>سعر الوحدة</th>
+          <th>سعر الكرتونة</th>
+          <th>قطع/كرتونة</th>
+          <th>الحالة</th>
+          <th>الرابط</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (product of pack.products; track product.position) {
+          <tr>
+            <td>{{ product.position }}</td>
+            <td>{{ orDash(product.name) }}</td>
+            <td>{{ orDash(product.sku) }}</td>
+            <td>{{ orDash(product.unitPrice) }}</td>
+            <td>{{ orDash(product.cartonPrice) }}</td>
+            <td>{{ orDash(product.unitsPerCarton) }}</td>
+            <td>{{ product.status }}</td>
+            <td><a [href]="product.link" target="_blank" rel="noreferrer">{{ product.link }}</a></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <p class="hint">أول ٥٠ صف هنا للمعاينة السريعة؛ الملف الكامل فيه كل الصفوف.</p>
+  </section>
+}
