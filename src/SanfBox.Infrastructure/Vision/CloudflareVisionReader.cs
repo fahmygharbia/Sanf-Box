@@ -16,11 +16,13 @@ public sealed class CloudflareVisionReader : IProductVisionReader
 
     private readonly IStoreHttp _http;
     private readonly VisionOptions _options;
+    private readonly IProviderCredentialStore? _credentials;
 
-    public CloudflareVisionReader(IStoreHttp http, VisionOptions options)
+    public CloudflareVisionReader(IStoreHttp http, VisionOptions options, IProviderCredentialStore? credentials = null)
     {
         _http = http;
         _options = options;
+        _credentials = credentials;
     }
 
     public string Name => "Cloudflare " + _options.CloudflareModel;
@@ -32,7 +34,11 @@ public sealed class CloudflareVisionReader : IProductVisionReader
     {
         ArgumentNullException.ThrowIfNull(images);
 
-        if (string.IsNullOrWhiteSpace(_options.CloudflareAccountId) || string.IsNullOrWhiteSpace(_options.CloudflareApiToken))
+        // Same rule as the primary: the saved credential wins, configuration is the fallback.
+        var token = (_credentials is null ? null : await _credentials.SecretAsync("cloudflare", cancellationToken).ConfigureAwait(false))
+            ?? _options.CloudflareApiToken;
+
+        if (string.IsNullOrWhiteSpace(_options.CloudflareAccountId) || string.IsNullOrWhiteSpace(token))
         {
             return VisionReading.Failed(Name, "no Cloudflare account or token is configured");
         }
@@ -40,7 +46,7 @@ public sealed class CloudflareVisionReader : IProductVisionReader
         var url = Endpoint + _options.CloudflareAccountId + "/ai/run/" + _options.CloudflareModel;
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["Authorization"] = "Bearer " + _options.CloudflareApiToken,
+            ["Authorization"] = "Bearer " + token,
         };
 
         var response = await _http.PostAsync(url, headers, Body(images, postText), cancellationToken).ConfigureAwait(false);

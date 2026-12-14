@@ -61,6 +61,29 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
 
                     b.ToTable("Packs", (string)null);
                 });
+
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.ProviderCredential", b =>
+                {
+                    b.Property<string>("Provider")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("CipherText")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("MaskedTail")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Provider");
+
+                    b.ToTable("ProviderCredentials", (string)null);
+                });
 #pragma warning restore 612, 618
         }
     }

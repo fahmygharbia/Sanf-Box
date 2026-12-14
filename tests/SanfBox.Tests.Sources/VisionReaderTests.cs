@@ -92,6 +92,49 @@ public sealed class VisionReaderTests
         Assert.False(reading.QuotaExhausted);
     }
 
+    [Fact]
+    public async Task TheKeyIsReadFromTheStoreAtCallTimeNotFromConfiguration()
+    {
+        // No key in options at all: only the store has one, so a successful call proves the path.
+        var http = new FakeStoreHttp().Answers(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=from-the-store",
+            "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"{\\\"products\\\":[{\\\"name\\\":\\\"حلق\\\",\\\"confidence\\\":0.9}]}\"}]}}]}");
+        var reader = new GeminiVisionReader(http, new VisionOptions(), new StubCredentials("from-the-store"));
+
+        var reading = await reader.ReadAsync(TwoPictures, "سعر 40ج", TestContext.Current.CancellationToken);
+
+        Assert.Null(reading.Failure);
+        Assert.Equal("حلق", reading.Products[0].Name);
+        Assert.Contains("key=from-the-store", http.Requested[0], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheConfiguredKeyIsTheFallbackWhenTheStoreIsEmpty()
+    {
+        var http = new FakeStoreHttp().Answers(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=from-config",
+            "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"{\\\"products\\\":[]}\"}]}}]}");
+        var reader = new GeminiVisionReader(http, new VisionOptions { GeminiApiKey = "from-config" }, new StubCredentials(null));
+
+        await reader.ReadAsync(TwoPictures, null, TestContext.Current.CancellationToken);
+
+        Assert.Contains("key=from-config", http.Requested[0], StringComparison.Ordinal);
+    }
+
+    private sealed class StubCredentials : IProviderCredentialStore
+    {
+        private readonly string? _secret;
+
+        public StubCredentials(string? secret) => _secret = secret;
+
+        public Task<string?> SecretAsync(string provider, CancellationToken cancellationToken) => Task.FromResult(_secret);
+
+        public Task SaveAsync(string provider, string secret, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<IReadOnlyList<ProviderCredentialState>> ListAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ProviderCredentialState>>([]);
+    }
+
     private static int Count(string haystack, string needle)
     {
         var count = 0;

@@ -15,6 +15,8 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<PackRecord> Packs => Set<PackRecord>();
 
+    public DbSet<ProviderCredential> Credentials => Set<ProviderCredential>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -28,6 +30,16 @@ public abstract class SanfBoxDbContext : DbContext
             pack.Property(record => record.Source).HasMaxLength(400);
             pack.Property(record => record.BuiltAt).IsRequired();
             pack.HasIndex(record => record.BuiltAt);
+        });
+
+        modelBuilder.Entity<ProviderCredential>(credential =>
+        {
+            credential.ToTable("ProviderCredentials");
+            credential.HasKey(row => row.Provider);
+            credential.Property(row => row.Provider).HasMaxLength(64);
+            credential.Property(row => row.CipherText).IsRequired();
+            credential.Property(row => row.MaskedTail).HasMaxLength(32).IsRequired();
+            credential.Property(row => row.UpdatedAt).IsRequired();
         });
     }
 }

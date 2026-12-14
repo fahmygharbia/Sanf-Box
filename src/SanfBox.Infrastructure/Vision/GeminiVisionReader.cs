@@ -17,11 +17,13 @@ public sealed class GeminiVisionReader : IProductVisionReader
 
     private readonly IStoreHttp _http;
     private readonly VisionOptions _options;
+    private readonly IProviderCredentialStore? _credentials;
 
-    public GeminiVisionReader(IStoreHttp http, VisionOptions options)
+    public GeminiVisionReader(IStoreHttp http, VisionOptions options, IProviderCredentialStore? credentials = null)
     {
         _http = http;
         _options = options;
+        _credentials = credentials;
     }
 
     public string Name => "Gemini " + _options.GeminiModel;
@@ -33,12 +35,15 @@ public sealed class GeminiVisionReader : IProductVisionReader
     {
         ArgumentNullException.ThrowIfNull(images);
 
-        if (string.IsNullOrWhiteSpace(_options.GeminiApiKey))
+        // The key is resolved at the moment of the call: what the admin screen saved comes first, and
+        // configuration or the environment is the fallback for a command-line run.
+        var key = await KeyAsync(cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(key))
         {
             return VisionReading.Failed(Name, "no Gemini key is configured");
         }
 
-        var url = Endpoint + _options.GeminiModel + ":generateContent?key=" + Uri.EscapeDataString(_options.GeminiApiKey);
+        var url = Endpoint + _options.GeminiModel + ":generateContent?key=" + Uri.EscapeDataString(key);
         var response = await _http.PostAsync(url, null, Body(images, postText), cancellationToken).ConfigureAwait(false);
 
         if (response is null)
@@ -61,6 +66,10 @@ public sealed class GeminiVisionReader : IProductVisionReader
             ? new VisionReading { Products = products, Model = Name }
             : VisionReading.Failed(Name, "the model's answer was not the agreed JSON");
     }
+
+    private async Task<string?> KeyAsync(CancellationToken cancellationToken) =>
+        (_credentials is null ? null : await _credentials.SecretAsync("gemini", cancellationToken).ConfigureAwait(false))
+        ?? _options.GeminiApiKey;
 
     public static string Body(IReadOnlyList<VisionImage> images, string? postText)
     {
