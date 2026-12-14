@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>SanfBox.Tests.Integration</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SanfBox.Domain\SanfBox.Domain.csproj" />
+    <ProjectReference Include="..\..\src\SanfBox.Application\SanfBox.Application.csproj" />
+    <ProjectReference Include="..\..\src\SanfBox.Infrastructure\SanfBox.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\SanfBox.Infrastructure.Migrations.SqlServer\SanfBox.Infrastructure.Migrations.SqlServer.csproj" />
+    <ProjectReference Include="..\..\src\SanfBox.Infrastructure.Migrations.Postgres\SanfBox.Infrastructure.Migrations.Postgres.csproj" />
+    <ProjectReference Include="..\..\src\SanfBox.Api\SanfBox.Api.csproj" />
+    <ProjectReference Include="..\..\src\SanfBox.Infrastructure.Images\SanfBox.Infrastructure.Images.csproj" />
+    <ProjectReference Include="..\..\src\SanfBox.Infrastructure.Documents\SanfBox.Infrastructure.Documents.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+</Project>

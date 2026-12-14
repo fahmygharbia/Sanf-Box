@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>SanfBox.Api</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SanfBox.Domain\SanfBox.Domain.csproj" />
+    <ProjectReference Include="..\SanfBox.Application\SanfBox.Application.csproj" />
+    <ProjectReference Include="..\SanfBox.Infrastructure\SanfBox.Infrastructure.csproj" />
+    <ProjectReference Include="..\SanfBox.Application\SanfBox.Application.csproj" />
+    <ProjectReference Include="..\SanfBox.Infrastructure.Telegram\SanfBox.Infrastructure.Telegram.csproj" />
+    <ProjectReference Include="..\SanfBox.Infrastructure.Images\SanfBox.Infrastructure.Images.csproj" />
+    <ProjectReference Include="..\SanfBox.Infrastructure.Documents\SanfBox.Infrastructure.Documents.csproj" />
+    <ProjectReference Include="..\SanfBox.Infrastructure.Migrations.Postgres\SanfBox.Infrastructure.Migrations.Postgres.csproj" />
+    <ProjectReference Include="..\SanfBox.Infrastructure.Migrations.SqlServer\SanfBox.Infrastructure.Migrations.SqlServer.csproj" />
+  </ItemGroup>
+</Project>

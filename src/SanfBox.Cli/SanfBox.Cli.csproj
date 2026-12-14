@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>SanfBox.Cli</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SanfBox.Domain\SanfBox.Domain.csproj" />
+    <ProjectReference Include="..\SanfBox.Application\SanfBox.Application.csproj" />
+    <ProjectReference Include="..\SanfBox.Application\SanfBox.Application.csproj" />
+    <ProjectReference Include="..\SanfBox.Infrastructure.Telegram\SanfBox.Infrastructure.Telegram.csproj" />
+    <ProjectReference Include="..\SanfBox.Infrastructure.Images\SanfBox.Infrastructure.Images.csproj" />
+    <ProjectReference Include="..\SanfBox.Infrastructure.Documents\SanfBox.Infrastructure.Documents.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

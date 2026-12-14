@@ -1,0 +1,22 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SanfBox.Domain/SanfBox.Domain.csproj" />
+    <Project Path="src/SanfBox.Infrastructure.Telegram/SanfBox.Infrastructure.Telegram.csproj" />
+    <Project Path="src/SanfBox.Infrastructure.Images/SanfBox.Infrastructure.Images.csproj" />
+    <Project Path="src/SanfBox.Infrastructure.Documents/SanfBox.Infrastructure.Documents.csproj" />
+    <Project Path="src/SanfBox.Application/SanfBox.Application.csproj" />
+    <Project Path="src/SanfBox.Infrastructure/SanfBox.Infrastructure.csproj" />
+    <Project Path="src/SanfBox.Infrastructure.Migrations.SqlServer/SanfBox.Infrastructure.Migrations.SqlServer.csproj" />
+    <Project Path="src/SanfBox.Infrastructure.Migrations.Postgres/SanfBox.Infrastructure.Migrations.Postgres.csproj" />
+    <Project Path="src/SanfBox.Api/SanfBox.Api.csproj" />
+    <Project Path="src/SanfBox.Cli/SanfBox.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SanfBox.Tests.Unit/SanfBox.Tests.Unit.csproj" />
+    <Project Path="tests/SanfBox.Tests.Sources/SanfBox.Tests.Sources.csproj" />
+    <Project Path="tests/SanfBox.Tests.Images/SanfBox.Tests.Images.csproj" />
+    <Project Path="tests/SanfBox.Tests.Documents/SanfBox.Tests.Documents.csproj" />
+    <Project Path="tests/SanfBox.Tests.Integration/SanfBox.Tests.Integration.csproj" />
+    <Project Path="tests/SanfBox.Tests.Architecture/SanfBox.Tests.Architecture.csproj" />
+  </Folder>
+</Solution>

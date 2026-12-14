@@ -7,13 +7,23 @@ Arabic right to left.
 The channel is read through its public preview (`t.me/s/<handle>`), so no Telegram account and no login
 are involved. A private channel has no preview and is reported as private rather than as an error.
 
-## Where this is
+## Run the screen
 
-Milestone one. The command line path runs end to end: a channel handle in, a pack out. There is no
-database and no web screen yet.
+The browser screen lives in `frontend/`, and the API serves it in development, so one command starts both:
 
-The solution and the projects are still named `SupplierPack`. Renaming them to `SanfBox` is a separate,
-deliberate step, so nothing here assumes the new name yet.
+```
+dotnet run --project src/SanfBox.Api
+```
+
+Then open the URL it prints (http://localhost:5xxx). Type a channel handle, choose how many days back to
+read, press «ابنِ الباك», and download the Word and PDF files from the page. The screen is Arabic right
+to left, with a dark and a light theme.
+
+The command line is a separate host for the same work:
+
+```
+dotnet run --project src/SanfBox.Cli -- --channel kidsworldstore --out ./out --days 365
+```
 
 ## Run it
 
@@ -27,7 +37,7 @@ You need three things installed:
 Then, from the repository root:
 
 ```bash
-dotnet run --project src/SupplierPack.Api -- --channel kidsworldstore --out ./out --days 365
+dotnet run --project src/SanfBox.Cli -- --channel kidsworldstore --out ./out --days 365
 ```
 
 `--channel` takes what a person types: `kidsworldstore`, `@kidsworldstore`, `t.me/kidsworldstore` or
@@ -36,20 +46,6 @@ the posts read. The command writes `out/pack.docx` and `out/pack.pdf` and prints
 
 Reading pictures is the slow part: about one second per picture, so a year of a busy channel is a
 several-minute run.
-
-### The HTTP routes
-
-Run without `--channel` and the same executable starts a small HTTP surface:
-
-| Route | What it does |
-| --- | --- |
-| `GET /api/health` | answers `{"status":"ok"}` |
-| `POST /api/packs` | body `{"channel":"kidsworldstore","days":365}` builds a pack and returns a summary |
-| `GET /api/packs/{id}/pack.docx` | that pack as a Word document |
-| `GET /api/packs/{id}/pack.pdf` | that pack as a PDF |
-
-Packs live in the process's memory, so a restart forgets them. These routes are the seam a screen and a
-database will attach to later; neither exists yet.
 
 ## What it produces
 
@@ -70,23 +66,6 @@ Three rules the pack is built on, each of them measured on real channels rather 
 - **Duplicates are collapsed by the picture itself**, byte-identical first, then by a 64-bit perceptual
   hash, so a product reposted 98 times is one row.
 
-## Project layout
-
-| Project | What is in it |
-| --- | --- |
-| `src/SupplierPack.Domain` | the pack, the product, the post, price and deduplication rules. No dependencies |
-| `src/SupplierPack.Application` | the build handler and the ports it needs from the outside world |
-| `src/SupplierPack.Sources.Abstractions` | the channel source contract and its faults |
-| `src/SupplierPack.Sources.Telegram` | the public preview reader and the page parser |
-| `src/SupplierPack.Images` | picture fetching, perceptual hash, OCR, the corner stamp |
-| `src/SupplierPack.Documents` | the `.docx` and `.pdf` writers, the Arabic font, the pack text |
-| `src/SupplierPack.Api` | the entry point: command line, HTTP routes, in-memory pack store |
-| `tests/*` | the four test projects listed below |
-
-`SupplierPack.Infrastructure`, the two `Migrations` projects, `SupplierPack.Sources.Testing` and the
-`Tests.Architecture` and `Tests.Integration` projects exist with only a project file. They are the
-seams for the database milestone and hold no code yet.
-
 ## What it does not do yet
 
 - No database and no web screen. This is the command line path end to end.
@@ -95,45 +74,13 @@ seams for the database milestone and hold no code yet.
 - No stock and no category from Telegram, because the channel does not publish them.
 - WhatsApp is shown only where the channel's own bio says WhatsApp; otherwise the number is a plain
   phone link.
-- Packs are not kept: the HTTP routes hold them in memory and a restart loses them.
 
 ## Tests
 
 ```bash
-dotnet test SupplierPack.slnx
+dotnet test SanfBox.slnx
 ```
 
 44 tests: the text parser, the duplicate clusterer, contact extraction, the channel handle rules, the
 Telegram page parser against a page captured from the live channel, the picture-name plausibility rule,
 and both writers (a `.docx` Word can open and a `.pdf` with the Arabic font embedded).
-
-Two projects in the solution hold no tests yet (`Tests.Architecture` and `Tests.Integration`), and the
-test runner counts "no tests ran" as a failure, so running the whole solution needs the exit code
-ignored:
-
-```bash
-dotnet test SupplierPack.slnx -- --ignore-exit-code 8
-```
-
-CI passes that flag and then requires at least 44 tests to have run, so an empty project cannot hide a
-suite that went missing.
-
-Formatting is checked with `dotnet format SupplierPack.slnx --verify-no-changes`.
-
-## Checks
-
-Every push and pull request runs the same jobs. A check that fails fails the run; there are no advisory
-steps yet.
-
-| Check | What it holds |
-| --- | --- |
-| Build | `dotnet build -c Release` with warnings as errors, so an analyzer finding fails |
-| Formatting | `dotnet format --verify-no-changes` |
-| Tests | 44 tests, and the run fails if fewer than 44 ran |
-| Vulnerable packages | `NuGetAudit` over direct and transitive packages, during restore |
-| gitleaks | committed secrets, with gitleaks' own rules and no allowlist |
-| trivy | known vulnerabilities, secrets and misconfiguration at HIGH and CRITICAL |
-| CodeQL | C# analysis, uploaded to the repository's code scanning |
-
-All of it runs on stock GitHub-hosted runners, every tool is free for a public repository, and no
-repository secret is needed. No step talks to Telegram, so the suite never depends on a live channel.

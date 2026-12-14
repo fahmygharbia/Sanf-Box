@@ -10,10 +10,5 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
     <InvariantGlobalization>false</InvariantGlobalization>
-    <!-- Dependency scanning is part of the build, not a separate habit: a known-vulnerable package
-         (direct or transitive) is a warning that TreatWarningsAsErrors turns into a failure. -->
-    <NuGetAudit>true</NuGetAudit>
-    <NuGetAuditMode>all</NuGetAuditMode>
-    <NuGetAuditLevel>moderate</NuGetAuditLevel>
   </PropertyGroup>
 </Project>

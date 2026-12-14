@@ -40,15 +40,15 @@ jobs:
       # NuGetAudit runs during restore and reports a known-vulnerable package as NU190x, direct and
       # transitive. TreatWarningsAsErrors is in Directory.Build.props, so that finding fails here.
       - name: Restore
-        run: dotnet restore SupplierPack.slnx
+        run: dotnet restore SanfBox.slnx
 
       # GATE. Formatting is a convention with no other enforcement, and it is cheap to hold.
       - name: Formatting
-        run: dotnet format SupplierPack.slnx --verify-no-changes --no-restore
+        run: dotnet format SanfBox.slnx --verify-no-changes --no-restore
 
       # GATE. TreatWarningsAsErrors is in Directory.Build.props, so an analyzer finding fails here.
       - name: Build
-        run: dotnet build SupplierPack.slnx --no-restore --configuration Release
+        run: dotnet build SanfBox.slnx --no-restore --configuration Release
 
       # GATE. 44 tests. Two projects in the solution hold no tests yet, and the test runner treats
       # "no tests ran" as a failure (exit code 8), so that code is ignored and the count is checked
@@ -60,7 +60,7 @@ jobs:
           NO_COLOR: "1"
         run: |
           set -o pipefail
-          dotnet test SupplierPack.slnx --no-build --configuration Release -- --ignore-exit-code 8 2>&1 | tee test.log
+          dotnet test SanfBox.slnx --no-build --configuration Release -- --ignore-exit-code 8 2>&1 | tee test.log
           total=$(grep -oE 'total: *[0-9]+' test.log | tail -1 | grep -oE '[0-9]+' || true)
           echo "tests that ran: ${total:-0}"
           if [ "${total:-0}" -lt 44 ]; then
@@ -73,7 +73,7 @@ jobs:
       - name: Vulnerable packages
         run: |
           set -o pipefail
-          dotnet list SupplierPack.slnx package --vulnerable --include-transitive | tee vulnerable.txt
+          dotnet list SanfBox.slnx package --vulnerable --include-transitive | tee vulnerable.txt
           if grep -q "has the following vulnerable packages" vulnerable.txt; then
             echo "::error::A dependency has a known vulnerability."
             exit 1
@@ -132,7 +132,7 @@ jobs:
       # CodeQL's autobuilder does not read a .slnx, so the analysis is built with the command CI
       # already trusts.
       - name: Build for CodeQL
-        run: dotnet build SupplierPack.slnx --configuration Release
+        run: dotnet build SanfBox.slnx --configuration Release
 
       - uses: github/codeql-action/analyze@v3
         with:

@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <RootNamespace>SupplierPack.Sources.Abstractions</RootNamespace>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\SupplierPack.Domain\SupplierPack.Domain.csproj" />
-  </ItemGroup>
-</Project>

@@ -1,0 +1,122 @@
+using System.Globalization;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using SanfBox.Application.Building;
+using SanfBox.Application.Ports;
+using SanfBox.Infrastructure.Documents;
+using SanfBox.Infrastructure.Images;
+using SanfBox.Infrastructure.Telegram;
+
+// The command line host: a channel handle goes in, a pack comes out. Everything it needs is wired here
+// and nowhere else, so the API host can stay purely HTTP.
+
+string? channel = null;
+string? output = null;
+var days = 365;
+var maxPosts = 20000;
+var readPictures = true;
+
+for (var i = 0; i < args.Length; i++)
+{
+    switch (args[i])
+    {
+        case "--channel" when i + 1 < args.Length:
+            channel = args[++i];
+            break;
+        case "--out" when i + 1 < args.Length:
+            output = args[++i];
+            break;
+        case "--days" when i + 1 < args.Length && int.TryParse(args[i + 1], CultureInfo.InvariantCulture, out var parsedDays):
+            days = parsedDays;
+            i++;
+            break;
+        case "--max-posts" when i + 1 < args.Length && int.TryParse(args[i + 1], CultureInfo.InvariantCulture, out var parsedMax):
+            maxPosts = parsedMax;
+            i++;
+            break;
+        case "--no-pictures":
+            readPictures = false;
+            break;
+        case "--help" or "-h":
+            Console.WriteLine(Usage);
+            return 0;
+    }
+}
+
+if (channel is null || output is null)
+{
+    Console.Error.WriteLine(Usage);
+    return 2;
+}
+
+if (!SanfBox.Domain.Channels.ChannelHandle.TryCreate(channel, out var handle, out var reason))
+{
+    Console.Error.WriteLine(reason);
+    return 2;
+}
+
+var configuration = new ConfigurationBuilder()
+    .SetBasePath(AppContext.BaseDirectory)
+    .AddJsonFile("appsettings.json", optional: true)
+    .AddEnvironmentVariables()
+    .Build();
+
+var services = new ServiceCollection();
+services.Configure<TelegramOptions>(configuration.GetSection(TelegramOptions.SectionName));
+services.Configure<ImageReaderOptions>(configuration.GetSection(ImageReaderOptions.SectionName));
+services.AddSingleton(TimeProvider.System);
+services.AddSingleton(sp =>
+{
+    var options = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<TelegramOptions>>().Value;
+    return new TelegramPublicPreviewSource(new HttpClient(), options);
+});
+services.AddSingleton<IChannelSource>(sp => sp.GetRequiredService<TelegramPublicPreviewSource>());
+services.AddSingleton<IImageFetcher>(_ => new HttpImageFetcher(new HttpClient { Timeout = TimeSpan.FromSeconds(30) }));
+services.AddSingleton(sp => sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<ImageReaderOptions>>().Value);
+services.AddSingleton<TesseractOcr>();
+services.AddSingleton<CornerStampDetector>();
+services.AddSingleton<IProductImageReader, TesseractProductImageReader>();
+services.AddSingleton<IPackWriter, PackWriter>();
+services.AddSingleton<BuildSanfBoxHandler>();
+
+using var provider = services.BuildServiceProvider();
+var handler = provider.GetRequiredService<BuildSanfBoxHandler>();
+var writer = provider.GetRequiredService<IPackWriter>();
+
+var now = DateTimeOffset.UtcNow;
+var request = new BuildPackRequest(handle, SanfBox.Domain.Posts.ChannelPostWindow.LastDays(now, days, maxPosts), ReadPictures: readPictures);
+var progress = new Progress<PackProgress>(update => Console.Error.WriteLine($"[{update.Stage}] {update.Message} {update.Done}/{update.Total}"));
+
+var built = await handler.HandleAsync(request, progress, CancellationToken.None).ConfigureAwait(false);
+Directory.CreateDirectory(output);
+
+var docx = await writer.WriteAsync(built.Document, built.Pictures, PackFormat.Docx, CancellationToken.None).ConfigureAwait(false);
+var pdf = await writer.WriteAsync(built.Document, built.Pictures, PackFormat.Pdf, CancellationToken.None).ConfigureAwait(false);
+await File.WriteAllBytesAsync(Path.Combine(output, "pack.docx"), docx).ConfigureAwait(false);
+await File.WriteAllBytesAsync(Path.Combine(output, "pack.pdf"), pdf).ConfigureAwait(false);
+
+var stats = built.Document.Stats;
+var needsReview = built.Document.Products.Count(product => product.Status == SanfBox.Domain.Catalogue.DataStatus.NeedsReview);
+var imageOnly = built.Document.Products.Count(product => product.Status == SanfBox.Domain.Catalogue.DataStatus.ImageOnly);
+var readFromImage = built.Document.Products.Count(product => product.Status == SanfBox.Domain.Catalogue.DataStatus.ImageRead);
+var rejectedPrice = built.Document.Products.Count(product => product.NameRejection == SanfBox.Domain.Extraction.ProductNameVerdict.PriceLine);
+var rejectedAnnouncement = built.Document.Products.Count(product => product.NameRejection == SanfBox.Domain.Extraction.ProductNameVerdict.Announcement);
+var rejectedBroken = built.Document.Products.Count(product => product.NameRejection == SanfBox.Domain.Extraction.ProductNameVerdict.BrokenCharacters);
+
+if (Environment.GetEnvironmentVariable("SANF_DUMP_NAMES") is not null)
+{
+    var lines = built.Document.Products.Select(product => string.Create(
+        CultureInfo.InvariantCulture,
+        $"{product.Position}\t{product.Status}\t{product.NameRejection?.ToString() ?? "-"}\t{product.Name ?? "—"}\t{(product.NameRejection is null ? string.Empty : "TEXT: " + product.Post.Text?.Replace("\n", " / ", StringComparison.Ordinal))}"));
+    await File.WriteAllLinesAsync(Path.Combine(output, "names-review.txt"), lines).ConfigureAwait(false);
+}
+
+Console.WriteLine(string.Create(
+    CultureInfo.InvariantCulture,
+    $"supplier={built.Document.Supplier.Title} products={stats.Products} posts={stats.PostsRead} duplicates={stats.DuplicatesCollapsed} pictures={stats.PicturesRead} failed={stats.PictureReadFailures} needs_review={needsReview} image_only={imageOnly} read_from_image={readFromImage} rejected_price={rejectedPrice} rejected_announcement={rejectedAnnouncement} rejected_broken={rejectedBroken}"));
+return 0;
+
+static partial class Program
+{
+    public const string Usage = "usage: sanfbox --channel <handle> --out <directory> [--days 365] [--max-posts 20000] [--no-pictures]";
+}
