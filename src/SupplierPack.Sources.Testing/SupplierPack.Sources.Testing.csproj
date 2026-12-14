@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>SupplierPack.Sources.Testing</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SupplierPack.Domain\SupplierPack.Domain.csproj" />
+    <ProjectReference Include="..\SupplierPack.Sources.Abstractions\SupplierPack.Sources.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

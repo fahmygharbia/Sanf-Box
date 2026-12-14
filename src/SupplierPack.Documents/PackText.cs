@@ -1,0 +1,113 @@
+using System.Globalization;
+using SupplierPack.Domain.Catalogue;
+using SupplierPack.Domain.Channels;
+
+namespace SupplierPack.Documents;
+
+/// <summary>A line on the cover or in a cell, with where it should take the reader when clicked.</summary>
+public sealed record PackLink(string Text, string? Url);
+
+/// <summary>The words on the cover and in the cells, written once so both formats say the same thing.</summary>
+public static class PackText
+{
+    public const string Title = "Sanf Box";
+
+    public const string Site = "sanfbox.com";
+
+    public static string SupplierLine(SupplierIdentity supplier) => supplier.Title;
+
+    public static string SourceLine(SupplierIdentity supplier) =>
+        LeftToRight("@" + supplier.Handle.Value) + "  ·  " + LeftToRight("t.me/" + supplier.Handle.Value);
+
+    /// <summary>Keeps a number, an address or a handle in one left-to-right run inside Arabic text.</summary>
+    public static string LeftToRight(string value) => "\u200E" + value + "\u200E";
+
+    public static string ChannelUrl(SupplierIdentity supplier) => supplier.Handle.PublicUrl;
+
+    /// <summary>The currency as a merchant writes it, never a three letter code.</summary>
+    public static string CurrencyWord(string code) => code switch
+    {
+        "EGP" => "جنيه مصري",
+        "SAR" => "ريال سعودي",
+        "AED" => "درهم إماراتي",
+        "USD" => "دولار",
+        _ => code,
+    };
+
+    /// <summary>Every contact on the cover, each with the place it should open.</summary>
+    public static IReadOnlyList<PackLink> ContactLinks(SupplierIdentity supplier)
+    {
+        var links = new List<PackLink>();
+
+        foreach (var whatsapp in supplier.OfKind(ContactKind.WhatsApp))
+        {
+            links.Add(new PackLink("واتساب " + LeftToRight(whatsapp.Value), "https://wa.me/" + whatsapp.Value.Replace("+", string.Empty, StringComparison.Ordinal)));
+        }
+
+        foreach (var phone in supplier.OfKind(ContactKind.Phone).Where(phone => supplier.OfKind(ContactKind.WhatsApp).All(whatsapp => whatsapp.Value != phone.Value)))
+        {
+            links.Add(new PackLink(phone.Value, "tel:" + phone.Value));
+        }
+
+        foreach (var email in supplier.OfKind(ContactKind.Email))
+        {
+            links.Add(new PackLink(LeftToRight(email.Value), "mailto:" + email.Value));
+        }
+
+        foreach (var username in supplier.OfKind(ContactKind.Username))
+        {
+            links.Add(new PackLink(LeftToRight(username.Value), "https://t.me/" + username.Value.TrimStart('@')));
+        }
+
+        foreach (var website in supplier.OfKind(ContactKind.Website))
+        {
+            links.Add(new PackLink(LeftToRight(website.Value), "https://" + website.Value));
+        }
+
+        if (links.Count == 0)
+        {
+            links.Add(new PackLink("القناة مش ناشرة بيانات تواصل.", null));
+        }
+
+        return links;
+    }
+
+    public static string StatsLine(SupplierPackDocument document)
+    {
+        var stats = document.Stats;
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{stats.Products} منتج · {stats.PostsRead} بوست اتقرأ · {stats.DuplicatesCollapsed} بوست اتلم كتكرار · {CurrencyWord(document.Currency)}");
+    }
+
+    public static string WindowLine(SupplierPackDocument document) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"من {document.Window.From:yyyy-MM-dd} إلى {document.Window.To:yyyy-MM-dd} · اتبنى {document.GeneratedAt:yyyy-MM-dd HH:mm} UTC");
+
+    public static string Legend() =>
+        "«—» يعني المنصة نفسها مش بتنشر الحقل ده، ومش معناها صفر. "
+        + "الحالة: نص (المنتج متسمّى في البوست) · صورة فقط (بوست صورة بدون نص) · مقروء من الصورة (الاسم اتقرأ من الصورة) · "
+        + "يحتاج مراجعة (رقم مطبوع على الصورة وإشاراته متضاربة، فمش بنحطه سعر ولا عدد).";
+
+    public static string OrderLegend() =>
+        "الترتيب: الأحدث أولًا، والصور المكررة بتتلم في صف واحد بعدد مرات التكرار.";
+
+    public static string Price(Money? money) => money is { } value
+        ? LeftToRight(value.Amount.ToString("0.##", CultureInfo.InvariantCulture)) + " " + CurrencyWord(value.Currency)
+        : "—";
+
+    public static string Number(int? value) => value is { } number
+        ? number.ToString(CultureInfo.InvariantCulture)
+        : "—";
+
+    public static string Status(DataStatus status) => status switch
+    {
+        DataStatus.Text => "نص",
+        DataStatus.ImageOnly => "صورة فقط",
+        DataStatus.ImageRead => "مقروء من الصورة",
+        DataStatus.NeedsReview => "يحتاج مراجعة",
+        _ => "—",
+    };
+
+    public static string Category(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
+}

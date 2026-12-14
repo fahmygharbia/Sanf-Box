@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>SupplierPack.Tests.Sources</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SupplierPack.Domain\SupplierPack.Domain.csproj" />
+    <ProjectReference Include="..\..\src\SupplierPack.Sources.Abstractions\SupplierPack.Sources.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\SupplierPack.Sources.Telegram\SupplierPack.Sources.Telegram.csproj" />
+    <ProjectReference Include="..\..\src\SupplierPack.Sources.Testing\SupplierPack.Sources.Testing.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Fixtures\*.html" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+</Project>

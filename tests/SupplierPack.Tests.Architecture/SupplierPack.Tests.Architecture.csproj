@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>SupplierPack.Tests.Architecture</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SupplierPack.Domain\SupplierPack.Domain.csproj" />
+    <ProjectReference Include="..\..\src\SupplierPack.Application\SupplierPack.Application.csproj" />
+    <ProjectReference Include="..\..\src\SupplierPack.Infrastructure\SupplierPack.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\SupplierPack.Sources.Abstractions\SupplierPack.Sources.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\SupplierPack.Sources.Telegram\SupplierPack.Sources.Telegram.csproj" />
+    <ProjectReference Include="..\..\src\SupplierPack.Sources.Testing\SupplierPack.Sources.Testing.csproj" />
+    <ProjectReference Include="..\..\src\SupplierPack.Images\SupplierPack.Images.csproj" />
+    <ProjectReference Include="..\..\src\SupplierPack.Documents\SupplierPack.Documents.csproj" />
+    <ProjectReference Include="..\..\src\SupplierPack.Infrastructure.Migrations.SqlServer\SupplierPack.Infrastructure.Migrations.SqlServer.csproj" />
+    <ProjectReference Include="..\..\src\SupplierPack.Infrastructure.Migrations.Postgres\SupplierPack.Infrastructure.Migrations.Postgres.csproj" />
+    <ProjectReference Include="..\..\src\SupplierPack.Api\SupplierPack.Api.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Mono.Cecil" />
+  </ItemGroup>
+</Project>

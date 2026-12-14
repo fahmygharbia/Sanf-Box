@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>SupplierPack.Api</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SupplierPack.Domain\SupplierPack.Domain.csproj" />
+    <ProjectReference Include="..\SupplierPack.Application\SupplierPack.Application.csproj" />
+    <ProjectReference Include="..\SupplierPack.Infrastructure\SupplierPack.Infrastructure.csproj" />
+    <ProjectReference Include="..\SupplierPack.Sources.Abstractions\SupplierPack.Sources.Abstractions.csproj" />
+    <ProjectReference Include="..\SupplierPack.Sources.Telegram\SupplierPack.Sources.Telegram.csproj" />
+    <ProjectReference Include="..\SupplierPack.Images\SupplierPack.Images.csproj" />
+    <ProjectReference Include="..\SupplierPack.Documents\SupplierPack.Documents.csproj" />
+    <ProjectReference Include="..\SupplierPack.Infrastructure.Migrations.Postgres\SupplierPack.Infrastructure.Migrations.Postgres.csproj" />
+    <ProjectReference Include="..\SupplierPack.Infrastructure.Migrations.SqlServer\SupplierPack.Infrastructure.Migrations.SqlServer.csproj" />
+  </ItemGroup>
+</Project>

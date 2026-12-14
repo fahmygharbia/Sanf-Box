@@ -1,0 +1,135 @@
+name: CI
+
+# Everything runs on stock GitHub-hosted runners and every tool here is free for a public
+# repository. Nothing is deployed, no repository secret is needed, and no step reaches Telegram, so
+# the suite never depends on a live channel.
+#
+# Which steps can fail the run is a decision, not an accident: a step without `continue-on-error`
+# gates. There are no advisory steps here yet.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: Build, format and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          # global.json pins the SDK; CI uses the same one so a newer analyzer cannot fail the build.
+          dotnet-version: "10.0.405"
+
+      # NuGetAudit runs during restore and reports a known-vulnerable package as NU190x, direct and
+      # transitive. TreatWarningsAsErrors is in Directory.Build.props, so that finding fails here.
+      - name: Restore
+        run: dotnet restore SupplierPack.slnx
+
+      # GATE. Formatting is a convention with no other enforcement, and it is cheap to hold.
+      - name: Formatting
+        run: dotnet format SupplierPack.slnx --verify-no-changes --no-restore
+
+      # GATE. TreatWarningsAsErrors is in Directory.Build.props, so an analyzer finding fails here.
+      - name: Build
+        run: dotnet build SupplierPack.slnx --no-restore --configuration Release
+
+      # GATE. 44 tests. Two projects in the solution hold no tests yet, and the test runner treats
+      # "no tests ran" as a failure (exit code 8), so that code is ignored and the count is checked
+      # instead: a suite that quietly lost its tests still fails the run.
+      - name: Test
+        run: |
+          set -o pipefail
+          dotnet test SupplierPack.slnx --no-build --configuration Release -- --ignore-exit-code 8 2>&1 | tee test.log
+          total=$(sed -n 's/^ *total: *\([0-9][0-9]*\)$/\1/p' test.log | tail -1)
+          echo "tests that ran: ${total:-0}"
+          if [ "${total:-0}" -lt 44 ]; then
+            echo "::error::Only ${total:-0} tests ran; the suite is expected to run at least 44."
+            exit 1
+          fi
+
+      # GATE. NuGetAudit already fails the build on a vulnerable package; this asks the question in
+      # its own right and names the package, so the log says which dependency and which advisory.
+      - name: Vulnerable packages
+        run: |
+          set -o pipefail
+          dotnet list SupplierPack.slnx package --vulnerable --include-transitive | tee vulnerable.txt
+          if grep -q "has the following vulnerable packages" vulnerable.txt; then
+            echo "::error::A dependency has a known vulnerability."
+            exit 1
+          fi
+
+      - name: Upload test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-log
+          path: test.log
+          if-no-files-found: warn
+
+  security:
+    name: Secrets and dependency scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # GATE, with gitleaks' own rules and no allowlist. There is no configuration file to weaken.
+      - name: gitleaks
+        run: |
+          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar xz -C /tmp gitleaks
+          /tmp/gitleaks dir . --redact -v
+
+      # GATE. Known vulnerabilities, committed secrets and misconfiguration at HIGH and CRITICAL only,
+      # because a MEDIUM gate on a fresh tree is a gate nobody keeps green.
+      - name: trivy
+        run: |
+          curl -sSL https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz | tar xz -C /tmp trivy
+          /tmp/trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 .
+
+  codeql:
+    name: CodeQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.405"
+
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: csharp
+          build-mode: manual
+
+      # CodeQL's autobuilder does not read a .slnx, so the analysis is built with the command CI
+      # already trusts.
+      - name: Build for CodeQL
+        run: dotnet build SupplierPack.slnx --configuration Release
+
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:csharp"
