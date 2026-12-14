@@ -61,13 +61,13 @@ public static class ProductMerger
         ProductCandidate representative,
         FieldSource nameSource,
         IReadOnlyList<ProductCandidate> members) => nameSource switch
-    {
-        FieldSource.Image or FieldSource.Vision => DataStatus.ImageRead,
-        FieldSource.Text => DataStatus.Text,
-        _ => members.Any(member => member.PictureNameRejected || member.TextNameRejection is not null)
-            ? DataStatus.NeedsReview
-            : representative.Post.HasText ? DataStatus.Text : DataStatus.ImageOnly,
-    };
+        {
+            FieldSource.Image or FieldSource.Vision => DataStatus.ImageRead,
+            FieldSource.Text => DataStatus.Text,
+            _ => members.Any(member => member.PictureNameRejected || member.TextNameRejection is not null)
+                ? DataStatus.NeedsReview
+                : representative.Post.HasText ? DataStatus.Text : DataStatus.ImageOnly,
+        };
 
     private static (T? Value, FieldSource Source) Pick<T>(
         IReadOnlyList<ProductCandidate> members,
