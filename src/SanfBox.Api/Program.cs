@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using SanfBox.Api;
 using SanfBox.Application.Building;
@@ -40,6 +42,22 @@ builder.Services.AddSingleton<IStoreSource, SanfBox.Infrastructure.Sources.Custo
 builder.Services.AddSingleton<SanfBox.Application.Sources.StoreSourceOrchestrator>();
 builder.Services.AddSingleton<BuildStorePackHandler>();
 builder.Services.AddSingleton<PackStore>();
+
+// Provider credentials live in the tool's own database. When no database is configured the endpoints
+// say so plainly instead of throwing; nothing else in the API needs them.
+var connectionString = builder.Configuration.GetConnectionString("SanfBox")
+    ?? Environment.GetEnvironmentVariable("SANF_DB_CONNECTION");
+var masterKey = builder.Configuration["Security:MasterKey"];
+if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(masterKey))
+{
+    builder.Services.AddDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>(options =>
+        options.UseSqlServer(connectionString));
+    builder.Services.AddSingleton(SanfBox.Infrastructure.Security.CredentialCipher.FromBase64(masterKey));
+    builder.Services.AddSingleton<IProviderCredentialStore>(sp => new SanfBox.Infrastructure.Persistence.EfProviderCredentialStore(
+        () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
+        sp.GetRequiredService<SanfBox.Infrastructure.Security.CredentialCipher>(),
+        sp.GetRequiredService<TimeProvider>()));
+}
 
 var app = builder.Build();
 
@@ -112,10 +130,52 @@ app.MapPost("/api/packs", async (
     return Results.Ok(store.Summary(id, built));
 }).WithName("CreatePack");
 
+// The admin screen's Providers section. A stored credential is shown as its masked tail and never as
+// the value: the API has no route that returns a secret, by design.
+app.MapGet("/api/providers", async ([FromServices] IProviderCredentialStore? credentials, CancellationToken cancellationToken) =>
+{
+    if (credentials is null)
+    {
+        return Results.Json(new { error = "No database is configured, so provider credentials cannot be stored yet. Set ConnectionStrings:SanfBox and Security:MasterKey, then run sanfbox --check-secrets." }, statusCode: 503);
+    }
+
+    var stored = await credentials.ListAsync(cancellationToken).ConfigureAwait(false);
+    return Results.Ok(stored.Select(state => new { provider = state.Provider, maskedTail = state.MaskedTail, updatedAt = state.UpdatedAt }));
+});
+
+app.MapPut("/api/providers/{provider}", async (
+    string provider,
+    ProviderSecretModel body,
+    [FromServices] IProviderCredentialStore? credentials,
+    CancellationToken cancellationToken) =>
+{
+    if (credentials is null)
+    {
+        return Results.Json(new { error = "No database is configured, so provider credentials cannot be stored yet. Set ConnectionStrings:SanfBox and Security:MasterKey, then run sanfbox --check-secrets." }, statusCode: 503);
+    }
+
+    if (!SanfBox.Application.Configuration.SecretCatalog.ProviderNames.Contains(provider, StringComparer.OrdinalIgnoreCase))
+    {
+        return Results.BadRequest(new { error = "Unknown provider." });
+    }
+
+    if (string.IsNullOrWhiteSpace(body.Secret) || body.Secret.Length < 8)
+    {
+        return Results.BadRequest(new { error = "That does not look like a key." });
+    }
+
+    await credentials.SaveAsync(provider, body.Secret.Trim(), cancellationToken).ConfigureAwait(false);
+    var saved = await credentials.ListAsync(cancellationToken).ConfigureAwait(false);
+    var row = saved.First(state => state.Provider == provider.ToLowerInvariant());
+    return Results.Ok(new { provider = row.Provider, maskedTail = row.MaskedTail, updatedAt = row.UpdatedAt });
+});
+
 app.MapGet("/api/packs/{id}/pack.docx", (string id, PackStore store) => store.File(id, PackFormat.Docx));
 app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store) => store.File(id, PackFormat.Pdf));
 
 app.Run();
 return 0;
+
+internal sealed record ProviderSecretModel(string? Secret);
 
 internal sealed record BuildPackRequestModel(string? Channel, string? Store, int? Days, int? MaxPosts, bool? ReadPictures);

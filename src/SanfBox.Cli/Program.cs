@@ -5,7 +5,9 @@ using SanfBox.Application.Building;
 using SanfBox.Application.Ports;
 using SanfBox.Infrastructure.Documents;
 using SanfBox.Infrastructure.Images;
+using SanfBox.Infrastructure.Sources;
 using SanfBox.Infrastructure.Telegram;
+using SanfBox.Infrastructure.Vision;
 
 // The command line host: a channel handle goes in, a pack comes out. Everything it needs is wired here
 // and nowhere else, so the API host can stay purely HTTP.
@@ -15,6 +17,7 @@ string? store = null;
 string? output = null;
 string? dumpPosts = null;
 var checkSecrets = false;
+var useVision = false;
 var days = 365;
 var maxPosts = 20000;
 var readPictures = true;
@@ -45,6 +48,9 @@ for (var i = 0; i < args.Length; i++)
             break;
         case "--no-pictures":
             readPictures = false;
+            break;
+        case "--vision":
+            useVision = true;
             break;
         case "--check-secrets":
             checkSecrets = true;
@@ -132,6 +138,16 @@ services.AddSingleton<IStoreSource, SanfBox.Infrastructure.Sources.EasyOrders.Ea
 services.AddSingleton<IStoreSource, SanfBox.Infrastructure.Sources.Custom.CustomStoreSource>();
 services.AddSingleton<SanfBox.Application.Sources.StoreSourceOrchestrator>();
 services.AddSingleton<BuildStorePackHandler>();
+services.Configure<VisionOptions>(configuration.GetSection(VisionOptions.SectionName));
+services.AddSingleton(sp => sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<VisionOptions>>().Value);
+services.AddSingleton<IProductVisionReader>(sp =>
+{
+    var options = sp.GetRequiredService<VisionOptions>();
+    return new VisionReaderWithFallback(
+        new GeminiVisionReader(sp.GetRequiredService<IStoreHttp>(), options),
+        new CloudflareVisionReader(sp.GetRequiredService<IStoreHttp>(), options));
+});
+services.AddSingleton<VisionPackBuilder>();
 
 using var provider = services.BuildServiceProvider();
 var writer = provider.GetRequiredService<IPackWriter>();
@@ -150,7 +166,7 @@ if (store is not null)
 else
 {
     var channelHandler = provider.GetRequiredService<BuildSanfBoxHandler>();
-    var request = new BuildPackRequest(handle, SanfBox.Domain.Posts.ChannelPostWindow.LastDays(now, days, maxPosts), ReadPictures: readPictures);
+    var request = new BuildPackRequest(handle, SanfBox.Domain.Posts.ChannelPostWindow.LastDays(now, days, maxPosts), ReadPictures: readPictures) { UseVision = useVision };
     built = await channelHandler.HandleAsync(request, progress, CancellationToken.None).ConfigureAwait(false);
 }
 // Past the guard above, a build always has somewhere to write.
@@ -200,5 +216,5 @@ return 0;
 
 static partial class Program
 {
-    public const string Usage = "usage: sanfbox (--channel <handle> | --store <https://shop>) --out <directory> [--days 365] [--max-posts 20000] [--no-pictures] [--dump-posts <file>]\n       sanfbox --check-secrets";
+    public const string Usage = "usage: sanfbox (--channel <handle> | --store <https://shop>) --out <directory> [--days 365] [--max-posts 20000] [--no-pictures] [--vision] [--dump-posts <file>]\n       sanfbox --check-secrets";
 }

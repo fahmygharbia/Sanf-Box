@@ -1,0 +1,124 @@
+using SanfBox.Application.Ports;
+using SanfBox.Domain.Catalogue;
+using SanfBox.Domain.Posts;
+
+namespace SanfBox.Application.Building;
+
+/// <summary>What a vision run produced: the rows, the pictures they show, and what it cost in requests.</summary>
+public sealed record VisionPack(
+    IReadOnlyList<ProductEntry> Entries,
+    IReadOnlyDictionary<string, byte[]> Pictures,
+    int Requests,
+    int PictureFailures,
+    int ModelFailures);
+
+/// <summary>
+/// Builds the rows from a vision model instead of from the caption alone. Posts are grouped first, so a
+/// run of picture-only posts belongs to the post that describes it, and one request carries a whole
+/// group: the quota is spent per group, not per picture. A product the model is not sure of is marked
+/// for review rather than trusted, and a group the model could not read becomes one row for a person.
+/// </summary>
+public sealed class VisionPackBuilder
+{
+    private readonly IProductVisionReader _vision;
+    private readonly IImageFetcher _fetcher;
+    private readonly VisionOptions _options;
+
+    public VisionPackBuilder(IProductVisionReader vision, IImageFetcher fetcher, VisionOptions options)
+    {
+        _vision = vision;
+        _fetcher = fetcher;
+        _options = options;
+    }
+
+    public async Task<VisionPack> BuildAsync(
+        IReadOnlyList<ChannelPost> posts,
+        string currency,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(posts);
+
+        var ordered = posts.OrderBy(post => post.PublishedAt).ThenBy(post => post.Id).ToList();
+        var groups = PostRunGrouper.Group(ordered);
+        var entries = new List<ProductEntry>(groups.Count);
+        var pictures = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        var requests = 0;
+        var pictureFailures = 0;
+        var modelFailures = 0;
+        var position = 0;
+
+        foreach (var group in groups)
+        {
+            var photos = group.Photos.Take(_options.MaxPicturesPerRequest).ToList();
+            var images = new List<VisionImage>(photos.Count);
+
+            foreach (var photo in photos)
+            {
+                var bytes = await _fetcher.FetchAsync(photo.Url, cancellationToken).ConfigureAwait(false);
+                if (bytes is null)
+                {
+                    pictureFailures++;
+                    continue;
+                }
+
+                pictures[photo.Url] = bytes;
+                images.Add(VisionImage.Jpeg(bytes));
+            }
+
+            if (images.Count == 0)
+            {
+                continue;
+            }
+
+            requests++;
+            var reading = await _vision.ReadAsync(images, group.Text, cancellationToken).ConfigureAwait(false);
+
+            if (reading.Failure is not null || reading.Products.Count == 0)
+            {
+                if (reading.Failure is not null)
+                {
+                    modelFailures++;
+                }
+
+                position++;
+                entries.Add(Row(group, position, null, currency, DataStatus.NeedsReview));
+                continue;
+            }
+
+            foreach (var product in reading.Products)
+            {
+                position++;
+                var status = product.Confidence >= _options.ReviewFloor && product.Name is { Length: > 0 }
+                    ? DataStatus.Text
+                    : DataStatus.NeedsReview;
+
+                entries.Add(Row(group, position, product, currency, status));
+            }
+        }
+
+        return new VisionPack(entries, pictures, requests, pictureFailures, modelFailures);
+    }
+
+    private static ProductEntry Row(PostGroup group, int position, VisionProduct? product, string currency, DataStatus status)
+    {
+        var anchor = group.Anchor;
+        var image = product?.ImageIndexes.Count > 0 && product.ImageIndexes[0] - 1 < group.Photos.Count
+            ? group.Photos[product.ImageIndexes[0] - 1].Url
+            : group.Photos.FirstOrDefault()?.Url;
+
+        return new ProductEntry
+        {
+            Position = position,
+            Post = anchor,
+            Name = product?.Name,
+            NameSource = product?.Name is null ? FieldSource.None : FieldSource.Image,
+            Sku = product?.Sku,
+            Quantity = product?.Quantity,
+            UnitPrice = product?.Price is { } price ? new Money(price, currency) : null,
+            ImageUrl = image,
+            Status = status,
+            RepostCount = Math.Max(1, group.PicturePosts.Count + (group.HasDetails ? 1 : 0)),
+            SourcePostIds = [.. group.PicturePosts.Select(post => post.Id).Concat(group.Details is { } details ? [details.Id] : Array.Empty<long>())],
+        };
+    }
+}

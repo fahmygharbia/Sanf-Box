@@ -34,6 +34,17 @@ export interface BuildPackRequest {
   readPictures: boolean;
 }
 
+/** A provider credential as the admin screen may see it: the masked tail, never the value. */
+export interface ProviderCredential {
+  provider: string;
+  maskedTail: string;
+  updatedAt: string;
+}
+
+export interface SaveProviderRequest {
+  secret: string;
+}
+
 export interface ApiError {
   error?: string;
 }

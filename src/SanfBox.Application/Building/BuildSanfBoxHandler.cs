@@ -15,17 +15,20 @@ public sealed class BuildSanfBoxHandler
     private readonly IImageFetcher _fetcher;
     private readonly IProductImageReader _reader;
     private readonly TimeProvider _clock;
+    private readonly VisionPackBuilder? _vision;
 
     public BuildSanfBoxHandler(
         IChannelSource source,
         IImageFetcher fetcher,
         IProductImageReader reader,
-        TimeProvider clock)
+        TimeProvider clock,
+        VisionPackBuilder? vision = null)
     {
         _source = source;
         _fetcher = fetcher;
         _reader = reader;
         _clock = clock;
+        _vision = vision;
     }
 
     public async Task<BuildPackResult> HandleAsync(
@@ -53,6 +56,35 @@ public sealed class BuildSanfBoxHandler
             {
                 progress?.Report(new PackProgress(PackStage.ReadingPosts, posts.Count, 0, "Reading posts"));
             }
+        }
+
+        if (request.UseVision && _vision is not null)
+        {
+            progress?.Report(new PackProgress(PackStage.ReadingPictures, 0, posts.Count, "Reading the posts as groups"));
+            var vision = await _vision.BuildAsync(posts, "EGP", cancellationToken).ConfigureAwait(false);
+            var visionStats = new PackStats
+            {
+                PostsRead = posts.Count,
+                PostsWithText = posts.Count(post => post.HasText),
+                PostsWithoutText = posts.Count(post => !post.HasText),
+                Products = vision.Entries.Count,
+                DuplicatesCollapsed = 0,
+                PicturesRead = vision.Pictures.Count,
+                PictureReadFailures = vision.PictureFailures,
+                ProductsWithoutPrice = vision.Entries.Count(entry => entry.UnitPrice is null),
+                ProductsWithoutUnitsPerCarton = vision.Entries.Count(entry => entry.UnitsPerCarton is null),
+            };
+
+            var visionDocument = new SanfBoxDocument(
+                lookup.Identity,
+                vision.Entries,
+                visionStats,
+                request.Window,
+                _clock.GetUtcNow(),
+                "EGP");
+
+            progress?.Report(new PackProgress(PackStage.Assembling, vision.Entries.Count, vision.Entries.Count, "Assembling the pack"));
+            return new BuildPackResult(visionDocument, vision.Pictures) { Posts = posts };
         }
 
         var candidates = new List<ProductCandidate>(posts.Count);

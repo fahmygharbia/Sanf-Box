@@ -47,6 +47,36 @@
   <p class="state" [class.error]="phase() === 'failed'" role="status">{{ message() }}</p>
 </form>
 
+<section class="card" aria-labelledby="providers-title">
+  <h2 id="providers-title">مفاتيح البروفايدرز</h2>
+  <p class="hint">
+    المفتاح بيتحفظ مشفّر، وبيتعرض آخر ٤ حروف بس. الباك بيقراه وقت النداء، ولو مش موجود بيرجع للقيمة اللي في الإعدادات.
+  </p>
+
+  @for (row of providerRows(); track row.provider) {
+    <label>
+      <span>{{ row.label }} — {{ row.state ? 'محفوظ ' + row.state : 'مش متسجل' }}</span>
+      <input
+        type="password"
+        [name]="'secret-' + row.provider"
+        placeholder="الصق المفتاح هنا"
+        autocomplete="off"
+        dir="ltr"
+        [ngModel]="row.draft"
+        (ngModelChange)="typeSecret(row.provider, $event)"
+      />
+    </label>
+    <button type="button" class="primary" (click)="saveProvider(row.provider)">احفظ المفتاح</button>
+  }
+
+  @if (providerNote()) {
+    <p class="state" role="status">{{ providerNote() }}</p>
+  }
+  @if (providerError()) {
+    <p class="state error" role="status">{{ providerError() }}</p>
+  }
+</section>
+
 @if (summary(); as pack) {
   <section class="card" aria-live="polite">
     <h2>{{ pack.supplier.title }}</h2>

@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { PackApi } from '../../core/api';
 import { DAYS_RANGE, DEFAULT_DAYS } from '../../core/config';
 import { arabicDigits, orDash, statsLine } from '../../core/format';
-import { ApiError, PackSummary } from '../../core/models';
+import { ApiError, PackSummary, ProviderCredential } from '../../core/models';
 
 type Phase = 'idle' | 'building' | 'done' | 'failed';
 
@@ -46,8 +46,56 @@ export class PackPage implements OnInit {
 
   protected readonly orDash = orDash;
 
+  /** The Providers section: what is stored, masked, and one input per provider to set or replace it. */
+  protected readonly providers = signal<ProviderCredential[]>([]);
+  protected readonly providerNote = signal('');
+  protected readonly providerError = signal('');
+  protected readonly draft = signal<Record<string, string>>({});
+
+  protected readonly providerRows = computed(() => {
+    const stored = this.providers();
+    return ['gemini', 'cloudflare'].map((provider) => ({
+      provider,
+      label: provider === 'gemini' ? 'Gemini (الأساسي)' : 'Cloudflare (الاحتياطي)',
+      state: stored.find((row) => row.provider === provider)?.maskedTail ?? null,
+      draft: this.draft()[provider] ?? '',
+    }));
+  });
+
+  protected typeSecret(provider: string, value: string): void {
+    this.draft.update((current) => ({ ...current, [provider]: value }));
+  }
+
+  protected loadProviders(): void {
+    this.api.providers().subscribe({
+      next: (rows) => this.providers.set(rows),
+      error: (error: { error?: ApiError }) => this.providerError.set(error?.error?.error ?? 'مقدرتش أقرأ المفاتيح المحفوظة.'),
+    });
+  }
+
+  protected saveProvider(provider: string): void {
+    const secret = (this.draft()[provider] ?? '').trim();
+    if (!secret) {
+      this.providerError.set('الصق المفتاح الأول.');
+      return;
+    }
+
+    this.providerNote.set('');
+    this.providerError.set('');
+    this.api.saveProvider(provider, secret).subscribe({
+      next: (row) => {
+        this.providers.update((rows) => [...rows.filter((existing) => existing.provider !== row.provider), row]);
+        this.typeSecret(provider, '');
+        this.providerNote.set('اتحفظ مشفّر. اللي بيتعرض هنا آخر ٤ حروف بس.');
+      },
+      error: (error: { error?: ApiError }) => this.providerError.set(error?.error?.error ?? 'المفتاح ماتحفظش.'),
+    });
+  }
+
   /** A link can carry the request: ?channel=kidsworldstore&days=30&pictures=0 builds it on arrival. */
   ngOnInit(): void {
+    this.loadProviders();
+
     const params = this.route.snapshot.queryParamMap;
     const source = params.get('store') ?? params.get('channel');
     if (!source) {

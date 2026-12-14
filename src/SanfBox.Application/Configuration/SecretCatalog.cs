@@ -28,6 +28,9 @@ public static class SecretCatalog
         new(CloudflareToken, "Fallback vision model: the API token.", "Cloudflare API token, 40 characters", Required: false),
     ];
 
+    /// <summary>The providers a credential can be stored for, as the admin screen names them.</summary>
+    public static IReadOnlyList<string> ProviderNames { get; } = ["gemini", "cloudflare"];
+
     /// <summary>The settings a run cannot start without.</summary>
     public static IReadOnlyList<SecretRequirement> Required { get; } = [.. All.Where(requirement => requirement.Required)];
 }
