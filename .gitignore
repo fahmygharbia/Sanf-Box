@@ -1,7 +1,53 @@
+# Build output. bin/ and obj/ match at any depth, including src/*/bin and tests/*/obj.
+bin/
+obj/
+
+# The screen's own build output and packages, which frontend/.gitignore also covers.
 node_modules/
 dist/
 .angular/
-bin/
-obj/
+coverage/
+.nyc_output/
+
+# Python bytecode.
 __pycache__/
 *.py[cod]
+
+# Test and coverage output.
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+TestResults.xml
+
+# Visual Studio and other editors. A checkout has no .vs/; an IDE or a build creates it.
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.idea/
+
+# Visual Studio Code, except the committed workspace settings.
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Local launch profiles an IDE writes into a project's Properties folder.
+**/Properties/launchSettings.json
+
+# Logs and temporary files.
+*.log
+*.tmp
+
+# Local secrets. Example files stay tracked.
+.env
+.env.*
+!.env.example
+!*.example
+
+# Operating system files.
+.DS_Store
+Thumbs.db
