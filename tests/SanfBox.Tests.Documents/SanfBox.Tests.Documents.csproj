@@ -8,7 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\SanfBox.Domain\SanfBox.Domain.csproj" />
     <ProjectReference Include="..\..\src\SanfBox.Application\SanfBox.Application.csproj" />
-    <ProjectReference Include="..\..\src\SanfBox.Infrastructure.Documents\SanfBox.Infrastructure.Documents.csproj" />
+    <ProjectReference Include="..\..\src\SanfBox.Infrastructure\SanfBox.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
