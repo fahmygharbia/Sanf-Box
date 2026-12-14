@@ -40,9 +40,12 @@ public sealed class PdfPackWriter
             column.Item().AlignCenter().Text(PackText.Title).FontSize(9).FontColor("#63727F");
             column.Item().PaddingTop(10).AlignCenter().Text(PackText.SupplierLine(document.Supplier)).FontSize(22).Bold();
 
-            var meta = "@" + document.Supplier.Handle.Value
-                + (document.Supplier.SubscriberCount is { } subscribers ? "  ·  " + FormatCount(subscribers) + " مشترك" : string.Empty);
-            column.Item().PaddingTop(10).AlignCenter().Text(meta).FontSize(10).FontColor("#63727F");
+            column.Item().PaddingTop(10).AlignCenter().Text(PackText.SupplierMeta(document.Supplier)).FontSize(10).FontColor("#63727F");
+
+            if (document.Supplier.AgentDirectedNote is { Length: > 0 } agentNote)
+            {
+                column.Item().PaddingTop(6).AlignCenter().Text(agentNote).FontSize(8).FontColor("#8A5A00");
+            }
 
             column.Item().PaddingTop(8).AlignCenter().Text(text =>
             {
@@ -79,7 +82,7 @@ public sealed class PdfPackWriter
             column.Item().PaddingTop(14).AlignCenter().Text(text =>
             {
                 text.DefaultTextStyle(style => style.FontSize(7.5f).FontColor("#63727F"));
-                text.Span("المصدر: قناة تلجرام العامة ").FontSize(7.5f);
+                text.Span(PackText.SourcePrefix(document.Supplier)).FontSize(7.5f);
                 text.Hyperlink(PackText.ChannelUrl(document.Supplier), PackText.ChannelUrl(document.Supplier)).FontSize(7.5f).FontColor("#0F4C81").Underline();
                 text.Span("  ·  آخر تحديث " + document.GeneratedAt.ToString("d MMMM yyyy", ArabicCulture)).FontSize(7.5f);
                 text.Span("\n" + PackText.Legend() + "\n" + PackText.OrderLegend()).FontSize(7.5f);
@@ -221,8 +224,4 @@ public sealed class PdfPackWriter
             }
         });
     }
-
-    private static string FormatCount(int value) => value >= 1000
-        ? (value / 1000.0).ToString("0.##", CultureInfo.InvariantCulture) + "K"
-        : value.ToString(CultureInfo.InvariantCulture);
 }

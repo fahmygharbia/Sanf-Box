@@ -12,7 +12,7 @@ import { ThemeService } from './core/theme';
       <div class="brand">
         <span class="mark">SB</span>
         <span class="name">Sanf Box</span>
-        <span class="tag">باك المورد من قناة تلجرام</span>
+        <span class="tag">باك المورد من قناة أو متجر</span>
       </div>
       <button type="button" class="ghost" (click)="theme.toggle()">
         {{ theme.isDark() ? 'الوضع الفاتح' : 'الوضع الغامق' }}

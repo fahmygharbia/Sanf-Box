@@ -28,7 +28,17 @@ builder.Services.AddSingleton<TesseractOcr>();
 builder.Services.AddSingleton<CornerStampDetector>();
 builder.Services.AddSingleton<IProductImageReader, TesseractProductImageReader>();
 builder.Services.AddSingleton<IPackWriter, PackWriter>();
+builder.Services.AddSingleton<IPicturePreparer, SkiaPicturePreparer>();
 builder.Services.AddSingleton<BuildSanfBoxHandler>();
+builder.Services.AddSingleton<IStoreHttp, SanfBox.Infrastructure.Sources.StoreHttp>();
+builder.Services.AddSingleton<IStoreProbe, SanfBox.Infrastructure.Sources.StoreProbe>();
+builder.Services.AddSingleton<IStoreSource, SanfBox.Infrastructure.Sources.Shopify.ShopifyStoreSource>();
+builder.Services.AddSingleton<IStoreSource, SanfBox.Infrastructure.Sources.WooCommerce.WooCommerceStoreSource>();
+builder.Services.AddSingleton<IStoreSource, SanfBox.Infrastructure.Sources.Zid.ZidStoreSource>();
+builder.Services.AddSingleton<IStoreSource, SanfBox.Infrastructure.Sources.EasyOrders.EasyOrdersStoreSource>();
+builder.Services.AddSingleton<IStoreSource, SanfBox.Infrastructure.Sources.Custom.CustomStoreSource>();
+builder.Services.AddSingleton<SanfBox.Application.Sources.StoreSourceOrchestrator>();
+builder.Services.AddSingleton<BuildStorePackHandler>();
 builder.Services.AddSingleton<PackStore>();
 
 var app = builder.Build();
@@ -52,10 +62,34 @@ app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 
 app.MapPost("/api/packs", async (
     BuildPackRequestModel request,
-    BuildSanfBoxHandler handler,
+    BuildSanfBoxHandler channelHandler,
+    BuildStorePackHandler storeHandler,
     PackStore store,
     CancellationToken cancellationToken) =>
 {
+    // One endpoint for both kinds of input: a shop's link goes to the store handler, which routes it
+    // to the right platform adapter; anything else is read as a Telegram channel.
+    if (!string.IsNullOrWhiteSpace(request.Store))
+    {
+        if (!SanfBox.Domain.Sources.StoreAddress.TryCreate(request.Store, out var address, out var storeReason))
+        {
+            return Results.BadRequest(new { error = storeReason });
+        }
+
+        try
+        {
+            var fromStore = await storeHandler
+                .HandleAsync(new StorePackRequest(address, ReadPictures: request.ReadPictures ?? true), null, cancellationToken)
+                .ConfigureAwait(false);
+            var storeId = store.Save(fromStore);
+            return Results.Ok(store.Summary(storeId, fromStore));
+        }
+        catch (StoreSourceException error)
+        {
+            return Results.BadRequest(new { error = error.Message });
+        }
+    }
+
     if (!SanfBox.Domain.Channels.ChannelHandle.TryCreate(request.Channel, out var handle, out var reason))
     {
         return Results.BadRequest(new { error = reason });
@@ -63,7 +97,7 @@ app.MapPost("/api/packs", async (
 
     var now = DateTimeOffset.UtcNow;
     var window = SanfBox.Domain.Posts.ChannelPostWindow.LastDays(now, request.Days ?? 365, request.MaxPosts ?? 20000);
-    var built = await handler.HandleAsync(new BuildPackRequest(handle, window, ReadPictures: request.ReadPictures ?? true), null, cancellationToken).ConfigureAwait(false);
+    var built = await channelHandler.HandleAsync(new BuildPackRequest(handle, window, ReadPictures: request.ReadPictures ?? true), null, cancellationToken).ConfigureAwait(false);
     var id = store.Save(built);
     return Results.Ok(store.Summary(id, built));
 }).WithName("CreatePack");
@@ -74,4 +108,4 @@ app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store) => store.Fil
 app.Run();
 return 0;
 
-internal sealed record BuildPackRequestModel(string? Channel, int? Days, int? MaxPosts, bool? ReadPictures);
+internal sealed record BuildPackRequestModel(string? Channel, string? Store, int? Days, int? MaxPosts, bool? ReadPictures);

@@ -1,0 +1,156 @@
+using System.Globalization;
+using System.Text.Json;
+using SanfBox.Application.Ports;
+using SanfBox.Domain.Catalogue;
+using SanfBox.Domain.Sources;
+
+namespace SanfBox.Infrastructure.Sources.Shopify;
+
+/// <summary>
+/// A Shopify shop, read from its public products.json. The adapter walks the pages until the shop runs
+/// out, so the caller receives the whole catalogue and never a page. Shopify publishes no stock count,
+/// so quantity stays empty rather than guessed.
+/// </summary>
+public sealed class ShopifyStoreSource : IStoreSource
+{
+    private const int PageSize = 250;
+    private const int MaxPages = 400;
+
+    private readonly IStoreHttp _http;
+
+    public ShopifyStoreSource(IStoreHttp http) => _http = http;
+
+    public StorePlatform Platform => StorePlatform.Shopify;
+
+    public async Task<StoreCatalogue> ReadAsync(StoreAddress address, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+
+        // The shop states its own name and currency. Neither is guessed: if it says nothing, the
+        // pack prints no currency at all.
+        var (shopName, currency) = await StoreSignals.ShopifyMetadataAsync(_http, address, cancellationToken).ConfigureAwait(false);
+
+        var products = new List<StoreProduct>();
+        var pages = 0;
+
+        for (var page = 1; page <= MaxPages; page++)
+        {
+            var url = address.At("/products.json?limit=" + PageSize.ToString(CultureInfo.InvariantCulture) + "&page=" + page.ToString(CultureInfo.InvariantCulture));
+            var response = await _http.GetAsync(url, null, cancellationToken).ConfigureAwait(false);
+            if (response is null || !response.IsSuccess)
+            {
+                if (page == 1)
+                {
+                    throw new StoreSourceException(Platform, $"The shop {address.Host} did not answer its product list.");
+                }
+
+                break;
+            }
+
+            var read = ReadPage(address, response.Body, products, currency);
+            if (read == 0)
+            {
+                break;
+            }
+
+            pages++;
+            if (read < PageSize)
+            {
+                break;
+            }
+        }
+
+        var title = shopName ?? await StoreSignals.TitleAsync(_http, address, cancellationToken).ConfigureAwait(false);
+        var note = await StoreSignals.AgentNoteAsync(_http, address, cancellationToken).ConfigureAwait(false);
+
+        return new StoreCatalogue
+        {
+            Address = address,
+            Platform = Platform,
+            Title = title,
+            Products = products,
+            PagesRead = pages,
+            AgentDirectedNote = note,
+        };
+    }
+
+    private int ReadPage(StoreAddress address, string body, List<StoreProduct> into, string? currency)
+    {
+        using var document = JsonDocument.Parse(body);
+        if (!document.RootElement.TryGetProperty("products", out var array) || array.ValueKind != JsonValueKind.Array)
+        {
+            return 0;
+        }
+
+        var count = 0;
+        foreach (var product in array.EnumerateArray())
+        {
+            count++;
+            var handle = Text(product, "handle");
+            var first = FirstVariant(product);
+            var price = first is { } variant ? Decimal(variant, "price") : null;
+
+            into.Add(new StoreProduct
+            {
+                ExternalId = Number(product, "id") ?? handle ?? string.Empty,
+                Url = handle is null ? address.Origin : address.At("/products/" + handle),
+                Name = Text(product, "title"),
+                Sku = first is { } v ? Text(v, "sku") : null,
+                Quantity = null,
+                Price = price is null ? null : new Money(price.Value, currency ?? string.Empty),
+                ImageUrl = FirstImage(product),
+                Category = Text(product, "product_type"),
+                Availability = first is { } avail && Bool(avail, "available") == true ? "متوفر" : "غير متوفر",
+                UpdatedAt = Date(product, "updated_at"),
+            });
+        }
+
+        return count;
+    }
+
+    private static JsonElement? FirstVariant(JsonElement product) =>
+        product.TryGetProperty("variants", out var variants) && variants.ValueKind == JsonValueKind.Array && variants.GetArrayLength() > 0
+            ? variants[0]
+            : null;
+
+    private static string? FirstImage(JsonElement product) =>
+        product.TryGetProperty("images", out var images) && images.ValueKind == JsonValueKind.Array && images.GetArrayLength() > 0
+            ? Text(images[0], "src")
+            : null;
+
+    internal static string? Text(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    internal static string? Number(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value)
+            ? value.ValueKind switch
+            {
+                JsonValueKind.Number => value.GetRawText(),
+                JsonValueKind.String => value.GetString(),
+                _ => null,
+            }
+            : null;
+
+    internal static decimal? Decimal(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            && decimal.TryParse(value.GetString(), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed)
+                ? parsed
+                : element.TryGetProperty(name, out var numeric) && numeric.ValueKind == JsonValueKind.Number
+                    ? numeric.GetDecimal()
+                    : null;
+
+    internal static bool? Bool(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value)
+            ? value.ValueKind switch
+            {
+                JsonValueKind.True => true,
+                JsonValueKind.False => false,
+                _ => null,
+            }
+            : null;
+
+    internal static DateTimeOffset? Date(JsonElement element, string name) =>
+        Text(element, name) is { } text && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed)
+            ? parsed
+            : null;
+}

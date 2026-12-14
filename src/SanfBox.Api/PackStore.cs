@@ -30,7 +30,7 @@ public sealed class PackStore
             {
                 title = document.Supplier.Title,
                 handle = document.Supplier.Handle.Value,
-                url = document.Supplier.Handle.PublicUrl,
+                url = document.Supplier.Website ?? document.Supplier.Handle.PublicUrl,
                 contacts = document.Supplier.Contacts.Select(contact => new { kind = contact.Kind.ToString(), value = contact.Value }),
             },
             stats = document.Stats,

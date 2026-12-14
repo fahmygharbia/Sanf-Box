@@ -11,7 +11,9 @@ using SanfBox.Infrastructure.Telegram;
 // and nowhere else, so the API host can stay purely HTTP.
 
 string? channel = null;
+string? store = null;
 string? output = null;
+string? dumpPosts = null;
 var days = 365;
 var maxPosts = 20000;
 var readPictures = true;
@@ -22,6 +24,9 @@ for (var i = 0; i < args.Length; i++)
     {
         case "--channel" when i + 1 < args.Length:
             channel = args[++i];
+            break;
+        case "--store" when i + 1 < args.Length:
+            store = args[++i];
             break;
         case "--out" when i + 1 < args.Length:
             output = args[++i];
@@ -34,6 +39,9 @@ for (var i = 0; i < args.Length; i++)
             maxPosts = parsedMax;
             i++;
             break;
+        case "--dump-posts" when i + 1 < args.Length:
+            dumpPosts = args[++i];
+            break;
         case "--no-pictures":
             readPictures = false;
             break;
@@ -43,13 +51,25 @@ for (var i = 0; i < args.Length; i++)
     }
 }
 
-if (channel is null || output is null)
+if (output is null || (channel is null && store is null))
 {
     Console.Error.WriteLine(Usage);
     return 2;
 }
 
-if (!SanfBox.Domain.Channels.ChannelHandle.TryCreate(channel, out var handle, out var reason))
+// One entry point, two kinds of input: a Telegram handle or a shop's link. Which adapter reads a shop
+// is decided later, by the orchestrator, from what the shop answers.
+SanfBox.Domain.Channels.ChannelHandle handle = default;
+SanfBox.Domain.Sources.StoreAddress address = null!;
+if (store is not null)
+{
+    if (!SanfBox.Domain.Sources.StoreAddress.TryCreate(store, out address, out var storeReason))
+    {
+        Console.Error.WriteLine(storeReason);
+        return 2;
+    }
+}
+else if (!SanfBox.Domain.Channels.ChannelHandle.TryCreate(channel, out handle, out var reason))
 {
     Console.Error.WriteLine(reason);
     return 2;
@@ -77,17 +97,38 @@ services.AddSingleton<TesseractOcr>();
 services.AddSingleton<CornerStampDetector>();
 services.AddSingleton<IProductImageReader, TesseractProductImageReader>();
 services.AddSingleton<IPackWriter, PackWriter>();
+services.AddSingleton<IPicturePreparer, SanfBox.Infrastructure.Images.SkiaPicturePreparer>();
 services.AddSingleton<BuildSanfBoxHandler>();
+services.AddSingleton<IStoreHttp, SanfBox.Infrastructure.Sources.StoreHttp>();
+services.AddSingleton<IStoreProbe, SanfBox.Infrastructure.Sources.StoreProbe>();
+services.AddSingleton<IStoreSource, SanfBox.Infrastructure.Sources.Shopify.ShopifyStoreSource>();
+services.AddSingleton<IStoreSource, SanfBox.Infrastructure.Sources.WooCommerce.WooCommerceStoreSource>();
+services.AddSingleton<IStoreSource, SanfBox.Infrastructure.Sources.Zid.ZidStoreSource>();
+services.AddSingleton<IStoreSource, SanfBox.Infrastructure.Sources.EasyOrders.EasyOrdersStoreSource>();
+services.AddSingleton<IStoreSource, SanfBox.Infrastructure.Sources.Custom.CustomStoreSource>();
+services.AddSingleton<SanfBox.Application.Sources.StoreSourceOrchestrator>();
+services.AddSingleton<BuildStorePackHandler>();
 
 using var provider = services.BuildServiceProvider();
-var handler = provider.GetRequiredService<BuildSanfBoxHandler>();
 var writer = provider.GetRequiredService<IPackWriter>();
 
 var now = DateTimeOffset.UtcNow;
-var request = new BuildPackRequest(handle, SanfBox.Domain.Posts.ChannelPostWindow.LastDays(now, days, maxPosts), ReadPictures: readPictures);
 var progress = new Progress<PackProgress>(update => Console.Error.WriteLine($"[{update.Stage}] {update.Message} {update.Done}/{update.Total}"));
 
-var built = await handler.HandleAsync(request, progress, CancellationToken.None).ConfigureAwait(false);
+BuildPackResult built;
+if (store is not null)
+{
+    var storeHandler = provider.GetRequiredService<BuildStorePackHandler>();
+    built = await storeHandler
+        .HandleAsync(new StorePackRequest(address, ReadPictures: readPictures), progress, CancellationToken.None)
+        .ConfigureAwait(false);
+}
+else
+{
+    var channelHandler = provider.GetRequiredService<BuildSanfBoxHandler>();
+    var request = new BuildPackRequest(handle, SanfBox.Domain.Posts.ChannelPostWindow.LastDays(now, days, maxPosts), ReadPictures: readPictures);
+    built = await channelHandler.HandleAsync(request, progress, CancellationToken.None).ConfigureAwait(false);
+}
 Directory.CreateDirectory(output);
 
 var docx = await writer.WriteAsync(built.Document, built.Pictures, PackFormat.Docx, CancellationToken.None).ConfigureAwait(false);
@@ -102,6 +143,21 @@ var readFromImage = built.Document.Products.Count(product => product.Status == S
 var rejectedPrice = built.Document.Products.Count(product => product.NameRejection == SanfBox.Domain.Extraction.ProductNameVerdict.PriceLine);
 var rejectedAnnouncement = built.Document.Products.Count(product => product.NameRejection == SanfBox.Domain.Extraction.ProductNameVerdict.Announcement);
 var rejectedBroken = built.Document.Products.Count(product => product.NameRejection == SanfBox.Domain.Extraction.ProductNameVerdict.BrokenCharacters);
+
+if (dumpPosts is not null)
+{
+    // Every post as it arrived, one line each: what the channel actually published, before any rule
+    // touches it. This is how a channel's shape gets diagnosed instead of assumed.
+    var rows = built.Posts
+        .Select(post => string.Join(
+            '\t',
+            post.Id.ToString(CultureInfo.InvariantCulture),
+            post.PublishedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+            post.Photos.Count.ToString(CultureInfo.InvariantCulture),
+            post.HasText ? "text" : "no-text",
+            (post.Text ?? string.Empty).Replace("\r", string.Empty, StringComparison.Ordinal).Replace("\n", " ⏎ ", StringComparison.Ordinal)));
+    await File.WriteAllLinesAsync(dumpPosts, rows).ConfigureAwait(false);
+}
 
 if (Environment.GetEnvironmentVariable("SANF_DUMP_NAMES") is not null)
 {
@@ -118,5 +174,5 @@ return 0;
 
 static partial class Program
 {
-    public const string Usage = "usage: sanfbox --channel <handle> --out <directory> [--days 365] [--max-posts 20000] [--no-pictures]";
+    public const string Usage = "usage: sanfbox (--channel <handle> | --store <https://shop>) --out <directory> [--days 365] [--max-posts 20000] [--no-pictures]";
 }

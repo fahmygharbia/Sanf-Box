@@ -1,3 +1,4 @@
+using SanfBox.Domain.Sources;
 using System.Globalization;
 using SanfBox.Domain.Catalogue;
 using SanfBox.Domain.Channels;
@@ -27,11 +28,36 @@ public static class PackText
     /// <summary>Keeps a number, an address or a handle in one left-to-right run inside Arabic text.</summary>
     public static string LeftToRight(string value) => "\u200E" + value + "\u200E";
 
-    public static string ChannelUrl(SupplierIdentity supplier) => supplier.Handle.PublicUrl;
+    public static string ChannelUrl(SupplierIdentity supplier) => supplier.Website ?? supplier.Handle.PublicUrl;
+
+    /// <summary>The line under the supplier's name: a handle and its subscribers, or the shop's address.</summary>
+    public static string SupplierMeta(SupplierIdentity supplier)
+    {
+        if (supplier.Website is { } website)
+        {
+            return supplier.Platform is { } platform ? website + "  ·  " + platform.InArabic() : website;
+        }
+
+        var meta = "@" + supplier.Handle.Value;
+        if (supplier.SubscriberCount is { } subscribers)
+        {
+            meta += "  ·  " + Number(subscribers) + " مشترك";
+        }
+
+        return meta;
+    }
+
+    /// <summary>Where the data came from, named for what it is.</summary>
+    public static string SourcePrefix(SupplierIdentity supplier) =>
+        supplier.IsWebsite ? "المصدر: متجر إلكتروني " : "المصدر: قناة تلجرام العامة ";
+
+    /// <summary>The note a reviewer must see when the shop writes text aimed at agents.</summary>
+    public static string AgentNote(SupplierIdentity supplier) => supplier.AgentDirectedNote ?? string.Empty;
 
     /// <summary>The currency as a merchant writes it, never a three letter code.</summary>
     public static string CurrencyWord(string code) => code switch
     {
+        "" => "—",
         "EGP" => "جنيه مصري",
         "SAR" => "ريال سعودي",
         "AED" => "درهم إماراتي",
@@ -102,7 +128,8 @@ public static class PackText
     /// run inside Arabic text, so a right-to-left line reads "1000 جنيه مصري" from the right.
     /// </summary>
     public static string Price(Money? money) => money is { } value
-        ? value.Amount.ToString("0.##", CultureInfo.InvariantCulture) + " " + CurrencyWord(value.Currency)
+        ? value.Amount.ToString("0.##", CultureInfo.InvariantCulture)
+          + (CurrencyWord(value.Currency) is { Length: > 0 } word ? " " + word : string.Empty)
         : "—";
 
     public static string Number(int? value) => value is { } number

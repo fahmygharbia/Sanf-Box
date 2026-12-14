@@ -49,6 +49,32 @@ public sealed class LayeringTests
     }
 
     [Fact]
+    public void EveryLayerIsOneProjectAndNothingElseIsAProject()
+    {
+        var root = RepositoryRoot();
+        var projects = Directory
+            .EnumerateFiles(Path.Combine(root, "src"), "*.csproj", SearchOption.AllDirectories)
+            .Select(path => Path.GetFileNameWithoutExtension(path))
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal(
+            [Api, Application, Cli, Domain, Infrastructure],
+            projects);
+    }
+
+    [Fact]
+    public void BothEnginesMigrationsLiveInsideTheOneInfrastructureProject()
+    {
+        var root = RepositoryRoot();
+        var migrations = Path.Combine(root, "src", Infrastructure, "Migrations");
+
+        Assert.True(Directory.Exists(Path.Combine(migrations, "SqlServer")), "the SQL Server migrations folder is missing");
+        Assert.True(Directory.Exists(Path.Combine(migrations, "Postgres")), "the Postgres migrations folder is missing");
+        Assert.Empty(Directory.EnumerateFiles(Path.Combine(root, "src"), "*Migrations*.csproj", SearchOption.AllDirectories));
+    }
+
+    [Fact]
     public void TheTwoHostsDoNotReferenceEachOther()
     {
         Assert.DoesNotContain(Cli, References(Api));
@@ -61,8 +87,6 @@ public sealed class LayeringTests
         var production = new[]
         {
             Domain, Application, Infrastructure, Api, Cli,
-            "SanfBox.Infrastructure.Migrations.SqlServer",
-            "SanfBox.Infrastructure.Migrations.Postgres",
         };
 
         foreach (var assembly in production)

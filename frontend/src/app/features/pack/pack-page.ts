@@ -9,7 +9,10 @@ import { ApiError, PackSummary } from '../../core/models';
 
 type Phase = 'idle' | 'building' | 'done' | 'failed';
 
-/** The pack screen: a channel in, a Word and a PDF out. */
+/** A shop's address carries a dot or a scheme; a channel handle carries neither. */
+const looksLikeStore = (value: string): boolean => /^(https?:\/\/)?[^\s@]+\.[a-z]{2,}/i.test(value.trim());
+
+/** The pack screen: a channel or a shop in, a Word and a PDF out. */
 @Component({
   selector: 'app-pack-page',
   imports: [FormsModule],
@@ -21,8 +24,11 @@ export class PackPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
 
   protected readonly daysRange = DAYS_RANGE;
-  protected readonly channel = signal('');
+  protected readonly source = signal('');
   protected readonly days = signal(DEFAULT_DAYS);
+
+  /** A shop's link carries a dot or a scheme; anything else is read as a Telegram handle. */
+  protected readonly isStore = computed(() => looksLikeStore(this.source()));
   protected readonly readPictures = signal(true);
   protected readonly phase = signal<Phase>('idle');
   protected readonly message = signal('');
@@ -43,12 +49,12 @@ export class PackPage implements OnInit {
   /** A link can carry the request: ?channel=kidsworldstore&days=30&pictures=0 builds it on arrival. */
   ngOnInit(): void {
     const params = this.route.snapshot.queryParamMap;
-    const channel = params.get('channel');
-    if (!channel) {
+    const source = params.get('store') ?? params.get('channel');
+    if (!source) {
       return;
     }
 
-    this.channel.set(channel);
+    this.source.set(source);
     const days = Number(params.get('days'));
     if (Number.isFinite(days) && days > 0) {
       this.days.set(days);
@@ -60,17 +66,21 @@ export class PackPage implements OnInit {
   protected readonly arabicDigits = arabicDigits;
 
   protected build(): void {
-    const channel = this.channel().trim().replace(/^@/, '');
-    if (!channel) {
-      this.fail('اكتب اسم القناة الأول.');
+    const typed = this.source().trim();
+    if (!typed) {
+      this.fail('اكتب اسم القناة أو لينك المتجر الأول.');
       return;
     }
+
+    const request = looksLikeStore(typed)
+      ? { store: typed, days: this.days(), readPictures: this.readPictures() }
+      : { channel: typed.replace(/^@/, ''), days: this.days(), readPictures: this.readPictures() };
 
     this.summary.set(null);
     this.phase.set('building');
     this.message.set('بنجهز الباك… القناة اللي فيها بوستات كتير بتاخد دقيقة أو أكتر.');
 
-    this.api.build({ channel, days: this.days(), readPictures: this.readPictures() }).subscribe({
+    this.api.build(request).subscribe({
       next: (summary) => {
         this.summary.set(summary);
         this.phase.set('done');

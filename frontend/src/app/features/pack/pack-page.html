@@ -1,22 +1,24 @@
 <form class="card" (ngSubmit)="build()">
   <h1>اطلب باك مورد</h1>
   <p class="hint">
-    اكتب اسم القناة بدون @، واختار عدد الأيام. الباك بيطلع لك ملف وورد وPDF بنفس التصميم.
+    اكتب اسم قناة تلجرام بدون @، أو الصق لينك متجر. الباك بيطلع لك ملف وورد وPDF بنفس التصميم.
   </p>
 
   <label>
-    <span>اسم القناة</span>
+    <span>{{ isStore() ? 'لينك المتجر' : 'اسم القناة أو لينك المتجر' }}</span>
     <input
       type="text"
-      name="channel"
-      placeholder="kidsworldstore"
+      name="source"
+      placeholder="kidsworldstore أو https://getpalma.com"
       autocomplete="off"
+      dir="ltr"
       required
-      [ngModel]="channel()"
-      (ngModelChange)="channel.set($event)"
+      [ngModel]="source()"
+      (ngModelChange)="source.set($event)"
     />
   </label>
 
+  @if (!isStore()) {
   <label>
     <span>عدد الأيام</span>
     <input
@@ -29,6 +31,7 @@
       (ngModelChange)="days.set($event)"
     />
   </label>
+  }
 
   <label class="check">
     <input

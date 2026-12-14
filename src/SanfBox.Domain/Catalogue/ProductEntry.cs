@@ -38,14 +38,19 @@ public sealed record ProductEntry
 
     public IReadOnlyList<long> SourcePostIds { get; init; } = [];
 
-    public string Permalink => Post.Permalink;
+    /// <summary>The product's own page on the shop, when the row came from a website.</summary>
+    public string? PermalinkOverride { get; init; }
+
+    public string Permalink => PermalinkOverride ?? Post.Permalink;
 
     public DateTimeOffset PublishedAt => Post.PublishedAt;
 
     /// <summary>Which platform the row came from, so one pack can mix sources without changing columns.</summary>
     public string SourceLabel { get; init; } = "تلجرام";
 
-    public string SourceText => SourceLabel + " " + Post.Channel.Value + "/" + Post.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    public string SourceText => PermalinkOverride is { } store
+        ? SourceLabel + " " + store
+        : SourceLabel + " " + Post.Channel.Value + "/" + Post.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>What the source says about stock. A channel publishes none, so this stays an em dash.</summary>
     public string AvailabilityText { get; init; } = "—";

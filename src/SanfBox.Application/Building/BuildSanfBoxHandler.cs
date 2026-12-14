@@ -131,7 +131,7 @@ public sealed class BuildSanfBoxHandler
             "EGP");
 
         progress?.Report(new PackProgress(PackStage.Assembling, entries.Count, entries.Count, "Assembling the pack"));
-        return new BuildPackResult(document, pictures);
+        return new BuildPackResult(document, pictures) { Posts = posts };
     }
 
     private static ProductCandidate Apply(ProductCandidate candidate, ProductImageReading reading)

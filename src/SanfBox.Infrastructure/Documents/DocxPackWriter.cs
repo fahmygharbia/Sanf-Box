@@ -43,9 +43,12 @@ public sealed class DocxPackWriter
         body.AppendChild(Paragraph(PackText.Title, 18, light: false, center: true, grey: true));
         body.AppendChild(Paragraph(PackText.SupplierLine(document.Supplier), 44, bold: true, center: true));
 
-        var meta = "@" + document.Supplier.Handle.Value
-            + (document.Supplier.SubscriberCount is { } subscribers ? "  ·  " + subscribers + " مشترك" : string.Empty);
-        body.AppendChild(Paragraph(meta, 20, center: true, grey: true));
+        body.AppendChild(Paragraph(PackText.SupplierMeta(document.Supplier), 20, center: true, grey: true));
+
+        if (document.Supplier.AgentDirectedNote is { Length: > 0 } agentNote)
+        {
+            body.AppendChild(Paragraph(agentNote, 16, center: true, grey: true));
+        }
 
         foreach (var contact in PackText.ContactLinks(document.Supplier))
         {
@@ -59,7 +62,7 @@ public sealed class DocxPackWriter
 
         body.AppendChild(LinkedParagraph(
             main,
-            "المصدر: قناة تلجرام العامة " + PackText.ChannelUrl(document.Supplier) + "  ·  آخر تحديث " + document.GeneratedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            PackText.SourcePrefix(document.Supplier) + PackText.ChannelUrl(document.Supplier) + "  ·  آخر تحديث " + document.GeneratedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             PackText.ChannelUrl(document.Supplier),
             15,
             center: true));

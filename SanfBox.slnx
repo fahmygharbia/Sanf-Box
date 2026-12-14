@@ -3,8 +3,6 @@
     <Project Path="src/SanfBox.Domain/SanfBox.Domain.csproj" />
     <Project Path="src/SanfBox.Application/SanfBox.Application.csproj" />
     <Project Path="src/SanfBox.Infrastructure/SanfBox.Infrastructure.csproj" />
-    <Project Path="src/SanfBox.Infrastructure.Migrations.SqlServer/SanfBox.Infrastructure.Migrations.SqlServer.csproj" />
-    <Project Path="src/SanfBox.Infrastructure.Migrations.Postgres/SanfBox.Infrastructure.Migrations.Postgres.csproj" />
     <Project Path="src/SanfBox.Api/SanfBox.Api.csproj" />
     <Project Path="src/SanfBox.Cli/SanfBox.Cli.csproj" />
   </Folder>

@@ -26,8 +26,10 @@ export interface PackSummary {
   pdf: string;
 }
 
+/** One entry point, two kinds of input: a Telegram handle or a shop's link. */
 export interface BuildPackRequest {
-  channel: string;
+  channel?: string;
+  store?: string;
   days: number;
   readPictures: boolean;
 }

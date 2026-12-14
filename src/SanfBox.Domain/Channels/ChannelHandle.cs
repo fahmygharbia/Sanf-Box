@@ -16,6 +16,16 @@ public readonly record struct ChannelHandle
 
     public string PublicUrl => "https://t.me/" + Value;
 
+    /// <summary>
+    /// A shop is not a channel. A row still needs something to carry its source, and the shop's own
+    /// host is the honest value; nothing prints it as a Telegram handle.
+    /// </summary>
+    public static ChannelHandle ForWebsite(string host)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(host);
+        return new ChannelHandle(host.Trim().ToLowerInvariant());
+    }
+
     public static bool TryCreate(string? input, out ChannelHandle handle, out string? reason)
     {
         handle = default;
