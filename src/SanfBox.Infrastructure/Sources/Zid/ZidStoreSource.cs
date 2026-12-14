@@ -36,7 +36,7 @@ public sealed class ZidStoreSource : IStoreSource
             {
                 if (page == 1)
                 {
-                    throw new StoreSourceException(Platform, $"The shop {address.Host} did not answer its product list.");
+                    throw new StoreSourceException(Platform, $"المتجر {address.Host} مردّش على قائمة المنتجات.");
                 }
 
                 break;

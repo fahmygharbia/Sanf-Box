@@ -33,7 +33,7 @@ public sealed class StoreSourceOrchestrator
         {
             throw new StoreSourceException(
                 platform,
-                $"The shop {address.Host} answered as {platform}, and this build has no reader for it.");
+                $"المتجر {address.Host} بيرد كـ{platform}، والنسخة دي مفيهاش قارئ ليه.");
         }
 
         return await source.ReadAsync(address, cancellationToken).ConfigureAwait(false);

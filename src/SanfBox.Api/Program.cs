@@ -136,7 +136,7 @@ app.MapGet("/api/providers", async ([FromServices] IProviderCredentialStore? cre
 {
     if (credentials is null)
     {
-        return Results.Json(new { error = "No database is configured, so provider credentials cannot be stored yet. Set ConnectionStrings:SanfBox and Security:MasterKey, then run sanfbox --check-secrets." }, statusCode: 503);
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة، فمفاتيح البروفايدرز مش هتتحفظ. ظبّط ConnectionStrings:SanfBox و Security:MasterKey، وبعدها شغّل sanfbox --check-secrets." }, statusCode: 503);
     }
 
     var stored = await credentials.ListAsync(cancellationToken).ConfigureAwait(false);
@@ -151,17 +151,17 @@ app.MapPut("/api/providers/{provider}", async (
 {
     if (credentials is null)
     {
-        return Results.Json(new { error = "No database is configured, so provider credentials cannot be stored yet. Set ConnectionStrings:SanfBox and Security:MasterKey, then run sanfbox --check-secrets." }, statusCode: 503);
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة، فمفاتيح البروفايدرز مش هتتحفظ. ظبّط ConnectionStrings:SanfBox و Security:MasterKey، وبعدها شغّل sanfbox --check-secrets." }, statusCode: 503);
     }
 
     if (!SanfBox.Application.Configuration.SecretCatalog.ProviderNames.Contains(provider, StringComparer.OrdinalIgnoreCase))
     {
-        return Results.BadRequest(new { error = "Unknown provider." });
+        return Results.BadRequest(new { error = "البروفايدر ده مش معروف." });
     }
 
     if (string.IsNullOrWhiteSpace(body.Secret) || body.Secret.Length < 8)
     {
-        return Results.BadRequest(new { error = "That does not look like a key." });
+        return Results.BadRequest(new { error = "ده مش شكل مفتاح." });
     }
 
     await credentials.SaveAsync(provider, body.Secret.Trim(), cancellationToken).ConfigureAwait(false);

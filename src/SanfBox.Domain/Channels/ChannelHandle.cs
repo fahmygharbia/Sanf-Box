@@ -33,20 +33,20 @@ public readonly record struct ChannelHandle
 
         if (string.IsNullOrWhiteSpace(input))
         {
-            reason = "Type a channel name, an @handle, or a t.me link.";
+            reason = "اكتب اسم قناة، أو @اسم، أو لينك t.me.";
             return false;
         }
 
         var candidate = Normalize(input);
         if (candidate.Length == 0)
         {
-            reason = "That link does not carry a channel name.";
+            reason = "اللينك ده مفيهوش اسم قناة.";
             return false;
         }
 
         if (input.Trim().Any(char.IsWhiteSpace))
         {
-            reason = "A channel name has no spaces in it.";
+            reason = "اسم القناة مفيهوش مسافات.";
             return false;
         }
 

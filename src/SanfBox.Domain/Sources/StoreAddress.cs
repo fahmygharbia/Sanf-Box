@@ -25,13 +25,13 @@ public sealed record StoreAddress
         var text = input?.Trim();
         if (string.IsNullOrEmpty(text))
         {
-            reason = "Paste the shop's link, like https://getpalma.com.";
+            reason = "الصق لينك المتجر، زي https://getpalma.com.";
             return false;
         }
 
         if (!text.Contains('.', StringComparison.Ordinal))
         {
-            reason = "That does not look like a website address.";
+            reason = "ده مش شكل عنوان موقع.";
             return false;
         }
 
@@ -40,7 +40,7 @@ public sealed record StoreAddress
             && !text.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
             && !text.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
         {
-            reason = "Only a web address opens a shop.";
+            reason = "لينك المتجر لازم يبدأ بـ http أو https.";
             return false;
         }
 
@@ -53,7 +53,7 @@ public sealed record StoreAddress
             || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
             || string.IsNullOrEmpty(uri.Host))
         {
-            reason = "That link cannot be opened as a website.";
+            reason = "اللينك ده مش بيتفتح كموقع.";
             return false;
         }
 

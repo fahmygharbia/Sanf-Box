@@ -31,12 +31,12 @@ public sealed partial class TelegramPublicPreviewSource : IChannelSource
 
         if (status == HttpStatusCode.NotFound)
         {
-            return ChannelLookup.NotFound("Telegram has no public channel with that name.");
+            return ChannelLookup.NotFound("مفيش قناة عامة بالاسم ده على تلجرام.");
         }
 
         if (status != HttpStatusCode.OK)
         {
-            return ChannelLookup.Unavailable($"Telegram answered {(int)status}.");
+            return ChannelLookup.Unavailable($"تلجرام رد بكود {(int)status}.");
         }
 
         if (TelegramPreviewParser.LooksLikePreview(html))
@@ -46,10 +46,10 @@ public sealed partial class TelegramPublicPreviewSource : IChannelSource
 
         if (html.Contains("tgme_page_extra", StringComparison.Ordinal) || html.Contains("tgme_page_title", StringComparison.Ordinal))
         {
-            return ChannelLookup.Private("This channel does not publish a public preview, so its posts cannot be read without joining.");
+            return ChannelLookup.Private("القناة دي مش ناشرة معاينة عامة، فبوستاتها مش بتتقرأ من غير ما تنضم لها.");
         }
 
-        return ChannelLookup.Unavailable("Telegram answered with a page this reader does not recognise.");
+        return ChannelLookup.Unavailable("تلجرام رد بصفحة القارئ ده مش فاهمها.");
     }
 
     public async IAsyncEnumerable<ChannelPost> ReadPostsAsync(
