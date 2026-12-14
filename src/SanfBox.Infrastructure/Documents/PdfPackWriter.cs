@@ -107,14 +107,17 @@ public sealed class PdfPackWriter
         page.Margin(18);
         page.DefaultTextStyle(style => style.FontFamily(ArabicFont.Family).FontColor("#1B2A3A").FontSize(9.5f));
 
-        page.Header().PaddingBottom(6).Row(row =>
+        // Right to left: the title holds the right edge, the page numbers the left.
+        page.Header().PaddingBottom(6).ContentFromRightToLeft().Row(row =>
         {
             row.RelativeItem().AlignRight().Text(text =>
             {
                 text.Span(PackText.Title + "  ·  ").FontSize(8).FontColor("#63727F");
                 text.Span(document.Supplier.Title).FontSize(8).Bold().FontColor("#63727F");
             });
-            row.ConstantItem(60).AlignLeft().Text(text =>
+            // The page counter is a number pair, not prose: it keeps its left-to-right reading even
+            // though the line it sits on runs right to left.
+            row.ConstantItem(60).AlignLeft().ContentFromLeftToRight().Text(text =>
             {
                 text.DefaultTextStyle(style => style.FontSize(8).FontColor("#63727F"));
                 text.CurrentPageNumber();
@@ -134,7 +137,9 @@ public sealed class PdfPackWriter
                     .BorderColor("#D5DDE5")
                     .Column(card =>
                     {
-                        card.Item().Background("#F2F5F9").PaddingVertical(7).PaddingHorizontal(9).Row(header =>
+                        // Right to left: the row number is the rightmost mark, then the name, then the
+                        // status at the left edge of the band.
+                        card.Item().Background("#F2F5F9").PaddingVertical(7).PaddingHorizontal(9).ContentFromRightToLeft().Row(header =>
                         {
                             header.RelativeItem().AlignRight().Text(text =>
                             {
@@ -146,29 +151,34 @@ public sealed class PdfPackWriter
 
                         card.Item().LineHorizontal(0.7f).LineColor("#D5DDE5");
 
-                        card.Item().Padding(9).Row(body =>
+                        // Right to left: the fields take the right side, the picture the left edge.
+                        card.Item().Padding(9).ContentFromRightToLeft().Row(body =>
                         {
                             body.Spacing(12);
 
-                            // The picture is the first item, so it lands on the left edge of the card.
+                            // Right to left: prices rightmost, then stock, then the product data.
+                            body.RelativeItem().ContentFromRightToLeft().Row(groups =>
+                            {
+                                groups.Spacing(10);
+                                Group(groups, "الأسعار", ("سعر الوحدة", PackText.Price(product.UnitPrice), true), ("سعر الكرتونة", PackText.Price(product.CartonPrice), false));
+                                Group(groups, "المخزون", ("قطع/كرتونة", PackText.Number(product.UnitsPerCarton), false), ("الكمية", PackText.Number(product.Quantity), false), ("مكرر", PackText.Number(product.RepostCount), false));
+                                Group(groups, "بيانات المنتج", ("الكود", product.Sku ?? "—", false), ("التصنيف", PackText.Category(product.Category), false), ("المتاح", product.AvailabilityText, false));
+                            });
+
                             body.ConstantItem(96).Column(picture =>
                             {
                                 if (product.ImageUrl is { } url && pictures.TryGetValue(url, out var bytes))
                                 {
-                                    picture.Item().Hyperlink(product.Permalink).Image(bytes).FitArea();
+                                    // A capped height keeps the card's measured height honest, so the
+                                    // next card fits on the page instead of being pushed to a new one.
+                                    // Pinned to the left edge of its column: a narrow picture would
+                                    // otherwise sit centred, away from the card's edge.
+                                    picture.Item().AlignLeft().MaxHeight(120).Hyperlink(product.Permalink).Image(bytes).FitArea();
                                 }
                                 else
                                 {
                                     picture.Item().AlignCenter().Text("—").FontSize(9).FontColor("#63727F");
                                 }
-                            });
-
-                            body.RelativeItem().Row(groups =>
-                            {
-                                groups.Spacing(10);
-                                Group(groups, "بيانات المنتج", ("الكود", product.Sku ?? "—", false), ("التصنيف", PackText.Category(product.Category), false), ("المتاح", product.AvailabilityText, false));
-                                Group(groups, "المخزون", ("قطع/كرتونة", PackText.Number(product.UnitsPerCarton), false), ("الكمية", PackText.Number(product.Quantity), false), ("مكرر", PackText.Number(product.RepostCount), false));
-                                Group(groups, "الأسعار", ("سعر الوحدة", PackText.Price(product.UnitPrice), true), ("سعر الكرتونة", PackText.Price(product.CartonPrice), false));
                             });
                         });
 
@@ -193,12 +203,13 @@ public sealed class PdfPackWriter
     /// <summary>One labelled group inside a card: a small title, then its fields.</summary>
     private static void Group(RowDescriptor row, string title, params (string Label, string Value, bool Bold)[] fields)
     {
-        row.RelativeItem().Column(column =>
+        row.RelativeItem().ContentFromRightToLeft().Column(column =>
         {
-            column.Item().Text(title).FontSize(8).Bold().FontColor("#0F4C81");
+            column.Item().AlignRight().Text(title).FontSize(8).Bold().FontColor("#0F4C81");
             foreach (var (label, value, bold) in fields)
             {
-                column.Item().PaddingTop(2).Text(text =>
+                // Right to left: the label opens the line on the right, its value follows to the left.
+                column.Item().PaddingTop(2).ContentFromRightToLeft().Text(text =>
                 {
                     text.Span(label + " ").FontSize(7.5f).FontColor("#63727F");
                     var span = text.Span(value).FontSize(bold ? 10 : 9);

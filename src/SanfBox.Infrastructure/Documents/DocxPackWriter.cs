@@ -147,11 +147,11 @@ public sealed class DocxPackWriter
                     new LeftMargin { Width = "140", Type = TableWidthUnitValues.Dxa },
                     new RightMargin { Width = "140", Type = TableWidthUnitValues.Dxa })));
             headerCell.AppendChild(HeaderLine(product));
-            table.AppendChild(new TableRow(headerCell));
+            table.AppendChild(new TableRow(new TableRowProperties(new CantSplit()), headerCell));
 
             // Body: prices first so they sit at the right edge, then stock, then the product data, then
             // the picture, which a bidi table puts at the left edge.
-            var bodyRow = new TableRow(
+            var bodyRow = new TableRow(new TableRowProperties(new CantSplit()),
                 GroupCell("الأسعار", ("سعر الوحدة", PackText.Price(product.UnitPrice), true), ("سعر الكرتونة", PackText.Price(product.CartonPrice), false)),
                 GroupCell("المخزون", ("قطع/كرتونة", PackText.Number(product.UnitsPerCarton), false), ("الكمية", PackText.Number(product.Quantity), false), ("مكرر", PackText.Number(product.RepostCount), false)),
                 GroupCell("بيانات المنتج", ("الكود", product.Sku ?? "—", false), ("التصنيف", PackText.Category(product.Category), false), ("المتاح", product.AvailabilityText, false)),
@@ -167,7 +167,7 @@ public sealed class DocxPackWriter
                     new LeftMargin { Width = "140", Type = TableWidthUnitValues.Dxa },
                     new RightMargin { Width = "140", Type = TableWidthUnitValues.Dxa })));
             footerCell.AppendChild(LinkedParagraph(main, product.Permalink, product.Permalink, 20));
-            table.AppendChild(new TableRow(footerCell));
+            table.AppendChild(new TableRow(new TableRowProperties(new CantSplit()), footerCell));
 
             body.AppendChild(table);
             body.AppendChild(Paragraph(string.Empty, 10));
@@ -176,11 +176,11 @@ public sealed class DocxPackWriter
 
     private static Paragraph HeaderLine(ProductEntry product)
     {
-        var paragraph = new Paragraph(new ParagraphProperties(new BiDi(), new Justification { Val = JustificationValues.Right }));
+        var paragraph = new Paragraph(new ParagraphProperties(new BiDi(), new Justification { Val = JustificationValues.Start }));
         paragraph.AppendChild(TextRun(PackText.Number(product.Position) + "  ", 16, grey: true));
         paragraph.AppendChild(TextRun(product.Name ?? "—", 34, bold: true));
         paragraph.AppendChild(TextRun("   " + PackText.Status(product.Status), 16, grey: true));
-        return paragraph;
+        return KeepWithNext(paragraph);
     }
 
     /// <summary>One labelled group of a card: a small title, then its fields.</summary>
@@ -194,13 +194,13 @@ public sealed class DocxPackWriter
                 new RightMargin { Width = "120", Type = TableWidthUnitValues.Dxa }),
             new TableCellVerticalAlignment { Val = TableVerticalAlignmentValues.Top }));
 
-        cell.AppendChild(Paragraph(title, 15, bold: true));
+        cell.AppendChild(KeepWithNext(Paragraph(title, 15, bold: true)));
         foreach (var (label, value, bold) in fields)
         {
-            var paragraph = new Paragraph(new ParagraphProperties(new BiDi(), new Justification { Val = JustificationValues.Right }));
+            var paragraph = new Paragraph(new ParagraphProperties(new BiDi(), new Justification { Val = JustificationValues.Start }));
             paragraph.AppendChild(TextRun(label + " ", 14, grey: true));
             paragraph.AppendChild(TextRun(value, bold ? 22 : 18, bold: bold));
-            cell.AppendChild(paragraph);
+            cell.AppendChild(KeepWithNext(paragraph));
         }
 
         return cell;
@@ -248,7 +248,7 @@ public sealed class DocxPackWriter
         run.AppendChild(properties);
         run.AppendChild(new Text(text) { Space = SpaceProcessingModeValues.Preserve });
 
-        var paragraph = new Paragraph(new ParagraphProperties(new BiDi(), new Justification { Val = center ? JustificationValues.Center : JustificationValues.Right }));
+        var paragraph = new Paragraph(new ParagraphProperties(new BiDi(), new Justification { Val = center ? JustificationValues.Center : JustificationValues.Start }));
         paragraph.AppendChild(new Hyperlink(run) { History = true, Id = relationship.Id });
         return paragraph;
     }
@@ -258,7 +258,7 @@ public sealed class DocxPackWriter
         var cell = new TableCell(new TableCellProperties(new TableCellVerticalAlignment { Val = TableVerticalAlignmentValues.Center }));
         if (url is null || !pictures.TryGetValue(url, out var bytes))
         {
-            cell.AppendChild(Paragraph("—", 18));
+            cell.AppendChild(KeepWithNext(Paragraph("—", 18)));
             return cell;
         }
 
@@ -282,7 +282,7 @@ public sealed class DocxPackWriter
 
         var relationshipId = main.GetIdOfPart(imagePart);
         var element = Drawing(relationshipId, widthEmu, heightEmu);
-        var paragraph = new Paragraph(new ParagraphProperties(new BiDi(), new Justification { Val = JustificationValues.Center }));
+        var paragraph = KeepWithNext(new Paragraph(new ParagraphProperties(new BiDi(), new Justification { Val = JustificationValues.Center })));
         var run = new Run(element);
         if (Uri.TryCreate(url, UriKind.Absolute, out var target))
         {
@@ -326,20 +326,20 @@ public sealed class DocxPackWriter
 
     private static Paragraph Paragraph(string text, int halfPoints, bool bold = false, bool light = false, bool center = false, bool grey = false)
     {
+        // Bidi makes the paragraph read right to left; Start is then the right edge, the edge the
+        // paragraph opens on, in Word and in LibreOffice alike.
         var properties = new ParagraphProperties(
             new BiDi(),
-            new Justification { Val = center ? JustificationValues.Center : JustificationValues.Right });
+            new Justification { Val = center ? JustificationValues.Center : JustificationValues.Start });
         var paragraph = new Paragraph(properties);
         paragraph.AppendChild(TextRun(text, halfPoints, bold, light, grey));
         return paragraph;
     }
 
-    /// <summary>The product name with its status beside it, on one line, as the PDF draws it.</summary>
-    private static Paragraph NameWithStatus(string name, string status)
+    /// <summary>Keeps this paragraph on the same page as the next one, so a card never breaks apart.</summary>
+    private static Paragraph KeepWithNext(Paragraph paragraph)
     {
-        var paragraph = new Paragraph(new ParagraphProperties(new BiDi(), new Justification { Val = JustificationValues.Left }));
-        paragraph.AppendChild(TextRun(name, 34, bold: true));
-        paragraph.AppendChild(TextRun("   " + status, 16, grey: true));
+        paragraph.ParagraphProperties?.AppendChild(new KeepNext());
         return paragraph;
     }
 
@@ -375,7 +375,7 @@ public sealed class DocxPackWriter
     private static Paragraph PageBreak()
     {
         var run = new Run(new Break { Type = BreakValues.Page });
-        return new Paragraph(run);
+        return new Paragraph(new ParagraphProperties(new BiDi()), run);
     }
 
     private static SectionProperties SectionProperties() => new(

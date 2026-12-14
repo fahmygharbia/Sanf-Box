@@ -54,6 +54,7 @@
       <a class="primary" [href]="pack.pdf" download="pack.pdf">تحميل PDF</a>
     </div>
 
+    <div class="table-wrap">
     <table>
       <thead>
         <tr>
@@ -82,6 +83,7 @@
         }
       </tbody>
     </table>
+    </div>
     <ul class="products">
       @for (product of pack.products; track product.position) {
         <li class="product">

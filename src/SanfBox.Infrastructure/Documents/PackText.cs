@@ -97,8 +97,12 @@ public static class PackText
     public static string OrderLegend() =>
         "الترتيب: الأحدث أولًا، والصور المكررة بتتلم في صف واحد بعدد مرات التكرار.";
 
+    /// <summary>
+    /// The amount then its currency, in that order, with no left-to-right marker: the digits are a number
+    /// run inside Arabic text, so a right-to-left line reads "1000 جنيه مصري" from the right.
+    /// </summary>
     public static string Price(Money? money) => money is { } value
-        ? LeftToRight(value.Amount.ToString("0.##", CultureInfo.InvariantCulture)) + " " + CurrencyWord(value.Currency)
+        ? value.Amount.ToString("0.##", CultureInfo.InvariantCulture) + " " + CurrencyWord(value.Currency)
         : "—";
 
     public static string Number(int? value) => value is { } number

@@ -1,8 +1,8 @@
 @import './assets/fonts/fonts.css';
 
 :root {
-  --font-body: 'Noto Naskh Arabic', 'Segoe UI', Tahoma, sans-serif;
-  --font-display: 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
+  --font-body: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
+  --font-display: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
   --bg: #f5f7fa;
   --panel: #ffffff;
   --ink: #14212e;
@@ -206,10 +206,57 @@ button[disabled] {
   margin: 14px 0 20px;
 }
 
+.table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 table {
   width: 100%;
+  min-width: 560px;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 15px;
+}
+
+/* Column widths that keep a price on one line and leave the link the room it needs. */
+th:first-child,
+td:first-child {
+  width: 44px;
+}
+
+th:nth-child(2),
+td:nth-child(2) {
+  width: 18%;
+}
+
+th:nth-child(3),
+td:nth-child(3) {
+  width: 10%;
+}
+
+th:nth-child(4),
+td:nth-child(4),
+th:nth-child(5),
+td:nth-child(5) {
+  width: 16%;
+  white-space: nowrap;
+}
+
+th:nth-child(6),
+td:nth-child(6) {
+  width: 9%;
+  white-space: nowrap;
+}
+
+th:nth-child(7),
+td:nth-child(7) {
+  width: 9%;
+}
+
+th:last-child,
+td:last-child {
+  width: 22%;
 }
 
 th,
@@ -222,13 +269,15 @@ td {
 th {
   color: var(--muted);
   font-weight: 600;
-  font-size: 14px;
+  font-size: 13px;
+  white-space: normal;
 }
 
 td a {
   color: var(--brand);
   text-decoration: underline;
-  word-break: break-all;
+  word-break: normal;
+  overflow-wrap: anywhere;
 }
 
 /* Wide screens read the table; a phone gets one card per product, so nothing needs sideways scrolling. */
@@ -280,16 +329,36 @@ td a {
   word-break: break-all;
 }
 
-@media (max-width: 620px) {
+@media (max-width: 900px) {
   .tag {
     display: none;
   }
 
-  table {
+  .table-wrap {
     display: none;
   }
 
   .products {
     display: grid;
+  }
+}
+
+
+/* A wide screen gets a wider page: the results table has eight columns and a full URL to hold. */
+@media (min-width: 1100px) {
+  main {
+    max-width: 1060px;
+  }
+}
+
+@media (min-width: 1400px) {
+  main {
+    max-width: 1240px;
+  }
+}
+
+@media (min-width: 1800px) {
+  main {
+    max-width: 1560px;
   }
 }
