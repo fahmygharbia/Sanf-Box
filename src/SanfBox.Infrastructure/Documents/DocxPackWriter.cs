@@ -107,8 +107,9 @@ public sealed class DocxPackWriter
         return new Paragraph(properties);
     }
     /// <summary>
-    /// One product per block, portrait, matching the PDF block for block: the picture at the right,
-    /// the name and status, two rows of labelled fields, then the post's full URL on a line of its own.
+    /// One product per card, portrait, drawn the way the PDF draws it: a header band with the row
+    /// number, the name and the status, a rule, then the labelled groups on the right where the reading
+    /// starts, the picture at the left edge, and the post's full URL closing the card.
     /// </summary>
     private static void AddBlocks(
         MainDocumentPart main,
@@ -127,78 +128,90 @@ public sealed class DocxPackWriter
                     new BottomBorder { Val = BorderValues.Single, Size = 4, Color = "D5DDE5" },
                     new LeftBorder { Val = BorderValues.Single, Size = 4, Color = "D5DDE5" },
                     new RightBorder { Val = BorderValues.Single, Size = 4, Color = "D5DDE5" },
-                    new InsideHorizontalBorder { Val = BorderValues.None },
+                    new InsideHorizontalBorder { Val = BorderValues.Single, Size = 4, Color = "D5DDE5" },
                     new InsideVerticalBorder { Val = BorderValues.None })));
 
             table.AppendChild(new TableGrid(
-                new GridColumn { Width = "2400" },
-                new GridColumn { Width = "7000" }));
+                new GridColumn { Width = "2600" },
+                new GridColumn { Width = "2500" },
+                new GridColumn { Width = "2300" },
+                new GridColumn { Width = "2200" }));
 
-            var row = new TableRow();
-
-            var pictureCell = ImageCell(main, product.ImageUrl, pictures);
-            pictureCell.AppendChild(Paragraph(PackText.Number(product.Position), 14, center: true, grey: true));
-            row.AppendChild(pictureCell);
-
-            var details = new TableCell(new TableCellProperties(
-                new TableCellWidth { Type = TableWidthUnitValues.Dxa, Width = "7000" },
+            // Header band, across the whole card.
+            var headerCell = new TableCell(new TableCellProperties(
+                new GridSpan { Val = 4 },
+                new Shading { Fill = "F2F5F9", Val = ShadingPatternValues.Clear },
                 new TableCellMargin(
-                    new TopMargin { Width = "180", Type = TableWidthUnitValues.Dxa },
-                    new BottomMargin { Width = "180", Type = TableWidthUnitValues.Dxa },
+                    new TopMargin { Width = "120", Type = TableWidthUnitValues.Dxa },
+                    new BottomMargin { Width = "120", Type = TableWidthUnitValues.Dxa },
                     new LeftMargin { Width = "140", Type = TableWidthUnitValues.Dxa },
-                    new RightMargin { Width = "140", Type = TableWidthUnitValues.Dxa }),
-                new TableCellVerticalAlignment { Val = TableVerticalAlignmentValues.Center }));
+                    new RightMargin { Width = "140", Type = TableWidthUnitValues.Dxa })));
+            headerCell.AppendChild(HeaderLine(product));
+            table.AppendChild(new TableRow(headerCell));
 
-            details.AppendChild(NameWithStatus(product.Name ?? "—", PackText.Status(product.Status)));
-            details.AppendChild(FieldsTable(
-                ("سعر الوحدة", PackText.Price(product.UnitPrice), true),
-                ("سعر الكرتونة", PackText.Price(product.CartonPrice), false),
-                ("قطع/كرتونة", PackText.Number(product.UnitsPerCarton), false),
-                ("الكمية", PackText.Number(product.Quantity), false)));
-            details.AppendChild(FieldsTable(
-                ("الكود", product.Sku ?? "—", false),
-                ("التصنيف", PackText.Category(product.Category), false),
-                ("المتاح", product.AvailabilityText, false),
-                ("مكرر", PackText.Number(product.RepostCount), false)));
-            details.AppendChild(Paragraph(string.Empty, 8));
-            details.AppendChild(LinkedParagraph(main, product.Permalink, product.Permalink, 20));
-            details.AppendChild(Paragraph(string.Empty, 8));
-            row.AppendChild(details);
+            // Body: prices first so they sit at the right edge, then stock, then the product data, then
+            // the picture, which a bidi table puts at the left edge.
+            var bodyRow = new TableRow(
+                GroupCell("الأسعار", ("سعر الوحدة", PackText.Price(product.UnitPrice), true), ("سعر الكرتونة", PackText.Price(product.CartonPrice), false)),
+                GroupCell("المخزون", ("قطع/كرتونة", PackText.Number(product.UnitsPerCarton), false), ("الكمية", PackText.Number(product.Quantity), false), ("مكرر", PackText.Number(product.RepostCount), false)),
+                GroupCell("بيانات المنتج", ("الكود", product.Sku ?? "—", false), ("التصنيف", PackText.Category(product.Category), false), ("المتاح", product.AvailabilityText, false)),
+                PictureCell(main, product.ImageUrl, pictures));
+            table.AppendChild(bodyRow);
 
-            table.AppendChild(row);
+            // Footer: the post's own address, on a line of its own.
+            var footerCell = new TableCell(new TableCellProperties(
+                new GridSpan { Val = 4 },
+                new TableCellMargin(
+                    new TopMargin { Width = "0", Type = TableWidthUnitValues.Dxa },
+                    new BottomMargin { Width = "140", Type = TableWidthUnitValues.Dxa },
+                    new LeftMargin { Width = "140", Type = TableWidthUnitValues.Dxa },
+                    new RightMargin { Width = "140", Type = TableWidthUnitValues.Dxa })));
+            footerCell.AppendChild(LinkedParagraph(main, product.Permalink, product.Permalink, 20));
+            table.AppendChild(new TableRow(footerCell));
+
             body.AppendChild(table);
             body.AppendChild(Paragraph(string.Empty, 10));
         }
     }
 
-    /// <summary>One row of labelled values inside a product block, the same four columns the PDF uses.</summary>
-    private static Table FieldsTable(params (string Label, string Value, bool Bold)[] fields)
+    private static Paragraph HeaderLine(ProductEntry product)
     {
-        var table = new Table(new TableProperties(
-            new TableWidth { Width = "5000", Type = TableWidthUnitValues.Pct },
-            new TableLayout { Type = TableLayoutValues.Fixed },
-            new BiDiVisual(),
-            new TableBorders(
-                new TopBorder { Val = BorderValues.None },
-                new BottomBorder { Val = BorderValues.None },
-                new LeftBorder { Val = BorderValues.None },
-                new RightBorder { Val = BorderValues.None },
-                new InsideHorizontalBorder { Val = BorderValues.None },
-                new InsideVerticalBorder { Val = BorderValues.None })));
+        var paragraph = new Paragraph(new ParagraphProperties(new BiDi(), new Justification { Val = JustificationValues.Right }));
+        paragraph.AppendChild(TextRun(PackText.Number(product.Position) + "  ", 16, grey: true));
+        paragraph.AppendChild(TextRun(product.Name ?? "—", 34, bold: true));
+        paragraph.AppendChild(TextRun("   " + PackText.Status(product.Status), 16, grey: true));
+        return paragraph;
+    }
 
-        table.AppendChild(new TableGrid([.. fields.Select(_ => new GridColumn { Width = "2000" })]));
+    /// <summary>One labelled group of a card: a small title, then its fields.</summary>
+    private static TableCell GroupCell(string title, params (string Label, string Value, bool Bold)[] fields)
+    {
+        var cell = new TableCell(new TableCellProperties(
+            new TableCellMargin(
+                new TopMargin { Width = "140", Type = TableWidthUnitValues.Dxa },
+                new BottomMargin { Width = "140", Type = TableWidthUnitValues.Dxa },
+                new LeftMargin { Width = "120", Type = TableWidthUnitValues.Dxa },
+                new RightMargin { Width = "120", Type = TableWidthUnitValues.Dxa }),
+            new TableCellVerticalAlignment { Val = TableVerticalAlignmentValues.Top }));
 
-        var row = new TableRow();
+        cell.AppendChild(Paragraph(title, 15, bold: true));
         foreach (var (label, value, bold) in fields)
         {
-            var cell = new TableCell(new TableCellProperties(new TableCellVerticalAlignment { Val = TableVerticalAlignmentValues.Top }));
-            cell.AppendChild(Paragraph(label, 15, grey: true));
-            cell.AppendChild(Paragraph(value, bold ? 24 : 20, bold: bold));
-            row.AppendChild(cell);
+            var paragraph = new Paragraph(new ParagraphProperties(new BiDi(), new Justification { Val = JustificationValues.Right }));
+            paragraph.AppendChild(TextRun(label + " ", 14, grey: true));
+            paragraph.AppendChild(TextRun(value, bold ? 22 : 18, bold: bold));
+            cell.AppendChild(paragraph);
         }
 
-        table.AppendChild(row);
-        return table;
+        return cell;
+    }
+
+    /// <summary>The picture cell, centred in its column, linked to the post like the PDF's.</summary>
+    private static TableCell PictureCell(MainDocumentPart main, string? url, IReadOnlyDictionary<string, byte[]> pictures)
+    {
+        var cell = ImageCell(main, url, pictures);
+        cell.PrependChild(new TableCellProperties(new TableCellVerticalAlignment { Val = TableVerticalAlignmentValues.Center }));
+        return cell;
     }
 
     private static TableCell TextCell(string text, bool bold = false)

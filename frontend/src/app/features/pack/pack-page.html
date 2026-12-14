@@ -70,18 +70,39 @@
       <tbody>
         @for (product of pack.products; track product.position) {
           <tr>
-            <td>{{ product.position }}</td>
+            <td>{{ arabicDigits(product.position) }}</td>
             <td>{{ orDash(product.name) }}</td>
             <td>{{ orDash(product.sku) }}</td>
-            <td>{{ orDash(product.unitPrice) }}</td>
-            <td>{{ orDash(product.cartonPrice) }}</td>
-            <td>{{ orDash(product.unitsPerCarton) }}</td>
+            <td>{{ arabicDigits(orDash(product.unitPrice)) }}</td>
+            <td>{{ arabicDigits(orDash(product.cartonPrice)) }}</td>
+            <td>{{ arabicDigits(orDash(product.unitsPerCarton)) }}</td>
             <td>{{ product.status }}</td>
             <td><a [href]="product.link" target="_blank" rel="noreferrer">{{ product.link }}</a></td>
           </tr>
         }
       </tbody>
     </table>
+    <ul class="products">
+      @for (product of pack.products; track product.position) {
+        <li class="product">
+          <div class="product-head">
+            <span class="num">{{ arabicDigits(product.position) }}</span>
+            <strong>{{ orDash(product.name) }}</strong>
+            <span class="status">{{ product.status }}</span>
+          </div>
+          <div class="product-fields">
+            <span>سعر الوحدة {{ arabicDigits(orDash(product.unitPrice)) }}</span>
+            <span>سعر الكرتونة {{ arabicDigits(orDash(product.cartonPrice)) }}</span>
+            <span>قطع/كرتونة {{ arabicDigits(orDash(product.unitsPerCarton)) }}</span>
+            <span>الكود {{ orDash(product.sku) }}</span>
+          </div>
+          <a class="product-link" [href]="product.link" target="_blank" rel="noreferrer">
+            {{ product.link }}
+          </a>
+        </li>
+      }
+    </ul>
+
     <p class="hint">أول ٥٠ صف هنا للمعاينة السريعة؛ الملف الكامل فيه كل الصفوف.</p>
   </section>
 }

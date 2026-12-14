@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using SanfBox.Application.Building;
 using SanfBox.Application.Ports;
+using SanfBox.Infrastructure.Documents;
 
 namespace SanfBox.Api;
 
@@ -38,10 +39,10 @@ public sealed class PackStore
                 position = product.Position,
                 name = product.Name,
                 sku = product.Sku,
-                unitPrice = product.UnitPrice?.ToString(),
-                cartonPrice = product.CartonPrice?.ToString(),
+                unitPrice = PackText.Price(product.UnitPrice),
+                cartonPrice = PackText.Price(product.CartonPrice),
                 unitsPerCarton = product.UnitsPerCarton,
-                status = product.Status.ToString(),
+                status = PackText.Status(product.Status),
                 reposts = product.RepostCount,
                 link = product.Permalink,
             }),

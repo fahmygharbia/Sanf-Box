@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 
 import { PackApi } from '../../core/api';
 import { DAYS_RANGE, DEFAULT_DAYS } from '../../core/config';
-import { orDash, statsLine } from '../../core/format';
+import { arabicDigits, orDash, statsLine } from '../../core/format';
 import { ApiError, PackSummary } from '../../core/models';
 
 type Phase = 'idle' | 'building' | 'done' | 'failed';
@@ -15,8 +16,9 @@ type Phase = 'idle' | 'building' | 'done' | 'failed';
   templateUrl: './pack-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class PackPage {
+export class PackPage implements OnInit {
   private readonly api = inject(PackApi);
+  private readonly route = inject(ActivatedRoute);
 
   protected readonly daysRange = DAYS_RANGE;
   protected readonly channel = signal('');
@@ -37,6 +39,25 @@ export class PackPage {
   });
 
   protected readonly orDash = orDash;
+
+  /** A link can carry the request: ?channel=kidsworldstore&days=30&pictures=0 builds it on arrival. */
+  ngOnInit(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const channel = params.get('channel');
+    if (!channel) {
+      return;
+    }
+
+    this.channel.set(channel);
+    const days = Number(params.get('days'));
+    if (Number.isFinite(days) && days > 0) {
+      this.days.set(days);
+    }
+
+    this.readPictures.set(params.get('pictures') !== '0');
+    this.build();
+  }
+  protected readonly arabicDigits = arabicDigits;
 
   protected build(): void {
     const channel = this.channel().trim().replace(/^@/, '');

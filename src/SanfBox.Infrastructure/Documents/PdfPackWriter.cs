@@ -97,9 +97,9 @@ public sealed class PdfPackWriter
     }
 
     /// <summary>
-    /// One product per block, on a portrait page, so the pack reads on a phone without zooming or
-    /// turning the screen. The picture sits at the right where an Arabic reader starts, the labelled
-    /// fields follow, and the post's full URL is the link, printed in blue and underlined.
+    /// One product per card, on a portrait page. The card has a header band with the row number, the
+    /// name and the status, a rule, then the body: labelled groups of fields on the right where the
+    /// reading starts, and the picture on the left. The post's full URL closes the card.
     /// </summary>
     private static void Blocks(PageDescriptor page, SanfBoxDocument document, IReadOnlyDictionary<string, byte[]> pictures)
     {
@@ -132,60 +132,53 @@ public sealed class PdfPackWriter
                     .ShowEntire()
                     .Border(0.7f)
                     .BorderColor("#D5DDE5")
-                    .Padding(9)
-                    .Row(row =>
+                    .Column(card =>
                     {
-                        row.Spacing(10);
-
-                        row.RelativeItem().Column(details =>
+                        card.Item().Background("#F2F5F9").PaddingVertical(7).PaddingHorizontal(9).Row(header =>
                         {
-                            details.Item().Text(text =>
+                            header.RelativeItem().AlignRight().Text(text =>
                             {
                                 text.Span(PackText.Number(product.Position) + "  ").FontSize(9).FontColor("#63727F");
                                 text.Span(product.Name ?? "—").FontSize(13).Bold();
-                                text.Span("   " + PackText.Status(product.Status)).FontSize(8).FontColor("#63727F");
                             });
-
-                            details.Item().PaddingTop(5).Row(fields =>
-                            {
-                                fields.Spacing(12);
-                                Field(fields, "سعر الوحدة", PackText.Price(product.UnitPrice), bold: true);
-                                Field(fields, "سعر الكرتونة", PackText.Price(product.CartonPrice));
-                                Field(fields, "قطع/كرتونة", PackText.Number(product.UnitsPerCarton));
-                                Field(fields, "الكمية", PackText.Number(product.Quantity));
-                            });
-
-                            details.Item().PaddingTop(3).Row(fields =>
-                            {
-                                fields.Spacing(12);
-                                Field(fields, "الكود", product.Sku ?? "—");
-                                Field(fields, "التصنيف", PackText.Category(product.Category));
-                                Field(fields, "المتاح", product.AvailabilityText);
-                                Field(fields, "مكرر", PackText.Number(product.RepostCount));
-                            });
-
-                            details.Item().PaddingTop(6).Text(text =>
-                            {
-                                text.Hyperlink(product.Permalink, product.Permalink)
-                                    .FontSize(9)
-                                    .FontColor("#0F4C81")
-                                    .Underline();
-                            });
+                            header.ConstantItem(80).AlignLeft().Text(PackText.Status(product.Status)).FontSize(8).FontColor("#63727F");
                         });
-                        row.ConstantItem(96).Column(picture =>
+
+                        card.Item().LineHorizontal(0.7f).LineColor("#D5DDE5");
+
+                        card.Item().Padding(9).Row(body =>
                         {
-                            if (product.ImageUrl is { } url && pictures.TryGetValue(url, out var bytes))
-                            {
-                                picture.Item().Hyperlink(product.Permalink).Image(bytes).FitArea();
-                            }
-                            else
-                            {
-                                picture.Item().AlignCenter().Text("—").FontSize(9).FontColor("#63727F");
-                            }
+                            body.Spacing(12);
 
-                            picture.Item().PaddingTop(3).AlignCenter().Text(PackText.Number(product.Position)).FontSize(8).FontColor("#63727F");
+                            // The picture is the first item, so it lands on the left edge of the card.
+                            body.ConstantItem(96).Column(picture =>
+                            {
+                                if (product.ImageUrl is { } url && pictures.TryGetValue(url, out var bytes))
+                                {
+                                    picture.Item().Hyperlink(product.Permalink).Image(bytes).FitArea();
+                                }
+                                else
+                                {
+                                    picture.Item().AlignCenter().Text("—").FontSize(9).FontColor("#63727F");
+                                }
+                            });
+
+                            body.RelativeItem().Row(groups =>
+                            {
+                                groups.Spacing(10);
+                                Group(groups, "بيانات المنتج", ("الكود", product.Sku ?? "—", false), ("التصنيف", PackText.Category(product.Category), false), ("المتاح", product.AvailabilityText, false));
+                                Group(groups, "المخزون", ("قطع/كرتونة", PackText.Number(product.UnitsPerCarton), false), ("الكمية", PackText.Number(product.Quantity), false), ("مكرر", PackText.Number(product.RepostCount), false));
+                                Group(groups, "الأسعار", ("سعر الوحدة", PackText.Price(product.UnitPrice), true), ("سعر الكرتونة", PackText.Price(product.CartonPrice), false));
+                            });
                         });
 
+                        card.Item().PaddingHorizontal(9).PaddingBottom(8).AlignRight().Text(text =>
+                        {
+                            text.Hyperlink(product.Permalink, product.Permalink)
+                                .FontSize(9)
+                                .FontColor("#0F4C81")
+                                .Underline();
+                        });
                     });
             }
         });
@@ -197,16 +190,23 @@ public sealed class PdfPackWriter
         });
     }
 
-    /// <summary>One labelled value inside a product block.</summary>
-    private static void Field(RowDescriptor row, string label, string value, bool bold = false)
+    /// <summary>One labelled group inside a card: a small title, then its fields.</summary>
+    private static void Group(RowDescriptor row, string title, params (string Label, string Value, bool Bold)[] fields)
     {
         row.RelativeItem().Column(column =>
         {
-            column.Item().Text(label).FontSize(7.5f).FontColor("#63727F");
-            var text = column.Item().Text(value).FontSize(bold ? 10.5f : 9.5f);
-            if (bold)
+            column.Item().Text(title).FontSize(8).Bold().FontColor("#0F4C81");
+            foreach (var (label, value, bold) in fields)
             {
-                text.Bold();
+                column.Item().PaddingTop(2).Text(text =>
+                {
+                    text.Span(label + " ").FontSize(7.5f).FontColor("#63727F");
+                    var span = text.Span(value).FontSize(bold ? 10 : 9);
+                    if (bold)
+                    {
+                        span.Bold();
+                    }
+                });
             }
         });
     }

@@ -1,4 +1,8 @@
+@import './assets/fonts/fonts.css';
+
 :root {
+  --font-body: 'Noto Naskh Arabic', 'Segoe UI', Tahoma, sans-serif;
+  --font-display: 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
   --bg: #f5f7fa;
   --panel: #ffffff;
   --ink: #14212e;
@@ -26,7 +30,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font-family: 'Segoe UI', Tahoma, system-ui, sans-serif;
+  font-family: var(--font-body);
   font-size: 17px;
   line-height: 1.6;
 }
@@ -75,14 +79,30 @@ main {
   margin: 0 auto;
   padding: 20px 16px 60px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
+  overflow-x: hidden;
 }
 
 .card {
+  min-width: 0;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 14px;
   padding: 20px;
+}
+
+h1,
+h2,
+.name,
+.mark,
+th,
+button,
+.primary,
+label > span,
+input,
+.state {
+  font-family: var(--font-display);
 }
 
 h1 {
@@ -211,14 +231,65 @@ td a {
   word-break: break-all;
 }
 
+/* Wide screens read the table; a phone gets one card per product, so nothing needs sideways scrolling. */
+.products {
+  display: none;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 10px;
+}
+
+.product {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  display: grid;
+  gap: 6px;
+}
+
+.product-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.product-head strong {
+  font-family: var(--font-display);
+  font-size: 17px;
+}
+
+.product-head .num,
+.product-head .status {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.product-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.product-link {
+  color: var(--brand);
+  font-size: 13px;
+  word-break: break-all;
+}
+
 @media (max-width: 620px) {
   .tag {
     display: none;
   }
 
   table {
-    display: block;
-    overflow-x: auto;
-    white-space: nowrap;
+    display: none;
+  }
+
+  .products {
+    display: grid;
   }
 }
