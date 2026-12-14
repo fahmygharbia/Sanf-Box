@@ -54,10 +54,14 @@ jobs:
       # "no tests ran" as a failure (exit code 8), so that code is ignored and the count is checked
       # instead: a suite that quietly lost its tests still fails the run.
       - name: Test
+        env:
+          # The runner colourises the test output, so the count is matched mid-line rather than from
+          # the start of a line. The first version of this step parsed 0 out of a green run.
+          NO_COLOR: "1"
         run: |
           set -o pipefail
           dotnet test SupplierPack.slnx --no-build --configuration Release -- --ignore-exit-code 8 2>&1 | tee test.log
-          total=$(sed -n 's/^ *total: *\([0-9][0-9]*\)$/\1/p' test.log | tail -1)
+          total=$(grep -oE 'total: *[0-9]+' test.log | tail -1 | grep -oE '[0-9]+' || true)
           echo "tests that ran: ${total:-0}"
           if [ "${total:-0}" -lt 44 ]; then
             echo "::error::Only ${total:-0} tests ran; the suite is expected to run at least 44."
