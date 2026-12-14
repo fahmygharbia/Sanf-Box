@@ -9,9 +9,6 @@
     <ProjectReference Include="..\..\src\SanfBox.Domain\SanfBox.Domain.csproj" />
     <ProjectReference Include="..\..\src\SanfBox.Application\SanfBox.Application.csproj" />
     <ProjectReference Include="..\..\src\SanfBox.Infrastructure\SanfBox.Infrastructure.csproj" />
-    <ProjectReference Include="..\..\src\SanfBox.Infrastructure.Migrations.SqlServer\SanfBox.Infrastructure.Migrations.SqlServer.csproj" />
-    <ProjectReference Include="..\..\src\SanfBox.Infrastructure.Migrations.Postgres\SanfBox.Infrastructure.Migrations.Postgres.csproj" />
-    <ProjectReference Include="..\..\src\SanfBox.Api\SanfBox.Api.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

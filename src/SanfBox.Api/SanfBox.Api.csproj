@@ -1,13 +1,12 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <RootNamespace>SanfBox.Api</RootNamespace>
+    <UserSecretsId>04e9353d-5e34-4d6b-8a75-89ccd884a7a2</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\SanfBox.Domain\SanfBox.Domain.csproj" />
     <ProjectReference Include="..\SanfBox.Application\SanfBox.Application.csproj" />
     <ProjectReference Include="..\SanfBox.Infrastructure\SanfBox.Infrastructure.csproj" />
     <ProjectReference Include="..\SanfBox.Application\SanfBox.Application.csproj" />
-    <ProjectReference Include="..\SanfBox.Infrastructure.Migrations.Postgres\SanfBox.Infrastructure.Migrations.Postgres.csproj" />
-    <ProjectReference Include="..\SanfBox.Infrastructure.Migrations.SqlServer\SanfBox.Infrastructure.Migrations.SqlServer.csproj" />
   </ItemGroup>
 </Project>
