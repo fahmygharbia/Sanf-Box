@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <UserSecretsId>sanf-box-cli</UserSecretsId>
+  </PropertyGroup>
+  <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>SanfBox.Cli</RootNamespace>
   </PropertyGroup>

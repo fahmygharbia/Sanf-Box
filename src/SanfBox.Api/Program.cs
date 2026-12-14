@@ -43,6 +43,16 @@ builder.Services.AddSingleton<PackStore>();
 
 var app = builder.Build();
 
+// The screen and the packs run without secrets; persistence and provider credentials do not, so the
+// API says what is missing once at startup instead of throwing on the first request that needs it.
+var secretStatuses = SanfBox.Infrastructure.Configuration.SecretStatusReader.Read(app.Configuration);
+if (SanfBox.Infrastructure.Configuration.SecretStatusReader.Missing(secretStatuses).Count > 0)
+{
+    app.Logger.LogWarning(
+        "Configuration is incomplete. {Report}",
+        SanfBox.Infrastructure.Configuration.SecretStatusReader.Report(secretStatuses));
+}
+
 // The screen lives at the repository root in frontend/, and the API serves it in development so
 // there is one command to run: dotnet run --project src/SanfBox.Api, then open the printed URL.
 // The built screen wins when it exists (npm run build in frontend/), otherwise the source folder is

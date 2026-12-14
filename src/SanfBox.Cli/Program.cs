@@ -14,6 +14,7 @@ string? channel = null;
 string? store = null;
 string? output = null;
 string? dumpPosts = null;
+var checkSecrets = false;
 var days = 365;
 var maxPosts = 20000;
 var readPictures = true;
@@ -45,13 +46,16 @@ for (var i = 0; i < args.Length; i++)
         case "--no-pictures":
             readPictures = false;
             break;
+        case "--check-secrets":
+            checkSecrets = true;
+            break;
         case "--help" or "-h":
             Console.WriteLine(Usage);
             return 0;
     }
 }
 
-if (output is null || (channel is null && store is null))
+if (!checkSecrets && (output is null || (channel is null && store is null)))
 {
     Console.Error.WriteLine(Usage);
     return 2;
@@ -61,7 +65,11 @@ if (output is null || (channel is null && store is null))
 // is decided later, by the orchestrator, from what the shop answers.
 SanfBox.Domain.Channels.ChannelHandle handle = default;
 SanfBox.Domain.Sources.StoreAddress address = null!;
-if (store is not null)
+if (checkSecrets)
+{
+    // Nothing else to validate: the status check reads configuration only.
+}
+else if (store is not null)
 {
     if (!SanfBox.Domain.Sources.StoreAddress.TryCreate(store, out address, out var storeReason))
     {
@@ -80,6 +88,22 @@ var configuration = new ConfigurationBuilder()
     .AddJsonFile("appsettings.json", optional: true)
     .AddEnvironmentVariables()
     .Build();
+
+if (checkSecrets)
+{
+    // Names and set/not-set only: a value is never printed.
+    var statuses = SanfBox.Infrastructure.Configuration.SecretStatusReader.Read(configuration);
+    Console.WriteLine(SanfBox.Infrastructure.Configuration.SecretStatusReader.Report(statuses));
+    return SanfBox.Infrastructure.Configuration.SecretStatusReader.Missing(statuses).Count == 0 ? 0 : 1;
+}
+
+// A pack needs no secrets, so a missing one is a warning with the reason, not a failure. The status
+// check above is the command that fails, because asking about secrets is a request to be told.
+var startupSecrets = SanfBox.Infrastructure.Configuration.SecretStatusReader.Read(configuration);
+if (SanfBox.Infrastructure.Configuration.SecretStatusReader.Missing(startupSecrets).Count > 0)
+{
+    Console.Error.WriteLine("warning: " + SanfBox.Infrastructure.Configuration.SecretStatusReader.Report(startupSecrets).Split('\n')[^1]);
+}
 
 var services = new ServiceCollection();
 services.Configure<TelegramOptions>(configuration.GetSection(TelegramOptions.SectionName));
@@ -129,12 +153,14 @@ else
     var request = new BuildPackRequest(handle, SanfBox.Domain.Posts.ChannelPostWindow.LastDays(now, days, maxPosts), ReadPictures: readPictures);
     built = await channelHandler.HandleAsync(request, progress, CancellationToken.None).ConfigureAwait(false);
 }
-Directory.CreateDirectory(output);
+// Past the guard above, a build always has somewhere to write.
+var target = output ?? throw new InvalidOperationException("no output directory was given");
+Directory.CreateDirectory(target);
 
 var docx = await writer.WriteAsync(built.Document, built.Pictures, PackFormat.Docx, CancellationToken.None).ConfigureAwait(false);
 var pdf = await writer.WriteAsync(built.Document, built.Pictures, PackFormat.Pdf, CancellationToken.None).ConfigureAwait(false);
-await File.WriteAllBytesAsync(Path.Combine(output, "pack.docx"), docx).ConfigureAwait(false);
-await File.WriteAllBytesAsync(Path.Combine(output, "pack.pdf"), pdf).ConfigureAwait(false);
+await File.WriteAllBytesAsync(Path.Combine(target, "pack.docx"), docx).ConfigureAwait(false);
+await File.WriteAllBytesAsync(Path.Combine(target, "pack.pdf"), pdf).ConfigureAwait(false);
 
 var stats = built.Document.Stats;
 var needsReview = built.Document.Products.Count(product => product.Status == SanfBox.Domain.Catalogue.DataStatus.NeedsReview);
@@ -164,7 +190,7 @@ if (Environment.GetEnvironmentVariable("SANF_DUMP_NAMES") is not null)
     var lines = built.Document.Products.Select(product => string.Create(
         CultureInfo.InvariantCulture,
         $"{product.Position}\t{product.Status}\t{product.NameRejection?.ToString() ?? "-"}\t{product.Name ?? "—"}\t{(product.NameRejection is null ? string.Empty : "TEXT: " + product.Post.Text?.Replace("\n", " / ", StringComparison.Ordinal))}"));
-    await File.WriteAllLinesAsync(Path.Combine(output, "names-review.txt"), lines).ConfigureAwait(false);
+    await File.WriteAllLinesAsync(Path.Combine(target, "names-review.txt"), lines).ConfigureAwait(false);
 }
 
 Console.WriteLine(string.Create(
@@ -174,5 +200,5 @@ return 0;
 
 static partial class Program
 {
-    public const string Usage = "usage: sanfbox (--channel <handle> | --store <https://shop>) --out <directory> [--days 365] [--max-posts 20000] [--no-pictures]";
+    public const string Usage = "usage: sanfbox (--channel <handle> | --store <https://shop>) --out <directory> [--days 365] [--max-posts 20000] [--no-pictures] [--dump-posts <file>]\n       sanfbox --check-secrets";
 }
