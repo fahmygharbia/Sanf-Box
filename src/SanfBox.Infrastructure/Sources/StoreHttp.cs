@@ -59,5 +59,44 @@ public sealed class StoreHttp : IStoreHttp, IDisposable
         }
     }
 
+    public async Task<StoreResponse?> PostAsync(
+        string url,
+        IReadOnlyDictionary<string, string>? headers,
+        string json,
+        CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
+        };
+
+        if (headers is not null)
+        {
+            foreach (var (name, value) in headers)
+            {
+                request.Headers.TryAddWithoutValidation(name, value);
+            }
+        }
+
+        try
+        {
+            using var response = await _client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            var received = response.Headers
+                .Concat(response.Content.Headers)
+                .GroupBy(header => header.Key, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => string.Join(",", group.SelectMany(h => h.Value)), StringComparer.OrdinalIgnoreCase);
+            return new StoreResponse((int)response.StatusCode, body, received.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase));
+        }
+        catch (HttpRequestException)
+        {
+            return null;
+        }
+        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
     public void Dispose() => _client.Dispose();
 }

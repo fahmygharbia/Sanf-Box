@@ -19,4 +19,11 @@ public interface IStoreHttp
         string url,
         IReadOnlyDictionary<string, string>? headers,
         CancellationToken cancellationToken);
+
+    /// <summary>A JSON POST, used by the vision providers. One HTTP port for every outward call.</summary>
+    Task<StoreResponse?> PostAsync(
+        string url,
+        IReadOnlyDictionary<string, string>? headers,
+        string json,
+        CancellationToken cancellationToken);
 }
