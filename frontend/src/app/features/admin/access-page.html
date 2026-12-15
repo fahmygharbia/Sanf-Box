@@ -5,6 +5,18 @@
     كام محاولة بيبي. لو المحاولات خلصت، الاستخراج بيتوقف لحد ما تزوّدها. ولو حد نسي الباسورد، تفضّره من هنا
     من غير إيميل — وبعدها بيعمل باسورد جديد أول ما يدخل.
   </p>
+  <label class="switch-line">
+    <input
+      type="checkbox"
+      [checked]="countEmptySearches()"
+      (change)="setCountEmptySearches($any($event.target).checked)"
+    />
+    <span>
+      البحث اللي مارجعش ولا منتج يتحسب من المحاولات
+      <span class="muted">({{ countEmptySearches() ? 'بيتحسب دلوقتي' : 'مش بيتحسب دلوقتي' }})</span>
+    </span>
+  </label>
+
   <button class="primary" type="button" (click)="openModal()">ضيف إيميل</button>
 
   @if (selected().size > 0) {

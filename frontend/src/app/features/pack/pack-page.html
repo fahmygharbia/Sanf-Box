@@ -109,6 +109,21 @@
     }
 
     <div class="table-settings">
+      @if (auth.isAdmin()) {
+        <label class="sample-setting">
+          <span class="muted">عدد المنتجات اللي الجدول يعرضها (عيّنة)</span>
+          <input
+            type="text"
+            inputmode="numeric"
+            [value]="arabicDigits(sampleSize())"
+            (change)="setSampleSize($any($event.target).value)"
+          />
+          @if (sampleSaved()) {
+            <span class="muted">{{ sampleSaved() }}</span>
+          }
+        </label>
+        <span class="settings-divider" aria-hidden="true"></span>
+      }
       <span class="muted">عدد الصفوف في الصفحة</span>
       @for (size of pageSizes; track size) {
         <button
@@ -128,6 +143,7 @@
         </span>
       }
     </div>
+    <p class="hint sample-line">{{ sampleLine() }}</p>
     <div class="table-wrap">
     <table class="pack-table">
       <thead>

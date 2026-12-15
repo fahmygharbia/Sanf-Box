@@ -55,6 +55,11 @@ internal static class PackBuild
             ? null
             : await accounts.FindByIdAsync(accountId, cancellationToken).ConfigureAwait(false);
 
+        // The counting rule is the admin's, not a constant: read once per run, used at every door.
+        var appSettings = services.GetService<SanfBox.Application.Settings.IAppSettingsStore>() is { } settingsStore
+            ? await settingsStore.ReadAsync(cancellationToken).ConfigureAwait(false)
+            : SanfBox.Application.Settings.AppSettings.Default;
+
         if (account is not null && !account.CanBuild)
         {
             return new PackBuildOutcome(
@@ -77,7 +82,7 @@ internal static class PackBuild
                 var fromStore = await storeHandler
                     .HandleAsync(new StorePackRequest(address, ReadPictures: readPictures), null, cancellationToken)
                     .ConfigureAwait(false);
-                if (account is not null && TrialCounter.ShouldCharge(fromStore.Document.Products.Count))
+                if (account is not null && TrialCounter.ShouldCharge(fromStore.Document.Products.Count, appSettings.CountEmptySearches))
                 {
                     await accounts!.CountBuildAsync(account.Id, cancellationToken).ConfigureAwait(false);
                 }
@@ -118,7 +123,7 @@ internal static class PackBuild
             {
                 var cachedTitle = System.Text.Json.Nodes.JsonNode.Parse(cached.SummaryJson)?["supplier"]?["title"]?.GetValue<string>();
                 var cachedId = store.SaveCached(cached.Docx, cached.Pdf, cachedTitle);
-                if (account is not null && TrialCounter.ShouldCharge(cached.ProductCount))
+                if (account is not null && TrialCounter.ShouldCharge(cached.ProductCount, appSettings.CountEmptySearches))
                 {
                     await accounts!.CountBuildAsync(account.Id, cancellationToken).ConfigureAwait(false);
                 }
@@ -172,7 +177,7 @@ internal static class PackBuild
                 cancellationToken).ConfigureAwait(false);
         }
 
-        if (account is not null && TrialCounter.ShouldCharge(built.Document.Products.Count))
+        if (account is not null && TrialCounter.ShouldCharge(built.Document.Products.Count, appSettings.CountEmptySearches))
         {
             await accounts!.CountBuildAsync(account.Id, cancellationToken).ConfigureAwait(false);
         }

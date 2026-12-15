@@ -63,6 +63,26 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                     b.ToTable("Accounts", (string)null);
                 });
 
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.AppSettingsRow", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<bool>("CountEmptySearches")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("TableSampleSize")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Name");
+
+                    b.ToTable("AppSettings", (string)null);
+                });
+
             modelBuilder.Entity("SanfBox.Infrastructure.Persistence.EmailProvider", b =>
                 {
                     b.Property<string>("Id")

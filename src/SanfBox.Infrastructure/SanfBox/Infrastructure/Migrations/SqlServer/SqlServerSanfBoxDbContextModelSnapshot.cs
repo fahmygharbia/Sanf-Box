@@ -63,6 +63,26 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                     b.ToTable("Accounts", (string)null);
                 });
 
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.AppSettingsRow", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<bool>("CountEmptySearches")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("TableSampleSize")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Name");
+
+                    b.ToTable("AppSettings", (string)null);
+                });
+
             modelBuilder.Entity("SanfBox.Infrastructure.Persistence.EmailProvider", b =>
                 {
                     b.Property<string>("Id")

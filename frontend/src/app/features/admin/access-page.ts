@@ -36,6 +36,10 @@ export class AccessPage implements OnInit {
   protected readonly rowConfirm = signal<{ action: 'revoke' | 'reset' | 'delete'; row: AccountRow } | null>(null);
   protected readonly draftAllowance = signal(30);
 
+  /** Whether a search that came back empty spends a try. Off is how the tool ships. */
+  protected readonly countEmptySearches = signal(false);
+  private tableSampleSize = 20;
+
   protected readonly allSelected = computed(() => {
     const rows = this.rows().filter((row) => row.role !== 'Owner');
     return rows.length > 0 && rows.every((row) => this.selected().has(row.id));
@@ -43,6 +47,36 @@ export class AccessPage implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    this.loadSettings();
+  }
+
+  private loadSettings(): void {
+    this.http
+      .get<{ tableSampleSize: number; countEmptySearches: boolean }>(`${API_BASE}/settings`)
+      .subscribe({
+        next: (settings) => {
+          this.countEmptySearches.set(settings.countEmptySearches);
+          this.tableSampleSize = settings.tableSampleSize;
+        },
+        error: () => undefined,
+      });
+  }
+
+  /** The switch writes the whole setting, so the other value travels with it unchanged. */
+  protected setCountEmptySearches(value: boolean): void {
+    this.http
+      .put<{ tableSampleSize: number; countEmptySearches: boolean }>(`${API_BASE}/settings`, {
+        tableSampleSize: this.tableSampleSize,
+        countEmptySearches: value,
+      })
+      .subscribe({
+        next: (saved) => {
+          this.countEmptySearches.set(saved.countEmptySearches);
+          this.note.set(saved.countEmptySearches ? 'البحث الفاضي بقى بيتحسب.' : 'البحث الفاضي مش بيتحسب.');
+          this.error.set('');
+        },
+        error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'الإعداد ماتحفظش.'),
+      });
   }
 
   /** The owner is never selectable, so no bulk action can ever be aimed at it. */

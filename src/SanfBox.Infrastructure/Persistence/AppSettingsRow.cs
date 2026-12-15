@@ -1,0 +1,18 @@
+namespace SanfBox.Infrastructure.Persistence;
+
+/// <summary>
+/// The admin's settings, one row named "app". A row rather than a file so a restart keeps them, and one row
+/// rather than a key-value pile so a typo cannot invent a setting that nothing reads.
+/// </summary>
+public sealed class AppSettingsRow
+{
+    public required string Name { get; set; }
+
+    /// <summary>How many products the table shows as a sample. The files still carry every product.</summary>
+    public int TableSampleSize { get; set; }
+
+    /// <summary>Whether a search that came back with nothing spends a try.</summary>
+    public bool CountEmptySearches { get; set; }
+
+    public DateTimeOffset UpdatedAt { get; set; }
+}

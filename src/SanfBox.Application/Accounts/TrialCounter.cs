@@ -8,5 +8,11 @@ namespace SanfBox.Application.Accounts;
 /// </summary>
 public static class TrialCounter
 {
-    public static bool ShouldCharge(int products) => products > 0;
+    /// <param name="products">How many products the run produced.</param>
+    /// <param name="countEmptySearches">
+    /// The admin's switch. Off, which is how it ships, a run that produced nothing costs nothing. On, every
+    /// search that ran costs a try whether it found anything or not.
+    /// </param>
+    public static bool ShouldCharge(int products, bool countEmptySearches) =>
+        products > 0 || countEmptySearches;
 }

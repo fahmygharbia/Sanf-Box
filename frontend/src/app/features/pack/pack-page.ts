@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 
 import { HttpClient } from '@angular/common/http';
 import { PackApi } from '../../core/api';
-import { DAYS_RANGE, DEFAULT_DAYS } from '../../core/config';
+import { API_BASE, DAYS_RANGE, DEFAULT_DAYS } from '../../core/config';
 import { Auth } from '../../core/auth';
 import { arabicDigits, latinDigits, orDash, statsLine } from '../../core/format';
 import { ApiError, PackSummary } from '../../core/models';
@@ -30,6 +30,10 @@ export class PackPage implements OnInit {
   protected readonly daysRange = DAYS_RANGE;
 
   /** How many rows he wants to read at a time. His choice, on the screen, not a constant in the build. */
+  /** How many products the table shows at all: a sample of the pack, not a page of it. */
+  protected readonly sampleSize = signal(20);
+  protected readonly sampleSaved = signal('');
+
   protected readonly pageSizes = [10, 20, 30, 40];
   protected readonly pageSize = signal(20);
   protected readonly page = signal(0);
@@ -88,20 +92,63 @@ export class PackPage implements OnInit {
   protected readonly orDash = orDash;
 
   /** The rows on this page of the table, and how many pages there are. */
-  protected readonly visibleProducts = computed(() => {
+  protected readonly sampled = computed(() => {
     const pack = this.summary();
-    if (!pack) {
-      return [];
+    return pack ? pack.products.slice(0, this.sampleSize()) : [];
+  });
+
+  protected readonly visibleProducts = computed(() => {
+    const start = this.page() * this.pageSize();
+    return this.sampled().slice(start, start + this.pageSize());
+  });
+
+  protected readonly pages = computed(() => Math.max(1, Math.ceil(this.sampled().length / this.pageSize())));
+
+  /** How much of the pack the table is showing, said plainly so the sample cannot be mistaken for the pack. */
+  protected readonly sampleLine = computed(() => {
+    const total = this.summary()?.products.length ?? 0;
+    const shown = this.sampled().length;
+    return shown === total
+      ? 'الجدول بيعرض كل ' + arabicDigits(total) + ' منتج'
+      : 'الجدول بيعرض عيّنة من ' + arabicDigits(shown) + ' من أصل ' + arabicDigits(total) + ' منتج';
+  });
+
+  /** The admin's sample size. Everyone else reads the line above the table and does not change it. */
+  protected setSampleSize(value: string): void {
+    const typed = Number(latinDigits(value));
+    if (!Number.isInteger(typed) || typed < 1 || typed > 500) {
+      this.sampleSaved.set('العدد لازم يكون من ١ لـ ٥٠٠.');
+      return;
     }
 
-    const start = this.page() * this.pageSize();
-    return pack.products.slice(start, start + this.pageSize());
-  });
+    this.http
+      .put<{ tableSampleSize: number; countEmptySearches: boolean }>(`${API_BASE}/settings`, {
+        tableSampleSize: typed,
+        countEmptySearches: this.countEmptySearches,
+      })
+      .subscribe({
+        next: (saved) => {
+          this.sampleSize.set(saved.tableSampleSize);
+          this.sampleSaved.set('اتحفظ.');
+          this.page.set(0);
+        },
+        error: () => this.sampleSaved.set('العدد ماتحفظش.'),
+      });
+  }
 
-  protected readonly pages = computed(() => {
-    const total = this.summary()?.products.length ?? 0;
-    return Math.max(1, Math.ceil(total / this.pageSize()));
-  });
+  private countEmptySearches = false;
+
+  private loadSettings(): void {
+    this.http
+      .get<{ tableSampleSize: number; countEmptySearches: boolean }>(`${API_BASE}/settings`)
+      .subscribe({
+        next: (settings) => {
+          this.sampleSize.set(settings.tableSampleSize);
+          this.countEmptySearches = settings.countEmptySearches;
+        },
+        error: () => undefined,
+      });
+  }
 
   protected setPageSize(size: number): void {
     this.pageSize.set(size);
@@ -139,6 +186,7 @@ export class PackPage implements OnInit {
 
   ngOnInit(): void {
     this.loadPlannedMode();
+    this.loadSettings();
 
     const params = this.route.snapshot.queryParamMap;
     const source = params.get('store') ?? params.get('channel');

@@ -1188,6 +1188,40 @@ button.ghost.danger-text {
   color: var(--brand-ink);
 }
 
+.sample-setting {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sample-setting input {
+  width: 64px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+}
+
+.settings-divider {
+  width: 1px;
+  height: 22px;
+  background: var(--line);
+}
+
+.sample-line {
+  margin: 0 0 8px;
+}
+
+.switch-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-block: 12px;
+}
+
 .pager {
   display: inline-flex;
   align-items: center;

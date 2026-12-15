@@ -33,6 +33,8 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<OutboundEmailRow> OutboundEmails => Set<OutboundEmailRow>();
 
+    public DbSet<AppSettingsRow> AppSettings => Set<AppSettingsRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -138,6 +140,16 @@ public abstract class SanfBoxDbContext : DbContext
             email.Property(row => row.Subject).HasMaxLength(400).IsRequired();
             email.Property(row => row.SentAt).IsRequired();
             email.HasIndex(row => row.SentAt);
+        });
+
+        modelBuilder.Entity<AppSettingsRow>(settings =>
+        {
+            settings.ToTable("AppSettings");
+            settings.HasKey(row => row.Name);
+            settings.Property(row => row.Name).HasMaxLength(32);
+            settings.Property(row => row.TableSampleSize).IsRequired();
+            settings.Property(row => row.CountEmptySearches).IsRequired();
+            settings.Property(row => row.UpdatedAt).IsRequired();
         });
 
         modelBuilder.Entity<EmailTemplateRow>(template =>

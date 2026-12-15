@@ -143,6 +143,9 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierSignalProbe>(sp => new SanfBox.Infrastructure.Telegram.TelegramSignalProbe(
         new HttpClient(),
         sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SanfBox.Infrastructure.Telegram.TelegramOptions>>().Value));
+    builder.Services.AddSingleton<SanfBox.Application.Settings.IAppSettingsStore>(sp => new SanfBox.Infrastructure.Persistence.EfAppSettingsStore(
+        () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
+        sp.GetRequiredService<TimeProvider>()));
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierStore>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierStore(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
         sp.GetRequiredService<TimeProvider>()));
@@ -406,6 +409,59 @@ app.MapGet("/api/auth/me", async (
         remaining = account?.Remaining,
     });
 }).RequireAuthorization();
+
+// The settings an admin owns: how much of the table is a sample, and whether an empty search spends a try.
+// They live in the database, so a restart keeps them, and the build path reads them rather than a constant.
+app.MapGet("/api/settings", async (
+    [FromServices] SanfBox.Application.Settings.IAppSettingsStore? settings,
+    CancellationToken cancellationToken) =>
+{
+    if (settings is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var current = await settings.ReadAsync(cancellationToken).ConfigureAwait(false);
+    return Results.Ok(new
+    {
+        tableSampleSize = current.TableSampleSize,
+        countEmptySearches = current.CountEmptySearches,
+        sampleSizeRange = new
+        {
+            min = SanfBox.Application.Settings.AppSettings.MinSampleSize,
+            max = SanfBox.Application.Settings.AppSettings.MaxSampleSize,
+        },
+    });
+}).RequireAuthorization();
+
+app.MapPut("/api/settings", async (
+    SettingsModel body,
+    [FromServices] SanfBox.Application.Settings.IAppSettingsStore? settings,
+    CancellationToken cancellationToken) =>
+{
+    if (settings is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    if (body.TableSampleSize is null
+        or < SanfBox.Application.Settings.AppSettings.MinSampleSize
+        or > SanfBox.Application.Settings.AppSettings.MaxSampleSize)
+    {
+        return Results.BadRequest(new { error = "عدد المنتجات في الجدول لازم يكون من ١ لـ ٥٠٠." });
+    }
+
+    if (body.CountEmptySearches is null)
+    {
+        return Results.BadRequest(new { error = "حدد إذا كان البحث الفاضي بيتحسب ولا لأ." });
+    }
+
+    var saved = await settings
+        .SaveAsync(new SanfBox.Application.Settings.AppSettings(body.TableSampleSize.Value, body.CountEmptySearches.Value), cancellationToken)
+        .ConfigureAwait(false);
+
+    return Results.Ok(new { tableSampleSize = saved.TableSampleSize, countEmptySearches = saved.CountEmptySearches });
+}).RequireAuthorization("Admin");
 
 // The allowed list and the trial counter. Admin-only: the same rule as the keys.
 app.MapGet("/api/accounts", async (
@@ -1178,5 +1234,7 @@ internal sealed record ForgotModel(string? Email);
 internal sealed record ResetModel(string? Token, string? Password);
 
 internal sealed record EmailProviderModel(string? Kind, string? Name, string? Host, int? Port, string? UserName, string? Secret, string? FromAddress, bool? IsActive);
+
+internal sealed record SettingsModel(int? TableSampleSize, bool? CountEmptySearches);
 
 internal sealed record EmailTemplateModel(string? Subject, string? Body, string? ButtonLabel);
