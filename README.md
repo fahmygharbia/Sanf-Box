@@ -36,7 +36,9 @@ npm ci
 npm start
 ```
 
-Then open http://localhost:4200.
+Then open http://localhost:4200. In Development the API publishes its own document at
+http://127.0.0.1:5210/swagger: every endpoint, the cookie that sign-in sets, and the 503 that every
+`/api` route answers until the three settings exist. Outside Development that page is not there.
 
 `launchSettings.json` and the proxy name the same port, so `dotnet run`, F5 in Visual Studio and the dev
 server all meet on 5210. `--urls` overrides the launch profile if you want a different port, and then the

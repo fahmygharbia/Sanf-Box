@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
 using SanfBox.Api;
 using SanfBox.Application.Building;
 using SanfBox.Application.Ports;
@@ -11,6 +12,35 @@ using SanfBox.Infrastructure.Images;
 using SanfBox.Infrastructure.Telegram;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// The document the API publishes for itself, in development only. It is how a person reads every route
+// without opening the source, and the filter beside it writes down the two parts that are not obvious from
+// the endpoints: the refusal every /api route answers until the settings exist, and the cookie that says who
+// is signed in.
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddEndpointsApiExplorer();
+    builder.Services.AddSwaggerGen(options =>
+    {
+        options.SwaggerDoc("v1", new OpenApiInfo
+        {
+            Title = "Sanf Box API",
+            Version = "v1",
+            Description = "The tool's HTTP surface: the pack build, the suppliers, the accounts and the admin "
+                + "settings. Every /api route except /api/health answers 503 until ConnectionStrings:SanfBox, "
+                + "Security:MasterKey and Accounts:OwnerEmail are set. Sign-in sets an HttpOnly cookie named "
+                + "sanfbox, and the routes that need one say so.",
+        });
+        options.AddSecurityDefinition("cookie", new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.ApiKey,
+            In = ParameterLocation.Cookie,
+            Name = "sanfbox",
+            Description = "The cookie POST /api/auth/sign-in sets. The browser sends it back on its own.",
+        });
+        options.OperationFilter<SanfBoxOpenApi>();
+    });
+}
 
 builder.Services.Configure<TelegramOptions>(builder.Configuration.GetSection(TelegramOptions.SectionName));
 builder.Services.Configure<ImageReaderOptions>(builder.Configuration.GetSection(ImageReaderOptions.SectionName));
@@ -222,6 +252,13 @@ app.Use(async (context, next) =>
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(options => options.SwaggerEndpoint("/swagger/v1/swagger.json", "Sanf Box API"));
+    app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
+}
 
 // The screen and the packs run without secrets; persistence and provider credentials do not, so the
 // API says what is missing once at startup instead of throwing on the first request that needs it.
