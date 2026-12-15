@@ -145,8 +145,8 @@
     <table class="pack-table">
       <thead>
         <tr>
-          <th class="picture-col"><span class="visually-hidden">الصورة</span></th>
           <th>#</th>
+          <th class="picture-col"><span class="visually-hidden">الصورة</span></th>
           <th>المنتج</th>
           <th>الكود</th>
           <th>سعر الوحدة</th>
@@ -159,6 +159,7 @@
       <tbody>
         @for (product of visibleProducts(); track product.position) {
           <tr>
+            <td>{{ arabicDigits(product.position) }}</td>
             <td class="picture-cell">
               @if (product.image) {
                 <img [src]="product.image" [alt]="product.name ?? ''" loading="lazy" referrerpolicy="no-referrer" />
@@ -166,7 +167,6 @@
                 <span class="picture-none" aria-label="من غير صورة">—</span>
               }
             </td>
-            <td>{{ arabicDigits(product.position) }}</td>
             <td>{{ orDash(product.name) }}</td>
             <td>{{ orDash(product.sku) }}</td>
             <td>{{ arabicDigits(orDash(product.unitPrice)) }}</td>
