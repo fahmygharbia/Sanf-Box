@@ -1,0 +1,120 @@
+<section class="card">
+  <h1>الموردين</h1>
+  <p class="hint">الأدمن بس هو اللي بيضيف ويعدل ويشيل. مفيش مورد بيتحفظ لوحده لما حد يفتح قناة أو يدوّر — الإضافة من هنا بس.</p>
+  <button class="primary" type="button" (click)="openAdd()">ضيف مورد</button>
+
+  @if (rows().length === 0) {
+    <p class="hint empty">مفيش موردين لسه. ضيف أول واحد من الزرار اللي فوق.</p>
+  } @else {
+    <div class="table-wrap">
+      <table class="suppliers-table">
+        <thead>
+          <tr>
+            <th>المورد</th>
+            <th>النوع</th>
+            <th>التصنيفات</th>
+            <th>انضاف</th>
+            <th>إجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.id) {
+            <tr>
+              <td>
+                <div class="supplier-name">{{ row.title }}</div>
+                <span class="muted" dir="ltr">{{ row.kind === 'telegram' ? '@' + row.value : row.value }}</span>
+              </td>
+              <td>{{ row.kind === 'telegram' ? 'قناة تلجرام' : 'موقع' }}</td>
+              <td>
+                <ul class="tags">
+                  @for (tag of row.tags; track tag) {
+                    <li>{{ tag }}</li>
+                  }
+                </ul>
+              </td>
+              <td class="muted">انضاف {{ when(row.createdAt) }}</td>
+              <td class="actions">
+                <button class="ghost" type="button" (click)="openEdit(row)">عدّل</button>
+                <button class="ghost" type="button" (click)="askRemove(row)">شيل</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (note()) {
+    <p class="state" role="status">{{ note() }}</p>
+  }
+  @if (error()) {
+    <p class="state error" role="status">{{ error() }}</p>
+  }
+</section>
+
+@if (formOpen()) {
+  <div class="modal-backdrop" (click)="closeForm()">
+    <div class="modal card" (click)="$event.stopPropagation()">
+      <span class="modal-icon" aria-hidden="true">✈</span>
+      <h2>{{ editing() ? 'عدّل المورد' : 'ضيف مورد جديد' }}</h2>
+
+      <label>
+        <span>النوع</span>
+        <div class="segmented">
+          <button type="button" [class.on]="draftKind() === 'telegram'" [disabled]="editing() !== null" (click)="draftKind.set('telegram')">
+            قناة تلجرام
+          </button>
+          <button type="button" [class.on]="draftKind() === 'website'" [disabled]="editing() !== null" (click)="draftKind.set('website')">
+            موقع
+          </button>
+        </div>
+      </label>
+
+      <label>
+        <span>العنوان</span>
+        <input type="text" name="title" placeholder="اسم المورد زي ما هو معروف" [ngModel]="draftTitle()" (ngModelChange)="draftTitle.set($event)" />
+      </label>
+
+      <label>
+        <span>اللينك</span>
+        <input
+          type="text"
+          name="value"
+          dir="ltr"
+          [placeholder]="draftKind() === 'telegram' ? 't.me/...' : 'https://...'"
+          [disabled]="editing() !== null"
+          [ngModel]="draftValue()"
+          (ngModelChange)="draftValue.set($event)"
+        />
+      </label>
+
+      <label>
+        <span>التصنيفات</span>
+        <input type="text" name="tags" placeholder="مثال: قماش، ملابس جاهزة" [ngModel]="draftTags()" (ngModelChange)="draftTags.set($event)" />
+      </label>
+      <p class="hint">افصل بين التصنيفات بفاصلة. التصنيف هو اللي بيطلّع المورد في البحث.</p>
+
+      <div class="modal-actions">
+        <button class="primary" type="button" (click)="save()">{{ editing() ? 'احفظ' : 'ضيف المورد' }}</button>
+        <button class="ghost" type="button" (click)="closeForm()">سيبها</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (removeOpen()) {
+  <div class="modal-backdrop" (click)="cancelRemove()">
+    <div class="modal card" (click)="$event.stopPropagation()">
+      <span class="modal-icon danger" aria-hidden="true">⚠</span>
+      <h2>تشيل مورد {{ removing()?.title }}؟</h2>
+      <p class="hint">
+        هيختفي من قائمة الموردين عند كل اللي بيدوروا. القناة نفسها مش بتتأثر، إحنا بنشيلها من القائمة بس
+        وتقدر تضيفها تاني في أي وقت.
+      </p>
+      <div class="modal-actions">
+        <button class="danger" type="button" (click)="confirmRemove()">شيل المورد</button>
+        <button class="ghost" type="button" (click)="cancelRemove()">سيبها</button>
+      </div>
+    </div>
+  </div>
+}

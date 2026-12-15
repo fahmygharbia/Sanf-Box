@@ -1,0 +1,51 @@
+<section class="card">
+  <h1>الموردين</h1>
+  <p class="hint">قنوات تلجرام موردين، كل واحدة بعنوان وتصنيف. دور بالاسم أو بالتصنيف، أو بدّل على مواقع الموردين.</p>
+
+  <div class="supplier-toolbar">
+    <input
+      type="search"
+      class="search"
+      placeholder="دور بالاسم أو التصنيف"
+      [ngModel]="query()"
+      (ngModelChange)="search($event)"
+    />
+    <div class="segmented" role="tablist">
+      <button type="button" role="tab" [class.on]="kind() === 'telegram'" (click)="choose('telegram')">قنوات تلجرام</button>
+      <button type="button" role="tab" [class.on]="kind() === 'website'" (click)="choose('website')">مواقع موردين</button>
+    </div>
+  </div>
+
+  @if (error()) {
+    <p class="state error" role="status">{{ error() }}</p>
+  }
+
+  @if (rows().length === 0) {
+    <p class="hint empty">
+      {{ query().trim() ? 'مفيش مورد بالاسم أو التصنيف ده.' : 'مفيش موردين هنا لسه.' }}
+      @if (auth.isAdmin()) {
+        <a href="/admin/suppliers">ضيف مورد</a>
+      }
+    </p>
+  } @else {
+    <div class="supplier-grid">
+      @for (supplier of rows(); track supplier.id) {
+        <article class="supplier-card">
+          <div class="supplier-head">
+            <span class="supplier-icon" aria-hidden="true">✈</span>
+            <h2>{{ supplier.title }}</h2>
+          </div>
+          <p class="supplier-value" dir="ltr">{{ supplier.kind === 'telegram' ? '@' + supplier.value : supplier.value }}</p>
+          <ul class="tags">
+            @for (tag of supplier.tags; track tag) {
+              <li>{{ tag }}</li>
+            }
+          </ul>
+          <a class="supplier-link" [href]="link(supplier)" target="_blank" rel="noreferrer">
+            {{ supplier.kind === 'telegram' ? 'افتح القناة' : 'افتح الموقع' }}
+          </a>
+        </article>
+      }
+    </div>
+  }
+</section>

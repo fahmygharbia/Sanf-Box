@@ -22,6 +22,16 @@ export const routes: Routes = [
     loadComponent: () => import('./features/reset/reset-page').then((module) => module.ResetPage),
   },
   {
+    path: 'suppliers',
+    canActivate: [signedIn],
+    loadComponent: () => import('./features/suppliers/suppliers-page').then((module) => module.SuppliersPage),
+  },
+  {
+    path: 'admin/suppliers',
+    canActivate: [signedIn, adminOnly],
+    loadComponent: () => import('./features/admin/suppliers-admin-page').then((module) => module.SuppliersAdminPage),
+  },
+  {
     path: 'admin',
     canActivate: [signedIn, adminOnly],
     loadComponent: () => import('./features/admin/admin-page').then((module) => module.AdminPage),

@@ -682,3 +682,180 @@ select {
   font-size: 15px;
   line-height: 1;
 }
+
+/* Suppliers: a search, two tabs as one segmented control, then cards. */
+.supplier-toolbar {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.supplier-toolbar .search {
+  flex: 1 1 240px;
+  padding: 12px 14px;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.segmented button {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  min-height: 44px;
+}
+
+.segmented button.on {
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.segmented button[disabled] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.supplier-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.supplier-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+}
+
+.supplier-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.supplier-head h2 {
+  font-size: 17px;
+  margin: 0;
+}
+
+.supplier-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(79, 155, 214, 0.16);
+  color: var(--brand);
+  font-size: 14px;
+}
+
+.supplier-value {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.tags {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+
+.tags li {
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.supplier-link {
+  color: var(--brand);
+  font-size: 14px;
+}
+
+/* The admin suppliers table: five columns, one line per row. */
+.suppliers-table {
+  min-width: 720px;
+  table-layout: fixed;
+}
+
+.suppliers-table th:nth-child(1),
+.suppliers-table td:nth-child(1) {
+  width: 30%;
+}
+
+.suppliers-table th:nth-child(2),
+.suppliers-table td:nth-child(2) {
+  width: 14%;
+}
+
+.suppliers-table th:nth-child(3),
+.suppliers-table td:nth-child(3) {
+  width: 22%;
+}
+
+.suppliers-table th:nth-child(4),
+.suppliers-table td:nth-child(4) {
+  width: 16%;
+}
+
+.suppliers-table th:nth-child(5),
+.suppliers-table td:nth-child(5) {
+  width: 18%;
+}
+
+.suppliers-table th,
+.suppliers-table td {
+  vertical-align: middle;
+  padding: 10px 8px;
+}
+
+.suppliers-table .supplier-name {
+  font-weight: 600;
+}
+
+.modal-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-inline-start: auto;
+  border-radius: 9px;
+  background: rgba(79, 155, 214, 0.16);
+  color: var(--brand);
+}
+
+.modal-icon.danger {
+  background: rgba(214, 84, 79, 0.16);
+  color: #d6544f;
+}
+
+button.danger {
+  padding: 14px 22px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: #d6544f;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}

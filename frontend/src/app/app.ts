@@ -18,6 +18,7 @@ import { ThemeService } from './core/theme';
       <nav class="bar-actions">
         @if (auth.signedIn()) {
           <a class="ghost" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">الباك</a>
+          <a class="ghost" routerLink="/suppliers" routerLinkActive="active">الموردين</a>
           @if (auth.isAdmin()) {
             <a class="ghost" routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">المفاتيح</a>
             <a class="ghost" routerLink="/admin/access" routerLinkActive="active">الصلاحيات</a>
