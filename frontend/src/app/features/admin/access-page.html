@@ -27,6 +27,8 @@
                 <div>{{ row.email }}</div>
                 @if (!row.hasPassword) {
                   <span class="chip">لسه ماعملش باسورد</span>
+                } @else if (row.lastSignInAt) {
+                  <span class="muted">آخر دخول {{ when(row.lastSignInAt) }}</span>
                 }
               </td>
               <td>

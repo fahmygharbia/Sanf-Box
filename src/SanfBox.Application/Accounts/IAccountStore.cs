@@ -23,6 +23,9 @@ public interface IAccountStore
 
     Task<bool> DeleteAsync(string id, CancellationToken cancellationToken);
 
+    /// <summary>Records a successful sign-in. Never called for a refusal.</summary>
+    Task MarkSignedInAsync(string id, CancellationToken cancellationToken);
+
     /// <summary>Counts one build against the account. Only called when a pack was actually built.</summary>
     Task CountBuildAsync(string id, CancellationToken cancellationToken);
 }

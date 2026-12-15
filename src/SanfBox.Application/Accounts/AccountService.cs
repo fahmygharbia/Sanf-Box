@@ -64,7 +64,8 @@ public sealed class AccountService
             var created = await _store
                 .CreateAsync(address, _hasher.Hash(password), AccountRole.Owner, _options.DefaultAllowance, cancellationToken)
                 .ConfigureAwait(false);
-            return new SignInResult(SignInOutcome.SignedIn, created);
+            await _store.MarkSignedInAsync(created.Id, cancellationToken).ConfigureAwait(false);
+            return new SignInResult(SignInOutcome.SignedIn, created with { LastSignInAt = DateTimeOffset.UtcNow });
         }
 
         if (!account.IsActive)
@@ -95,7 +96,8 @@ public sealed class AccountService
             account = account with { Role = AccountRole.Owner };
         }
 
-        return new SignInResult(SignInOutcome.SignedIn, account);
+        await _store.MarkSignedInAsync(account.Id, cancellationToken).ConfigureAwait(false);
+        return new SignInResult(SignInOutcome.SignedIn, account with { LastSignInAt = DateTimeOffset.UtcNow });
     }
 
     /// <summary>Allows an email: an account with no password yet, so only that address can set one.</summary>

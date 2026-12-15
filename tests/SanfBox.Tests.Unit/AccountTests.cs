@@ -207,6 +207,17 @@ public sealed class AccountServiceTests
             return Task.FromResult(true);
         }
 
+        public Task MarkSignedInAsync(string id, CancellationToken cancellationToken)
+        {
+            var index = Rows.FindIndex(row => row.Id == id);
+            if (index >= 0)
+            {
+                Rows[index] = Rows[index] with { LastSignInAt = DateTimeOffset.UtcNow };
+            }
+
+            return Task.CompletedTask;
+        }
+
         public Task CountBuildAsync(string id, CancellationToken cancellationToken)
         {
             var index = Rows.FindIndex(row => row.Id == id);

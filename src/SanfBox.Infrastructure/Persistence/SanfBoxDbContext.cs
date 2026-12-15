@@ -55,6 +55,7 @@ public abstract class SanfBoxDbContext : DbContext
             account.Property(row => row.Used).IsRequired();
             account.Property(row => row.IsActive).IsRequired();
             account.Property(row => row.CreatedAt).IsRequired();
+            account.Property(row => row.LastSignInAt);
         });
 
         modelBuilder.Entity<Supplier>(supplier =>

@@ -10,3 +10,22 @@ export const orDash = (value: string | number | null | undefined): string =>
 
 export const statsLine = (products: number, posts: number, duplicates: number): string =>
   `${arabicDigits(products)} منتج · ${arabicDigits(posts)} بوست اتقرأ · ${arabicDigits(duplicates)} بوست اتلم كتكرار`;
+
+/** A timestamp as the screen says it: Arabic date, then the time. Null means it never happened. */
+export const when = (value: string | null | undefined): string => {
+  if (!value) {
+    return '';
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+
+  return new Intl.DateTimeFormat('ar-EG', {
+    day: 'numeric',
+    month: 'long',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date);
+};

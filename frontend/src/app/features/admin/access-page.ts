@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 
 import { API_BASE } from '../../core/config';
+import { when } from '../../core/format';
 import { AccountRow, ApiError } from '../../core/models';
 
 /**
@@ -18,6 +19,7 @@ import { AccountRow, ApiError } from '../../core/models';
 export class AccessPage implements OnInit {
   private readonly http = inject(HttpClient);
 
+  protected readonly when = when;
   protected readonly rows = signal<AccountRow[]>([]);
   protected readonly note = signal('');
   protected readonly error = signal('');

@@ -153,8 +153,23 @@ public sealed class EfAccountStore : IAccountStore
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task MarkSignedInAsync(string id, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+
+        await using var context = _contexts();
+        var row = await context.Accounts.FirstOrDefaultAsync(account => account.Id == id, cancellationToken).ConfigureAwait(false);
+        if (row is null)
+        {
+            return;
+        }
+
+        row.LastSignInAt = _clock.GetUtcNow();
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     private static AccountRecord ToRecord(Account row) =>
-        new(row.Id, row.Email, row.Role, row.PasswordHash, row.Allowance, row.Used, row.IsActive, row.CreatedAt);
+        new(row.Id, row.Email, row.Role, row.PasswordHash, row.Allowance, row.Used, row.IsActive, row.CreatedAt, row.LastSignInAt);
 
     private static string Normalise(string email) => email.Trim().ToLowerInvariant();
 }

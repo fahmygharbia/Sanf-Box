@@ -46,6 +46,8 @@ export interface AccountRow {
   remaining: number;
   hasPassword: boolean;
   isActive: boolean;
+  /** When the account last signed in, or null while it never has. */
+  lastSignInAt: string | null;
 }
 
 /** A provider credential as the admin screen may see it: the masked tail, never the value. */

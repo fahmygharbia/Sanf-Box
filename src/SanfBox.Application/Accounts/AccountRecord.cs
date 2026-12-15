@@ -9,7 +9,8 @@ public sealed record AccountRecord(
     int Allowance,
     int Used,
     bool IsActive,
-    DateTimeOffset CreatedAt)
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? LastSignInAt = null)
 {
     public int Remaining => Math.Max(0, Allowance - Used);
 

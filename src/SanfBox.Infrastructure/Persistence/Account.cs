@@ -27,4 +27,7 @@ public sealed class Account
     public bool IsActive { get; set; } = true;
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>When this account last signed in successfully, or null while it never has.</summary>
+    public DateTimeOffset? LastSignInAt { get; set; }
 }
