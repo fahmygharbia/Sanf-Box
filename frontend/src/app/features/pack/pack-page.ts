@@ -32,7 +32,6 @@ export class PackPage implements OnInit {
   /** How many rows he wants to read at a time. His choice, on the screen, not a constant in the build. */
   /** How many products the table shows at all: a sample of the pack, not a page of it. */
   protected readonly sampleSize = signal(20);
-  protected readonly sampleSaved = signal('');
 
   protected readonly pageSizes = [10, 20, 30, 40];
   protected readonly pageSize = signal(20);
@@ -113,39 +112,12 @@ export class PackPage implements OnInit {
       : 'الجدول بيعرض عيّنة من ' + arabicDigits(shown) + ' من أصل ' + arabicDigits(total) + ' منتج';
   });
 
-  /** The admin's sample size. Everyone else reads the line above the table and does not change it. */
-  protected setSampleSize(value: string): void {
-    const typed = Number(latinDigits(value));
-    if (!Number.isInteger(typed) || typed < 1 || typed > 500) {
-      this.sampleSaved.set('العدد لازم يكون من ١ لـ ٥٠٠.');
-      return;
-    }
-
-    this.http
-      .put<{ tableSampleSize: number; countEmptySearches: boolean }>(`${API_BASE}/settings`, {
-        tableSampleSize: typed,
-        countEmptySearches: this.countEmptySearches,
-      })
-      .subscribe({
-        next: (saved) => {
-          this.sampleSize.set(saved.tableSampleSize);
-          this.sampleSaved.set('اتحفظ.');
-          this.page.set(0);
-        },
-        error: () => this.sampleSaved.set('العدد ماتحفظش.'),
-      });
-  }
-
-  private countEmptySearches = false;
-
+  /** The admin sets this on the permissions screen; here it is only read, and the line above the table says it. */
   private loadSettings(): void {
     this.http
-      .get<{ tableSampleSize: number; countEmptySearches: boolean }>(`${API_BASE}/settings`)
+      .get<{ tableSampleSize: number }>(`${API_BASE}/settings`)
       .subscribe({
-        next: (settings) => {
-          this.sampleSize.set(settings.tableSampleSize);
-          this.countEmptySearches = settings.countEmptySearches;
-        },
+        next: (settings) => this.sampleSize.set(settings.tableSampleSize),
         error: () => undefined,
       });
   }

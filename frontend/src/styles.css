@@ -1215,6 +1215,16 @@ button.ghost.danger-text {
   margin: 0 0 8px;
 }
 
+.settings-block {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  margin-block: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
 .switch-line {
   display: flex;
   align-items: flex-start;

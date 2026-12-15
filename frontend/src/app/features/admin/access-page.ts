@@ -38,7 +38,10 @@ export class AccessPage implements OnInit {
 
   /** Whether a search that came back empty spends a try. Off is how the tool ships. */
   protected readonly countEmptySearches = signal(false);
-  private tableSampleSize = 20;
+
+  /** How much of the table everyone sees. Admin-only here, and the API refuses anyone else. */
+  protected readonly tableSampleSize = signal(20);
+  protected readonly settingsNote = signal('');
 
   protected readonly allSelected = computed(() => {
     const rows = this.rows().filter((row) => row.role !== 'Owner');
@@ -56,7 +59,7 @@ export class AccessPage implements OnInit {
       .subscribe({
         next: (settings) => {
           this.countEmptySearches.set(settings.countEmptySearches);
-          this.tableSampleSize = settings.tableSampleSize;
+          this.tableSampleSize.set(settings.tableSampleSize);
         },
         error: () => undefined,
       });
@@ -64,15 +67,31 @@ export class AccessPage implements OnInit {
 
   /** The switch writes the whole setting, so the other value travels with it unchanged. */
   protected setCountEmptySearches(value: boolean): void {
+    this.saveSettings(this.tableSampleSize(), value);
+  }
+
+  /** The sample the table shows. The files still carry every product, and the label says so. */
+  protected setTableSampleSize(value: string): void {
+    const typed = Number(latinDigits(value));
+    if (!Number.isInteger(typed) || typed < 1 || typed > 500) {
+      this.error.set('عدد المنتجات في الجدول لازم يكون من ١ لـ ٥٠٠.');
+      return;
+    }
+
+    this.saveSettings(typed, this.countEmptySearches());
+  }
+
+  private saveSettings(tableSampleSize: number, countEmptySearches: boolean): void {
     this.http
       .put<{ tableSampleSize: number; countEmptySearches: boolean }>(`${API_BASE}/settings`, {
-        tableSampleSize: this.tableSampleSize,
-        countEmptySearches: value,
+        tableSampleSize,
+        countEmptySearches,
       })
       .subscribe({
         next: (saved) => {
           this.countEmptySearches.set(saved.countEmptySearches);
-          this.note.set(saved.countEmptySearches ? 'البحث الفاضي بقى بيتحسب.' : 'البحث الفاضي مش بيتحسب.');
+          this.tableSampleSize.set(saved.tableSampleSize);
+          this.settingsNote.set('اتحفظ.');
           this.error.set('');
         },
         error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'الإعداد ماتحفظش.'),
