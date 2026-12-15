@@ -13,7 +13,7 @@ public sealed class OcrProbeTests
     {
         var options = new ImageReaderOptions { TesseractPath = "/nonexistent/tesseract-that-is-not-there" };
 
-        var readiness = await new OcrProbe(options).CheckAsync(CancellationToken.None);
+        var readiness = await new OcrProbe(options).CheckAsync(TestContext.Current.CancellationToken);
 
         Assert.False(readiness.BinaryFound);
         Assert.Equal("tesseract-not-found", readiness.Detail);
@@ -24,6 +24,13 @@ public sealed class OcrProbeTests
     [Fact]
     public async Task A_missing_language_is_named_while_the_program_is_found()
     {
+        // The test brings its own tesseract rather than trusting the machine: a CI runner has no tesseract
+        // installed, and a test that needs one fails there for a reason that has nothing to do with the code.
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
         var folder = Directory.CreateTempSubdirectory("tessdata-");
         try
         {
@@ -32,9 +39,21 @@ public sealed class OcrProbeTests
                 Path.Combine(AppContext.BaseDirectory, "traineddata", "eng.traineddata"),
                 Path.Combine(folder.FullName, "eng.traineddata"));
 
-            var options = new ImageReaderOptions { Languages = "eng+ara", TessdataPrefix = folder.FullName };
+            var program = Path.Combine(folder.FullName, "tesseract");
+            await File.WriteAllTextAsync(
+                program,
+                "#!/bin/sh\necho 'List of available languages in " + folder.FullName + " (1):'\necho eng\n",
+                TestContext.Current.CancellationToken);
+            File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 
-            var readiness = await new OcrProbe(options).CheckAsync(CancellationToken.None);
+            var options = new ImageReaderOptions
+            {
+                TesseractPath = program,
+                Languages = "eng+ara",
+                TessdataPrefix = folder.FullName,
+            };
+
+            var readiness = await new OcrProbe(options).CheckAsync(TestContext.Current.CancellationToken);
 
             Assert.True(readiness.BinaryFound);
             Assert.Equal("language-missing", readiness.Detail);
