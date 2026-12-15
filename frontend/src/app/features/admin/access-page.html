@@ -63,6 +63,52 @@
   </label>
   </div>
 
+  <div class="cache-block">
+    <h2>الكاش</h2>
+    <p class="hint">
+      الباكات المحفوظة من آخر بناء لكل مصدر. لو المصدر مفيش فيه جديد، البناء بيرجّع الملف المحفوظ بدل ما
+      ينزّل تاني. حذف أي صف معناه إن أول بناء للمصدر ده هيبقى بناء حقيقي من الأول.
+    </p>
+    @if (cacheNote()) {
+      <p class="muted">{{ cacheNote() }}</p>
+    }
+    @if (cacheRows().length === 0) {
+      <p class="muted">مفيش حاجة محفوظة في الكاش دلوقتي.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="pack-table">
+          <thead>
+            <tr>
+              <th>المصدر</th>
+              <th>اتعمل امتى</th>
+              <th>اللي قراه</th>
+              <th>منتجات</th>
+              <th>الحجم</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of cacheRows(); track row.id) {
+              <tr>
+                <td>{{ row.source }}</td>
+                <td>{{ cacheDate(row.builtAt) }}</td>
+                <td>{{ row.reader ?? '—' }}</td>
+                <td>{{ arabicDigits(row.products) }}</td>
+                <td>{{ cacheSize(row.bytes) }}</td>
+                <td>
+                  <button class="ghost" type="button" (click)="deleteCacheEntry(row.id)">احذف</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <button class="ghost danger" type="button" (click)="clearCache()">
+        {{ confirmClear() ? 'متأكد؟ اضغط تاني وده هيفضي الكاش كله' : 'امسح الكاش كله' }}
+      </button>
+    }
+  </div>
+
   <button class="primary" type="button" (click)="openModal()">ضيف إيميل</button>
 
   @if (selected().size > 0) {

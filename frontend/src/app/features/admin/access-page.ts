@@ -43,6 +43,11 @@ export class AccessPage implements OnInit {
   protected readonly tableSampleSize = signal(20);
   protected readonly settingsNote = signal('');
 
+  /** What is cached right now, so the cache is something he can see and empty, not a rumour. */
+  protected readonly cacheRows = signal<CacheRow[]>([]);
+  protected readonly cacheNote = signal('');
+  protected readonly confirmClear = signal(false);
+
   /** His explicit choice: no provider at all, the local reader only. Wins over every key. */
   protected readonly localOnly = signal(false);
 
@@ -58,6 +63,54 @@ export class AccessPage implements OnInit {
   ngOnInit(): void {
     this.load();
     this.loadSettings();
+    this.loadCache();
+  }
+
+  /** The cached packs, newest first: source, when, which reader, how big. */
+  private loadCache(): void {
+    this.http.get<CacheRow[]>(`${API_BASE}/cache`).subscribe({
+      next: (rows) => this.cacheRows.set(rows),
+      error: () => this.cacheRows.set([]),
+    });
+  }
+
+  protected deleteCacheEntry(id: string): void {
+    this.http.delete<{ deleted: string }>(`${API_BASE}/cache/${id}`).subscribe({
+      next: () => {
+        this.cacheNote.set('اتمسح. أول بناء للمصدر ده هيبقى بناء حقيقي.');
+        this.loadCache();
+      },
+      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'الحذف ماتمش.'),
+    });
+  }
+
+  protected clearCache(): void {
+    if (!this.confirmClear()) {
+      this.confirmClear.set(true);
+      return;
+    }
+
+    this.http.delete<{ cleared: number }>(`${API_BASE}/cache`).subscribe({
+      next: (answer) => {
+        this.confirmClear.set(false);
+        this.cacheNote.set('الكاش اتفضى: ' + arabicDigits(answer.cleared) + ' ملف. أول بناء لأي مصدر هيبقى بناء حقيقي.');
+        this.loadCache();
+      },
+      error: (error: { error?: ApiError }) => {
+        this.confirmClear.set(false);
+        this.error.set(error?.error?.error ?? 'مسح الكاش مامشيش.');
+      },
+    });
+  }
+
+  protected cacheSize(bytes: number): string {
+    return bytes >= 1048576
+      ? arabicDigits((bytes / 1048576).toFixed(1)) + ' ميجا'
+      : arabicDigits(Math.max(1, Math.round(bytes / 1024))) + ' كيلو';
+  }
+
+  protected cacheDate(stamp: string): string {
+    return new Date(stamp).toLocaleString('ar-EG');
   }
 
   private loadSettings(): void {
@@ -363,4 +416,17 @@ export class AccessPage implements OnInit {
     this.error.set('');
     this.setAllowance(row, allowance);
   }
+}
+
+/** One cached pack as the admin screen shows it. */
+interface CacheRow {
+  id: string;
+  kind: string;
+  source: string;
+  builtAt: string;
+  products: number;
+  reader: string | null;
+  docxBytes: number;
+  pdfBytes: number;
+  bytes: number;
 }
