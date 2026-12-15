@@ -13,4 +13,13 @@
     <!-- The refusal body is a contract with the screen, so the test project asserts its shape. -->
     <InternalsVisibleTo Include="SanfBox.Tests.Unit" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Design time only. The EF tools build and run the startup project, and they refuse to work unless
+         that project references this package; Tools in Infrastructure is what puts the cmdlets in the
+         Package Manager Console. PrivateAssets keeps both out of anything the API ships. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
 </Project>
