@@ -1634,3 +1634,37 @@ button.ghost.danger-text {
 .progress-line {
   font-weight: 600;
 }
+
+/* A build that is alive: something that moves, and numbers beside it that change. */
+.build-running {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 6px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(90, 160, 255, 0.08);
+  border: 1px solid rgba(90, 160, 255, 0.25);
+}
+
+.spinner {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #7fb2ff;
+  animation: build-spin 0.9s linear infinite;
+}
+
+@keyframes build-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
+}

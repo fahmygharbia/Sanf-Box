@@ -60,6 +60,7 @@ builder.Services.AddSingleton(sp =>
     return options;
 });
 builder.Services.AddSingleton<SanfBox.Api.BuildProgressRegistry>();
+builder.Services.AddSingleton<SanfBox.Api.ChannelPostCounter>();
 builder.Services.AddSingleton<TesseractOcr>();
 builder.Services.AddSingleton<CornerStampDetector>();
 builder.Services.AddSingleton<IProductImageReader, TesseractProductImageReader>();
@@ -755,6 +756,25 @@ static async Task<bool> ApplyAllowanceAsync(
     return true;
 }
 
+// How many posts the period he typed holds, asked on demand and answered cheaply: the counter stops at a
+// hundred and says "at least", rather than reading a year of a busy channel before he has pressed anything.
+app.MapGet("/api/channels/{handle}/count", async (
+    string handle,
+    int? days,
+    SanfBox.Api.ChannelPostCounter counter,
+    CancellationToken cancellationToken) =>
+{
+    if (!SanfBox.Domain.Channels.ChannelHandle.TryCreate(handle, out var channel, out var reason))
+    {
+        return Results.BadRequest(new { error = reason });
+    }
+
+    var counted = await counter.CountAsync(channel, days is > 0 and <= 3650 ? days.Value : 20, cancellationToken)
+        .ConfigureAwait(false);
+
+    return Results.Ok(new { count = counted.Count, atLeast = counted.AtLeast, ceiling = counted.Ceiling });
+}).RequireAuthorization().WithName("CountChannelPosts");
+
 // What the running build is doing, so the screen can say which stage it is in and how far it has got.
 app.MapGet("/api/packs/progress/{id}", (string id, SanfBox.Api.BuildProgressRegistry registry) =>
 {
@@ -770,6 +790,7 @@ app.MapGet("/api/packs/progress/{id}", (string id, SanfBox.Api.BuildProgressRegi
             postsRead = snapshot.PostsRead,
             productsFound = snapshot.ProductsFound,
             picturesRead = snapshot.PicturesRead,
+            picturesTotal = snapshot.PicturesTotal,
             log = snapshot.Log.Select(line => new { at = line.At, text = line.Text, kind = line.Kind }),
             finished = snapshot.Finished,
             error = snapshot.Error,

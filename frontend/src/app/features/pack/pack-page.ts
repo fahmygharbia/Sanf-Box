@@ -53,6 +53,34 @@ export class PackPage implements OnInit {
       : 'حوالي ' + arabicDigits(low) + '-' + arabicDigits(high) + ' دقيقة';
   });
 
+  /** What the period holds, asked only when he asks: it costs a few preview pages, so never on a keystroke. */
+  protected readonly periodCount = signal('');
+  protected readonly counting = signal(false);
+
+  protected countPeriod(): void {
+    const typed = this.source().trim().replace(/^@/, '');
+    if (!typed || looksLikeStore(typed)) {
+      this.periodCount.set('');
+      return;
+    }
+
+    this.counting.set(true);
+    this.api.countPosts(typed, this.days()).subscribe({
+      next: (answer) => {
+        this.counting.set(false);
+        this.periodCount.set(
+          answer.atLeast
+            ? 'المدة دي فيها أكتر من ' + arabicDigits(answer.ceiling) + ' بوست'
+            : 'المدة دي فيها ' + arabicDigits(answer.count) + ' بوست',
+        );
+      },
+      error: () => {
+        this.counting.set(false);
+        this.periodCount.set('معرفناش نعد بوستات المدة دي.');
+      },
+    });
+  }
+
   protected setMaxPosts(value: string): void {
     const typed = Number(latinDigits(value));
     if (!Number.isFinite(typed)) {
@@ -114,11 +142,15 @@ export class PackPage implements OnInit {
 
     const parts = [running.stageLabel];
     if (running.postsRead > 0) {
-      parts.push('قريت ' + arabicDigits(running.postsRead) + ' بوست');
+      parts.push(arabicDigits(running.postsRead) + ' من ' + arabicDigits(this.maxPosts()) + ' بوست');
     }
-    if (running.picturesRead > 0) {
+
+    if (running.picturesTotal > 0) {
+      parts.push('صور ' + arabicDigits(running.picturesRead) + ' من ' + arabicDigits(running.picturesTotal));
+    } else if (running.picturesRead > 0) {
       parts.push(arabicDigits(running.picturesRead) + ' صورة');
     }
+
     if (running.productsFound > 0) {
       parts.push(arabicDigits(running.productsFound) + ' منتج');
     }
@@ -329,6 +361,7 @@ export class PackPage implements OnInit {
       postsRead: 0,
       productsFound: 0,
       picturesRead: 0,
+      picturesTotal: 0,
       finished: false,
       error: null,
       startedAt: new Date().toISOString(),

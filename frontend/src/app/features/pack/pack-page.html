@@ -44,6 +44,12 @@
     <small class="muted">
       البناء بيقرا آخر {{ arabicDigits(maxPosts()) }} بوست بس ويقف — المدة المتوقعة {{ postsEstimate() }}.
     </small>
+    <button class="ghost" type="button" [disabled]="counting()" (click)="countPeriod()">
+      {{ counting() ? 'بنجيب العدد…' : 'اعرف عدد بوستات المدة' }}
+    </button>
+    @if (periodCount()) {
+      <small class="muted">{{ periodCount() }}</small>
+    }
   </label>
   }
 
@@ -82,8 +88,11 @@
   }
 
   <button class="primary" type="submit" [disabled]="busy()">استخرج المنتجات</button>
-  @if (busy() && progressLine()) {
-    <p class="hint progress-line" aria-live="polite">{{ progressLine() }}</p>
+  @if (busy()) {
+    <div class="build-running" aria-live="polite">
+      <span class="progress-line">{{ progressLine() || 'بنبدأ…' }}</span>
+      <span class="spinner" aria-hidden="true"></span>
+    </div>
   }
   @if (logLines().length > 0) {
     <ol class="build-log" aria-live="polite">

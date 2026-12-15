@@ -15,6 +15,7 @@ public sealed record BuildProgressSnapshot(
     int PostsRead,
     int ProductsFound,
     int PicturesRead,
+    int PicturesTotal,
     bool Finished,
     string? Error,
     DateTimeOffset StartedAt,
@@ -65,6 +66,7 @@ public sealed class BuildProgressRegistry
                 break;
             case PackStage.ReadingPictures:
                 entry.PicturesRead = Math.Max(entry.PicturesRead, progress.Done);
+                entry.PicturesTotal = Math.Max(entry.PicturesTotal, progress.Total);
                 if (progress.Total > 0 && progress.Done == progress.Total)
                 {
                     entry.Add(Line("قريت " + progress.Done + " صورة من " + progress.Total, "info"));
@@ -123,6 +125,7 @@ public sealed class BuildProgressRegistry
             entry.PostsRead,
             entry.ProductsFound,
             entry.PicturesRead,
+            entry.PicturesTotal,
             entry.Finished,
             entry.Error,
             entry.StartedAt,
@@ -166,6 +169,8 @@ public sealed class BuildProgressRegistry
         public int ProductsFound { get; set; }
 
         public int PicturesRead { get; set; }
+
+        public int PicturesTotal { get; set; }
 
         public bool Finished { get; set; }
 

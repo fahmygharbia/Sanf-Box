@@ -14,6 +14,13 @@ export class PackApi {
     return this.http.post<PackSummary>(`${API_BASE}/packs`, request);
   }
 
+  /** How many posts the period holds, asked before the build. It stops counting at a hundred and says so. */
+  countPosts(handle: string, days: number): Observable<{ count: number; atLeast: boolean; ceiling: number }> {
+    return this.http.get<{ count: number; atLeast: boolean; ceiling: number }>(
+      `${API_BASE}/channels/${encodeURIComponent(handle)}/count?days=${days}`,
+    );
+  }
+
   /** Where the running build has got to. The build itself is one long request; this is its window. */
   progress(buildId: string): Observable<BuildProgress> {
     return this.http.get<BuildProgress>(`${API_BASE}/packs/progress/${buildId}`);

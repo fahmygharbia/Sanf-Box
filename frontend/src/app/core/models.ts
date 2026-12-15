@@ -123,6 +123,7 @@ export interface BuildProgress {
   postsRead: number;
   productsFound: number;
   picturesRead: number;
+  picturesTotal: number;
   /** The server's own lines, oldest first: what it was doing, and anything it wanted to warn about. */
   log: { at: string; text: string; kind: 'info' | 'warn' | 'error' | 'done' }[];
   finished: boolean;
