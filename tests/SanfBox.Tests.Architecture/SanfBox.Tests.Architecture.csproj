@@ -9,6 +9,9 @@
     <ProjectReference Include="..\..\src\SanfBox.Domain\SanfBox.Domain.csproj" />
     <ProjectReference Include="..\..\src\SanfBox.Application\SanfBox.Application.csproj" />
     <ProjectReference Include="..\..\src\SanfBox.Infrastructure\SanfBox.Infrastructure.csproj" />
+    <!-- The layering rules read the built hosts, so they have to be beside this assembly at run time. -->
+    <ProjectReference Include="..\..\src\SanfBox.Api\SanfBox.Api.csproj" />
+    <ProjectReference Include="..\..\src\SanfBox.Cli\SanfBox.Cli.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
