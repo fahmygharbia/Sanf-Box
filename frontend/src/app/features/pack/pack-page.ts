@@ -34,8 +34,15 @@ export class PackPage implements OnInit {
   /** What is left of this account's tries, read from the account rather than counted on the screen. */
   protected readonly attempts = computed(() => {
     const me = this.auth.me();
-    return me?.remaining === undefined ? '' : arabicDigits(me.remaining);
+    if (me?.role === 'Owner' || me?.remaining === undefined) {
+      return '';
+    }
+
+    return arabicDigits(me.remaining);
   });
+
+  /** The owner has no counter at all, so the line says that instead of a budget he does not have. */
+  protected readonly unlimited = computed(() => this.auth.me()?.role === 'Owner');
 
   protected readonly allowanceLine = computed(() => arabicDigits(this.auth.me()?.allowance ?? 0));
 

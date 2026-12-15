@@ -55,7 +55,7 @@ internal static class PackBuild
             ? null
             : await accounts.FindByIdAsync(accountId, cancellationToken).ConfigureAwait(false);
 
-        if (account is not null && account.Remaining <= 0)
+        if (account is not null && !account.CanBuild)
         {
             return new PackBuildOutcome(
                 null,

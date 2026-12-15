@@ -14,5 +14,11 @@ public sealed record AccountRecord(
 {
     public int Remaining => Math.Max(0, Allowance - Used);
 
+    /// <summary>
+    /// Whether a build may run. The owner is never refused and has no counter, so the number on that row
+    /// is history rather than a budget; everyone else stops at zero.
+    /// </summary>
+    public bool CanBuild => Role == AccountRole.Owner || Remaining > 0;
+
     public bool IsAdmin => Role is AccountRole.Owner or AccountRole.Admin;
 }

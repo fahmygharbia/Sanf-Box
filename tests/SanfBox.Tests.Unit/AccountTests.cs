@@ -142,6 +142,17 @@ public sealed class AccountServiceTests
         await Assert.ThrowsAsync<ArgumentException>(() =>
             Service(new FakeAccountStore()).AllowAsync("not an email", AccountRole.User, null, CancellationToken.None));
 
+    [Fact]
+    public void TheOwnerKeepsBuildingAfterTheCounterIsGone()
+    {
+        var owner = new AccountRecord("1", "owner@example.com", AccountRole.Owner, "hash", 30, 400, true, DateTimeOffset.UtcNow);
+        var member = new AccountRecord("2", "member@example.com", AccountRole.User, "hash", 30, 30, true, DateTimeOffset.UtcNow);
+
+        Assert.Equal(0, owner.Remaining);
+        Assert.True(owner.CanBuild);
+        Assert.False(member.CanBuild);
+    }
+
     private sealed class FakeAccountStore : IAccountStore
     {
         public List<AccountRecord> Rows { get; } = [];

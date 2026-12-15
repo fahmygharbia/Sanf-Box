@@ -54,6 +54,8 @@
 
   @if (attempts(); as left) {
     <p class="hint attempts-line">فاضل لك {{ left }} محاولة من {{ allowanceLine() }}</p>
+  } @else if (unlimited()) {
+    <p class="hint attempts-line">حساب المالك مالهوش حد في المحاولات</p>
   }
   <p class="state" [class.error]="phase() === 'failed'" role="status">{{ message() }}</p>
 
