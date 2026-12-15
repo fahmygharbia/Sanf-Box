@@ -22,4 +22,7 @@ public sealed record PackStats
     public int ProductsWithoutPrice { get; init; }
 
     public int ProductsWithoutUnitsPerCarton { get; init; }
+
+    /// <summary>Posts that read as a greeting or a bare offer, so they were not turned into a row.</summary>
+    public int PostsSkipped { get; init; }
 }

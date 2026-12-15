@@ -47,6 +47,12 @@ body {
   top: 0;
 }
 
+.bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .brand {
   display: flex;
   align-items: center;

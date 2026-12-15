@@ -170,7 +170,11 @@ public sealed class PdfPackWriter
 
                             body.ConstantItem(96).Column(picture =>
                             {
-                                if (product.ImageUrl is { } url && pictures.TryGetValue(url, out var bytes))
+                                // Only bytes that really decode as a picture go in: one unusable
+                                // picture would otherwise fail the whole file at download time.
+                                if (product.ImageUrl is { } url
+                                    && pictures.TryGetValue(url, out var bytes)
+                                    && Decodes(bytes))
                                 {
                                     // A capped height keeps the card's measured height honest, so the
                                     // next card fits on the page instead of being pushed to a new one.
@@ -201,6 +205,13 @@ public sealed class PdfPackWriter
             text.DefaultTextStyle(style => style.FontSize(7).FontColor("#63727F"));
             text.Span(PackText.Legend());
         });
+    }
+
+    /// <summary>True when the bytes are a picture QuestPDF can place; anything else is left out.</summary>
+    private static bool Decodes(byte[] bytes)
+    {
+        var (width, height) = PerceptualHasherForDocuments.Size(bytes);
+        return width > 0 && height > 0;
     }
 
     /// <summary>One labelled group inside a card: a small title, then its fields.</summary>

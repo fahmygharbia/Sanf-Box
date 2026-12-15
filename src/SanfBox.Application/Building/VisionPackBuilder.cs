@@ -45,6 +45,7 @@ public sealed class VisionPackBuilder
         var requests = 0;
         var pictureFailures = 0;
         var modelFailures = 0;
+        var skipped = 0;
         var position = 0;
 
         foreach (var group in groups)
@@ -78,6 +79,14 @@ public sealed class VisionPackBuilder
                 if (reading.Failure is not null)
                 {
                     modelFailures++;
+                }
+
+                // The model found no product, and the caption is a greeting or a bare offer: there is
+                // nothing here for a reviewer to name, so the group gets no row.
+                if (SanfBox.Domain.Extraction.PostKindClassifier.Classify(group.Text) != SanfBox.Domain.Extraction.PostKind.Product)
+                {
+                    skipped++;
+                    continue;
                 }
 
                 position++;

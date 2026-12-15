@@ -26,6 +26,12 @@ public readonly record struct ChannelHandle
         return new ChannelHandle(host.Trim().ToLowerInvariant());
     }
 
+    /// <summary>
+    /// What Telegram itself accepts for a username, and nothing more. The Telegram API documents a
+    /// username as "A-z (case-insensitive), 0-9 and underscores. Length: 5-32 characters"
+    /// (core.telegram.org/method/account.checkUsername): there is no rule about the first character,
+    /// so a handle that starts with a digit is a handle like any other and is not refused here.
+    /// </summary>
     public static bool TryCreate(string? input, out ChannelHandle handle, out string? reason)
     {
         handle = default;
@@ -37,28 +43,33 @@ public readonly record struct ChannelHandle
             return false;
         }
 
-        var candidate = Normalize(input);
+        var typed = input.Trim();
+
+        if (typed.Any(char.IsWhiteSpace))
+        {
+            reason = "اسم القناة مفيهوش مسافات.";
+            return false;
+        }
+
+        // An invite link is not a channel name: t.me/+AbCdEf opens a private group's join screen and
+        // has no public preview, so reading its text as a handle would look up a channel that is not
+        // the one the person meant.
+        if (IsInviteLink(typed))
+        {
+            reason = "ده لينك دعوة لمجموعة خاصة، مش اسم قناة عامة. القناة لازم تكون عامة ومفتوحة للمعاينة.";
+            return false;
+        }
+
+        var candidate = Normalize(typed);
         if (candidate.Length == 0)
         {
             reason = "اللينك ده مفيهوش اسم قناة.";
             return false;
         }
 
-        if (input.Trim().Any(char.IsWhiteSpace))
-        {
-            reason = "اسم القناة مفيهوش مسافات.";
-            return false;
-        }
-
         if (candidate.Length is < 5 or > 32)
         {
-            reason = "A channel name is 5 to 32 characters long.";
-            return false;
-        }
-
-        if (char.IsAsciiDigit(candidate[0]))
-        {
-            reason = "A channel name cannot start with a digit.";
+            reason = "اسم القناة من ٥ لـ ٣٢ حرف.";
             return false;
         }
 
@@ -66,7 +77,7 @@ public readonly record struct ChannelHandle
         {
             if (!char.IsAsciiLetterOrDigit(character) && character != '_')
             {
-                reason = "A channel name uses only letters, digits and underscores.";
+                reason = "اسم القناة حروف إنجليزي وأرقام وشرطة سفلية بس.";
                 return false;
             }
         }
@@ -76,6 +87,11 @@ public readonly record struct ChannelHandle
     }
 
     public override string ToString() => "@" + Value;
+
+    private static bool IsInviteLink(string value) =>
+        value.Contains("t.me/+", StringComparison.OrdinalIgnoreCase)
+        || value.Contains("telegram.me/+", StringComparison.OrdinalIgnoreCase)
+        || value.StartsWith('+');
 
     private static string Normalize(string input)
     {

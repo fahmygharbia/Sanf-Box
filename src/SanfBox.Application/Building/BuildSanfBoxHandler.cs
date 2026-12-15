@@ -91,9 +91,18 @@ public sealed class BuildSanfBoxHandler
         var pictures = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         var pictureAttempts = 0;
         var pictureFailures = 0;
+        var skipped = 0;
 
         foreach (var post in posts)
         {
+            // A greeting or a bare offer is not a product: it has no name, no code and nothing to show,
+            // so it gets no row at all instead of a row with three dashes and a picture nobody asked for.
+            if (PostKindClassifier.Classify(post.Text) != PostKind.Product)
+            {
+                skipped++;
+                continue;
+            }
+
             var parsed = PostTextParser.Parse(post.Text);
             var candidate = new ProductCandidate
             {
@@ -152,6 +161,7 @@ public sealed class BuildSanfBoxHandler
             PictureReadFailures = pictureFailures,
             ProductsWithoutPrice = entries.Count(entry => entry.UnitPrice is null && entry.CartonPrice is null),
             ProductsWithoutUnitsPerCarton = entries.Count(entry => entry.UnitsPerCarton is null),
+            PostsSkipped = skipped,
         };
 
         var document = new SanfBoxDocument(

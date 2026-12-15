@@ -1,0 +1,31 @@
+<section class="card" aria-labelledby="providers-title">
+  <h1 id="providers-title">مفاتيح البروفايدرز</h1>
+  <p class="hint">
+    المفتاح بيتحفظ مشفّر، وبيتعرض آخر ٤ حروف بس. الباك بيقراه وقت النداء، ولو مش موجود بيرجع للقيمة اللي في الإعدادات.
+  </p>
+
+  @for (row of rows(); track row.provider) {
+    <label>
+      <span>{{ row.label }} — {{ row.state ? 'محفوظ ' + row.state : 'مش متسجل' }}</span>
+      <input
+        type="password"
+        [name]="'secret-' + row.provider"
+        placeholder="الصق المفتاح هنا"
+        autocomplete="off"
+        dir="ltr"
+        [ngModel]="row.draft"
+        (ngModelChange)="typeSecret(row.provider, $event)"
+      />
+    </label>
+    <button type="button" class="primary" (click)="save(row.provider)">احفظ المفتاح</button>
+  }
+
+  @if (note()) {
+    <p class="state" role="status">{{ note() }}</p>
+  }
+  @if (error()) {
+    <p class="state error" role="status">{{ error() }}</p>
+  }
+
+  <p class="hint"><a href="/">رجع لشاشة الباك</a></p>
+</section>

@@ -86,6 +86,19 @@ if (Directory.Exists(frontendRoot))
     app.UseStaticFiles(new StaticFileOptions { FileProvider = files });
 }
 
+// Without a build there is no index.html anywhere the API can serve, so the URL used to answer 404 and
+// the screen looked broken. Say what is missing instead of answering nothing.
+if (!Directory.Exists(builtFrontend))
+{
+    app.MapGet("/", () => Results.Content(
+        "<!doctype html><html lang=\"ar\" dir=\"rtl\"><meta charset=\"utf-8\">"
+        + "<title>Sanf Box</title><body style=\"font-family:system-ui;padding:24px;line-height:1.7\">"
+        + "<h1>الشاشة محتاجة build الأول</h1>"
+        + "<p>شغّل من جذر المستودع:</p><pre>cd frontend\nnpm ci\nnpm run build</pre>"
+        + "<p>وبعدها افتح الصفحة تاني. الـ API شغال: <code>/api/health</code>.</p></body></html>",
+        "text/html; charset=utf-8"));
+}
+
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 
 app.MapPost("/api/packs", async (
@@ -125,7 +138,23 @@ app.MapPost("/api/packs", async (
 
     var now = DateTimeOffset.UtcNow;
     var window = SanfBox.Domain.Posts.ChannelPostWindow.LastDays(now, request.Days ?? 365, request.MaxPosts ?? 20000);
-    var built = await channelHandler.HandleAsync(new BuildPackRequest(handle, window, ReadPictures: request.ReadPictures ?? true), null, cancellationToken).ConfigureAwait(false);
+
+    BuildPackResult built;
+    try
+    {
+        built = await channelHandler.HandleAsync(new BuildPackRequest(handle, window, ReadPictures: request.ReadPictures ?? true), null, cancellationToken).ConfigureAwait(false);
+    }
+    catch (PackBuildException error)
+    {
+        // The reason the channel could not be read is the whole answer: an empty 500 threw it away and
+        // the screen could only say that something went wrong.
+        return Results.BadRequest(new { error = error.Message });
+    }
+    catch (ChannelSourceException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+
     var id = store.Save(built);
     return Results.Ok(store.Summary(id, built));
 }).WithName("CreatePack");

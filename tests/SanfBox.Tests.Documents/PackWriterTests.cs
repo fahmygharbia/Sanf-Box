@@ -1,6 +1,7 @@
 using System.Text;
 using DocumentFormat.OpenXml.Packaging;
 using SanfBox.Application.Ports;
+using SanfBox.Domain.Catalogue;
 using SanfBox.Infrastructure.Documents;
 
 namespace SanfBox.Tests.Documents;
@@ -61,5 +62,45 @@ public sealed class PackWriterTests
 
         Assert.Contains(links, link => link.Url == "tel:+201278706667");
         Assert.Contains(links, link => link.Url == "https://t.me/kidsworldstore");
+    }
+}
+
+/// <summary>
+/// A picture the writers cannot decode is a real thing: a photo link that answered with an HTML error
+/// page, a truncated download, a format the decoder does not know. It must cost that one picture, not
+/// the whole file — the file is made at download time, so a throw here is a download that never happens.
+/// </summary>
+public sealed class PackWriterWithABrokenPictureTests
+{
+    private static readonly byte[] NotAPicture = "<html>404 not found</html>"u8.ToArray();
+
+    private static SanfBoxDocument DocumentWithOnePicture() =>
+        PackFixture.Document() with
+        {
+            Products =
+            [
+                PackFixture.Document().Products[0] with { ImageUrl = "https://example.test/photo.jpg" },
+            ],
+        };
+
+    [Fact]
+    public async Task ThePdfIsStillWritten()
+    {
+        var pictures = new Dictionary<string, byte[]>(StringComparer.Ordinal) { ["https://example.test/photo.jpg"] = NotAPicture };
+
+        var bytes = await new PackWriter().WriteAsync(DocumentWithOnePicture(), pictures, PackFormat.Pdf, CancellationToken.None);
+
+        Assert.Equal("%PDF", Encoding.ASCII.GetString(bytes, 0, 4));
+    }
+
+    [Fact]
+    public async Task TheDocxIsStillWritten()
+    {
+        var pictures = new Dictionary<string, byte[]>(StringComparer.Ordinal) { ["https://example.test/photo.jpg"] = NotAPicture };
+
+        var bytes = await new PackWriter().WriteAsync(DocumentWithOnePicture(), pictures, PackFormat.Docx, CancellationToken.None);
+
+        Assert.Equal((byte)'P', bytes[0]);
+        Assert.Equal((byte)'K', bytes[1]);
     }
 }

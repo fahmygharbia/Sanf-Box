@@ -6,16 +6,31 @@ using SanfBox.Infrastructure.Documents;
 
 namespace SanfBox.Api;
 
-/// <summary>Keeps the last few built packs in memory so the screen can download them.</summary>
+/// <summary>
+/// Keeps the last few built packs in memory so the screen can download them. Both files are rendered
+/// once, when the pack is built, and the download only hands over the bytes it already has: a file that
+/// can fail while it is being made is a file the person clicks and never receives.
+/// </summary>
 public sealed class PackStore
 {
-    private readonly ConcurrentDictionary<string, BuildPackResult> _packs = new(StringComparer.Ordinal);
+    private static readonly string DocxContentType =
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+    private readonly ConcurrentDictionary<string, BuiltPack> _packs = new(StringComparer.Ordinal);
 
     public string Save(BuildPackResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
         var id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
-        _packs[id] = result;
+        var writer = new PackWriter();
+        var docx = writer.WriteAsync(result.Document, result.Pictures, PackFormat.Docx, CancellationToken.None)
+            .GetAwaiter()
+            .GetResult();
+        var pdf = writer.WriteAsync(result.Document, result.Pictures, PackFormat.Pdf, CancellationToken.None)
+            .GetAwaiter()
+            .GetResult();
+
+        _packs[id] = new BuiltPack(result.Document, docx, pdf);
         return id;
     }
 
@@ -53,15 +68,19 @@ public sealed class PackStore
 
     public IResult File(string id, PackFormat format)
     {
-        if (!_packs.TryGetValue(id, out var result))
+        if (!_packs.TryGetValue(id, out var pack))
         {
-            return Results.NotFound();
+            // The store lives in memory, so a restart forgets the packs it built. Saying that is better
+            // than an empty body the browser reports as a failed download.
+            return Results.Json(
+                new { error = "الباك ده مش موجود في الجلسة دي — السيرفر اتعاد تشغيله. ابنيه تاني وهتلاقي الملفين." },
+                statusCode: 404);
         }
 
-        var writer = new SanfBox.Infrastructure.Documents.PackWriter();
-        var bytes = writer.WriteAsync(result.Document, result.Pictures, format, CancellationToken.None).GetAwaiter().GetResult();
         return format == PackFormat.Pdf
-            ? Results.File(bytes, "application/pdf", "supplier-pack.pdf")
-            : Results.File(bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "supplier-pack.docx");
+            ? Results.File(pack.Pdf, "application/pdf", "supplier-pack.pdf")
+            : Results.File(pack.Docx, DocxContentType, "supplier-pack.docx");
     }
+
+    private sealed record BuiltPack(SanfBox.Domain.Catalogue.SanfBoxDocument Document, byte[] Docx, byte[] Pdf);
 }

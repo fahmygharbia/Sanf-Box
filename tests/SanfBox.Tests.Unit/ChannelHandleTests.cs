@@ -11,6 +11,8 @@ public sealed class ChannelHandleTests
     [InlineData("https://t.me/s/kidsworldstore", "kidsworldstore")]
     [InlineData("  t.me/kidsworldstore?before=12  ", "kidsworldstore")]
     [InlineData("KidsWorldStore", "kidsworldstore")]
+    [InlineData("1kidsworld", "1kidsworld")]
+    [InlineData("https://t.me/24store", "24store")]
     public void AcceptsEveryShapeAPersonTypes(string input, string expected)
     {
         Assert.True(ChannelHandle.TryCreate(input, out var handle, out var reason));
@@ -22,8 +24,9 @@ public sealed class ChannelHandleTests
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("abc")]
-    [InlineData("1kidsworld")]
     [InlineData("kids world")]
+    [InlineData("https://t.me/+AbCdEfGhIjK")]
+    [InlineData("+AbCdEfGhIjK")]
     public void RefusesWhatTelegramWouldRefuse(string input)
     {
         Assert.False(ChannelHandle.TryCreate(input, out _, out var reason));

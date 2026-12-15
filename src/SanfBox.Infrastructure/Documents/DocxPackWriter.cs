@@ -277,7 +277,11 @@ public sealed class DocxPackWriter
         var widthEmu = targetWidthEmu;
         var heightEmu = Math.Min((long)(targetWidthEmu * ratio), 1_400_000L);
 
-        var imagePart = main.AddImagePart(ImagePartType.Jpeg);
+        // The part is declared as what the bytes actually are: a PNG declared as JPEG is a file Word
+        // may refuse to open.
+        var imagePart = main.AddImagePart(bytes.Length > 8 && bytes[0] == 0x89 && bytes[1] == 0x50
+            ? ImagePartType.Png
+            : ImagePartType.Jpeg);
         using (var imageStream = new MemoryStream(bytes))
         {
             imagePart.FeedData(imageStream);
