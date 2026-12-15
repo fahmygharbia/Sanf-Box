@@ -367,7 +367,12 @@ export class PackPage implements OnInit {
 
     this.poller = setInterval(() => {
       this.api.progress(buildId).subscribe({
-        next: (running) => this.progress.set(running),
+        next: (running) => {
+          this.progress.set(running);
+          if (running.finished) {
+            this.stopWatching();
+          }
+        },
         error: (error: { status?: number }) => {
           // Silence here is what made a dead build look alive: say that the server is not answering.
           this.appendLine(
@@ -378,7 +383,7 @@ export class PackPage implements OnInit {
           );
         },
       });
-    }, 1500);
+    }, 2000);
   }
 
   /** Adds one line to the panel, for something the server never got to say. */

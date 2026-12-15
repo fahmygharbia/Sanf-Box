@@ -60,6 +60,7 @@ builder.Services.AddSingleton(sp =>
     return options;
 });
 builder.Services.AddSingleton<SanfBox.Api.BuildProgressRegistry>();
+builder.Services.AddSingleton<SanfBox.Api.AccountGateCache>();
 builder.Services.AddSingleton<SanfBox.Api.ChannelPostCounter>();
 builder.Services.AddSingleton<TesseractOcr>();
 builder.Services.AddSingleton<CornerStampDetector>();
@@ -267,10 +268,14 @@ app.Use(async (context, next) =>
     if (context.User.Identity?.IsAuthenticated == true)
     {
         var accounts = context.RequestServices.GetService<SanfBox.Application.Accounts.IAccountStore>();
+        var gate = context.RequestServices.GetRequiredService<SanfBox.Api.AccountGateCache>();
         var accountId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         var account = accounts is null || accountId is null
             ? null
-            : await accounts.FindByIdAsync(accountId, context.RequestAborted).ConfigureAwait(false);
+            : await gate.ResolveAsync(
+                accountId,
+                token => accounts.FindByIdAsync(accountId, token),
+                context.RequestAborted).ConfigureAwait(false);
 
         if (account is null || !account.IsActive)
         {
@@ -281,6 +286,14 @@ app.Use(async (context, next) =>
     }
 
     await next(context).ConfigureAwait(false);
+
+    // Any change to the accounts empties the cache, so a revoke or a new role is felt on the next request
+    // rather than when a five-second entry happens to expire.
+    if (!HttpMethods.IsGet(context.Request.Method)
+        && context.Request.Path.StartsWithSegments("/api/accounts", StringComparison.OrdinalIgnoreCase))
+    {
+        context.RequestServices.GetRequiredService<SanfBox.Api.AccountGateCache>().Clear();
+    }
 });
 
 if (app.Environment.IsDevelopment())
