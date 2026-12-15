@@ -10,4 +10,8 @@ public sealed record SanfBoxDocument(
     PackStats Stats,
     ChannelPostWindow Window,
     DateTimeOffset GeneratedAt,
-    string Currency);
+    string Currency)
+{
+    /// <summary>Which path built these rows, so the cover can say it instead of leaving it to a guess.</summary>
+    public PackMode Mode { get; init; } = PackMode.Ocr;
+}

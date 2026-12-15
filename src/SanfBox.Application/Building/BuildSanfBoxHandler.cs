@@ -68,7 +68,11 @@ public sealed class BuildSanfBoxHandler
                 "القناة موجودة، بس مفيش بوستات في المدة اللي طلبتها. كبّر عدد الأيام وجرب تاني.");
         }
 
-        if (request.UseVision && _vision is not null)
+        // The mode is what the run can actually do, not what was asked for: a vision request with no
+        // model wired falls back to OCR, and the pack says OCR.
+        var mode = request.Mode == PackMode.Vision && _vision is not null ? PackMode.Vision : PackMode.Ocr;
+
+        if (mode == PackMode.Vision && _vision is not null)
         {
             progress?.Report(new PackProgress(PackStage.ReadingPictures, 0, posts.Count, "Reading the posts as groups"));
             var vision = await _vision.BuildAsync(posts, "EGP", cancellationToken).ConfigureAwait(false);
@@ -91,10 +95,13 @@ public sealed class BuildSanfBoxHandler
                 visionStats,
                 request.Window,
                 _clock.GetUtcNow(),
-                "EGP");
+                "EGP")
+            {
+                Mode = PackMode.Vision,
+            };
 
             progress?.Report(new PackProgress(PackStage.Assembling, vision.Entries.Count, vision.Entries.Count, "Assembling the pack"));
-            return new BuildPackResult(visionDocument, vision.Pictures) { Posts = posts };
+            return new BuildPackResult(visionDocument, vision.Pictures) { Posts = posts, Mode = PackMode.Vision };
         }
 
         var candidates = new List<ProductCandidate>(posts.Count);
@@ -180,10 +187,13 @@ public sealed class BuildSanfBoxHandler
             stats,
             request.Window,
             _clock.GetUtcNow(),
-            "EGP");
+            "EGP")
+        {
+            Mode = PackMode.Ocr,
+        };
 
         progress?.Report(new PackProgress(PackStage.Assembling, entries.Count, entries.Count, "Assembling the pack"));
-        return new BuildPackResult(document, pictures) { Posts = posts };
+        return new BuildPackResult(document, pictures) { Posts = posts, Mode = PackMode.Ocr };
     }
 
     private static ProductCandidate Apply(ProductCandidate candidate, ProductImageReading reading)

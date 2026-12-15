@@ -166,7 +166,7 @@ if (store is not null)
 else
 {
     var channelHandler = provider.GetRequiredService<BuildSanfBoxHandler>();
-    var request = new BuildPackRequest(handle, SanfBox.Domain.Posts.ChannelPostWindow.LastDays(now, days, maxPosts), ReadPictures: readPictures) { UseVision = useVision };
+    var request = new BuildPackRequest(handle, SanfBox.Domain.Posts.ChannelPostWindow.LastDays(now, days, maxPosts), ReadPictures: readPictures) { Mode = useVision ? SanfBox.Domain.Catalogue.PackMode.Vision : SanfBox.Domain.Catalogue.PackMode.Ocr };
     built = await channelHandler.HandleAsync(request, progress, CancellationToken.None).ConfigureAwait(false);
 }
 // Past the guard above, a build always has somewhere to write.
