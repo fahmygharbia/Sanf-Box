@@ -22,6 +22,9 @@ public sealed class DocxPackWriter
     {
         ArgumentNullException.ThrowIfNull(document);
 
+        // The same characters the PDF cannot draw are dropped here too, so both files say the same thing.
+        document = FontSafe.Document(document);
+
         using var stream = new MemoryStream();
         using (var package = WordprocessingDocument.Create(stream, WordprocessingDocumentType.Document, true))
         {

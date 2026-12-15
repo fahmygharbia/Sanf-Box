@@ -17,6 +17,9 @@ public sealed class PdfPackWriter
     {
         ArgumentNullException.ThrowIfNull(document);
 
+        // Everything the bundled fonts cannot draw is dropped here, before a single page is laid out.
+        document = FontSafe.Document(document);
+
         ArabicFont.Register();
         QuestPDF.Settings.License = LicenseType.Community;
 
