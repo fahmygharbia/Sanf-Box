@@ -1411,6 +1411,11 @@ button.danger {
   stroke-linejoin: round;
 }
 
+/* The remaining tries sit under the button, where the frame puts them. */
+.attempts-line {
+  margin: 10px 0 0;
+}
+
 .result-body {
   margin: 0;
   color: var(--ink);

@@ -14,6 +14,20 @@ namespace SanfBox.Api;
 internal sealed record PackBuildOutcome(object? Summary, string? Error, int Status, string? Reason = null);
 
 /// <summary>
+/// The body of a refusal. It is built here, once, so the shape the screen depends on cannot drift: the
+/// private-channel panel only appears when the body carries the reason, and a body without it silently
+/// falls back to a bare line of text.
+/// </summary>
+internal static class PackBuildResponse
+{
+    public static object Refusal(PackBuildOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        return new { error = outcome.Error, reason = outcome.Reason };
+    }
+}
+
+/// <summary>
 /// The one place a pack is built, whichever door it came through: the build screen with a channel or a
 /// shop's link, or a supplier's download action. The counter, the cache and the no-charge rule live here
 /// once, so the two doors cannot drift apart.

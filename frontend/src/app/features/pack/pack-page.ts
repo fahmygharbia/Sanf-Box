@@ -5,7 +5,8 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { PackApi } from '../../core/api';
 import { DAYS_RANGE, DEFAULT_DAYS } from '../../core/config';
-import { arabicDigits, orDash, statsLine } from '../../core/format';
+import { Auth } from '../../core/auth';
+import { arabicDigits, latinDigits, orDash, statsLine } from '../../core/format';
 import { ApiError, PackSummary } from '../../core/models';
 
 type Phase = 'idle' | 'building' | 'done' | 'failed';
@@ -24,10 +25,29 @@ export class PackPage implements OnInit {
   private readonly api = inject(PackApi);
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
+  protected readonly auth = inject(Auth);
 
   protected readonly daysRange = DAYS_RANGE;
   protected readonly source = signal('');
   protected readonly days = signal(DEFAULT_DAYS);
+
+  /** What is left of this account's tries, read from the account rather than counted on the screen. */
+  protected readonly attempts = computed(() => {
+    const me = this.auth.me();
+    return me?.remaining === undefined ? '' : arabicDigits(me.remaining);
+  });
+
+  protected readonly allowanceLine = computed(() => arabicDigits(this.auth.me()?.allowance ?? 0));
+
+  /** The days box is read in Arabic digits, so what is typed comes back as Arabic-Indic and is clamped. */
+  protected setDays(value: string): void {
+    const typed = Number(latinDigits(value));
+    if (!Number.isFinite(typed)) {
+      return;
+    }
+
+    this.days.set(Math.min(this.daysRange.max, Math.max(this.daysRange.min, Math.trunc(typed))));
+  }
 
   /** A shop's link carries a dot or a scheme; anything else is read as a Telegram handle. */
   protected readonly isStore = computed(() => looksLikeStore(this.source()));
@@ -124,6 +144,8 @@ export class PackPage implements OnInit {
         this.summary.set(summary);
         this.phase.set('done');
         this.message.set('خلص. الملفين جاهزين تحت.');
+        // The counter on the account has just changed, so the line under the button reads it again.
+        this.auth.load();
       },
       error: (error: { error?: ApiError; status?: number }) => {
         // The sentence is the API's own, shown character for character. A private channel gets the

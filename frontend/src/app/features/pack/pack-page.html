@@ -22,13 +22,12 @@
   <label>
     <span>عدد الأيام</span>
     <input
-      type="number"
+      type="text"
+      inputmode="numeric"
       name="days"
-      [min]="daysRange.min"
-      [max]="daysRange.max"
       required
-      [ngModel]="days()"
-      (ngModelChange)="days.set($event)"
+      [value]="arabicDigits(days())"
+      (input)="setDays($any($event.target).value)"
     />
   </label>
   }
@@ -52,6 +51,10 @@
   </p>
 
   <button class="primary" type="submit" [disabled]="busy()">استخرج المنتجات</button>
+
+  @if (attempts(); as left) {
+    <p class="hint attempts-line">فاضل لك {{ left }} محاولة من {{ allowanceLine() }}</p>
+  }
   <p class="state" [class.error]="phase() === 'failed'" role="status">{{ message() }}</p>
 
   @if (failure(); as problem) {
