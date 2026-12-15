@@ -1,8 +1,9 @@
 <section class="card">
   <h1>الصلاحيات</h1>
   <p class="hint">
-    اللي في القائمة دي بس هو اللي بيدخل. مفيش تسجيل، والأدمن هو اللي بيضيف الإيميل. لو حساب مستخدم عايز
-    تحدد محاولات أقل، عدّل الرقم في عمود المحاولات.
+    اللي في القائمة دي بس هو اللي بيدخل. مفيش تسجيل، والأدمن هو اللي بيضيف الإيميل ويشيله، ويحدد لكل واحد
+    كام محاولة بيبي. لو المحاولات خلصت، الاستخراج بيتوقف لحد ما تزوّدها. ولو حد نسي الباسورد، تفضّره من هنا
+    من غير إيميل — وبعدها بيعمل باسورد جديد أول ما يدخل.
   </p>
   <button class="primary" type="button" (click)="openModal()">أضيف إيميل</button>
 
@@ -16,8 +17,8 @@
         class="counter-input"
         type="text"
         inputmode="numeric"
-        [value]="counterDraft()"
-        (input)="counterDraft.set($any($event.target).value)"
+        [value]="arabicDigits(counterDraft())"
+        (input)="counterDraft.set(latinDigits($any($event.target).value))"
       />
       <button class="primary" type="button" (click)="askBulk('allowance')">طبّق</button>
     </div>
@@ -36,7 +37,7 @@
             <th>البريد</th>
             <th>الحالة</th>
             <th>المحاولات</th>
-            <th>انضاف</th>
+            <th>اتضاف</th>
             <th>إجراءات</th>
           </tr>
         </thead>
@@ -105,7 +106,20 @@
   <div class="modal-backdrop" (click)="cancelBulk()">
     <div class="modal card" (click)="$event.stopPropagation()">
       <span class="modal-icon" [class.danger]="pending.action === 'delete'" aria-hidden="true">
-        {{ pending.action === 'delete' ? '⚠' : '👤' }}
+        @if (pending.action === 'delete') {
+          ⚠
+        } @else if (pending.action === 'revoke') {
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="8" r="3.4" />
+            <path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" />
+          </svg>
+        } @else {
+          <svg viewBox="0 0 24 24">
+            <path d="M5 7h14" />
+            <path d="M5 12h14" />
+            <path d="M5 17h9" />
+          </svg>
+        }
       </span>
       <h2>
         @if (pending.action === 'revoke') {
@@ -116,6 +130,18 @@
           تحدد كاونتر {{ arabicDigits(pending.count) }} حسابات؟
         }
       </h2>
+      @if (pending.action === 'allowance') {
+        <label>
+          <span>عدد المحاولات</span>
+          <input
+            class="counter-input"
+            type="text"
+            inputmode="numeric"
+            [value]="arabicDigits(counterDraft())"
+            (input)="counterDraft.set(latinDigits($any($event.target).value))"
+          />
+        </label>
+      }
       <p class="hint">
         @if (pending.action === 'revoke') {
           الحسابات دي مش هتقدر تدخل، بس بتفضل في القائمة بكاونترها وسجلها، وتقدر ترجعها في أي وقت.

@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
 
 import { Auth } from './core/auth';
 import { ThemeService } from './core/theme';
@@ -7,12 +8,15 @@ import { ThemeService } from './core/theme';
 interface NavLink {
   path: string;
   label: string;
-  exact: boolean;
+  /** The glyph the frames put before the label. */
+  glyph: 'extract' | 'suppliers' | 'keys' | 'access' | 'email';
+  /** Every route this item stands for, so a sub-screen never leaves the bar with nothing active. */
+  matches: string[];
 }
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="bar">
@@ -23,8 +27,37 @@ interface NavLink {
       </div>
       <nav class="bar-actions">
         @for (link of links(); track link.path) {
-          <a class="ghost" [routerLink]="link.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: link.exact }">
-            {{ link.label }}
+          <a class="ghost" [routerLink]="link.path" [class.active]="isActive(link)">
+            <svg class="nav-glyph" viewBox="0 0 24 24" aria-hidden="true">
+              @switch (link.glyph) {
+                @case ('extract') {
+                  <path d="M4 7h16v13H4z" />
+                  <path d="M4 7l3-3h10l3 3" />
+                  <path d="M9 12h6" />
+                }
+                @case ('suppliers') {
+                  <path d="M3 9l9-5 9 5v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
+                  <path d="M9 20v-6h6v6" />
+                }
+                @case ('keys') {
+                  <circle cx="8" cy="12" r="3.2" />
+                  <path d="M11.2 12H21" />
+                  <path d="M17 12v3" />
+                  <path d="M20 12v2.5" />
+                }
+                @case ('access') {
+                  <circle cx="9" cy="8.5" r="3.2" />
+                  <path d="M3.5 20c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5" />
+                  <path d="M17 8v6" />
+                  <path d="M14.5 11.5h5" />
+                }
+                @case ('email') {
+                  <rect x="3" y="6" width="18" height="12" rx="2" />
+                  <path d="M3.5 7.5l8.5 6 8.5-6" />
+                }
+              }
+            </svg>
+            <span>{{ link.label }}</span>
           </a>
         }
         <button type="button" class="ghost" (click)="theme.toggle()">
@@ -52,26 +85,37 @@ interface NavLink {
 export class App implements OnInit {
   protected readonly theme = inject(ThemeService);
   protected readonly auth = inject(Auth);
+  private readonly router = inject(Router);
+  private readonly url = signal(this.router.url);
+
   /**
    * One bar on every screen, whatever the route: an allowed account sees what it may use, an admin sees
    * the admin screens beside it. Only the active item differs from one route to the next.
    */
   protected readonly links = computed<NavLink[]>(() => {
     const links: NavLink[] = [
-      { path: '/', label: 'استخراج المنتجات', exact: true },
-      { path: '/suppliers', label: 'الموردين', exact: false },
+      { path: '/', label: 'استخراج المنتجات', glyph: 'extract', matches: ['/'] },
+      { path: '/suppliers', label: 'الموردين', glyph: 'suppliers', matches: ['/suppliers', '/admin/suppliers'] },
     ];
 
     if (this.auth.isAdmin()) {
-      links.push({ path: '/admin', label: 'المفاتيح', exact: true });
-      links.push({ path: '/admin/access', label: 'الصلاحيات', exact: false });
-      links.push({ path: '/admin/email', label: 'الإيميل', exact: false });
+      links.push({ path: '/admin', label: 'المفاتيح', glyph: 'keys', matches: ['/admin'] });
+      links.push({ path: '/admin/access', label: 'الصلاحيات', glyph: 'access', matches: ['/admin/access'] });
+      links.push({ path: '/admin/email', label: 'الإيميل', glyph: 'email', matches: ['/admin/email'] });
     }
 
     return links;
   });
 
+  protected isActive(link: NavLink): boolean {
+    const url = this.url().split('?')[0];
+    return link.matches.some((match) => (match === '/' ? url === '/' : url === match || url.startsWith(match + '/')));
+  }
+
   ngOnInit(): void {
     this.auth.load();
+    this.router.events.pipe(filter((event) => event instanceof NavigationEnd)).subscribe((event) => {
+      this.url.set((event as NavigationEnd).urlAfterRedirects);
+    });
   }
 }

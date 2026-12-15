@@ -716,6 +716,24 @@ select {
   margin-top: 8px;
 }
 
+/* Every nav item carries the glyph its frame draws, then its label. */
+.bar-actions a.ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-glyph {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
+
 .bar-actions .active {
   border-color: var(--brand);
   color: var(--brand);
@@ -883,8 +901,10 @@ select {
 .supplier-actions {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+  width: 100%;
 }
 
 .supplier-download {
@@ -952,15 +972,28 @@ select {
   font-weight: 600;
 }
 
+/* Every dialog opens with its tile at the start of the row, which is the right edge in Arabic. One rule
+   for the whole family, so a new dialog cannot land it on the wrong side. */
 .modal-icon {
   display: grid;
   place-items: center;
   width: 34px;
   height: 34px;
-  margin-inline-start: auto;
+  margin-inline-start: 0;
+  margin-inline-end: auto;
   border-radius: 9px;
   background: rgba(79, 155, 214, 0.16);
   color: var(--brand);
+}
+
+.modal-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .modal-icon.danger {

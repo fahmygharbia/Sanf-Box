@@ -24,6 +24,7 @@ export class AccessPage implements OnInit {
   protected readonly stamp = stamp;
   protected readonly dateOnly = dateOnly;
   protected readonly arabicDigits = arabicDigits;
+  protected readonly latinDigits = latinDigits;
   protected readonly rows = signal<AccountRow[]>([]);
   protected readonly note = signal('');
   protected readonly error = signal('');
