@@ -947,23 +947,23 @@ app.MapPost("/api/packs", async (
     PackBuildOutcome outcome;
     try
     {
-    outcome = await PackBuild
-        .RunAsync(
-            request.Channel,
-            request.Store,
-            request.Days ?? 365,
-            request.MaxPosts ?? 20000,
-            request.ReadPictures ?? true,
-            request.Force ?? false,
-            request.BuildId,
-            channelHandler,
-            storeHandler,
-            store,
-            services,
-            http,
-            accounts,
-            cancellationToken)
-        .ConfigureAwait(false);
+        outcome = await PackBuild
+            .RunAsync(
+                request.Channel,
+                request.Store,
+                request.Days ?? 365,
+                request.MaxPosts ?? 20000,
+                request.ReadPictures ?? true,
+                request.Force ?? false,
+                request.BuildId,
+                channelHandler,
+                storeHandler,
+                store,
+                services,
+                http,
+                accounts,
+                cancellationToken)
+            .ConfigureAwait(false);
     }
     catch (Exception error) when (error is not OperationCanceledException)
     {
