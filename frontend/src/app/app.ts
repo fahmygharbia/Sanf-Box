@@ -22,6 +22,8 @@ import { ThemeService } from './core/theme';
           @if (auth.isAdmin()) {
             <a class="ghost" routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">المفاتيح</a>
             <a class="ghost" routerLink="/admin/access" routerLinkActive="active">الصلاحيات</a>
+            <a class="ghost" routerLink="/admin/email" routerLinkActive="active">الإيميل</a>
+            <a class="ghost" routerLink="/admin/suppliers" routerLinkActive="active">الموردين (أدمن)</a>
           }
         }
         <button type="button" class="ghost" (click)="theme.toggle()">

@@ -27,6 +27,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/suppliers/suppliers-page').then((module) => module.SuppliersPage),
   },
   {
+    path: 'admin/email',
+    canActivate: [signedIn, adminOnly],
+    loadComponent: () => import('./features/admin/email-page').then((module) => module.EmailPage),
+  },
+  {
     path: 'admin/suppliers',
     canActivate: [signedIn, adminOnly],
     loadComponent: () => import('./features/admin/suppliers-admin-page').then((module) => module.SuppliersAdminPage),
