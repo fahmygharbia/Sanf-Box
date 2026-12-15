@@ -224,11 +224,146 @@ app.MapPost("/api/auth/sign-out", async (HttpContext http) =>
     return Results.Ok(new { signedOut = true });
 }).RequireAuthorization();
 
-app.MapGet("/api/auth/me", (HttpContext http) => Results.Ok(new
+app.MapGet("/api/auth/me", async (
+    HttpContext http,
+    [FromServices] SanfBox.Application.Accounts.IAccountStore? accounts,
+    CancellationToken cancellationToken) =>
 {
-    email = http.User.FindFirstValue(ClaimTypes.Email),
-    role = http.User.FindFirstValue(ClaimTypes.Role),
-})).RequireAuthorization();
+    var id = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var account = accounts is null || id is null ? null : await accounts.FindByIdAsync(id, cancellationToken).ConfigureAwait(false);
+    return Results.Ok(new
+    {
+        email = http.User.FindFirstValue(ClaimTypes.Email),
+        role = http.User.FindFirstValue(ClaimTypes.Role),
+        allowance = account?.Allowance,
+        used = account?.Used,
+        remaining = account?.Remaining,
+    });
+}).RequireAuthorization();
+
+// The allowed list and the trial counter. Admin-only: the same rule as the keys.
+app.MapGet("/api/accounts", async (
+    [FromServices] SanfBox.Application.Accounts.IAccountStore? accounts,
+    CancellationToken cancellationToken) =>
+{
+    if (accounts is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var rows = await accounts.ListAsync(cancellationToken).ConfigureAwait(false);
+    return Results.Ok(rows.Select(row => new
+    {
+        id = row.Id,
+        email = row.Email,
+        role = row.Role.ToString(),
+        allowance = row.Allowance,
+        used = row.Used,
+        remaining = row.Remaining,
+        hasPassword = !string.IsNullOrEmpty(row.PasswordHash),
+        isActive = row.IsActive,
+    }));
+}).RequireAuthorization("Admin");
+
+app.MapPost("/api/accounts", async (
+    AllowAccountModel body,
+    [FromServices] SanfBox.Application.Accounts.AccountService? service,
+    CancellationToken cancellationToken) =>
+{
+    if (service is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var role = Enum.TryParse<SanfBox.Application.Accounts.AccountRole>(body.Role, ignoreCase: true, out var parsed)
+        ? parsed
+        : SanfBox.Application.Accounts.AccountRole.User;
+
+    try
+    {
+        var account = await service.AllowAsync(body.Email, role, body.Allowance, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(new { id = account.Id, email = account.Email, role = account.Role.ToString(), allowance = account.Allowance, remaining = account.Remaining });
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+    catch (InvalidOperationException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+}).RequireAuthorization("Admin");
+
+app.MapPut("/api/accounts/{id}/allowance", async (
+    string id,
+    AllowanceModel body,
+    [FromServices] SanfBox.Application.Accounts.IAccountStore? accounts,
+    CancellationToken cancellationToken) =>
+{
+    if (accounts is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    if (body.Allowance is null or < 0)
+    {
+        return Results.BadRequest(new { error = "الحد لازم يكون صفر أو أكتر." });
+    }
+
+    await accounts.SetAllowanceAsync(id, body.Allowance.Value, cancellationToken).ConfigureAwait(false);
+    var row = await accounts.FindByIdAsync(id, cancellationToken).ConfigureAwait(false);
+    return row is null
+        ? Results.NotFound(new { error = "الحساب ده مش موجود." })
+        : Results.Ok(new { id = row.Id, allowance = row.Allowance, used = row.Used, remaining = row.Remaining });
+}).RequireAuthorization("Admin");
+
+app.MapPut("/api/accounts/{id}/role", async (
+    string id,
+    RoleModel body,
+    [FromServices] SanfBox.Application.Accounts.IAccountStore? accounts,
+    CancellationToken cancellationToken) =>
+{
+    if (accounts is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    if (!Enum.TryParse<SanfBox.Application.Accounts.AccountRole>(body.Role, ignoreCase: true, out var role)
+        || role == SanfBox.Application.Accounts.AccountRole.Owner)
+    {
+        return Results.BadRequest(new { error = "الدور ده مش متاح من هنا. المالك بيتحدد من الإعدادات." });
+    }
+
+    var before = await accounts.FindByIdAsync(id, cancellationToken).ConfigureAwait(false);
+    if (before is null)
+    {
+        return Results.NotFound(new { error = "الحساب ده مش موجود." });
+    }
+
+    if (before.Role == SanfBox.Application.Accounts.AccountRole.Owner)
+    {
+        return Results.BadRequest(new { error = "حساب المالك مش بيتغير دوره." });
+    }
+
+    await accounts.SetRoleAsync(id, role, cancellationToken).ConfigureAwait(false);
+    return Results.Ok(new { id, role = role.ToString() });
+}).RequireAuthorization("Admin");
+
+app.MapDelete("/api/accounts/{id}", async (
+    string id,
+    [FromServices] SanfBox.Application.Accounts.IAccountStore? accounts,
+    CancellationToken cancellationToken) =>
+{
+    if (accounts is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var removed = await accounts.DeleteAsync(id, cancellationToken).ConfigureAwait(false);
+    return removed
+        ? Results.Ok(new { id, revoked = true })
+        : Results.BadRequest(new { error = "الحساب ده مش موجود، أو إنه حساب المالك ومش بيتشال." });
+}).RequireAuthorization("Admin");
 
 app.MapPost("/api/packs", async (
     BuildPackRequestModel request,
@@ -236,6 +371,8 @@ app.MapPost("/api/packs", async (
     BuildStorePackHandler storeHandler,
     PackStore store,
     IServiceProvider services,
+    HttpContext http,
+    [FromServices] SanfBox.Application.Accounts.IAccountStore? accounts,
     CancellationToken cancellationToken) =>
 {
     // One endpoint for both kinds of input: a shop's link goes to the store handler, which routes it
@@ -269,6 +406,20 @@ app.MapPost("/api/packs", async (
     var now = DateTimeOffset.UtcNow;
     var window = SanfBox.Domain.Posts.ChannelPostWindow.LastDays(now, request.Days ?? 365, request.MaxPosts ?? 20000);
 
+    // The try is checked before anything is built, and spent only if a pack comes out with products in
+    // it: a channel that answered with nothing usable costs nothing.
+    var accountId = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var account = accounts is null || accountId is null
+        ? null
+        : await accounts.FindByIdAsync(accountId, cancellationToken).ConfigureAwait(false);
+
+    if (account is not null && account.Remaining <= 0)
+    {
+        return Results.Json(
+            new { error = "خلاص استهلكت كل المحاولات المسموح بيها (" + account.Allowance.ToString(System.Globalization.CultureInfo.InvariantCulture) + "). اطلب من الأدمن يزودها." },
+            statusCode: 403);
+    }
+
     // The model he picked decides the path: a model that reads pictures means the vision path with that
     // model, anything else means the local OCR path. Which one it was is recorded on the pack.
     var plan = await PackPlan
@@ -295,6 +446,12 @@ app.MapPost("/api/packs", async (
     catch (ChannelSourceException error)
     {
         return Results.BadRequest(new { error = error.Message });
+    }
+
+    var settings = http.RequestServices.GetRequiredService<SanfBox.Application.Accounts.AccountsOptions>();
+    if (account is not null && (!settings.ChargeOnlyWhenProducts || built.Document.Products.Count > 0))
+    {
+        await accounts!.CountBuildAsync(account.Id, cancellationToken).ConfigureAwait(false);
     }
 
     var id = store.Save(built);
@@ -412,5 +569,11 @@ internal sealed record ProviderSecretModel(string? Secret);
 internal sealed record ModelChoiceModel(string? Model);
 
 internal sealed record SignInModel(string? Email, string? Password);
+
+internal sealed record AllowAccountModel(string? Email, string? Role, int? Allowance);
+
+internal sealed record AllowanceModel(int? Allowance);
+
+internal sealed record RoleModel(string? Role);
 
 internal sealed record BuildPackRequestModel(string? Channel, string? Store, int? Days, int? MaxPosts, bool? ReadPictures);

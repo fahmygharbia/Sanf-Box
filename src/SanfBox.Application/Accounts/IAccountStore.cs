@@ -8,6 +8,11 @@ public interface IAccountStore
 {
     Task<AccountRecord?> FindAsync(string email, CancellationToken cancellationToken);
 
+    Task<AccountRecord?> FindByIdAsync(string id, CancellationToken cancellationToken);
+
+    /// <summary>Sets how many builds the account may run. Admin-only at the endpoint, not here.</summary>
+    Task SetAllowanceAsync(string id, int allowance, CancellationToken cancellationToken);
+
     Task<AccountRecord> CreateAsync(string email, string passwordHash, AccountRole role, int allowance, CancellationToken cancellationToken);
 
     Task SetPasswordAsync(string id, string passwordHash, CancellationToken cancellationToken);

@@ -149,6 +149,20 @@ public sealed class AccountServiceTests
         public Task<AccountRecord?> FindAsync(string email, CancellationToken cancellationToken) =>
             Task.FromResult(Rows.FirstOrDefault(row => row.Email == email.Trim().ToLowerInvariant()));
 
+        public Task<AccountRecord?> FindByIdAsync(string id, CancellationToken cancellationToken) =>
+            Task.FromResult(Rows.FirstOrDefault(row => row.Id == id));
+
+        public Task SetAllowanceAsync(string id, int allowance, CancellationToken cancellationToken)
+        {
+            var index = Rows.FindIndex(row => row.Id == id);
+            if (index >= 0)
+            {
+                Rows[index] = Rows[index] with { Allowance = Math.Max(0, allowance) };
+            }
+
+            return Task.CompletedTask;
+        }
+
         public Task<AccountRecord> CreateAsync(string email, string passwordHash, AccountRole role, int allowance, CancellationToken cancellationToken)
         {
             var row = new AccountRecord(Guid.NewGuid().ToString("N"), email.Trim().ToLowerInvariant(), role, passwordHash, allowance, 0, true, DateTimeOffset.UtcNow);

@@ -28,6 +28,34 @@ public sealed class EfAccountStore : IAccountStore
         return row is null ? null : ToRecord(row);
     }
 
+    public async Task<AccountRecord?> FindByIdAsync(string id, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+
+        await using var context = _contexts();
+        var row = await context.Accounts
+            .AsNoTracking()
+            .FirstOrDefaultAsync(account => account.Id == id, cancellationToken)
+            .ConfigureAwait(false);
+
+        return row is null ? null : ToRecord(row);
+    }
+
+    public async Task SetAllowanceAsync(string id, int allowance, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+
+        await using var context = _contexts();
+        var row = await context.Accounts.FirstOrDefaultAsync(account => account.Id == id, cancellationToken).ConfigureAwait(false);
+        if (row is null)
+        {
+            return;
+        }
+
+        row.Allowance = Math.Max(0, allowance);
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<AccountRecord> CreateAsync(string email, string passwordHash, AccountRole role, int allowance, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(email);
