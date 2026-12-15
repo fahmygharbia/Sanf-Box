@@ -66,6 +66,7 @@ public sealed class DocxPackWriter
             PackText.ChannelUrl(document.Supplier),
             15,
             center: true));
+        body.AppendChild(Paragraph(PackText.ModeLine(document.Mode), 15, center: true, grey: true));
         body.AppendChild(Paragraph(PackText.Legend(), 15, center: true, grey: true));
         body.AppendChild(Paragraph(PackText.OrderLegend(), 15, center: true, grey: true));
     }

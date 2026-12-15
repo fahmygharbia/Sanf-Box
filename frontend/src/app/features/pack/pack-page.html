@@ -43,6 +43,14 @@
     <span>اقرا الصور (أبطأ، بس بيجيب الأسماء والأكواد من الصور)</span>
   </label>
 
+  <p class="hint mode">
+    @if (plannedMode() === 'vision') {
+      الطريقة: الموديل {{ plannedModel() }} بيقرا الصور مع نص البوست. كل باك بيستهلك من حصة الموديل.
+    } @else {
+      الطريقة: قراءة محلية للصور (OCR) والنص، من غير موديل ومن غير حصة.
+    }
+  </p>
+
   <button class="primary" type="submit" [disabled]="busy()">ابنِ الباك</button>
   <p class="state" [class.error]="phase() === 'failed'" role="status">{{ message() }}</p>
 </form>
@@ -51,6 +59,9 @@
   <section class="card" aria-live="polite">
     <h2>{{ pack.supplier.title }}</h2>
     <p class="hint">{{ stats() }}</p>
+    <p class="hint mode">
+      {{ pack.mode === 'vision' ? 'الباك ده اتعمل بالموديل.' : 'الباك ده اتعمل بقراءة محلية (OCR).' }}
+    </p>
 
     <div class="downloads">
       <a class="primary" [href]="pack.docx" download="pack.docx">تحميل Word</a>

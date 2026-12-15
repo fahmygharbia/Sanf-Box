@@ -1,0 +1,87 @@
+using SanfBox.Application.Building;
+using SanfBox.Application.Configuration;
+using SanfBox.Application.Ports;
+using SanfBox.Domain.Catalogue;
+using SanfBox.Infrastructure.Images;
+using SanfBox.Infrastructure.Telegram;
+using SanfBox.Infrastructure.Vision;
+
+namespace SanfBox.Api;
+
+/// <summary>Which path a build takes, and the model it takes it with.</summary>
+public sealed record PackPlanDecision(PackMode Mode, string? Provider, string? Model);
+
+/// <summary>
+/// Resolves the path from the model he picked, once, before a build starts. The pick decides: a model
+/// that reads pictures means the vision path with that model, a model that does not means the local OCR
+/// path. With no database, no key or no pick, the answer is OCR - the screen can then say so before the
+/// button is pressed instead of leaving the person to guess what a build will cost.
+/// </summary>
+public static class PackPlan
+{
+    public static async Task<PackPlanDecision> ResolveAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        var credentials = services.GetService<IProviderCredentialStore>();
+        var catalogue = services.GetRequiredService<IModelCatalogue>();
+        if (credentials is null)
+        {
+            return new PackPlanDecision(PackMode.Ocr, null, null);
+        }
+
+        foreach (var provider in SecretCatalog.ProviderNames)
+        {
+            var selected = await credentials.SelectedModelAsync(provider, cancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(selected))
+            {
+                continue;
+            }
+
+            // The first provider with a pick decides: Gemini is primary, Cloudflare is the fallback.
+            var models = await catalogue.ListAsync(provider, cancellationToken).ConfigureAwait(false);
+            var choice = models.FirstOrDefault(model => string.Equals(model.Id, selected, StringComparison.OrdinalIgnoreCase));
+            return choice is { SupportsVision: true }
+                ? new PackPlanDecision(PackMode.Vision, provider, choice.Id)
+                : new PackPlanDecision(PackMode.Ocr, provider, choice?.Id ?? selected);
+        }
+
+        return new PackPlanDecision(PackMode.Ocr, null, null);
+    }
+
+    /// <summary>The channel handler for a vision build: the same OCR reader, plus the model that was picked.</summary>
+    public static BuildSanfBoxHandler VisionHandler(IServiceProvider services, PackPlanDecision plan)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(plan);
+
+        var configured = services.GetRequiredService<VisionOptions>();
+        var options = new VisionOptions
+        {
+            GeminiApiKey = configured.GeminiApiKey,
+            GeminiModel = string.Equals(plan.Provider, "gemini", StringComparison.OrdinalIgnoreCase) && plan.Model is { } gemini
+                ? gemini
+                : configured.GeminiModel,
+            CloudflareAccountId = configured.CloudflareAccountId,
+            CloudflareApiToken = configured.CloudflareApiToken,
+            CloudflareModel = string.Equals(plan.Provider, "cloudflare", StringComparison.OrdinalIgnoreCase) && plan.Model is { } cloudflare
+                ? cloudflare
+                : configured.CloudflareModel,
+            ReviewFloor = configured.ReviewFloor,
+            MaxPicturesPerRequest = configured.MaxPicturesPerRequest,
+        };
+
+        var http = services.GetRequiredService<IStoreHttp>();
+        var credentials = services.GetService<IProviderCredentialStore>();
+        var reader = new VisionReaderWithFallback(
+            new GeminiVisionReader(http, options, credentials),
+            new CloudflareVisionReader(http, options, credentials));
+
+        return new BuildSanfBoxHandler(
+            services.GetRequiredService<IChannelSource>(),
+            services.GetRequiredService<IImageFetcher>(),
+            services.GetRequiredService<IProductImageReader>(),
+            services.GetRequiredService<TimeProvider>(),
+            new VisionPackBuilder(reader, services.GetRequiredService<IImageFetcher>(), options));
+    }
+}

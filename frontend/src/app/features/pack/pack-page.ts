@@ -34,6 +34,10 @@ export class PackPage implements OnInit {
   protected readonly message = signal('');
   protected readonly summary = signal<PackSummary | null>(null);
 
+  /** Which path the next build will take, read from the model he picked, before he presses the button. */
+  protected readonly plannedMode = signal<'ocr' | 'vision'>('ocr');
+  protected readonly plannedModel = signal<string | null>(null);
+
   protected readonly busy = computed(() => this.phase() === 'building');
   protected readonly stats = computed(() => {
     const summary = this.summary();
@@ -47,7 +51,33 @@ export class PackPage implements OnInit {
   protected readonly orDash = orDash;
 
   /** A link can carry the request: ?channel=kidsworldstore&days=30&pictures=0 builds it on arrival. */
+  /** The pick decides the path, so the screen reads it the same way the API does. */
+  private loadPlannedMode(): void {
+    this.api.providers().subscribe({
+      next: (rows) => {
+        const picked = rows.find((row) => row.selectedModel);
+        if (!picked?.selectedModel) {
+          this.plannedMode.set('ocr');
+          return;
+        }
+
+        const model = picked.selectedModel;
+        this.api.models(picked.provider).subscribe({
+          next: (models) => {
+            const chosen = models.find((entry) => entry.id === model);
+            this.plannedModel.set(chosen?.label ?? model);
+            this.plannedMode.set(chosen?.supportsVision ? 'vision' : 'ocr');
+          },
+          error: () => this.plannedMode.set('ocr'),
+        });
+      },
+      error: () => this.plannedMode.set('ocr'),
+    });
+  }
+
   ngOnInit(): void {
+    this.loadPlannedMode();
+
     const params = this.route.snapshot.queryParamMap;
     const source = params.get('store') ?? params.get('channel');
     if (!source) {

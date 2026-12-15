@@ -146,4 +146,10 @@ public static class PackText
     };
 
     public static string Category(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
+
+    /// <summary>Which path built these rows. Printed on the cover so nobody has to guess where a row came from.</summary>
+    public static string ModeLine(SanfBox.Domain.Catalogue.PackMode mode) =>
+        mode == SanfBox.Domain.Catalogue.PackMode.Vision
+            ? "الطريقة: الموديل قرا الصور مع نص البوست."
+            : "الطريقة: قراءة محلية للصور (OCR) والنص، من غير موديل.";
 }

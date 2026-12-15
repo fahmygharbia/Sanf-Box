@@ -104,3 +104,23 @@ public sealed class PackWriterWithABrokenPictureTests
         Assert.Equal((byte)'K', bytes[1]);
     }
 }
+
+/// <summary>The cover has to say which path built the rows, so nobody has to guess where a row came from.</summary>
+public sealed class PackModeOnTheCoverTests
+{
+    [Fact]
+    public void TheOcrCoverSaysThereWasNoModel() =>
+        Assert.Contains("OCR", PackText.ModeLine(SanfBox.Domain.Catalogue.PackMode.Ocr), StringComparison.Ordinal);
+
+    [Fact]
+    public void TheVisionCoverSaysTheModelReadThePictures() =>
+        Assert.Contains("الموديل", PackText.ModeLine(SanfBox.Domain.Catalogue.PackMode.Vision), StringComparison.Ordinal);
+
+    [Fact]
+    public async Task ADocumentWithNoModeStillWrites()
+    {
+        var bytes = await new PackWriter().WriteAsync(PackFixture.Document(), new Dictionary<string, byte[]>(StringComparer.Ordinal), PackFormat.Docx, CancellationToken.None);
+
+        Assert.NotEmpty(bytes);
+    }
+}

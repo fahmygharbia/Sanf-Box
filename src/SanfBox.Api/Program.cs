@@ -113,6 +113,7 @@ app.MapPost("/api/packs", async (
     BuildSanfBoxHandler channelHandler,
     BuildStorePackHandler storeHandler,
     PackStore store,
+    IServiceProvider services,
     CancellationToken cancellationToken) =>
 {
     // One endpoint for both kinds of input: a shop's link goes to the store handler, which routes it
@@ -146,10 +147,22 @@ app.MapPost("/api/packs", async (
     var now = DateTimeOffset.UtcNow;
     var window = SanfBox.Domain.Posts.ChannelPostWindow.LastDays(now, request.Days ?? 365, request.MaxPosts ?? 20000);
 
+    // The model he picked decides the path: a model that reads pictures means the vision path with that
+    // model, anything else means the local OCR path. Which one it was is recorded on the pack.
+    var plan = await PackPlan
+        .ResolveAsync(services, cancellationToken)
+        .ConfigureAwait(false);
+
     BuildPackResult built;
     try
     {
-        built = await channelHandler.HandleAsync(new BuildPackRequest(handle, window, ReadPictures: request.ReadPictures ?? true), null, cancellationToken).ConfigureAwait(false);
+        var handler = plan.Mode == SanfBox.Domain.Catalogue.PackMode.Vision
+            ? PackPlan.VisionHandler(services, plan)
+            : channelHandler;
+
+        built = await handler
+            .HandleAsync(new BuildPackRequest(handle, window, ReadPictures: request.ReadPictures ?? true) { Mode = plan.Mode }, null, cancellationToken)
+            .ConfigureAwait(false);
     }
     catch (PackBuildException error)
     {

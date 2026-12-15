@@ -85,7 +85,7 @@ public sealed class PdfPackWriter
                 text.Span(PackText.SourcePrefix(document.Supplier)).FontSize(7.5f);
                 text.Hyperlink(PackText.ChannelUrl(document.Supplier), PackText.ChannelUrl(document.Supplier)).FontSize(7.5f).FontColor("#0F4C81").Underline();
                 text.Span("  ·  آخر تحديث " + document.GeneratedAt.ToString("d MMMM yyyy", ArabicCulture)).FontSize(7.5f);
-                text.Span("\n" + PackText.Legend() + "\n" + PackText.OrderLegend()).FontSize(7.5f);
+                text.Span("\n" + PackText.ModeLine(document.Mode) + "\n" + PackText.Legend() + "\n" + PackText.OrderLegend()).FontSize(7.5f);
             });
         });
     }

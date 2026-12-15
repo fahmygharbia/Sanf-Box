@@ -48,6 +48,7 @@ public sealed class PackStore
                 url = document.Supplier.Website ?? document.Supplier.Handle.PublicUrl,
                 contacts = document.Supplier.Contacts.Select(contact => new { kind = contact.Kind.ToString(), value = contact.Value }),
             },
+            mode = result.Mode == SanfBox.Domain.Catalogue.PackMode.Vision ? "vision" : "ocr",
             stats = document.Stats,
             products = document.Products.Take(50).Select(product => new
             {

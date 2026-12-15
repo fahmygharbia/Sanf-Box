@@ -19,6 +19,8 @@ export interface PackStats {
 
 export interface PackSummary {
   id: string;
+  /** Which path built these rows: the local OCR path, or the model reading each group. */
+  mode: 'ocr' | 'vision';
   supplier: { title: string; handle: string; url: string };
   stats: PackStats;
   products: PackProduct[];
