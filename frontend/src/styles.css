@@ -368,3 +368,42 @@ td a {
     max-width: 1560px;
   }
 }
+
+/* The admin screen: one block per provider, and its models as a list of picks. */
+.provider {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 14px;
+}
+
+.models {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.models .ghost {
+  width: 100%;
+  text-align: right;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.models .picked {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.mark-vision,
+.mark-picked {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.mark-picked {
+  color: var(--brand);
+  font-weight: 600;
+}

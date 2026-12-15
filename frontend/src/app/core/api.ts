@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { API_BASE } from './config';
-import { BuildPackRequest, PackSummary, ProviderCredential, SaveProviderRequest } from './models';
+import { BuildPackRequest, PackSummary, ProviderCredential, ProviderModel, SaveProviderRequest } from './models';
 
 /** The one place that knows the API's URLs. Nothing else in the screen calls HttpClient directly. */
 @Injectable({ providedIn: 'root' })
@@ -22,5 +22,18 @@ export class PackApi {
   saveProvider(provider: string, secret: string): Observable<ProviderCredential> {
     const request: SaveProviderRequest = { secret };
     return this.http.put<ProviderCredential>(`${API_BASE}/providers/${provider}`, request);
+  }
+
+  /** What the provider offers, asked with the key that was just saved. */
+  models(provider: string): Observable<ProviderModel[]> {
+    return this.http.get<ProviderModel[]>(`${API_BASE}/providers/${provider}/models`);
+  }
+
+  /** Remembers the pick. The API checks it against the provider's own list before storing it. */
+  saveModel(provider: string, model: string): Observable<{ provider: string; selectedModel: string | null; supportsVision: boolean }> {
+    return this.http.put<{ provider: string; selectedModel: string | null; supportsVision: boolean }>(
+      `${API_BASE}/providers/${provider}/model`,
+      { model },
+    );
   }
 }

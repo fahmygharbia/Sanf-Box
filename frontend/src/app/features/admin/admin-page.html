@@ -1,23 +1,48 @@
 <section class="card" aria-labelledby="providers-title">
-  <h1 id="providers-title">مفاتيح البروفايدرز</h1>
+  <h1 id="providers-title">مفاتيح البروفايدرز والموديلات</h1>
   <p class="hint">
-    المفتاح بيتحفظ مشفّر، وبيتعرض آخر ٤ حروف بس. الباك بيقراه وقت النداء، ولو مش موجود بيرجع للقيمة اللي في الإعدادات.
+    المفتاح بيتحفظ مشفّر، وبيتعرض آخر ٤ حروف بس. بعد الحفظ الشاشة بتجيب الموديلات اللي البروفايدر بيعرضها،
+    وكل واحد مكتوب جنبه إذا كان بيقرا الصور ولا لأ.
   </p>
 
   @for (row of rows(); track row.provider) {
-    <label>
-      <span>{{ row.label }} — {{ row.state ? 'محفوظ ' + row.state : 'مش متسجل' }}</span>
-      <input
-        type="password"
-        [name]="'secret-' + row.provider"
-        placeholder="الصق المفتاح هنا"
-        autocomplete="off"
-        dir="ltr"
-        [ngModel]="row.draft"
-        (ngModelChange)="typeSecret(row.provider, $event)"
-      />
-    </label>
-    <button type="button" class="primary" (click)="save(row.provider)">احفظ المفتاح</button>
+    <div class="provider">
+      <label>
+        <span>{{ row.label }} — {{ row.state ? 'محفوظ ' + row.state : 'مش متسجل' }}</span>
+        <input
+          type="password"
+          [name]="'secret-' + row.provider"
+          placeholder="الصق المفتاح هنا"
+          autocomplete="off"
+          dir="ltr"
+          [ngModel]="row.draft"
+          (ngModelChange)="typeSecret(row.provider, $event)"
+        />
+      </label>
+      <button type="button" class="primary" (click)="save(row.provider)">احفظ المفتاح</button>
+
+      @if (row.models.length > 0) {
+        <p class="hint">{{ sourceNote(row.models) }}</p>
+        <ul class="models">
+          @for (model of row.models; track model.id) {
+            <li>
+              <button
+                type="button"
+                class="ghost"
+                [class.picked]="isPicked(row.provider, model.id)"
+                (click)="pick(row.provider, model.id)"
+              >
+                {{ model.label }}
+                <span class="mark-vision">{{ model.supportsVision ? 'بيقرا صور' : 'نص بس' }}</span>
+                @if (isPicked(row.provider, model.id)) {
+                  <span class="mark-picked">المختار</span>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
   }
 
   @if (note()) {

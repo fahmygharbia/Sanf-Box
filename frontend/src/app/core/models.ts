@@ -38,7 +38,17 @@ export interface BuildPackRequest {
 export interface ProviderCredential {
   provider: string;
   maskedTail: string;
+  selectedModel: string | null;
   updatedAt: string;
+}
+
+/** One model a provider offers, as the provider itself lists it. */
+export interface ProviderModel {
+  id: string;
+  label: string;
+  supportsVision: boolean;
+  /** "live" when the provider was asked, "documented" when its list could not be fetched. */
+  source: 'live' | 'documented';
 }
 
 export interface SaveProviderRequest {
