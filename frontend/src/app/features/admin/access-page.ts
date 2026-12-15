@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 
-import { API_BASE } from '../../core/config';
+import { ALLOWANCE_RANGE, API_BASE } from '../../core/config';
 import { arabicDigits, dateOnly, latinDigits, stamp } from '../../core/format';
 
 type BulkAction = 'revoke' | 'delete' | 'allowance';
@@ -86,9 +86,12 @@ export class AccessPage implements OnInit {
     }
 
     const allowance = pending.action === 'allowance' ? Number(latinDigits(this.counterDraft())) : null;
-    if (pending.action === 'allowance' && (!Number.isFinite(allowance) || (allowance ?? -1) < 0)) {
-      this.error.set('الكاونتر لازم يكون صفر أو أكتر.');
-      return;
+    if (pending.action === 'allowance') {
+      const refusal = this.refusalFor(allowance ?? Number.NaN);
+      if (refusal !== null) {
+        this.error.set(refusal);
+        return;
+      }
     }
 
     this.http
@@ -220,11 +223,29 @@ export class AccessPage implements OnInit {
     });
   }
 
+  /** The one rule for the counter, shared with the bulk dialog: a whole number in the range, or a message. */
+  private refusalFor(allowance: number): string | null {
+    if (!Number.isFinite(allowance) || !Number.isInteger(allowance)) {
+      return 'الكاونتر لازم يكون رقم صحيح.';
+    }
+
+    if (allowance < ALLOWANCE_RANGE.min || allowance > ALLOWANCE_RANGE.max) {
+      return 'الكاونتر لازم يكون من صفر لـ ' + arabicDigits(ALLOWANCE_RANGE.max) + '.';
+    }
+
+    return null;
+  }
+
   protected onAllowanceInput(row: AccountRow, value: string): void {
     // The box is read in Arabic digits, so what is typed comes back as Arabic-Indic.
     const allowance = Number(latinDigits(value));
-    if (Number.isFinite(allowance) && allowance >= 0) {
-      this.setAllowance(row, allowance);
+    const refusal = this.refusalFor(allowance);
+    if (refusal !== null) {
+      this.error.set(refusal);
+      return;
     }
+
+    this.error.set('');
+    this.setAllowance(row, allowance);
   }
 }

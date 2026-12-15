@@ -448,16 +448,27 @@ app.MapPut("/api/accounts/{id}/allowance", async (
         return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
     }
 
-    if (body.Allowance is null or < 0)
+    if (body.Allowance is null or < 0 or > 1_000_000)
     {
-        return Results.BadRequest(new { error = "الحد لازم يكون صفر أو أكتر." });
+        return Results.BadRequest(new { error = "الحد لازم يكون من صفر لـ ١٠٠٠٠٠٠." });
+    }
+
+    var row = await accounts.FindByIdAsync(id, cancellationToken).ConfigureAwait(false);
+    if (row is null)
+    {
+        return Results.NotFound(new { error = "الحساب ده مش موجود." });
+    }
+
+    // The owner has no counter, so there is no number to set: one row is enough to say so, and the same
+    // answer the bulk action gives.
+    if (row.Role == SanfBox.Application.Accounts.AccountRole.Owner)
+    {
+        return Results.BadRequest(new { error = "حساب المالك مش عليه كاونتر، فمفيش رقم يتحدد." });
     }
 
     await accounts.SetAllowanceAsync(id, body.Allowance.Value, cancellationToken).ConfigureAwait(false);
-    var row = await accounts.FindByIdAsync(id, cancellationToken).ConfigureAwait(false);
-    return row is null
-        ? Results.NotFound(new { error = "الحساب ده مش موجود." })
-        : Results.Ok(new { id = row.Id, allowance = row.Allowance, used = row.Used, remaining = row.Remaining });
+    row = (await accounts.FindByIdAsync(id, cancellationToken).ConfigureAwait(false))!;
+    return Results.Ok(new { id = row.Id, allowance = row.Allowance, used = row.Used, remaining = row.Remaining });
 }).RequireAuthorization("Admin");
 
 app.MapPut("/api/accounts/{id}/role", async (
@@ -582,7 +593,7 @@ app.MapPost("/api/accounts/bulk", async (
         return Results.BadRequest(new { error = "الإجراء لازم يكون revoke أو delete أو allowance." });
     }
 
-    if (action == "allowance" && body.Allowance is null or < 0)
+    if (action == "allowance" && body.Allowance is null or < 0 or > 1_000_000)
     {
         return Results.BadRequest(new { error = "الكاونتر لازم يكون صفر أو أكتر." });
     }

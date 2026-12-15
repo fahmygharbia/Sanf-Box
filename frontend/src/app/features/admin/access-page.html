@@ -66,13 +66,17 @@
               </td>
               <td class="attempts">
                 <span class="muted">من {{ arabicDigits(row.used) }}</span>
-                <input
-                  type="text"
-                  inputmode="numeric"
-                  [value]="arabicDigits(row.allowance)"
-                  (change)="onAllowanceInput(row, $any($event.target).value)"
-                  [disabled]="row.role === 'Owner'"
-                />
+                @if (row.role === 'Owner') {
+                  <span class="ghost-static">بلا حد</span>
+                } @else {
+                  <input
+                    type="text"
+                    inputmode="numeric"
+                    [value]="arabicDigits(row.allowance)"
+                    (change)="onAllowanceInput(row, $any($event.target).value)"
+                    [attr.aria-label]="'محاولات ' + row.email"
+                  />
+                }
               </td>
               <td class="muted">{{ row.createdAt ? 'اتضاف ' + dateOnly(row.createdAt) : '—' }}</td>
               <td class="actions">
