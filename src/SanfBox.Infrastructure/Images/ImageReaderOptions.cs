@@ -1,3 +1,5 @@
+using System.IO;
+
 namespace SanfBox.Infrastructure.Images;
 
 public sealed class ImageReaderOptions
@@ -9,8 +11,17 @@ public sealed class ImageReaderOptions
 
     public string Languages { get; set; } = "eng+ara";
 
-    /// <summary>Folder holding the traineddata files, when they are not in tesseract's own folder.</summary>
-    public string? TessdataPrefix { get; set; }
+    /// <summary>
+    /// Folder holding the traineddata files. The app ships ara and eng next to itself, so this defaults to
+    /// that folder; a prefix replaces tesseract's own tessdata folder, which is why both languages ship.
+    /// </summary>
+    public string? TessdataPrefix { get; set; } = ShippedTessdata();
+
+    private static string? ShippedTessdata()
+    {
+        var shipped = Path.Combine(AppContext.BaseDirectory, "traineddata");
+        return Directory.Exists(shipped) ? shipped : null;
+    }
 
     public string PageSegmentationMode { get; set; } = "11";
 

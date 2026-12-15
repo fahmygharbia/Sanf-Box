@@ -18,4 +18,9 @@
   <ItemGroup>
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- The languages the reader needs, shipped next to the app so nobody has to find them on the machine. -->
+    <None Include="../../traineddata/*.traineddata" Link="traineddata/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

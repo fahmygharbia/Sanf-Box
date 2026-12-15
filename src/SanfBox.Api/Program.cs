@@ -756,6 +756,21 @@ static async Task<bool> ApplyAllowanceAsync(
 
 // Which path a build takes, decided here and only here, so the line on the screen and the build itself
 // cannot disagree. A key in the database or in configuration is enough; a model pick refines it.
+// What the local reader can do here: the program, and each language the settings ask for. The screen says
+// which of the two is missing, because a missing language and a missing program need different fixes.
+app.MapGet("/api/ocr", async (SanfBox.Infrastructure.Images.ImageReaderOptions options, CancellationToken cancellationToken) =>
+{
+    var readiness = await new SanfBox.Infrastructure.Images.OcrProbe(options).CheckAsync(cancellationToken).ConfigureAwait(false);
+    return Results.Ok(new
+    {
+        ready = readiness.Ready,
+        binaryFound = readiness.BinaryFound,
+        languages = readiness.Languages,
+        missingLanguages = readiness.MissingLanguages,
+        detail = readiness.Detail,
+    });
+}).RequireAuthorization().WithName("OcrReadiness");
+
 app.MapGet("/api/packs/plan", async (IServiceProvider services, CancellationToken cancellationToken) =>
 {
     var plan = await PackPlan.ResolveAsync(services, cancellationToken).ConfigureAwait(false);
