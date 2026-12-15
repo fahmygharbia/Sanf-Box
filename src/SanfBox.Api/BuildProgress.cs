@@ -13,9 +13,15 @@ public sealed record BuildProgressSnapshot(
     int Done,
     int Total,
     int PostsRead,
+    int ProductsFound,
+    int PicturesRead,
     bool Finished,
     string? Error,
-    DateTimeOffset StartedAt);
+    DateTimeOffset StartedAt,
+    IReadOnlyList<BuildLogLine> Log);
+
+/// <summary>One line the person reads: what the server was doing, in its own words, newest last.</summary>
+public sealed record BuildLogLine(DateTimeOffset At, string Text, string Kind);
 
 /// <summary>The builds in flight, keyed by the id the screen made up for its own request.</summary>
 public sealed class BuildProgressRegistry
@@ -41,14 +47,51 @@ public sealed class BuildProgressRegistry
             return;
         }
 
+        var previousStage = entry.Stage;
         entry.Stage = progress.Stage.ToString();
         entry.Done = progress.Done;
         entry.Total = progress.Total;
 
-        // Reading posts is the long stage, and its count is what tells a person it is moving.
-        if (progress.Stage is PackStage.ReadingPosts or PackStage.ReadingPictures)
+        switch (progress.Stage)
         {
-            entry.PostsRead = Math.Max(entry.PostsRead, progress.Done);
+            case PackStage.ReadingPosts:
+                // A line every fifty posts, not every post: a thirty-second build must not be a wall of text.
+                if (progress.Done / 50 > entry.PostsRead / 50)
+                {
+                    entry.Add(Line(progress.Done + " بوست اتقروا", "info"));
+                }
+
+                entry.PostsRead = Math.Max(entry.PostsRead, progress.Done);
+                break;
+            case PackStage.ReadingPictures:
+                entry.PicturesRead = Math.Max(entry.PicturesRead, progress.Done);
+                if (progress.Total > 0 && progress.Done == progress.Total)
+                {
+                    entry.Add(Line("قريت " + progress.Done + " صورة من " + progress.Total, "info"));
+                }
+
+                break;
+            case PackStage.Assembling:
+                entry.ProductsFound = progress.Total > 0 ? progress.Total : progress.Done;
+                entry.Add(Line("اتكوّن " + entry.ProductsFound + " منتج", "info"));
+                break;
+            case PackStage.CollapsingDuplicates:
+                entry.Add(Line("بنشيل التكرار", "info"));
+                break;
+        }
+
+        if (previousStage != entry.Stage && progress.Stage is PackStage.ReadingPosts or PackStage.ReadingPictures)
+        {
+            entry.Add(Line(progress.Stage == PackStage.ReadingPosts ? "بنقرا بوستات القناة" : "بنقرا الصور", "info"));
+        }
+    }
+
+    /// <summary>A warning the build wants the person to see, in the server's own Arabic.</summary>
+    public void Warn(string id, string text)
+    {
+        if (_entries.TryGetValue(id, out var entry))
+        {
+            entry.Add(Line(text, "warn"));
         }
     }
 
@@ -58,8 +101,12 @@ public sealed class BuildProgressRegistry
         {
             entry.Finished = true;
             entry.Error = error;
+            entry.Add(Line(error ?? "خلصنا — الملفين جاهزين", error is null ? "done" : "error"));
         }
     }
+
+    private static BuildLogLine Line(string text, string kind) =>
+        new(DateTimeOffset.UtcNow, text, kind);
 
     public BuildProgressSnapshot? Read(string id)
     {
@@ -74,9 +121,12 @@ public sealed class BuildProgressRegistry
             entry.Done,
             entry.Total,
             entry.PostsRead,
+            entry.ProductsFound,
+            entry.PicturesRead,
             entry.Finished,
             entry.Error,
-            entry.StartedAt);
+            entry.StartedAt,
+            entry.Lines());
     }
 
     /// <summary>The stage in the words the screen shows, so the API does not leak an enum name to a person.</summary>
@@ -113,10 +163,38 @@ public sealed class BuildProgressRegistry
 
         public int PostsRead { get; set; }
 
+        public int ProductsFound { get; set; }
+
+        public int PicturesRead { get; set; }
+
         public bool Finished { get; set; }
 
         public string? Error { get; set; }
 
         public DateTimeOffset StartedAt { get; set; }
+
+        private readonly List<BuildLogLine> _lines = [];
+
+        /// <summary>One writer at a time, and the list is copied for the reader so a poll never sees a torn list.</summary>
+        public void Add(BuildLogLine line)
+        {
+            lock (_lines)
+            {
+                if (_lines.Count >= 200)
+                {
+                    _lines.RemoveRange(0, 100);
+                }
+
+                _lines.Add(line);
+            }
+        }
+
+        public IReadOnlyList<BuildLogLine> Lines()
+        {
+            lock (_lines)
+            {
+                return [.. _lines];
+            }
+        }
     }
 }

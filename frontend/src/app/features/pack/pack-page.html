@@ -77,6 +77,13 @@
   @if (busy() && progressLine()) {
     <p class="hint progress-line" aria-live="polite">{{ progressLine() }}</p>
   }
+  @if (logLines().length > 0) {
+    <ol class="build-log" aria-live="polite">
+      @for (line of logLines(); track $index) {
+        <li [class]="line.kind">{{ line.text }}</li>
+      }
+    </ol>
+  }
 
   @if (failure(); as problem) {
     <div class="result-state warn" role="alert">

@@ -1600,3 +1600,37 @@ button.ghost.danger-text {
 .result-state.warn h3 {
   color: #c98a1b;
 }
+
+/* The build's own log: one line per event, newest at the bottom, readable on a phone. */
+.build-log {
+  margin: 6px 0 14px;
+  padding: 10px 14px;
+  list-style: none;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  max-height: 220px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.build-log li {
+  color: #c9d4e0;
+}
+
+.build-log li.warn {
+  color: #f0c274;
+}
+
+.build-log li.error {
+  color: #f08a8a;
+}
+
+.build-log li.done {
+  color: #8fd6a5;
+}
+
+.progress-line {
+  font-weight: 600;
+}

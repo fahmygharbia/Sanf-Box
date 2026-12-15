@@ -85,7 +85,7 @@ export class PackPage implements OnInit {
   /** One line the person can read while waiting: the stage, and how far it has got. */
   protected readonly progressLine = computed(() => {
     const running = this.progress();
-    if (!running) {
+    if (!running || running.finished) {
       return '';
     }
 
@@ -93,12 +93,18 @@ export class PackPage implements OnInit {
     if (running.postsRead > 0) {
       parts.push('قريت ' + arabicDigits(running.postsRead) + ' بوست');
     }
-    if (running.total > 0 && running.stage === 'ReadingPictures') {
-      parts.push('صور ' + arabicDigits(running.done) + ' من ' + arabicDigits(running.total));
+    if (running.picturesRead > 0) {
+      parts.push(arabicDigits(running.picturesRead) + ' صورة');
+    }
+    if (running.productsFound > 0) {
+      parts.push(arabicDigits(running.productsFound) + ' منتج');
     }
 
     return parts.join(' — ');
   });
+
+  /** The log the panel shows: the server's lines, newest last, short enough for a phone. */
+  protected readonly logLines = computed(() => (this.progress()?.log ?? []).slice(-14));
 
   /** What the local reader can do here. Null until the API answers, so nothing is said before it does. */
   protected readonly ocr = signal<OcrReadiness | null>(null);
@@ -297,13 +303,12 @@ export class PackPage implements OnInit {
     }, 1500);
   }
 
+  /** The panel keeps what the server said, so a finished or failed build can still be read afterwards. */
   private stopWatching(): void {
     if (this.poller !== null) {
       clearInterval(this.poller);
       this.poller = null;
     }
-
-    this.progress.set(null);
   }
 
   /** A rebuild ignores the cache: the whole point is that the pack on screen may be an old one. */

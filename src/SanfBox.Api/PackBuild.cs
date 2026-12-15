@@ -199,6 +199,19 @@ internal static class PackBuild
                 StatusCodes.Status500InternalServerError);
         }
 
+        if (buildId is { Length: > 0 } && registry is not null)
+        {
+            if (built.Document.Stats.PictureReadFailures > 0)
+            {
+                registry.Warn(buildId, built.Document.Stats.PictureReadFailures + " صورة مانزلتش، الصفوف بتاعتها ناقصة صورة");
+            }
+
+            if (built.ReaderNote is { Length: > 0 } note && built.Mode == SanfBox.Domain.Catalogue.PackMode.Vision)
+            {
+                registry.Warn(buildId, "الموديل مردش على بعض البوستات: " + note);
+            }
+        }
+
         if (plan.Mode == SanfBox.Domain.Catalogue.PackMode.Ocr)
         {
             // The local reader is the one that ran, and the reason it ran is part of the answer: a build
