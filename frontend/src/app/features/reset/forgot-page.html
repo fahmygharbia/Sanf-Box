@@ -1,0 +1,21 @@
+<div class="login-shell">
+  <form class="card login-card" (ngSubmit)="submit()">
+    <h1>نسيت كلمة المرور</h1>
+    <p class="hint">اكتب إيميلك، ولو كان مسموح هيوصلك لينك تعمل بيه كلمة سر جديدة.</p>
+
+    <label>
+      <span>البريد الإلكتروني</span>
+      <input type="email" name="email" dir="ltr" autocomplete="username" [ngModel]="email()" (ngModelChange)="email.set($event)" />
+    </label>
+
+    @if (message()) {
+      <p class="state" role="status">{{ message() }}</p>
+    }
+    @if (failure()) {
+      <p class="state error" role="status">{{ failure() }}</p>
+    }
+
+    <button class="primary login-submit" type="submit" [disabled]="busy()">ابعت اللينك</button>
+    <p class="login-foot"><a href="/login">رجع لتسجيل الدخول</a></p>
+  </form>
+</div>

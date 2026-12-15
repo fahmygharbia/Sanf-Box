@@ -1,0 +1,28 @@
+<div class="login-shell">
+  <form class="card login-card" (ngSubmit)="submit()">
+    <h1>كلمة سر جديدة</h1>
+    <p class="hint">اكتب كلمة السر الجديدة مرتين.</p>
+
+    <label>
+      <span>كلمة السر الجديدة</span>
+      <input type="password" name="password" dir="ltr" autocomplete="new-password" [ngModel]="password()" (ngModelChange)="password.set($event)" />
+    </label>
+
+    <label>
+      <span>تأكيد كلمة السر</span>
+      <input type="password" name="again" dir="ltr" autocomplete="new-password" [ngModel]="again()" (ngModelChange)="again.set($event)" />
+    </label>
+
+    @if (message()) {
+      <p class="state" role="status">{{ message() }}</p>
+    }
+    @if (failure()) {
+      <p class="state error" role="status">{{ failure() }}</p>
+    }
+
+    @if (!done()) {
+      <button class="primary login-submit" type="submit" [disabled]="busy()">احفظ كلمة السر</button>
+    }
+    <p class="login-foot"><a href="/login">رجع لتسجيل الدخول</a></p>
+  </form>
+</div>

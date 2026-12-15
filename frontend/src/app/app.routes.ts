@@ -14,6 +14,14 @@ export const routes: Routes = [
     loadComponent: () => import('./features/pack/pack-page').then((module) => module.PackPage),
   },
   {
+    path: 'forgot',
+    loadComponent: () => import('./features/reset/forgot-page').then((module) => module.ForgotPage),
+  },
+  {
+    path: 'reset',
+    loadComponent: () => import('./features/reset/reset-page').then((module) => module.ResetPage),
+  },
+  {
     path: 'admin',
     canActivate: [signedIn, adminOnly],
     loadComponent: () => import('./features/admin/admin-page').then((module) => module.AdminPage),
