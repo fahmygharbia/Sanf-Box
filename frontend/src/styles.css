@@ -994,3 +994,122 @@ button.danger {
 .form-foot .hint {
   margin: 0;
 }
+
+/* The template editor: the form, and the email it produces beside it. */
+.template-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+@media (min-width: 900px) {
+  .template-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.template-form textarea {
+  width: 100%;
+  padding: 12px 14px;
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.placeholder-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 6px 0 12px;
+}
+
+.tag-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+/* The preview is the email, not the screen: light paper even in the dark theme. */
+.email-card {
+  background: #ffffff;
+  color: #14212e;
+  border-radius: 12px;
+  padding: 22px;
+  display: grid;
+  gap: 12px;
+  border: 1px solid #dde4ec;
+}
+
+.email-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: #0f4c81;
+}
+
+.email-subject {
+  margin: 0;
+  font-size: 18px;
+  color: #14212e;
+}
+
+.email-body {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.8;
+  color: #33414f;
+}
+
+.email-button {
+  display: inline-block;
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: #0f4c81;
+  color: #ffffff;
+  font-weight: 600;
+  text-align: center;
+}
+
+.email-foot {
+  margin: 0;
+  color: #63727f;
+  font-size: 13px;
+}
+
+/* A results state that is not a file: nothing usable, or a link that expired. */
+.result-state {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 14px 0 18px;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.result-state h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.result-state.warn {
+  border-color: #c98a1b;
+}
+
+.result-state.warn h3 {
+  color: #c98a1b;
+}

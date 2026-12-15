@@ -63,10 +63,29 @@
       {{ pack.mode === 'vision' ? 'الباك ده اتعمل بالموديل.' : 'الباك ده اتعمل بقراءة محلية (OCR).' }}
     </p>
 
-    <div class="downloads">
-      <a class="primary" [href]="pack.docx" download="pack.docx">تحميل Word</a>
-      <a class="primary" [href]="pack.pdf" download="pack.pdf">تحميل PDF</a>
-    </div>
+    @if (nothingUsable()) {
+      <div class="result-state">
+        <h3>القناة دي مطلعتش حاجة نافعة</h3>
+        <p class="hint">
+          البوستات اتقرأت، بس مفيش منتج اتكوّن منها. جرّب تزوّد عدد الأيام، أو قناة تانية، أو اقفل قراءة
+          الصور لو القناة بتنشر صور من غير نص.
+        </p>
+        <button class="primary" type="button" (click)="rebuild()">جرّب تاني</button>
+      </div>
+    } @else {
+      <div class="downloads">
+        <button class="primary" type="button" (click)="download(pack.docx, 'pack.docx')">تحميل Word</button>
+        <button class="primary" type="button" (click)="download(pack.pdf, 'pack.pdf')">تحميل PDF</button>
+      </div>
+    }
+
+    @if (expired()) {
+      <div class="result-state warn">
+        <h3>اللينك ده انتهت صلاحيته</h3>
+        <p class="hint">ملفات الباك بتتشال بعد المدة المحددة. ابني الباك تاني وهتلاقي ملفين جداد.</p>
+        <button class="primary" type="button" (click)="rebuild()">ابني الباك تاني</button>
+      </div>
+    }
 
     <div class="table-wrap">
     <table class="pack-table">

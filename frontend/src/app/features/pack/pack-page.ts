@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 
+import { HttpClient } from '@angular/common/http';
 import { PackApi } from '../../core/api';
 import { DAYS_RANGE, DEFAULT_DAYS } from '../../core/config';
 import { arabicDigits, orDash, statsLine } from '../../core/format';
@@ -21,6 +22,7 @@ const looksLikeStore = (value: string): boolean => /^(https?:\/\/)?[^\s@]+\.[a-z
 })
 export class PackPage implements OnInit {
   private readonly api = inject(PackApi);
+  private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
 
   protected readonly daysRange = DAYS_RANGE;
@@ -35,6 +37,9 @@ export class PackPage implements OnInit {
   protected readonly summary = signal<PackSummary | null>(null);
 
   /** Which path the next build will take, read from the model he picked, before he presses the button. */
+  /** The link outlived its window: the files are gone even though the pack was built. */
+  protected readonly expired = signal(false);
+
   protected readonly plannedMode = signal<'ocr' | 'vision'>('ocr');
   protected readonly plannedModel = signal<string | null>(null);
 
@@ -120,6 +125,36 @@ export class PackPage implements OnInit {
         this.fail(error?.error?.error ?? 'حصلت مشكلة في بناء الباك.');
       },
     });
+  }
+
+  /** True when the build finished but produced nothing worth a file. */
+  protected readonly nothingUsable = computed(() => {
+    const summary = this.summary();
+    return summary !== null && summary.stats.products === 0;
+  });
+
+  /**
+   * Downloads through a fetch, not a bare link, so a link that has expired says so on the screen
+   * instead of failing silently in the browser.
+   */
+  protected download(path: string, filename: string): void {
+    this.expired.set(false);
+    this.http.get(path, { responseType: 'blob' }).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = filename;
+        anchor.click();
+        URL.revokeObjectURL(url);
+      },
+      error: () => this.expired.set(true),
+    });
+  }
+
+  protected rebuild(): void {
+    this.expired.set(false);
+    this.build();
   }
 
   private fail(message: string): void {

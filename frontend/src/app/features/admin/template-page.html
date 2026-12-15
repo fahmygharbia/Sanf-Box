@@ -1,0 +1,55 @@
+<section class="card">
+  <h1>إيميل استعادة كلمة المرور</h1>
+  <p class="hint">الموضوع والنص وزرار الإيميل. اللي بين قوسين بيتغير تلقائياً لكل واحد، والباقي زي ما هو.</p>
+
+  <div class="template-grid">
+    <div class="template-form">
+      <label>
+        <span>الموضوع</span>
+        <input type="text" name="subject" [ngModel]="subject()" (ngModelChange)="subject.set($event)" />
+      </label>
+
+      <label>
+        <span>النص</span>
+        <textarea name="body" rows="10" [ngModel]="body()" (ngModelChange)="body.set($event)"></textarea>
+      </label>
+
+      <label>
+        <span>نص الزرار</span>
+        <input type="text" name="button" [ngModel]="button()" (ngModelChange)="button.set($event)" />
+      </label>
+
+      <div class="placeholder-list">
+        <span class="muted">المتغيرات:</span>
+        @for (placeholder of placeholders(); track placeholder) {
+          <button type="button" class="tag-button" (click)="insert(placeholder)" [title]="meanings[placeholder] ?? ''">
+            <bdi dir="ltr">{{ placeholder }}</bdi>
+            <span class="muted">{{ meanings[placeholder] ?? '' }}</span>
+          </button>
+        }
+      </div>
+
+      @if (note()) {
+        <p class="state" role="status">{{ note() }}</p>
+      }
+      @if (error()) {
+        <p class="state error" role="status">{{ error() }}</p>
+      }
+
+      <div class="form-foot">
+        <span class="hint">الإيميلات اللي هتتبعت بعد الحفظ هي اللي بتستخدم القالب الجديد.</span>
+        <button class="primary" type="button" (click)="save()">احفظ القالب</button>
+      </div>
+    </div>
+
+    <div class="template-preview" aria-label="معاينة الإيميل">
+      <div class="email-card">
+        <div class="email-brand"><span class="mark">SB</span><span>Sanf Box</span></div>
+        <h2 class="email-subject">{{ subject() }}</h2>
+        <p class="email-body">{{ previewBody() }}</p>
+        <span class="email-button">{{ button() }}</span>
+        <p class="email-foot">لو مش إنت اللي طلبت، اتجاهل الإيميل ده.</p>
+      </div>
+    </div>
+  </div>
+</section>
