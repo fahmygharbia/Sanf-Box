@@ -46,7 +46,7 @@ public sealed partial class TelegramPublicPreviewSource : IChannelSource
 
         if (html.Contains("tgme_page_extra", StringComparison.Ordinal) || html.Contains("tgme_page_title", StringComparison.Ordinal))
         {
-            return ChannelLookup.Private("القناة دي مش ناشرة معاينة عامة، فبوستاتها مش بتتقرأ من غير ما تنضم لها.");
+            return ChannelLookup.Private("القناة دي خاصة، ومفيش عندنا وصول ليها. استخراج المنتجات بيشتغل على القنوات العامة بس، ومش بنحاول ننضم للقناة ولا بنبعت طلب انضمام. لو القناة بتاعتك، خليها عامة أو ابعتلنا لينك قناة عامة.");
         }
 
         return ChannelLookup.Unavailable("تلجرام رد بصفحة القارئ ده مش فاهمها.");

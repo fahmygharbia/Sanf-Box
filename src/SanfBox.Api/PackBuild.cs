@@ -34,6 +34,21 @@ internal static class PackBuild
         IAccountStore? accounts,
         CancellationToken cancellationToken)
     {
+        // The account is read first, because the rule about when a try is spent is the same for both
+        // kinds of input and has to be decided before either of them runs.
+        var accountId = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var account = accounts is null || accountId is null
+            ? null
+            : await accounts.FindByIdAsync(accountId, cancellationToken).ConfigureAwait(false);
+
+        if (account is not null && account.Remaining <= 0)
+        {
+            return new PackBuildOutcome(
+                null,
+                "خلاص استهلكت كل المحاولات المسموح بيها (" + account.Allowance.ToString(System.Globalization.CultureInfo.InvariantCulture) + "). اطلب من الأدمن يزودها.",
+                StatusCodes.Status403Forbidden);
+        }
+
         // One path for both kinds of input: a shop's link goes to the store handler, which routes it to
         // the right platform adapter; anything else is read as a Telegram channel.
         if (!string.IsNullOrWhiteSpace(storeAddress))
@@ -48,6 +63,11 @@ internal static class PackBuild
                 var fromStore = await storeHandler
                     .HandleAsync(new StorePackRequest(address, ReadPictures: readPictures), null, cancellationToken)
                     .ConfigureAwait(false);
+                if (account is not null && TrialCounter.ShouldCharge(fromStore.Document.Products.Count))
+                {
+                    await accounts!.CountBuildAsync(account.Id, cancellationToken).ConfigureAwait(false);
+                }
+
                 var storeId = store.Save(fromStore);
                 return new PackBuildOutcome(store.Summary(storeId, fromStore), null, StatusCodes.Status200OK);
             }
@@ -64,21 +84,6 @@ internal static class PackBuild
 
         var now = DateTimeOffset.UtcNow;
         var window = ChannelPostWindow.LastDays(now, days, maxPosts);
-
-        // The try is checked before anything is built, and spent only if a pack comes out with products
-        // in it: a channel that answered with nothing usable costs nothing.
-        var accountId = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var account = accounts is null || accountId is null
-            ? null
-            : await accounts.FindByIdAsync(accountId, cancellationToken).ConfigureAwait(false);
-
-        if (account is not null && account.Remaining <= 0)
-        {
-            return new PackBuildOutcome(
-                null,
-                "خلاص استهلكت كل المحاولات المسموح بيها (" + account.Allowance.ToString(System.Globalization.CultureInfo.InvariantCulture) + "). اطلب من الأدمن يزودها.",
-                StatusCodes.Status403Forbidden);
-        }
 
         var cache = services.GetService<IPackCacheStore>();
         var probe = services.GetService<ISupplierSignalProbe>();
@@ -98,7 +103,7 @@ internal static class PackBuild
                 && cached.BuiltAt.AddHours(settings.SupplierCacheHours) > DateTimeOffset.UtcNow)
             {
                 var cachedId = store.SaveCached(cached.Docx, cached.Pdf);
-                if (account is not null)
+                if (account is not null && TrialCounter.ShouldCharge(cached.ProductCount))
                 {
                     await accounts!.CountBuildAsync(account.Id, cancellationToken).ConfigureAwait(false);
                 }
@@ -150,7 +155,7 @@ internal static class PackBuild
                 cancellationToken).ConfigureAwait(false);
         }
 
-        if (account is not null && (!settings.ChargeOnlyWhenProducts || built.Document.Products.Count > 0))
+        if (account is not null && TrialCounter.ShouldCharge(built.Document.Products.Count))
         {
             await accounts!.CountBuildAsync(account.Id, cancellationToken).ConfigureAwait(false);
         }

@@ -18,12 +18,6 @@ public sealed class AccountsOptions
     /// <summary>The shortest password the first sign-in accepts.</summary>
     public int MinimumPasswordLength { get; set; } = 8;
 
-    /// <summary>
-    /// A try is spent only when a pack produced products. A channel that answered with nothing usable
-    /// costs nothing, because there is nothing to look at.
-    /// </summary>
-    public bool ChargeOnlyWhenProducts { get; set; } = true;
-
     /// <summary>How long a download link stays valid, in hours.</summary>
     public int DownloadLinkLifetimeHours { get; set; } = 24;
 
