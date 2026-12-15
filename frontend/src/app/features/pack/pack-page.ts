@@ -33,8 +33,8 @@ export class PackPage implements OnInit {
   /** How many products the table shows at all: a sample of the pack, not a page of it. */
   protected readonly sampleSize = signal(20);
 
-  protected readonly pageSizes = [10, 20, 30, 40];
-  protected readonly pageSize = signal(20);
+  /** One number decides how many rows show (the admin's sample). The pager only walks that sample. */
+  protected readonly pageSize = 20;
   protected readonly page = signal(0);
   protected readonly source = signal('');
   protected readonly days = signal(DEFAULT_DAYS);
@@ -100,11 +100,11 @@ export class PackPage implements OnInit {
   });
 
   protected readonly visibleProducts = computed(() => {
-    const start = this.page() * this.pageSize();
-    return this.sampled().slice(start, start + this.pageSize());
+    const start = this.page() * this.pageSize;
+    return this.sampled().slice(start, start + this.pageSize);
   });
 
-  protected readonly pages = computed(() => Math.max(1, Math.ceil(this.sampled().length / this.pageSize())));
+  protected readonly pages = computed(() => Math.max(1, Math.ceil(this.sampled().length / this.pageSize)));
 
   /** How much of the pack the table is showing, said plainly so the sample cannot be mistaken for the pack. */
   protected readonly sampleLine = computed(() => {
@@ -125,14 +125,33 @@ export class PackPage implements OnInit {
       });
   }
 
-  protected setPageSize(size: number): void {
-    this.pageSize.set(size);
-    this.page.set(0);
-  }
-
   protected turn(by: number): void {
     this.page.update((current) => Math.min(this.pages() - 1, Math.max(0, current + by)));
   }
+
+  /** Why the local reader ran, in his words rather than the API's. */
+  protected readonly readerReason = computed(() => {
+    switch (this.summary()?.readerNote) {
+      case 'local-only':
+        return 'انت قافل المزودين، فالبناء بيقرا محلي بس';
+      case 'provider-off':
+        return 'المزود مقفول من الإعدادات';
+      case 'no-key':
+        return 'مفيش مفتاح محفوظ للمزود';
+      case 'model-not-picked':
+        return 'المفتاح موجود بس مفيش موديل متختار';
+      case 'model-not-vision':
+        return 'الموديل المختار مش بيقرا صور';
+      default:
+        return '';
+    }
+  });
+
+  /** The pack's own build time, so a cached pack cannot pass for a fresh one. */
+  protected readonly builtAt = computed(() => {
+    const stamp = this.summary()?.builtAt;
+    return stamp ? new Date(stamp).toLocaleString('ar-EG') : '';
+  });
 
   /** A link can carry the request: ?channel=kidsworldstore&days=30&pictures=0 builds it on arrival. */
   /** The path is the API's decision, so the line here is the same answer the build acts on. */
@@ -176,7 +195,7 @@ export class PackPage implements OnInit {
   /** A failure that earns a panel of its own, in the set's warning pattern. */
   protected readonly failure = signal<{ title: string; body: string } | null>(null);
 
-  protected build(): void {
+  protected build(force = false): void {
     const typed = this.source().trim();
     if (!typed) {
       this.fail('اكتب اسم القناة أو لينك المتجر الأول.');
@@ -184,8 +203,8 @@ export class PackPage implements OnInit {
     }
 
     const request = looksLikeStore(typed)
-      ? { store: typed, days: this.days(), readPictures: this.readPictures() }
-      : { channel: typed.replace(/^@/, ''), days: this.days(), readPictures: this.readPictures() };
+      ? { store: typed, days: this.days(), readPictures: this.readPictures(), force }
+      : { channel: typed.replace(/^@/, ''), days: this.days(), readPictures: this.readPictures(), force };
 
     this.summary.set(null);
     this.failure.set(null);
@@ -241,9 +260,10 @@ export class PackPage implements OnInit {
     });
   }
 
+  /** A rebuild ignores the cache: the whole point is that the pack on screen may be an old one. */
   protected rebuild(): void {
     this.expired.set(false);
-    this.build();
+    this.build(true);
   }
 
   private fail(message: string): void {

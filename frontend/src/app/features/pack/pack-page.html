@@ -93,12 +93,28 @@
   <section class="card" aria-live="polite">
     <h2>{{ pack.supplier.title }}</h2>
     <p class="hint">{{ stats() }}</p>
-    <p class="hint mode">
-      {{ pack.mode === 'vision' ? 'ملف المنتجات ده اتعمل بالموديل.' : 'ملف المنتجات ده اتعمل بقراءة محلية (OCR).' }}
-      @if (pack.cached) {
-        <span>القناة مفيش فيها جديد من آخر مرة، فالملفات دي من الكاش.</span>
+    <p class="hint mode reader-line">
+      @if (pack.mode === 'vision') {
+        الملف ده اتعمله قراءة بـ <strong>{{ pack.reader }}</strong>.
+        @if (pack.readerNote) {
+          <span class="warn-text">الموديل مردش: {{ pack.readerNote }}</span>
+        }
+      } @else {
+        الملف ده اتعمل بالقراءة المحلية.
+        @if (readerReason()) {
+          <span>({{ readerReason() }})</span>
+        }
       }
     </p>
+    @if (pack.cached) {
+      <div class="result-state">
+        <p class="hint">
+          الملفات دي من الكاش — القناة مفيش فيها جديد من آخر مرة. اتعملت {{ builtAt() }}.
+          لو عايز نتيجة جديدة بالقراءة الحالية، اضغط «استخرج من جديد» وهيتبني من غير كاش.
+        </p>
+        <button class="primary" type="button" (click)="rebuild()">استخرج من جديد (من غير كاش)</button>
+      </div>
+    }
 
     @if (nothingUsable()) {
       <div class="result-state">
@@ -124,26 +140,6 @@
       </div>
     }
 
-    <div class="table-settings">
-      <span class="muted">عدد الصفوف في الصفحة</span>
-      @for (size of pageSizes; track size) {
-        <button
-          type="button"
-          class="chip-button"
-          [class.picked]="pageSize() === size"
-          (click)="setPageSize(size)"
-        >
-          {{ arabicDigits(size) }}
-        </button>
-      }
-      @if (pages() > 1) {
-        <span class="pager">
-          <button class="ghost" type="button" [disabled]="page() === 0" (click)="turn(-1)">السابق</button>
-          <span class="muted">صفحة {{ arabicDigits(page() + 1) }} من {{ arabicDigits(pages()) }}</span>
-          <button class="ghost" type="button" [disabled]="page() >= pages() - 1" (click)="turn(1)">التالي</button>
-        </span>
-      }
-    </div>
     <p class="hint sample-line">{{ sampleLine() }}</p>
     <div class="table-wrap">
     <table class="pack-table">
@@ -207,6 +203,13 @@
       }
     </ul>
 
+    @if (pages() > 1) {
+      <div class="pager pager-below">
+        <button class="ghost" type="button" [disabled]="page() === 0" (click)="turn(-1)">السابق</button>
+        <span class="muted">صفحة {{ arabicDigits(page() + 1) }} من {{ arabicDigits(pages()) }}</span>
+        <button class="ghost" type="button" [disabled]="page() >= pages() - 1" (click)="turn(1)">التالي</button>
+      </div>
+    }
     <p class="hint">أول ٥٠ صف هنا للمعاينة السريعة؛ الملف الكامل فيه كل الصفوف.</p>
   </section>
 }

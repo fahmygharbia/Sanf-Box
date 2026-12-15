@@ -23,6 +23,12 @@ export interface PackSummary {
   id: string;
   /** Which path built these rows: the local OCR path, or the model reading each group. */
   mode: 'ocr' | 'vision';
+  /** What actually read the rows: the model's own name, or "local" for the built-in reader. */
+  reader?: string;
+  /** Why the local reader ran, when it did: local-only, provider-off, no-key, model-not-picked, model-not-vision. */
+  readerNote?: string | null;
+  /** When this pack was actually built. A cached pack is only useful if its age is on the screen. */
+  builtAt?: string;
   /** True when nothing had changed since the last pull and the files came from the cache. */
   cached?: boolean;
   supplier: { title: string; handle: string; url: string };
@@ -38,6 +44,8 @@ export interface BuildPackRequest {
   store?: string;
   days: number;
   readPictures: boolean;
+  /** Ignore any cached pack and build it again from the channel. */
+  force?: boolean;
 }
 
 /** One account in the access screen: what it may do and how many tries it has left. */
