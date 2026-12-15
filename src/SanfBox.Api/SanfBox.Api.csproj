@@ -7,7 +7,6 @@
     <ProjectReference Include="..\SanfBox.Domain\SanfBox.Domain.csproj" />
     <ProjectReference Include="..\SanfBox.Application\SanfBox.Application.csproj" />
     <ProjectReference Include="..\SanfBox.Infrastructure\SanfBox.Infrastructure.csproj" />
-    <ProjectReference Include="..\SanfBox.Application\SanfBox.Application.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- The refusal body is a contract with the screen, so the test project asserts its shape. -->

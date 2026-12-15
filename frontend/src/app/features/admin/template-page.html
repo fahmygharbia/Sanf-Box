@@ -22,9 +22,9 @@
       <div class="placeholder-list">
         <span class="muted">المتغيرات:</span>
         @for (placeholder of placeholders(); track placeholder) {
-          <button type="button" class="tag-button" (click)="insert(placeholder)" [title]="meanings[placeholder] ?? ''">
+          <button type="button" class="tag-button" (click)="insert(placeholder)" [title]="meanings[placeholder]">
             <bdi dir="ltr">{{ placeholder }}</bdi>
-            <span class="muted">{{ meanings[placeholder] ?? '' }}</span>
+            <span class="muted">{{ meanings[placeholder] }}</span>
           </button>
         }
       </div>
