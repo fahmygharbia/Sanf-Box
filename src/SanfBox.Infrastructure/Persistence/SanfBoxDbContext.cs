@@ -23,6 +23,10 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<SupplierTag> SupplierTags => Set<SupplierTag>();
 
+    public DbSet<EmailProvider> EmailProviders => Set<EmailProvider>();
+
+    public DbSet<EmailTemplateRow> EmailTemplates => Set<EmailTemplateRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -73,6 +77,32 @@ public abstract class SanfBoxDbContext : DbContext
             tag.HasKey(row => new { row.SupplierId, row.Tag });
             tag.Property(row => row.Tag).HasMaxLength(64).IsRequired();
             tag.HasIndex(row => row.Tag);
+        });
+
+        modelBuilder.Entity<EmailProvider>(provider =>
+        {
+            provider.ToTable("EmailProviders");
+            provider.HasKey(row => row.Id);
+            provider.Property(row => row.Id).HasMaxLength(64);
+            provider.Property(row => row.Kind).IsRequired();
+            provider.Property(row => row.Name).HasMaxLength(120).IsRequired();
+            provider.HasIndex(row => row.Name).IsUnique();
+            provider.Property(row => row.Host).HasMaxLength(255);
+            provider.Property(row => row.UserName).HasMaxLength(255);
+            provider.Property(row => row.FromAddress).HasMaxLength(320).IsRequired();
+            provider.Property(row => row.IsActive).IsRequired();
+            provider.Property(row => row.UpdatedAt).IsRequired();
+        });
+
+        modelBuilder.Entity<EmailTemplateRow>(template =>
+        {
+            template.ToTable("EmailTemplates");
+            template.HasKey(row => row.Name);
+            template.Property(row => row.Name).HasMaxLength(64);
+            template.Property(row => row.Subject).HasMaxLength(400).IsRequired();
+            template.Property(row => row.Body).IsRequired();
+            template.Property(row => row.ButtonLabel).HasMaxLength(120).IsRequired();
+            template.Property(row => row.UpdatedAt).IsRequired();
         });
 
         modelBuilder.Entity<ProviderCredential>(credential =>

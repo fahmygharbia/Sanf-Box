@@ -93,6 +93,15 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
     builder.Services.AddDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>(options =>
         options.UseSqlServer(connectionString));
     builder.Services.AddSingleton(SanfBox.Infrastructure.Security.CredentialCipher.FromBase64(masterKey));
+    builder.Services.AddSingleton(sp => new SanfBox.Infrastructure.Persistence.EfEmailSettingsStore(
+        () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
+        sp.GetRequiredService<SanfBox.Infrastructure.Security.CredentialCipher>(),
+        sp.GetRequiredService<TimeProvider>()));
+    builder.Services.AddSingleton<SanfBox.Application.Email.IEmailSettingsStore>(sp => sp.GetRequiredService<SanfBox.Infrastructure.Persistence.EfEmailSettingsStore>());
+    builder.Services.AddSingleton<SanfBox.Application.Email.IEmailTemplateStore>(sp => sp.GetRequiredService<SanfBox.Infrastructure.Persistence.EfEmailSettingsStore>());
+    builder.Services.AddSingleton<SanfBox.Application.Email.IEmailSender>(sp => new SanfBox.Infrastructure.Email.EmailSender(
+        sp.GetRequiredService<SanfBox.Application.Email.IEmailSettingsStore>(),
+        new HttpClient { Timeout = TimeSpan.FromSeconds(30) }));
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierStore>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierStore(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
         sp.GetRequiredService<TimeProvider>()));
