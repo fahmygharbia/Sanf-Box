@@ -116,7 +116,8 @@ internal static class PackBuild
                 && string.Equals(cached.Signal, signal, StringComparison.Ordinal)
                 && cached.BuiltAt.AddHours(settings.SupplierCacheHours) > DateTimeOffset.UtcNow)
             {
-                var cachedId = store.SaveCached(cached.Docx, cached.Pdf);
+                var cachedTitle = System.Text.Json.Nodes.JsonNode.Parse(cached.SummaryJson)?["supplier"]?["title"]?.GetValue<string>();
+                var cachedId = store.SaveCached(cached.Docx, cached.Pdf, cachedTitle);
                 if (account is not null && TrialCounter.ShouldCharge(cached.ProductCount))
                 {
                     await accounts!.CountBuildAsync(account.Id, cancellationToken).ConfigureAwait(false);

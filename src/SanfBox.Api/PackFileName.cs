@@ -1,0 +1,57 @@
+using System.Globalization;
+using System.Text;
+
+namespace SanfBox.Api;
+
+/// <summary>
+/// The name the file arrives with. Someone who receives it on a phone should know what it is from the name
+/// alone: the source it was built from, and the day, and nothing that reads like machinery. Arabic is kept
+/// as it is, because that is what the people receiving these files read.
+/// </summary>
+internal static class PackFileName
+{
+    /// <summary>Long enough for a real shop name, short enough that the date is still visible on a phone.</summary>
+    private const int MaxStemLength = 80;
+
+    private const string Fallback = "ملف المنتجات";
+
+    private static readonly char[] Forbidden = ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
+
+    public static string For(string? source, DateTimeOffset when, string extension)
+    {
+        var stem = Clean(source);
+        var date = when.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var name = stem.Length == 0 ? Fallback + " " + date : stem + " " + date;
+        return name + "." + extension;
+    }
+
+    /// <summary>One line, no path separators, no characters a file system refuses, no trailing dot.</summary>
+    private static string Clean(string? source)
+    {
+        if (string.IsNullOrWhiteSpace(source))
+        {
+            return string.Empty;
+        }
+
+        var builder = new StringBuilder(source.Length);
+        foreach (var character in source)
+        {
+            if (char.IsControl(character) || Forbidden.Contains(character))
+            {
+                builder.Append(' ');
+                continue;
+            }
+
+            builder.Append(character);
+        }
+
+        var text = string.Join(' ', builder.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        text = text.Trim(' ', '.');
+        if (text.Length > MaxStemLength)
+        {
+            text = text[..MaxStemLength].Trim(' ', '.');
+        }
+
+        return text;
+    }
+}

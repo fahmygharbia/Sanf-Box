@@ -30,18 +30,20 @@ public sealed class PackStore
             .GetAwaiter()
             .GetResult();
 
-        _packs[id] = new BuiltPack(docx, pdf);
+        var name = PackFileName.For(result.Document.Supplier.Title, DateTimeOffset.UtcNow, "docx");
+        _packs[id] = new BuiltPack(docx, pdf, name);
         return id;
     }
 
     /// <summary>Keeps bytes that were already rendered - a cached pack is handed over, not rebuilt.</summary>
-    public string SaveCached(byte[] docx, byte[] pdf)
+    public string SaveCached(byte[] docx, byte[] pdf, string? source)
     {
         ArgumentNullException.ThrowIfNull(docx);
         ArgumentNullException.ThrowIfNull(pdf);
 
         var id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
-        _packs[id] = new BuiltPack(docx, pdf);
+        var name = PackFileName.For(source, DateTimeOffset.UtcNow, "docx");
+        _packs[id] = new BuiltPack(docx, pdf, name);
         return id;
     }
 
@@ -99,10 +101,12 @@ public sealed class PackStore
                 statusCode: 404);
         }
 
+        // One name for both formats: the same pack, the same source, the same day.
+        var stem = pack.Name[..^"docx".Length];
         return format == PackFormat.Pdf
-            ? Results.File(pack.Pdf, "application/pdf", "supplier-pack.pdf")
-            : Results.File(pack.Docx, DocxContentType, "supplier-pack.docx");
+            ? Results.File(pack.Pdf, "application/pdf", stem + "pdf")
+            : Results.File(pack.Docx, DocxContentType, pack.Name);
     }
 
-    private sealed record BuiltPack(byte[] Docx, byte[] Pdf);
+    private sealed record BuiltPack(byte[] Docx, byte[] Pdf, string Name);
 }
