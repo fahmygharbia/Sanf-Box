@@ -11,7 +11,7 @@ using SanfBox.Domain.Sources;
 namespace SanfBox.Api;
 
 /// <summary>What one build produced, or the reason it produced nothing and the status to answer with.</summary>
-internal sealed record PackBuildOutcome(object? Summary, string? Error, int Status);
+internal sealed record PackBuildOutcome(object? Summary, string? Error, int Status, string? Reason = null);
 
 /// <summary>
 /// The one place a pack is built, whichever door it came through: the build screen with a channel or a
@@ -130,8 +130,10 @@ internal static class PackBuild
         catch (PackBuildException error)
         {
             // The reason the channel could not be read is the whole answer: an empty 500 threw it away
-            // and the screen could only say that something went wrong.
-            return new PackBuildOutcome(null, error.Message, StatusCodes.Status400BadRequest);
+            // and the screen could only say that something went wrong. A private channel is named
+            // separately so the screen can show it as its own panel rather than a line of red text.
+            var failureReason = error.Status == ChannelLookupStatus.Private ? "channel-private" : null;
+            return new PackBuildOutcome(null, error.Message, StatusCodes.Status400BadRequest, failureReason);
         }
         catch (ChannelSourceException error)
         {

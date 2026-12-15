@@ -53,6 +53,19 @@
 
   <button class="primary" type="submit" [disabled]="busy()">استخرج المنتجات</button>
   <p class="state" [class.error]="phase() === 'failed'" role="status">{{ message() }}</p>
+
+  @if (failure(); as problem) {
+    <div class="result-state warn" role="alert">
+      <span class="result-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <rect x="4" y="10" width="16" height="10" rx="2" />
+          <path d="M8 10V7.5a4 4 0 0 1 8 0V10" />
+        </svg>
+      </span>
+      <h3>{{ problem.title }}</h3>
+      <p class="result-body">{{ problem.body }}</p>
+    </div>
+  }
 </form>
 
 @if (summary(); as pack) {

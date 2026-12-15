@@ -45,18 +45,31 @@ body {
   border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;
+  /* The bar is one row on a wide screen and may wrap on a phone, but it never runs off the edge. */
+  flex-wrap: wrap;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 .bar-actions {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+/* The name is one line whatever the width: a wrapped brand reads as a broken header. */
+.brand .name {
+  white-space: nowrap;
 }
 
 .mark {
@@ -368,6 +381,54 @@ td a {
   }
 }
 
+
+/* A phone meets the header first, so it has to fit: the brand keeps one line, the controls shrink, and
+   the bar wraps instead of growing past the viewport. */
+@media (max-width: 720px) {
+  .bar {
+    gap: 8px 10px;
+    padding: 10px 12px;
+    align-items: center;
+  }
+
+  .brand {
+    gap: 8px;
+  }
+
+  .mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+
+  .bar-actions {
+    gap: 6px;
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .bar-actions a.ghost,
+  .bar-actions button.ghost {
+    padding: 8px 10px;
+    font-size: 14px;
+    min-height: 38px;
+    gap: 6px;
+  }
+
+  .nav-glyph {
+    width: 15px;
+    height: 15px;
+  }
+
+  .bar-actions .divider {
+    display: none;
+  }
+
+  main {
+    padding: 14px 10px 40px;
+  }
+}
 
 /* A wide screen gets a wider page: the results table has eight columns and a full URL to hold. */
 @media (min-width: 1100px) {
@@ -1327,6 +1388,32 @@ button.danger {
 .result-state h3 {
   margin: 0;
   font-size: 17px;
+}
+
+/* The tile that opens a warning panel, the same one the dialogs use. */
+.result-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: rgba(201, 138, 27, 0.16);
+  color: #c98a1b;
+}
+
+.result-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.result-body {
+  margin: 0;
+  color: var(--ink);
 }
 
 .result-state.warn {

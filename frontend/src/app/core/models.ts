@@ -77,4 +77,6 @@ export interface SaveProviderRequest {
 
 export interface ApiError {
   error?: string;
+  /** A name for the failure when the screen shows it as its own panel, such as channel-private. */
+  reason?: string | null;
 }

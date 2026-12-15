@@ -100,6 +100,9 @@ export class PackPage implements OnInit {
   }
   protected readonly arabicDigits = arabicDigits;
 
+  /** A failure that earns a panel of its own, in the set's warning pattern. */
+  protected readonly failure = signal<{ title: string; body: string } | null>(null);
+
   protected build(): void {
     const typed = this.source().trim();
     if (!typed) {
@@ -112,6 +115,7 @@ export class PackPage implements OnInit {
       : { channel: typed.replace(/^@/, ''), days: this.days(), readPictures: this.readPictures() };
 
     this.summary.set(null);
+    this.failure.set(null);
     this.phase.set('building');
     this.message.set('بنجهز ملف المنتجات… القناة اللي فيها بوستات كتير بتاخد دقيقة أو أكتر.');
 
@@ -122,6 +126,15 @@ export class PackPage implements OnInit {
         this.message.set('خلص. الملفين جاهزين تحت.');
       },
       error: (error: { error?: ApiError; status?: number }) => {
+        // The sentence is the API's own, shown character for character. A private channel gets the
+        // warning panel the rest of the set uses; anything else stays one clear line.
+        if (error?.error?.reason === 'channel-private' && error.error.error) {
+          this.phase.set('failed');
+          this.message.set('');
+          this.failure.set({ title: 'قناة خاصة', body: error.error.error });
+          return;
+        }
+
         this.fail(error?.error?.error ?? 'حصلت مشكلة في استخراج المنتجات.');
       },
     });
@@ -159,6 +172,7 @@ export class PackPage implements OnInit {
 
   private fail(message: string): void {
     this.phase.set('failed');
+    this.failure.set(null);
     this.message.set(message);
   }
 }
