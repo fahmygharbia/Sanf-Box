@@ -149,6 +149,7 @@ internal static class PackBuild
         // The plan resolved above decides the path; which one it was is recorded on the pack.
 
         BuildPackResult built;
+        var stage = BuildStage.Reading;
         try
         {
             var handler = plan.Mode == SanfBox.Domain.Catalogue.PackMode.Vision
@@ -171,6 +172,19 @@ internal static class PackBuild
         {
             return new PackBuildOutcome(null, error.Message, StatusCodes.Status400BadRequest);
         }
+        catch (OperationCanceledException)
+        {
+            return new PackBuildOutcome(null, "البناء اتلغى قبل ما يخلص. جرّب تاني.", StatusCodes.Status400BadRequest);
+        }
+        catch (Exception error)
+        {
+            // Nothing about a supplier's data may end in a 500 with no body: the screen would show a blank
+            // nothing and the person would have no way to tell a broken build from a hung one.
+            return new PackBuildOutcome(
+                null,
+                "البناء وقف في مرحلة «" + Stage(stage) + "»: " + error.GetType().Name + " — " + error.Message,
+                StatusCodes.Status500InternalServerError);
+        }
 
         if (plan.Mode == SanfBox.Domain.Catalogue.PackMode.Ocr)
         {
@@ -179,10 +193,13 @@ internal static class PackBuild
             built = built with { ReaderNote = plan.Reason };
         }
 
+        try
+        {
         if (cache is not null && probe is not null && built.Document.Products.Count > 0)
         {
             var signal = await probe.ForChannelAsync(handle, cancellationToken).ConfigureAwait(false);
             signal = signal is null ? null : signal + "#" + recipe;
+            stage = BuildStage.Caching;
             await cache.SaveAsync(
                 new PackCacheEntry(
                     string.Empty,
@@ -202,8 +219,38 @@ internal static class PackBuild
             await accounts!.CountBuildAsync(account.Id, cancellationToken).ConfigureAwait(false);
         }
 
+        stage = BuildStage.Writing;
         var id = store.Save(built);
         return new PackBuildOutcome(store.Summary(id, built), null, StatusCodes.Status200OK);
+        }
+        catch (OperationCanceledException)
+        {
+            return new PackBuildOutcome(null, "البناء اتلغى قبل ما يخلص. جرّب تاني.", StatusCodes.Status400BadRequest);
+        }
+        catch (Exception error)
+        {
+            // A finished channel that dies while its files are being written must still say so: this is the
+            // step that used to throw away twenty minutes of reading and answer with nothing at all.
+            return new PackBuildOutcome(
+                null,
+                "البناء وقف في مرحلة «" + Stage(stage) + "»: " + error.GetType().Name + " — " + error.Message,
+                StatusCodes.Status500InternalServerError);
+        }
+    }
+
+    /// <summary>The stage names the person reads when a build stops early.</summary>
+    private static string Stage(BuildStage stage) => stage switch
+    {
+        BuildStage.Reading => "قراءة البوستات",
+        BuildStage.Caching => "حفظ الكاش",
+        _ => "كتابة الملفات",
+    };
+
+    private enum BuildStage
+    {
+        Reading,
+        Caching,
+        Writing,
     }
 
     /// <summary>A cached summary is the same shape, with the id of this session's copy and the cache flag.</summary>

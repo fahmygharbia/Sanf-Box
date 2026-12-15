@@ -173,8 +173,21 @@ else
 var target = output ?? throw new InvalidOperationException("no output directory was given");
 Directory.CreateDirectory(target);
 
-var docx = await writer.WriteAsync(built.Document, built.Pictures, PackFormat.Docx, CancellationToken.None).ConfigureAwait(false);
-var pdf = await writer.WriteAsync(built.Document, built.Pictures, PackFormat.Pdf, CancellationToken.None).ConfigureAwait(false);
+// A writer failure is reported as a sentence with the stage that failed, not as an unhandled crash that
+// throws away the whole read: the same rule the API follows.
+byte[] docx;
+byte[] pdf;
+try
+{
+    docx = await writer.WriteAsync(built.Document, built.Pictures, PackFormat.Docx, CancellationToken.None).ConfigureAwait(false);
+    pdf = await writer.WriteAsync(built.Document, built.Pictures, PackFormat.Pdf, CancellationToken.None).ConfigureAwait(false);
+}
+catch (Exception error) when (error is not OperationCanceledException)
+{
+    Console.Error.WriteLine("البناء وقف في مرحلة كتابة الملفات: " + error.GetType().Name + " — " + error.Message);
+    return 3;
+}
+
 await File.WriteAllBytesAsync(Path.Combine(target, "pack.docx"), docx).ConfigureAwait(false);
 await File.WriteAllBytesAsync(Path.Combine(target, "pack.pdf"), pdf).ConfigureAwait(false);
 
