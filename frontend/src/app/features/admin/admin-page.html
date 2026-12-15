@@ -1,63 +1,95 @@
 <section class="card">
-  <h1>المفاتيح والموديلات</h1>
-  <p class="hint">المفتاح بيتحفظ مشفّر، وبيتعرض آخر ٤ حروف بس.</p>
-</section>
+  <h1>مفاتيح البروفايدرز</h1>
+  <p class="hint">
+    اختار البروفايدر من القائمة، وبعدها الموديل. المفتاح بيتحفظ مشفّر وبيتعرض آخر ٤ حروف بس، والموديل اللي
+    فيه رؤية هو اللي بيقرا صور المنتجات.
+  </p>
 
-@for (row of rows(); track row.provider) {
-  <section class="card provider-card" [attr.aria-labelledby]="'provider-' + row.provider">
-    <h2 [id]="'provider-' + row.provider">{{ row.label }}</h2>
-    <p class="hint">
-      @if (row.state) {
-        محفوظ: <bdi class="tail">…{{ row.state }}</bdi>
-      } @else {
-        مش متسجل — الصق المفتاح واحفظه.
+  <label>
+    <span>البروفايدر</span>
+    <select [ngModel]="chosen()" (ngModelChange)="pickProvider($event)">
+      @for (row of rows(); track row.provider) {
+        <option [value]="row.provider">{{ row.label }} — {{ row.role }}</option>
       }
-    </p>
+    </select>
+  </label>
 
+  @if (current(); as provider) {
     <label>
-      <span>المفتاح</span>
-      <input
-        type="password"
-        [name]="'secret-' + row.provider"
-        placeholder="الصق المفتاح هنا"
-        autocomplete="off"
-        dir="ltr"
-        [ngModel]="row.draft"
-        (ngModelChange)="typeSecret(row.provider, $event)"
-      />
+      <span>الموديل</span>
+      <button type="button" class="dropdown" (click)="toggleModels()" [attr.aria-expanded]="modelsOpen()">
+        <span class="dropdown-value">
+          @if (currentModel(); as model) {
+            {{ model.label }}
+          } @else if (provider.selected) {
+            {{ provider.selected }}
+          } @else {
+            اختار موديل
+          }
+        </span>
+        @if (currentModel()?.supportsVision) {
+          <span class="vision-chip">فيه رؤية</span>
+        }
+        <span class="chevron" aria-hidden="true">⌄</span>
+      </button>
     </label>
-    <button type="button" class="primary" (click)="save(row.provider)">احفظ المفتاح</button>
 
-    @if (row.models.length > 0) {
-      <p class="source" [class.warn]="row.models[0].source !== 'live'">{{ sourceNote(row.models) }}</p>
-      <ul class="models">
-        @for (model of row.models; track model.id) {
+    @if (modelsOpen()) {
+      <ul class="dropdown-list">
+        @for (model of provider.models; track model.id) {
           <li>
-            <button
-              type="button"
-              class="ghost"
-              [class.picked]="isPicked(row.provider, model.id)"
-              (click)="pick(row.provider, model.id)"
-            >
-              <span>{{ model.label }}</span>
-              <span class="mark-vision">{{ model.supportsVision ? 'بيقرا صور' : 'نص بس' }}</span>
-              @if (isPicked(row.provider, model.id)) {
-                <span class="mark-picked">المختار</span>
-              }
+            <button type="button" class="dropdown-item" [class.on]="model.id === provider.selected" (click)="pickModel(provider.provider, model.id)">
+              <span class="tick" aria-hidden="true">{{ model.id === provider.selected ? '✓' : '' }}</span>
+              <span class="item-main">
+                <span class="item-label">{{ model.label }}</span>
+                <span class="item-id" dir="ltr">{{ model.id }}</span>
+              </span>
+              <span class="vision-chip" [class.off]="!model.supportsVision">{{ model.supportsVision ? 'فيه رؤية' : 'نص بس' }}</span>
             </button>
           </li>
         }
       </ul>
     }
-  </section>
-}
 
-<section class="card">
+    <div class="key-row">
+      <div class="key-state">
+        <strong>مفتاح {{ provider.label }}</strong>
+        <span class="muted">{{ provider.role }}</span>
+        @if (provider.stored?.maskedTail) {
+          <span class="muted">محفوظ <bdi class="tail">…{{ provider.stored?.maskedTail }}</bdi></span>
+        } @else {
+          <span class="muted">مش متسجل</span>
+        }
+      </div>
+      <button class="ghost" type="button" (click)="askReplace(provider.provider)">استبدل المفتاح</button>
+    </div>
+  }
+
   @if (note()) {
     <p class="state" role="status">{{ note() }}</p>
   }
   @if (error()) {
     <p class="state error" role="status">{{ error() }}</p>
   }
-  <a class="back" href="/">رجع لشاشة الباك</a>
+
+  <p class="hint">
+    الاختيار بيتحفظ على طول. لو الموديل المختار مالوش رؤية، الدور يتساب والملفوف تطلع بالاسم والنص بس.
+  </p>
 </section>
+
+@if (replaceOpen()) {
+  <div class="modal-backdrop" (click)="cancelReplace()">
+    <div class="modal card" (click)="$event.stopPropagation()">
+      <h2>استبدال مفتاح {{ replaceFor() }}</h2>
+      <p class="hint">المفتاح القديم بيتشال، والجديد بيتحفظ مشفّر. اللي بيتعرض بعد كده آخر ٤ حروف بس.</p>
+      <label>
+        <span>المفتاح الجديد</span>
+        <input type="password" name="secret" dir="ltr" autocomplete="off" [ngModel]="replaceDraft()" (ngModelChange)="replaceDraft.set($event)" />
+      </label>
+      <div class="modal-actions">
+        <button class="primary" type="button" (click)="confirmReplace()">استبدل</button>
+        <button class="ghost" type="button" (click)="cancelReplace()">سيبها</button>
+      </div>
+    </div>
+  </div>
+}

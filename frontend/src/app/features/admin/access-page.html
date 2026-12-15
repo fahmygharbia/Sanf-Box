@@ -16,7 +16,7 @@
             <th>البريد</th>
             <th>الحالة</th>
             <th>المحاولات</th>
-            <th>فاضل</th>
+            <th>انضاف</th>
             <th>إجراءات</th>
           </tr>
         </thead>
@@ -44,7 +44,7 @@
                 />
                 <span class="muted">من {{ row.used }}</span>
               </td>
-              <td class="muted">{{ row.remaining }} فاضل</td>
+              <td class="muted">{{ row.createdAt ? when(row.createdAt) : '—' }}</td>
               <td class="actions">
                 @if (row.role === 'Owner') {
                   <span class="ghost-static">مالك الحساب</span>

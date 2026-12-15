@@ -325,6 +325,7 @@ app.MapGet("/api/accounts", async (
         hasPassword = !string.IsNullOrEmpty(row.PasswordHash),
         isActive = row.IsActive,
         lastSignInAt = row.LastSignInAt,
+        createdAt = row.CreatedAt,
     }));
 }).RequireAuthorization("Admin");
 
