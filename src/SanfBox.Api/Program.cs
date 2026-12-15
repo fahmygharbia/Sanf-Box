@@ -12,6 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Configure<TelegramOptions>(builder.Configuration.GetSection(TelegramOptions.SectionName));
 builder.Services.Configure<ImageReaderOptions>(builder.Configuration.GetSection(ImageReaderOptions.SectionName));
+builder.Services.Configure<SanfBox.Application.Ports.VisionOptions>(builder.Configuration.GetSection(SanfBox.Application.Ports.VisionOptions.SectionName));
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(sp =>
@@ -42,6 +43,12 @@ builder.Services.AddSingleton<IStoreSource, SanfBox.Infrastructure.Sources.Custo
 builder.Services.AddSingleton<SanfBox.Application.Sources.StoreSourceOrchestrator>();
 builder.Services.AddSingleton<BuildStorePackHandler>();
 builder.Services.AddSingleton<PackStore>();
+builder.Services.AddSingleton<SanfBox.Application.Ports.VisionOptions>(sp =>
+    sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SanfBox.Application.Ports.VisionOptions>>().Value);
+builder.Services.AddSingleton<SanfBox.Application.Ports.IModelCatalogue>(sp => new SanfBox.Infrastructure.Vision.ProviderModelCatalogue(
+    sp.GetRequiredService<SanfBox.Application.Ports.IStoreHttp>(),
+    sp.GetRequiredService<SanfBox.Application.Ports.VisionOptions>(),
+    sp.GetService<SanfBox.Application.Ports.IProviderCredentialStore>()));
 
 // Provider credentials live in the tool's own database. When no database is configured the endpoints
 // say so plainly instead of throwing; nothing else in the API needs them.
@@ -170,6 +177,28 @@ app.MapGet("/api/providers", async ([FromServices] IProviderCredentialStore? cre
 
     var stored = await credentials.ListAsync(cancellationToken).ConfigureAwait(false);
     return Results.Ok(stored.Select(state => new { provider = state.Provider, maskedTail = state.MaskedTail, updatedAt = state.UpdatedAt }));
+});
+
+// What the provider actually offers, asked with the key that was saved. Each entry says whether it
+// reads pictures, and the answer says whether the list is live or the documented one.
+app.MapGet("/api/providers/{provider}/models", async (
+    string provider,
+    SanfBox.Application.Ports.IModelCatalogue catalogue,
+    CancellationToken cancellationToken) =>
+{
+    if (!SanfBox.Application.Configuration.SecretCatalog.ProviderNames.Contains(provider, StringComparer.OrdinalIgnoreCase))
+    {
+        return Results.BadRequest(new { error = "البروفايدر ده مش معروف." });
+    }
+
+    var models = await catalogue.ListAsync(provider.ToLowerInvariant(), cancellationToken).ConfigureAwait(false);
+    return Results.Ok(models.Select(model => new
+    {
+        id = model.Id,
+        label = model.Label,
+        supportsVision = model.SupportsVision,
+        source = model.Source == SanfBox.Application.Ports.ModelListSource.Live ? "live" : "documented",
+    }));
 });
 
 app.MapPut("/api/providers/{provider}", async (
