@@ -33,7 +33,7 @@ export class AccessPage implements OnInit {
   protected readonly counterDraft = signal('30');
   protected readonly bulk = signal<{ action: BulkAction; count: number } | null>(null);
   protected readonly draftEmail = signal('');
-  protected readonly rowConfirm = signal<{ action: 'revoke' | 'reset'; row: AccountRow } | null>(null);
+  protected readonly rowConfirm = signal<{ action: 'revoke' | 'reset' | 'delete'; row: AccountRow } | null>(null);
   protected readonly draftAllowance = signal(30);
 
   protected readonly allSelected = computed(() => {
@@ -171,7 +171,7 @@ export class AccessPage implements OnInit {
   }
 
   /** A row action asks first: a stop and a credential change never fire from one click. */
-  protected askRow(action: 'revoke' | 'reset', row: AccountRow): void {
+  protected askRow(action: 'revoke' | 'reset' | 'delete', row: AccountRow): void {
     this.note.set('');
     this.error.set('');
     this.rowConfirm.set({ action, row });
@@ -190,9 +190,27 @@ export class AccessPage implements OnInit {
     this.rowConfirm.set(null);
     if (pending.action === 'reset') {
       this.resetPassword(pending.row);
+    } else if (pending.action === 'delete') {
+      this.remove(pending.row);
     } else {
       this.revoke(pending.row);
     }
+  }
+
+  /** Gone, not stopped: the row, its counter and its reset links go with it, so it asks first. */
+  protected remove(row: AccountRow): void {
+    this.http.delete(`${API_BASE}/accounts/${row.id}`).subscribe({
+      next: () => {
+        this.note.set('الحساب اتشال خالص.');
+        this.selected.update((current) => {
+          const next = new Set(current);
+          next.delete(row.id);
+          return next;
+        });
+        this.load();
+      },
+      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'الحساب ماتشالش.'),
+    });
   }
 
   protected resetPassword(row: AccountRow): void {

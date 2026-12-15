@@ -89,6 +89,7 @@
                   } @else {
                     <button class="ghost" type="button" (click)="reallow(row)">ارجع الصلاحية</button>
                   }
+                  <button class="ghost danger-text" type="button" (click)="askRow('delete', row)">احذف</button>
                 }
               </td>
             </tr>
@@ -194,6 +195,8 @@
       <h2>
         @if (pending.action === 'reset') {
           تصفّر باسورد {{ pending.row.email }}؟
+        } @else if (pending.action === 'delete') {
+          تحذف {{ pending.row.email }} خالص؟
         } @else {
           تلغي صلاحية {{ pending.row.email }}؟
         }
@@ -202,6 +205,9 @@
         @if (pending.action === 'reset') {
           كلمة المرور الحالية هتتشال، وأول ما يدخل بالإيميل ده هيتطلب منه يحدد كلمة مرور جديدة. المحاولات
           والصلاحية زي ما هما.
+        } @else if (pending.action === 'delete') {
+          الحذف مش زي إلغاء الصلاحية: الحساب بيتشال هو وعدّاده ولينكات الباسورد بتاعته، ومش بيرجع تاني. لو
+          محتاج توقفه بس، الغي صلاحيته.
         } @else {
           الحساب مش هيقدر يدخل، بس بيفضل في القائمة بكاونتره وسجله، وتقدر ترجعه في أي وقت.
         }
@@ -209,6 +215,8 @@
       <div class="modal-actions">
         @if (pending.action === 'reset') {
           <button class="primary" type="button" (click)="runRow()">صفّر الباسورد</button>
+        } @else if (pending.action === 'delete') {
+          <button class="danger" type="button" (click)="runRow()">احذف نهائي</button>
         } @else {
           <button class="primary" type="button" (click)="runRow()">الغي الصلاحية</button>
         }

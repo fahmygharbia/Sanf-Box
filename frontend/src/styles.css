@@ -1120,6 +1120,11 @@ button.danger {
   cursor: pointer;
 }
 
+/* A quiet row action that destroys something: the same words as the others, in the warning colour. */
+button.ghost.danger-text {
+  color: #d6544f;
+}
+
 /* A dropdown that can carry a mark on each entry: a button, then a list. */
 .dropdown {
   width: 100%;
