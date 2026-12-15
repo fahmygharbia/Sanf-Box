@@ -562,9 +562,10 @@ td a {
   text-align: center;
 }
 
+/* The frame puts it at the card's start edge, which is the right in Arabic. */
 .login-forgot {
   margin: 0 0 12px;
-  text-align: left;
+  text-align: start;
 }
 
 .login-forgot a {
