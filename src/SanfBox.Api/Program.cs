@@ -141,6 +141,60 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
 
 var app = builder.Build();
 
+// Migrations, when this deployment asks for them. The flag wins when it is set; when it is absent the
+// environment decides, so a fresh clone in Development works without a manual step and anything else
+// stays explicit. A failure here stops the host before it serves anything: a half-migrated database
+// answering requests is worse than a host that refuses to start and says why.
+var databaseOptions = builder.Configuration
+    .GetSection(SanfBox.Infrastructure.Persistence.DatabaseOptions.SectionName)
+    .Get<SanfBox.Infrastructure.Persistence.DatabaseOptions>() ?? new SanfBox.Infrastructure.Persistence.DatabaseOptions();
+var autoMigrate = databaseOptions.AutoMigrate ?? app.Environment.IsDevelopment();
+var databaseFactory = app.Services.GetService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>();
+
+if (databaseFactory is null)
+{
+    app.Logger.LogWarning("No database is configured, so nothing is migrated at startup.");
+}
+else if (!autoMigrate)
+{
+    app.Logger.LogInformation(
+        "Database:AutoMigrate is off, so nothing is migrated at startup. Apply them with: dotnet ef database update --project src/SanfBox.Infrastructure --context SqlServerSanfBoxDbContext");
+}
+else
+{
+    await using var database = await databaseFactory.CreateDbContextAsync().ConfigureAwait(false);
+
+    try
+    {
+        var pending = (await database.Database.GetPendingMigrationsAsync().ConfigureAwait(false)).ToList();
+        if (pending.Count == 0)
+        {
+            app.Logger.LogInformation("No migrations are pending; the database is already current.");
+        }
+        else
+        {
+            app.Logger.LogInformation(
+                "Applying {Count} pending migration(s): {Migrations}",
+                pending.Count,
+                string.Join(", ", pending));
+        }
+
+        await database.Database.MigrateAsync().ConfigureAwait(false);
+
+        var applied = (await database.Database.GetAppliedMigrationsAsync().ConfigureAwait(false)).ToList();
+        app.Logger.LogInformation(
+            "Migrations applied. The database is now on {Version}.",
+            applied.Count == 0 ? "(no migrations)" : applied[^1]);
+    }
+    catch (Exception migrationFailure)
+    {
+        // Loud, with the error itself, and then out: the host must not answer a request against a
+        // database it could not bring up to date.
+        app.Logger.LogCritical(migrationFailure, "The database migration failed, so the API is not starting. Nothing has been served.");
+        throw;
+    }
+}
+
 // Nothing is served on the API without accounts: with no database, no master key or no owner email,
 // sign-in cannot work, and an app that cannot check who is asking must not answer as if it could.
 var ownerEmail = builder.Configuration[SanfBox.Application.Accounts.AccountsOptions.SectionName + ":" + nameof(SanfBox.Application.Accounts.AccountsOptions.OwnerEmail)];

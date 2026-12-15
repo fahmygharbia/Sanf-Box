@@ -73,14 +73,28 @@ owner account cannot be demoted, stopped or deleted.
 
 ### Create the tables
 
-Migrations are not applied at startup. With `dotnet-ef` installed as a global tool
+The API applies pending migrations at startup when `Database:AutoMigrate` is true. With the setting
+absent, the environment decides: **on in Development, off everywhere else.** So a local run in
+Development creates the tables by itself, and a production run stays explicit, because two instances
+starting together and migrating at the same time is a real race.
+
+```
+dotnet user-secrets set "Database:AutoMigrate" "true" --project src/SanfBox.Api   # opt in anywhere
+dotnet user-secrets set "Database:AutoMigrate" "false" --project src/SanfBox.Api  # opt out
+```
+
+The host logs the pending migrations it found, applies them, and logs the version it ended on. If a
+migration fails, the host does not start and the error is in the log: nothing is served against a
+database that is not up to date.
+
+When the flag is off, apply them yourself with `dotnet-ef` installed as a global tool
 (`dotnet tool install --global dotnet-ef`):
 
 ```
 dotnet ef database update --project src/SanfBox.Infrastructure --context SqlServerSanfBoxDbContext
 ```
 
-Without this the tables do not exist and the first database call fails at runtime.
+Without either, the tables do not exist and the first database call fails at runtime.
 
 ## Run the command line
 
