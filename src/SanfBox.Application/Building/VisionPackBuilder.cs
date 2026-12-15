@@ -10,7 +10,14 @@ public sealed record VisionPack(
     IReadOnlyDictionary<string, byte[]> Pictures,
     int Requests,
     int PictureFailures,
-    int ModelFailures);
+    int ModelFailures)
+{
+    /// <summary>The model that read these posts, so the pack can say which one produced it.</summary>
+    public string Reader { get; init; } = "vision";
+
+    /// <summary>The first thing the model refused with, when it refused: a key that does not work says so.</summary>
+    public string? ReaderFailure { get; init; }
+}
 
 /// <summary>
 /// Builds the rows from a vision model instead of from the caption alone. Posts are grouped first, so a
@@ -43,6 +50,7 @@ public sealed class VisionPackBuilder
         var entries = new List<ProductEntry>(groups.Count);
         var pictures = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         var requests = 0;
+        string? firstFailure = null;
         var pictureFailures = 0;
         var modelFailures = 0;
         var skipped = 0;
@@ -79,6 +87,7 @@ public sealed class VisionPackBuilder
                 if (reading.Failure is not null)
                 {
                     modelFailures++;
+                    firstFailure ??= reading.Model + ": " + reading.Failure;
                 }
 
                 // The model found no product, and the caption is a greeting or a bare offer: there is
@@ -105,7 +114,11 @@ public sealed class VisionPackBuilder
             }
         }
 
-        return new VisionPack(entries, pictures, requests, pictureFailures, modelFailures);
+        return new VisionPack(entries, pictures, requests, pictureFailures, modelFailures)
+        {
+            Reader = _vision.Name,
+            ReaderFailure = firstFailure,
+        };
     }
 
     private static ProductEntry Row(PostGroup group, int position, VisionProduct? product, string currency, DataStatus status)

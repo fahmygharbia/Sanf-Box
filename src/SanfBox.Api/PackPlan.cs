@@ -10,7 +10,11 @@ using SanfBox.Infrastructure.Vision;
 namespace SanfBox.Api;
 
 /// <summary>Which path a build takes, and the model it takes it with.</summary>
-public sealed record PackPlanDecision(PackMode Mode, string? Provider, string? Model);
+public sealed record PackPlanDecision(PackMode Mode, string? Provider, string? Model)
+{
+    /// <summary>Why the local reader was chosen, when it was: the screen says this instead of guessing.</summary>
+    public string? Reason { get; init; }
+}
 
 /// <summary>
 /// Resolves the path from the model he picked, once, before a build starts. The pick decides: a model
@@ -35,17 +39,21 @@ public static class PackPlan
             : AppSettings.Default;
         if (settings.LocalOnly)
         {
-            return new PackPlanDecision(PackMode.Ocr, null, null);
+            return new PackPlanDecision(PackMode.Ocr, null, null) { Reason = "local-only" };
         }
 
         // A key may be in the database or in configuration; either one is enough to take the vision path.
         // The first provider with a key decides: Gemini is primary, Cloudflare is the fallback.
+        var anyEnabled = false;
+        var anyKey = false;
         foreach (var provider in SecretCatalog.ProviderNames)
         {
             if (!settings.ProviderEnabled(provider))
             {
                 continue;
             }
+
+            anyEnabled = true;
 
             var stored = credentials is null
                 ? null
@@ -54,6 +62,8 @@ public static class PackPlan
             {
                 continue;
             }
+
+            anyKey = true;
 
             var selected = credentials is null
                 ? null
@@ -69,10 +79,13 @@ public static class PackPlan
             var choice = models.FirstOrDefault(model => string.Equals(model.Id, selected, StringComparison.OrdinalIgnoreCase));
             return choice is { SupportsVision: true }
                 ? new PackPlanDecision(PackMode.Vision, provider, choice.Id)
-                : new PackPlanDecision(PackMode.Ocr, provider, choice?.Id ?? selected);
+                : new PackPlanDecision(PackMode.Ocr, provider, choice?.Id ?? selected) { Reason = "model-not-vision" };
         }
 
-        return new PackPlanDecision(PackMode.Ocr, null, null);
+        return new PackPlanDecision(PackMode.Ocr, null, null)
+        {
+            Reason = anyEnabled ? (anyKey ? "model-not-picked" : "no-key") : "provider-off",
+        };
     }
 
     /// <summary>Whether configuration carries a usable key for this provider.</summary>

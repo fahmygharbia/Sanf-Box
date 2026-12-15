@@ -101,7 +101,13 @@ public sealed class BuildSanfBoxHandler
             };
 
             progress?.Report(new PackProgress(PackStage.Assembling, vision.Entries.Count, vision.Entries.Count, "Assembling the pack"));
-            return new BuildPackResult(visionDocument, vision.Pictures) { Posts = posts, Mode = PackMode.Vision };
+            return new BuildPackResult(visionDocument, vision.Pictures)
+            {
+                Posts = posts,
+                Mode = PackMode.Vision,
+                Reader = vision.Reader,
+                ReaderNote = vision.ReaderFailure,
+            };
         }
 
         var candidates = new List<ProductCandidate>(posts.Count);

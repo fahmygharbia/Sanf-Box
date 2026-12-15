@@ -800,6 +800,7 @@ app.MapPost("/api/packs", async (
             request.Days ?? 365,
             request.MaxPosts ?? 20000,
             request.ReadPictures ?? true,
+            request.Force ?? false,
             channelHandler,
             storeHandler,
             store,
@@ -846,6 +847,7 @@ app.MapPost("/api/suppliers/{id}/download", async (
             365,
             20000,
             readPictures: true,
+            force: false,
             channelHandler,
             storeHandler,
             store,
@@ -1262,7 +1264,7 @@ static bool TryParseKind(string? kind, out SanfBox.Application.Suppliers.Supplie
     return false;
 }
 
-internal sealed record BuildPackRequestModel(string? Channel, string? Store, int? Days, int? MaxPosts, bool? ReadPictures);
+internal sealed record BuildPackRequestModel(string? Channel, string? Store, int? Days, int? MaxPosts, bool? ReadPictures, bool? Force);
 
 internal sealed record ProviderSecretModel(string? Secret);
 

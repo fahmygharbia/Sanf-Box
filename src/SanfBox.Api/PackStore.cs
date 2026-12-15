@@ -62,6 +62,9 @@ public sealed class PackStore
                 contacts = document.Supplier.Contacts.Select(contact => new { kind = contact.Kind.ToString(), value = contact.Value }),
             },
             mode = result.Mode == SanfBox.Domain.Catalogue.PackMode.Vision ? "vision" : "ocr",
+            reader = result.Reader,
+            readerNote = result.ReaderNote,
+            builtAt = document.GeneratedAt,
             stats = document.Stats,
             products = document.Products.Take(50).Select(product => new
             {

@@ -40,6 +40,7 @@ internal static class PackBuild
         int days,
         int maxPosts,
         bool readPictures,
+        bool force,
         BuildSanfBoxHandler channelHandler,
         BuildStorePackHandler storeHandler,
         PackStore store,
@@ -108,12 +109,25 @@ internal static class PackBuild
         var probe = services.GetService<ISupplierSignalProbe>();
         var settings = services.GetRequiredService<AccountsOptions>();
 
+        // Which path this build will take is decided before the cache is consulted, because the answer is
+        // part of what makes a cached pack the same pack: switching the reader on must not serve the old one.
+        var plan = await PackPlan.ResolveAsync(services, cancellationToken).ConfigureAwait(false);
+        var recipe = string.Join(
+            '|',
+            plan.Mode == SanfBox.Domain.Catalogue.PackMode.Vision ? "vision" : "ocr",
+            plan.Provider ?? "-",
+            plan.Model ?? "-",
+            readPictures ? "pictures" : "text",
+            days.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            maxPosts.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
         // A channel that has published nothing since the last pull is served from the cache: no pull, no
         // model call, and the files are already made. The signal is the newest post id, one preview page.
         // It still spends one try, because the try is for the person's use of the product.
-        if (cache is not null && probe is not null)
+        if (!force && cache is not null && probe is not null)
         {
             var signal = await probe.ForChannelAsync(handle, cancellationToken).ConfigureAwait(false);
+            signal = signal is null ? null : signal + "#" + recipe;
             var cached = await cache.FindAsync(SupplierKind.TelegramChannel, handle.Value, cancellationToken).ConfigureAwait(false);
 
             if (cached is not null
@@ -128,13 +142,11 @@ internal static class PackBuild
                     await accounts!.CountBuildAsync(account.Id, cancellationToken).ConfigureAwait(false);
                 }
 
-                return new PackBuildOutcome(CachedSummary(cached.SummaryJson, cachedId), null, StatusCodes.Status200OK);
+                return new PackBuildOutcome(CachedSummary(cached.SummaryJson, cachedId, cached.BuiltAt), null, StatusCodes.Status200OK);
             }
         }
 
-        // The model he picked decides the path: a model that reads pictures means the vision path with
-        // that model, anything else means the local OCR path. Which one it was is recorded on the pack.
-        var plan = await PackPlan.ResolveAsync(services, cancellationToken).ConfigureAwait(false);
+        // The plan resolved above decides the path; which one it was is recorded on the pack.
 
         BuildPackResult built;
         try
@@ -160,9 +172,17 @@ internal static class PackBuild
             return new PackBuildOutcome(null, error.Message, StatusCodes.Status400BadRequest);
         }
 
+        if (plan.Mode == SanfBox.Domain.Catalogue.PackMode.Ocr)
+        {
+            // The local reader is the one that ran, and the reason it ran is part of the answer: a build
+            // that silently went local is what leaves a person unable to tell a broken key from a good one.
+            built = built with { ReaderNote = plan.Reason };
+        }
+
         if (cache is not null && probe is not null && built.Document.Products.Count > 0)
         {
             var signal = await probe.ForChannelAsync(handle, cancellationToken).ConfigureAwait(false);
+            signal = signal is null ? null : signal + "#" + recipe;
             await cache.SaveAsync(
                 new PackCacheEntry(
                     string.Empty,
@@ -187,11 +207,12 @@ internal static class PackBuild
     }
 
     /// <summary>A cached summary is the same shape, with the id of this session's copy and the cache flag.</summary>
-    private static System.Text.Json.Nodes.JsonNode CachedSummary(string summaryJson, string id)
+    private static System.Text.Json.Nodes.JsonNode CachedSummary(string summaryJson, string id, DateTimeOffset builtAt)
     {
         var node = System.Text.Json.Nodes.JsonNode.Parse(summaryJson)!.AsObject();
         node["id"] = id;
         node["cached"] = true;
+        node["builtAt"] = builtAt;
         return node;
     }
 }

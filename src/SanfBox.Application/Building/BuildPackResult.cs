@@ -11,4 +11,10 @@ public sealed record BuildPackResult(
 
     /// <summary>The path this run actually took, which is not always the one that was asked for.</summary>
     public PackMode Mode { get; init; } = PackMode.Ocr;
+
+    /// <summary>What actually read these rows: the model's name, or "local" for the built-in reader.</summary>
+    public string Reader { get; init; } = "local";
+
+    /// <summary>Why it went this way when it is not the obvious answer, in the reader's own words.</summary>
+    public string? ReaderNote { get; init; }
 }
