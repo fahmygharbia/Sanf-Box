@@ -58,6 +58,16 @@ public sealed class BuildSanfBoxHandler
             }
         }
 
+        if (posts.Count == 0)
+        {
+            // The channel exists and answered, and there is nothing in the window that was asked for.
+            // An empty pack with no sentence looked like the tool had broken; say what happened and
+            // what the person can change.
+            throw new PackBuildException(
+                ChannelLookupStatus.Found,
+                "القناة موجودة، بس مفيش بوستات في المدة اللي طلبتها. كبّر عدد الأيام وجرب تاني.");
+        }
+
         if (request.UseVision && _vision is not null)
         {
             progress?.Report(new PackProgress(PackStage.ReadingPictures, 0, posts.Count, "Reading the posts as groups"));
