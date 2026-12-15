@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 
 import { HttpClient } from '@angular/common/http';
 import { PackApi } from '../../core/api';
-import { API_BASE, DAYS_RANGE, DEFAULT_DAYS, DEFAULT_POSTS, POSTS_RANGE } from '../../core/config';
+import { API_BASE, DAYS_RANGE, DEFAULT_DAYS } from '../../core/config';
 import { Auth } from '../../core/auth';
 import { arabicDigits, latinDigits, orDash, statsLine } from '../../core/format';
 import { ApiError, BuildProgress, OcrReadiness, PackPlan, PackSummary } from '../../core/models';
@@ -39,56 +39,6 @@ export class PackPage implements OnInit {
   protected readonly source = signal('');
   protected readonly days = signal(DEFAULT_DAYS);
 
-  /** How many of the newest posts one build reads. Bounded by a number he can see and change. */
-  protected readonly maxPosts = signal(DEFAULT_POSTS);
-  protected readonly postsRange = POSTS_RANGE;
-
-  /** Roughly how long that many posts take to read, said next to the number so the wait is expected. */
-  protected readonly postsEstimate = computed(() => {
-    const pages = Math.ceil(this.maxPosts() / 10);
-    const low = Math.max(1, Math.round((pages * 1.8) / 60));
-    const high = Math.max(low, Math.round((pages * 5) / 60));
-    return low === high
-      ? 'حوالي ' + arabicDigits(low) + ' دقيقة'
-      : 'حوالي ' + arabicDigits(low) + '-' + arabicDigits(high) + ' دقيقة';
-  });
-
-  /** What the period holds, asked only when he asks: it costs a few preview pages, so never on a keystroke. */
-  protected readonly periodCount = signal('');
-  protected readonly counting = signal(false);
-
-  protected countPeriod(): void {
-    const typed = this.source().trim().replace(/^@/, '');
-    if (!typed || looksLikeStore(typed)) {
-      this.periodCount.set('');
-      return;
-    }
-
-    this.counting.set(true);
-    this.api.countPosts(typed, this.days()).subscribe({
-      next: (answer) => {
-        this.counting.set(false);
-        this.periodCount.set(
-          answer.atLeast
-            ? 'المدة دي فيها أكتر من ' + arabicDigits(answer.ceiling) + ' بوست'
-            : 'المدة دي فيها ' + arabicDigits(answer.count) + ' بوست',
-        );
-      },
-      error: () => {
-        this.counting.set(false);
-        this.periodCount.set('معرفناش نعد بوستات المدة دي.');
-      },
-    });
-  }
-
-  protected setMaxPosts(value: string): void {
-    const typed = Number(latinDigits(value));
-    if (!Number.isFinite(typed)) {
-      return;
-    }
-
-    this.maxPosts.set(Math.min(POSTS_RANGE.max, Math.max(POSTS_RANGE.min, Math.trunc(typed))));
-  }
 
   /** What is left of this account's tries, read from the account rather than counted on the screen. */
   protected readonly attempts = computed(() => {
@@ -113,6 +63,46 @@ export class PackPage implements OnInit {
     }
 
     this.days.set(Math.min(this.daysRange.max, Math.max(this.daysRange.min, Math.trunc(typed))));
+  }
+
+  /** What the period holds, asked only when he asks: one preview page, so it is cheap. */
+  protected readonly periodCount = signal('');
+  protected readonly periodWarning = signal('');
+  protected readonly counting = signal(false);
+
+  protected countPeriod(): void {
+    const typed = this.source().trim().replace(/^@/, '');
+    if (!typed || looksLikeStore(typed)) {
+      this.periodCount.set('');
+      this.periodWarning.set('');
+      return;
+    }
+
+    this.counting.set(true);
+    this.api.countPosts(typed, this.days()).subscribe({
+      next: (answer) => {
+        this.counting.set(false);
+        this.periodCount.set('الفترة دي فيها حوالي ' + arabicDigits(answer.estimated) + ' بوست');
+
+        // A period that holds thousands of posts is a long build, and he should know that before he starts
+        // rather than discovering it. The estimate comes from one page, so the line says "حوالي".
+        if (answer.estimated > 300) {
+          const low = Math.max(1, Math.round((answer.estimated / 10) * 1.8 / 60));
+          const high = Math.max(2, Math.round((answer.estimated / 10) * 5 / 60));
+          this.periodWarning.set(
+            'الفترة دي كبيرة: البناء ممكن ياخد ' + arabicDigits(low) + '-' + arabicDigits(high) +
+            ' دقيقة، وانت شايفه شغال خطوة بخطوة.',
+          );
+        } else {
+          this.periodWarning.set('');
+        }
+      },
+      error: () => {
+        this.counting.set(false);
+        this.periodCount.set('معرفناش نعد بوستات المدة دي.');
+        this.periodWarning.set('');
+      },
+    });
   }
 
   /** A shop's link carries a dot or a scheme; anything else is read as a Telegram handle. */
@@ -142,7 +132,7 @@ export class PackPage implements OnInit {
 
     const parts = [running.stageLabel];
     if (running.postsRead > 0) {
-      parts.push(arabicDigits(running.postsRead) + ' من ' + arabicDigits(this.maxPosts()) + ' بوست');
+      parts.push(arabicDigits(running.postsRead) + ' بوست اتقروا');
     }
 
     if (running.picturesTotal > 0) {
@@ -286,10 +276,9 @@ export class PackPage implements OnInit {
     }
 
     const buildId = crypto.randomUUID();
-    const maxPosts = this.maxPosts();
     const request = looksLikeStore(typed)
-      ? { store: typed, days: this.days(), maxPosts, readPictures: this.readPictures(), force, buildId }
-      : { channel: typed.replace(/^@/, ''), days: this.days(), maxPosts, readPictures: this.readPictures(), force, buildId };
+      ? { store: typed, days: this.days(), readPictures: this.readPictures(), force, buildId }
+      : { channel: typed.replace(/^@/, ''), days: this.days(), readPictures: this.readPictures(), force, buildId };
 
     this.summary.set(null);
     this.failure.set(null);

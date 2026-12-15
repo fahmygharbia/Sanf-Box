@@ -29,28 +29,18 @@
       [value]="arabicDigits(days())"
       (input)="setDays($any($event.target).value)"
     />
-  </label>
-
-  <label>
-    <span>عدد البوستات (آخر بوستات القناة)</span>
-    <input
-      type="text"
-      inputmode="numeric"
-      name="posts"
-      required
-      [value]="arabicDigits(maxPosts())"
-      (input)="setMaxPosts($any($event.target).value)"
-    />
-    <small class="muted">
-      البناء بيقرا آخر {{ arabicDigits(maxPosts()) }} بوست بس ويقف — المدة المتوقعة {{ postsEstimate() }}.
-    </small>
     <button class="ghost" type="button" [disabled]="counting()" (click)="countPeriod()">
       {{ counting() ? 'بنجيب العدد…' : 'اعرف عدد بوستات المدة' }}
     </button>
     @if (periodCount()) {
       <small class="muted">{{ periodCount() }}</small>
     }
+    @if (periodWarning()) {
+      <small class="warn-text">{{ periodWarning() }}</small>
+    }
   </label>
+
+
   }
 
   <label class="check">

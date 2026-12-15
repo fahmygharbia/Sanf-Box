@@ -15,8 +15,8 @@ export class PackApi {
   }
 
   /** How many posts the period holds, asked before the build. It stops counting at a hundred and says so. */
-  countPosts(handle: string, days: number): Observable<{ count: number; atLeast: boolean; ceiling: number }> {
-    return this.http.get<{ count: number; atLeast: boolean; ceiling: number }>(
+  countPosts(handle: string, days: number): Observable<{ estimated: number; postsPerDay: number; atLeast: boolean }> {
+    return this.http.get<{ estimated: number; postsPerDay: number; atLeast: boolean }>(
       `${API_BASE}/channels/${encodeURIComponent(handle)}/count?days=${days}`,
     );
   }

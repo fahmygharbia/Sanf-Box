@@ -772,7 +772,12 @@ app.MapGet("/api/channels/{handle}/count", async (
     var counted = await counter.CountAsync(channel, days is > 0 and <= 3650 ? days.Value : 20, cancellationToken)
         .ConfigureAwait(false);
 
-    return Results.Ok(new { count = counted.Count, atLeast = counted.AtLeast, ceiling = counted.Ceiling });
+    return Results.Ok(new
+    {
+        estimated = counted.Estimated,
+        postsPerDay = counted.PostsPerDay,
+        atLeast = counted.AtLeast,
+    });
 }).RequireAuthorization().WithName("CountChannelPosts");
 
 // What the running build is doing, so the screen can say which stage it is in and how far it has got.
@@ -895,7 +900,7 @@ app.MapPost("/api/packs", async (
             request.Channel,
             request.Store,
             request.Days ?? 365,
-            request.MaxPosts ?? 300,
+            request.MaxPosts ?? 20000,
             request.ReadPictures ?? true,
             request.Force ?? false,
             request.BuildId,
