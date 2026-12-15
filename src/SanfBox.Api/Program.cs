@@ -253,6 +253,31 @@ app.Use(async (context, next) =>
 app.UseAuthentication();
 app.UseAuthorization();
 
+// A stopped account keeps the cookie it signed in with until the browser closes, so the door is not the
+// only place to check: every authenticated request re-reads the row that cookie names. Without this,
+// revoking somebody would stop their next sign-in and nothing else, and a build already open in their
+// tab would keep spending tries.
+app.Use(async (context, next) =>
+{
+    if (context.User.Identity?.IsAuthenticated == true)
+    {
+        var accounts = context.RequestServices.GetService<SanfBox.Application.Accounts.IAccountStore>();
+        var accountId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var account = accounts is null || accountId is null
+            ? null
+            : await accounts.FindByIdAsync(accountId, context.RequestAborted).ConfigureAwait(false);
+
+        if (account is null || !account.IsActive)
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.Response.WriteAsJsonAsync(new { error = "الصلاحية دي اتلغت. اعمل دخول تاني." }).ConfigureAwait(false);
+            return;
+        }
+    }
+
+    await next(context).ConfigureAwait(false);
+});
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
