@@ -61,6 +61,7 @@ builder.Services.AddSingleton(sp =>
 });
 builder.Services.AddSingleton<SanfBox.Api.BuildProgressRegistry>();
 builder.Services.AddSingleton<SanfBox.Api.AccountGateCache>();
+builder.Services.AddSingleton<SanfBox.Api.BuildJobs>();
 builder.Services.AddSingleton<SanfBox.Api.ChannelPostCounter>();
 builder.Services.AddSingleton<TesseractOcr>();
 builder.Services.AddSingleton<CornerStampDetector>();
@@ -794,6 +795,13 @@ app.MapGet("/api/channels/{handle}/count", async (
 }).RequireAuthorization().WithName("CountChannelPosts");
 
 // What the running build is doing, so the screen can say which stage it is in and how far it has got.
+// Stops a running build: the token the job watches is cancelled, so a closed page does not leave it running.
+app.MapPost("/api/packs/{id}/cancel", (string id, SanfBox.Api.BuildProgressRegistry registry) =>
+{
+    var stopped = registry.Cancel(id);
+    return Results.Ok(new { buildId = id, cancelled = stopped });
+}).RequireAuthorization().WithName("CancelPack");
+
 app.MapGet("/api/packs/progress/{id}", (string id, SanfBox.Api.BuildProgressRegistry registry) =>
 {
     var snapshot = registry.Read(id);
@@ -813,6 +821,9 @@ app.MapGet("/api/packs/progress/{id}", (string id, SanfBox.Api.BuildProgressRegi
             finished = snapshot.Finished,
             error = snapshot.Error,
             startedAt = snapshot.StartedAt,
+            status = snapshot.Status,
+            packId = snapshot.PackId,
+            summary = snapshot.SummaryJson is null ? null : System.Text.Json.Nodes.JsonNode.Parse(snapshot.SummaryJson),
         });
 }).RequireAuthorization().WithName("PackProgress");
 
@@ -930,14 +941,13 @@ app.Use(async (context, next) =>
         started.ElapsedMilliseconds);
 });
 
-app.MapPost("/api/packs", async (
+// A build is started, not performed: the answer is the build's id, and the work runs behind it. A client
+// timeout, a proxy or a closed tab can no longer end a build that was still reading.
+app.MapPost("/api/packs", (
     BuildPackRequestModel request,
-    BuildSanfBoxHandler channelHandler,
-    BuildStorePackHandler storeHandler,
-    PackStore store,
+    SanfBox.Api.BuildJobs jobs,
     IServiceProvider services,
     HttpContext http,
-    [FromServices] SanfBox.Application.Accounts.IAccountStore? accounts,
     CancellationToken cancellationToken) =>
 {
     var requestLog = services.GetRequiredService<ILoggerFactory>().CreateLogger("SanfBox.PackBuild");
@@ -949,47 +959,36 @@ app.MapPost("/api/packs", async (
         request.MaxPosts,
         request.BuildId);
 
-    // The entry exists before the first line of work runs: a build that dies in its first step must still
-    // be pollable, and its reason must still reach the screen.
-    var progressRegistry = services.GetService<SanfBox.Api.BuildProgressRegistry>();
-    if (request.BuildId is { Length: > 0 } id && progressRegistry is not null)
+    if (string.IsNullOrWhiteSpace(request.Channel) && string.IsNullOrWhiteSpace(request.Store))
     {
-        progressRegistry.Start(id);
+        return Results.Json(new { error = "اكتب اسم القناة أو لينك المتجر الأول." }, statusCode: StatusCodes.Status400BadRequest);
     }
 
-    PackBuildOutcome outcome;
+    var accountId = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+
     try
     {
-        outcome = await PackBuild
-            .RunAsync(
-                request.Channel,
-                request.Store,
-                request.Days ?? 365,
-                request.MaxPosts ?? 20000,
-                request.ReadPictures ?? true,
-                request.Force ?? false,
-                request.BuildId,
-                channelHandler,
-                storeHandler,
-                store,
-                services,
-                http,
-                accounts,
-                cancellationToken)
-            .ConfigureAwait(false);
-    }
-    catch (Exception error) when (error is not OperationCanceledException)
-    {
-        // Anything the build's own guard did not catch lands here rather than as a bare 500: the screen gets
-        // a reason, and the progress entry is closed so it stops waiting.
-        var sentence = "البناء وقف قبل ما يبدأ: " + error.GetType().Name + " — " + error.Message;
-        progressRegistry?.Finish(request.BuildId ?? string.Empty, sentence);
-        return Results.Json(new { error = sentence }, statusCode: StatusCodes.Status500InternalServerError);
-    }
+        var id = jobs.Start(new SanfBox.Api.BuildJobs.BuildRequest(
+            request.Channel,
+            request.Store,
+            request.Days ?? 365,
+            request.MaxPosts ?? 20000,
+            request.ReadPictures ?? true,
+            request.Force ?? false,
+            request.BuildId,
+            accountId));
 
-    return outcome.Error is null
-        ? Results.Ok(outcome.Summary)
-        : Results.Json(new { error = outcome.Error }, statusCode: outcome.Status);
+        requestLog.LogInformation("Build {BuildId} accepted and started", id);
+        return Results.Json(new { buildId = id, status = "running" }, statusCode: StatusCodes.Status202Accepted);
+    }
+    catch (Exception error)
+    {
+        // Even a failure to start answers with a sentence, and the sentence is logged with its stack.
+        requestLog.LogError(error, "Build could not be started");
+        return Results.Json(
+            new { error = "البناء مبدأش: " + error.GetType().Name + " — " + error.Message },
+            statusCode: StatusCodes.Status500InternalServerError);
+    }
 }).RequireAuthorization().WithName("CreatePack");
 
 // A supplier's own download action: the same build, from the supplier's own row, and the same counter.
@@ -1030,7 +1029,7 @@ app.MapPost("/api/suppliers/{id}/download", async (
             storeHandler,
             store,
             services,
-            http,
+            http.User.FindFirstValue(ClaimTypes.NameIdentifier),
             accounts,
             cancellationToken)
         .ConfigureAwait(false);

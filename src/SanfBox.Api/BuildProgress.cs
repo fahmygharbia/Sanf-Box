@@ -19,7 +19,10 @@ public sealed record BuildProgressSnapshot(
     bool Finished,
     string? Error,
     DateTimeOffset StartedAt,
-    IReadOnlyList<BuildLogLine> Log);
+    IReadOnlyList<BuildLogLine> Log,
+    string Status,
+    string? SummaryJson,
+    string? PackId);
 
 /// <summary>One line the person reads: what the server was doing, in its own words, newest last.</summary>
 public sealed record BuildLogLine(DateTimeOffset At, string Text, string Kind);
@@ -98,12 +101,43 @@ public sealed class BuildProgressRegistry
         }
     }
 
+    /// <summary>The finished pack, kept where the screen can collect it without holding a request open.</summary>
+    public void Complete(string id, string? summaryJson, string? packId)
+    {
+        if (_entries.TryGetValue(id, out var entry))
+        {
+            entry.Status = "done";
+            entry.SummaryJson = summaryJson;
+            entry.PackId = packId;
+            entry.Finished = true;
+            entry.Add(Line("خلصنا — الملفين جاهزين", "done"));
+        }
+    }
+
+    /// <summary>The cancellation token the running build watches, so a closed page stops the work.</summary>
+    public CancellationToken Token(string id) =>
+        _entries.TryGetValue(id, out var entry) ? entry.Cancellation.Token : CancellationToken.None;
+
+    /// <summary>Stops the build. It answers true when there was something to stop.</summary>
+    public bool Cancel(string id)
+    {
+        if (!_entries.TryGetValue(id, out var entry) || entry.Finished)
+        {
+            return false;
+        }
+
+        entry.Status = "cancelled";
+        entry.Cancellation.Cancel();
+        return true;
+    }
+
     public void Finish(string id, string? error)
     {
         if (_entries.TryGetValue(id, out var entry))
         {
             entry.Finished = true;
             entry.Error = error;
+            entry.Status = error is null ? "done" : "failed";
             entry.Add(Line(error ?? "خلصنا — الملفين جاهزين", error is null ? "done" : "error"));
         }
     }
@@ -130,7 +164,10 @@ public sealed class BuildProgressRegistry
             entry.Finished,
             entry.Error,
             entry.StartedAt,
-            entry.Lines());
+            entry.Lines(),
+            entry.Status,
+            entry.SummaryJson,
+            entry.PackId);
     }
 
     /// <summary>The stage in the words the screen shows, so the API does not leak an enum name to a person.</summary>
@@ -178,6 +215,14 @@ public sealed class BuildProgressRegistry
         public string? Error { get; set; }
 
         public DateTimeOffset StartedAt { get; set; }
+
+        public string Status { get; set; } = "running";
+
+        public string? SummaryJson { get; set; }
+
+        public string? PackId { get; set; }
+
+        public CancellationTokenSource Cancellation { get; } = new();
 
         private readonly List<BuildLogLine> _lines = [];
 

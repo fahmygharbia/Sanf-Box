@@ -10,8 +10,14 @@ import { BuildPackRequest, BuildProgress, OcrReadiness, PackPlan, PackSummary, P
 export class PackApi {
   private readonly http = inject(HttpClient);
 
-  build(request: BuildPackRequest): Observable<PackSummary> {
-    return this.http.post<PackSummary>(`${API_BASE}/packs`, request);
+  /** Starts a build and answers at once with its id: the work runs behind that id, not inside this call. */
+  build(request: BuildPackRequest): Observable<{ buildId: string; status: string }> {
+    return this.http.post<{ buildId: string; status: string }>(`${API_BASE}/packs`, request);
+  }
+
+  /** Stops a running build, so a closed page does not leave work running on the server. */
+  cancelBuild(buildId: string): Observable<{ buildId: string; cancelled: boolean }> {
+    return this.http.post<{ buildId: string; cancelled: boolean }>(`${API_BASE}/packs/${buildId}/cancel`, {});
   }
 
   /** How many posts the period holds, asked before the build. It stops counting at a hundred and says so. */

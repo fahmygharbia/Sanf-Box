@@ -127,6 +127,11 @@ export interface BuildProgress {
   /** The server's own lines, oldest first: what it was doing, and anything it wanted to warn about. */
   log: { at: string; text: string; kind: 'info' | 'warn' | 'error' | 'done' }[];
   finished: boolean;
+  /** running, done, failed or cancelled, as the server sees it. */
+  status?: string;
+  /** The finished pack, handed over by the poll instead of by the request that started the build. */
+  summary?: PackSummary | null;
+  packId?: string | null;
   error: string | null;
   startedAt: string;
 }

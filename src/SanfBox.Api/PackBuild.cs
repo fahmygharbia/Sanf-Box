@@ -46,7 +46,7 @@ internal static class PackBuild
         BuildStorePackHandler storeHandler,
         PackStore store,
         IServiceProvider services,
-        HttpContext http,
+        string? accountId,
         IAccountStore? accounts,
         CancellationToken cancellationToken)
     {
@@ -54,7 +54,6 @@ internal static class PackBuild
 
         // The account is read first, because the rule about when a try is spent is the same for both
         // kinds of input and has to be decided before either of them runs.
-        var accountId = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
         var account = accounts is null || accountId is null
             ? null
             : await accounts.FindByIdAsync(accountId, cancellationToken).ConfigureAwait(false);

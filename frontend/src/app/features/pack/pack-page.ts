@@ -288,37 +288,35 @@ export class PackPage implements OnInit {
     this.message.set('بنجهز ملف المنتجات… القناة اللي فيها بوستات كتير بتاخد دقيقة أو أكتر.');
 
     this.api.build(request).subscribe({
-      next: (summary) => {
-        this.stopWatching();
-        this.summary.set(summary);
-        this.phase.set('done');
-        this.message.set('خلص. الملفين جاهزين تحت.');
-        // The counter on the account has just changed, so the line under the button reads it again.
-        this.auth.load();
+      next: (started) => {
+        this.message.set('البناء اشتغل. تقدر تتابعه هنا لحد ما يخلص.');
+        this.watch(started.buildId);
       },
       error: (error: { error?: ApiError; status?: number }) => {
         this.stopWatching();
-        // The sentence is the API's own, shown character for character. A private channel gets the
-        // warning panel the rest of the set uses; anything else stays one clear line.
-        if (error?.error?.reason === 'channel-private' && error.error.error) {
-          this.phase.set('failed');
-          this.message.set('');
-          this.failure.set({ title: 'قناة خاصة', body: error.error.error });
-          return;
-        }
-
-        const reason = error?.error?.error;
         this.fail(
-          reason ??
-            'حصلت مشكلة في استخراج المنتجات' +
-              (error?.status ? ' (السيرفر رد بـ ' + error.status + ' من غير سبب مكتوب)' : ''),
+          error?.error?.error ??
+            'البناء مبدأش' + (error?.status ? ' (السيرفر رد بـ ' + error.status + ')' : ''),
         );
-        if (!reason) {
-          this.appendLine('السيرفر مردش بسبب مكتوب، شوف رسايل السيرفر', 'error');
-        }
       },
     });
   }
+
+  /** Stops the build the screen is watching, so closing it does not leave work running. */
+  protected stopBuild(): void {
+    const running = this.buildId();
+    if (!running) {
+      return;
+    }
+
+    this.api.cancelBuild(running).subscribe({ next: () => undefined, error: () => undefined });
+    this.stopWatching();
+    this.phase.set('idle');
+    this.message.set('وقفت البناء.');
+  }
+
+  /** The id of the build this screen is watching, so it can be stopped or cancelled. */
+  protected readonly buildId = signal<string | null>(null);
 
   /** True when the build finished but produced nothing worth a file. */
   protected readonly nothingUsable = computed(() => {
@@ -348,6 +346,7 @@ export class PackPage implements OnInit {
   /** Starts polling the build's own progress, and stops as soon as the build answers. */
   private watch(buildId: string): void {
     this.stopWatching();
+    this.buildId.set(buildId);
 
     // The first line is ours and it is instant: a screen that says nothing for the first second reads as broken.
     this.progress.set({
@@ -369,6 +368,17 @@ export class PackPage implements OnInit {
       this.api.progress(buildId).subscribe({
         next: (running) => {
           this.progress.set(running);
+
+          if (running.summary) {
+            // The pack arrives through the poll, not through the request that started the build.
+            this.summary.set(running.summary);
+            this.phase.set('done');
+            this.message.set('خلص. الملفين جاهزين تحت.');
+            this.auth.load();
+          } else if (running.finished) {
+            this.fail(running.error ?? 'البناء خلص من غير ملف.');
+          }
+
           if (running.finished) {
             this.stopWatching();
           }

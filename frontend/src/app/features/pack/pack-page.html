@@ -82,6 +82,7 @@
     <div class="build-running" aria-live="polite">
       <span class="progress-line">{{ progressLine() || 'بنبدأ…' }}</span>
       <span class="spinner" aria-hidden="true"></span>
+      <button class="ghost" type="button" (click)="stopBuild()">وقّف</button>
     </div>
   }
   @if (logLines().length > 0) {
