@@ -1,62 +1,99 @@
 # Sanf Box
 
-Turns a public Telegram channel into a supplier pack: one row per product, with the picture, the name,
-the code, the prices and how many pieces fit in a carton, exported as a designed `.docx` and `.pdf`,
-Arabic right to left.
+Turns a public Telegram channel, or a shop's link, into one file of products: one row per product, with
+the picture, the name, the code, the prices and how many pieces fit in a carton, exported as a designed
+`.docx` and `.pdf`, Arabic right to left.
 
-The channel is read through its public preview (`t.me/s/<handle>`), so no Telegram account and no login
-are involved. A private channel has no preview and is reported as private rather than as an error.
+A channel is read through its public preview (`t.me/s/<handle>`), so no Telegram account and no login are
+involved. A private channel has no preview: it is reported as a private channel, costs nothing, and is
+never joined or retried.
 
-## Run the screen
+## What you need
 
-The screen is an Angular 20 app in `frontend/`. Build it once, then the API serves the built files:
+1. **.NET 10 SDK.** `global.json` pins `10.0.405` with `rollForward: latestFeature`, so any `10.0.4xx`
+   SDK works and anything older fails at restore.
+2. **Node 20.19+, 22.12+ or 24** for the Angular 20 screen. This is Angular's own requirement; the
+   repository does not pin a Node version.
+3. **SQL Server** for the web app. The API wires the SQL Server context only. The PostgreSQL context
+   exists for migrations but is not wired into the API host.
+4. **Tesseract** on `PATH` with the English and Arabic traineddata (`eng`, `ara`), because
+   `Images:Languages` defaults to `eng+ara`. On Windows the UB Mannheim installer ships both; on
+   Debian/Ubuntu, `apt install tesseract-ocr tesseract-ocr-ara`.
+5. Nothing else. Vision keys are optional and only needed for the model path.
+
+## Run the web app
+
+From the repository root. `package.json` lives in `frontend/`, not at the root, and the API project is
+`src/SanfBox.Api`:
 
 ```
 cd frontend
 npm ci
 npm run build
 cd ..
-dotnet run --project src/SanfBox.Api --urls http://127.0.0.1:5210
+
+dotnet run --project src/SanfBox.Api --no-launch-profile --urls http://127.0.0.1:5210
 ```
 
-Then open http://127.0.0.1:5210. Type a channel handle, choose how many days back to read, press
-«استخرج المنتجات», and download the Word and PDF files from the page. The screen is Arabic right to left,
-with a dark and a light theme, and it is laid out for a phone first.
+Then open http://127.0.0.1:5210.
 
-To work on the screen itself, run the API and the dev server side by side; `proxy.conf.json` sends
-`/api` calls to the API on port 5210:
+`--no-launch-profile` matters: with the launch profile active,
+`src/SanfBox.Api/Properties/launchSettings.json` wins over `--urls` and the app listens on
+`https://localhost:9074` and `http://localhost:9075` instead.
+
+To work on the screen itself, run the API and the dev server side by side; `frontend/proxy.conf.json`
+sends `/api` to port 5210:
 
 ```
-dotnet run --project src/SanfBox.Api --urls http://127.0.0.1:5210
+dotnet run --project src/SanfBox.Api --no-launch-profile --urls http://127.0.0.1:5210
 cd frontend && npm start
 ```
 
-If `frontend/dist/web/browser` is missing, the API falls back to serving the `frontend/` folder as it is.
+If `frontend/dist/web/browser` is missing, the API serves the `frontend/` folder as it is.
 
-The command line is a separate host for the same work:
+## Before it serves anything
+
+The API refuses every `/api` route except `/api/health` until three settings exist:
+`ConnectionStrings:SanfBox`, `Security:MasterKey` and `Accounts:OwnerEmail`. Until then the screen loads
+and each call answers 503 with a message naming the three. Keep the values out of the repository with
+user secrets:
 
 ```
-dotnet run --project src/SanfBox.Cli -- --channel kidsworldstore --out ./out --days 365
+dotnet user-secrets set "ConnectionStrings:SanfBox" "Server=localhost;Database=SanfBox;User Id=sa;Password=...;TrustServerCertificate=True" --project src/SanfBox.Api
+dotnet user-secrets set "Security:MasterKey" "<base64 of exactly 32 bytes>" --project src/SanfBox.Api
+dotnet user-secrets set "Accounts:OwnerEmail" "you@example.com" --project src/SanfBox.Api
 ```
 
-## Run it
+The connection string can also come from the environment variable `SANF_DB_CONNECTION`. See
+`docs/secrets.md` for the rest, and `dotnet run --project src/SanfBox.Cli -- --check-secrets` to see
+which settings are present.
 
-You need three things installed:
+The owner is the email in `Accounts:OwnerEmail` and nothing else: there is no first-come owner, and the
+owner account cannot be demoted, stopped or deleted.
 
-1. **.NET 10 SDK** (`dotnet --version` should print `10.0.4xx`).
-2. **Tesseract** on `PATH`, with the English and Arabic traineddata (`eng`, `ara`). On Windows the
-   installer from UB Mannheim ships both; on Debian/Ubuntu, `apt install tesseract-ocr tesseract-ocr-ara`.
-3. Nothing else. No database and no API key for this milestone.
+### Create the tables
 
-Then, from the repository root:
+Migrations are not applied at startup. With `dotnet-ef` installed as a global tool
+(`dotnet tool install --global dotnet-ef`):
 
-```bash
+```
+dotnet ef database update --project src/SanfBox.Infrastructure --context SqlServerSanfBoxDbContext
+```
+
+Without this the tables do not exist and the first database call fails at runtime.
+
+## Run the command line
+
+A separate host for the same work, with no database and no web screen involved:
+
+```
 dotnet run --project src/SanfBox.Cli -- --channel kidsworldstore --out ./out --days 365
 ```
 
 `--channel` takes what a person types: `kidsworldstore`, `@kidsworldstore`, `t.me/kidsworldstore` or
-`https://t.me/s/kidsworldstore`. `--days` is the history window (365 by default) and `--max-posts` caps
-the posts read. The command writes `out/pack.docx` and `out/pack.pdf` and prints one summary line.
+`https://t.me/s/kidsworldstore`. `--store https://shop.example` reads a shop instead. `--days` is the
+history window (365 by default) and `--max-posts` caps the posts read. The command writes
+`out/pack.docx` and `out/pack.pdf` and prints one summary line.
 
 Reading pictures is the slow part: about one second per picture, so a year of a busy channel is a
 several-minute run.
@@ -70,7 +107,7 @@ source link and a status.
 The same eleven columns are used for every source, and a field a platform does not publish is printed
 as `—`, never as zero. Every row links to its own post, and the picture links there too.
 
-Three rules the pack is built on, each of them measured on real channels rather than assumed:
+Three rules the file is built on, each of them measured on real channels rather than assumed:
 
 - **A price only ever comes from the post's text.** A number printed on a product picture was never
   once the price in 44 checked posts; it is a carton count when the words beside it say so, and it is
@@ -80,12 +117,22 @@ Three rules the pack is built on, each of them measured on real channels rather 
 - **Duplicates are collapsed by the picture itself**, byte-identical first, then by a 64-bit perceptual
   hash, so a product reposted 98 times is one row.
 
+## The screen
+
+Arabic right to left, dark and light, laid out for a phone first. It covers the extraction itself, the
+suppliers list with a download action per supplier, and an admin area for provider keys, the allowed
+accounts with their trial counter, the system email and the reset-email template. Every admin endpoint
+refuses a non-admin account server-side; hiding a link is never the control.
+
+A try is spent only when a file actually comes out with products in it. A private channel, a channel
+with no posts in the window, a shop that answered with nothing usable and a provider failure all cost
+nothing.
+
 ## What it does not do yet
 
-- No database and no web screen. This is the command line path end to end.
-- Telegram only. Shopify, WooCommerce, Salla, Zid and EasyOrders are planned, not built.
-- No vision model: names come from OCR, so a picture with no printed text stays unnamed.
-- No stock and no category from Telegram, because the channel does not publish them.
+- Telegram channels must be public. A private channel is reported and costs nothing; nothing joins one.
+- Salla is planned, not built. Shopify, WooCommerce, Zid, EasyOrders and a custom adapter are built.
+- A channel publishes no stock and no category, so those columns print `—` for channel rows.
 - WhatsApp is shown only where the channel's own bio says WhatsApp; otherwise the number is a plain
   phone link.
 
@@ -95,6 +142,12 @@ Three rules the pack is built on, each of them measured on real channels rather 
 dotnet test SanfBox.slnx
 ```
 
-44 tests: the text parser, the duplicate clusterer, contact extraction, the channel handle rules, the
-Telegram page parser against a page captured from the live channel, the picture-name plausibility rule,
-and both writers (a `.docx` Word can open and a `.pdf` with the Arabic font embedded).
+205 tests across six projects: the text parser, the duplicate clusterer, contact extraction, the channel
+handle rules, the Telegram page parser against a page captured from the live channel, the
+picture-name plausibility rule, both writers (a `.docx` Word can open and a `.pdf` with the Arabic font
+embedded), the accounts and password rules, the trial counter, the refusal body the screen depends on,
+and the layering of the assemblies.
+
+CI runs on every push to `main` and on every pull request: format, build with warnings as errors, the
+test suite with a floor on how many tests ran, a vulnerable-package check, gitleaks, trivy at HIGH and
+CRITICAL, and CodeQL.
