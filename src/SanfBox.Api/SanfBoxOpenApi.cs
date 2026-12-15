@@ -15,7 +15,7 @@ namespace SanfBox.Api;
 internal sealed class SanfBoxOpenApi : IOperationFilter
 {
     private const string Refusal =
-        "مفيش حسابات متظبطة، فالـ API مش بيشتغل. ظبّط ConnectionStrings:SanfBox و Security:MasterKey و Accounts:OwnerEmail الأول.";
+        "مفيش حسابات متظبطة، فالـ API مش بيشتغل. ظبّط التلاتة دول قبل ما تبدأ:\nConnectionStrings:SanfBox\nSecurity:MasterKey\nAccounts:OwnerEmail";
 
     public void Apply(OpenApiOperation operation, OperationFilterContext context)
     {

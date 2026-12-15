@@ -236,6 +236,12 @@ button[disabled] {
   min-height: 24px;
 }
 
+/* A refusal that names more than one setting puts each name on its own line, so the order is the one
+   that was written and not whatever bidi decides for a paragraph of Arabic and Latin. */
+.state {
+  white-space: pre-line;
+}
+
 .state.error {
   color: #c0392b;
 }
