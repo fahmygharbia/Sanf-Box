@@ -33,7 +33,7 @@ export class AccessPage implements OnInit {
   protected readonly counterDraft = signal('30');
   protected readonly bulk = signal<{ action: BulkAction; count: number } | null>(null);
   protected readonly draftEmail = signal('');
-  protected readonly draftRole = signal<'User' | 'Admin'>('User');
+  protected readonly rowConfirm = signal<{ action: 'revoke' | 'reset'; row: AccountRow } | null>(null);
   protected readonly draftAllowance = signal(30);
 
   protected readonly allSelected = computed(() => {
@@ -124,9 +124,13 @@ export class AccessPage implements OnInit {
     });
   }
 
+  /** The dialog's box is read in Arabic digits, so what is typed comes back as Arabic-Indic. */
+  protected onDraftAllowance(value: string): void {
+    this.draftAllowance.set(Number(latinDigits(value)) || 0);
+  }
+
   protected openModal(): void {
     this.draftEmail.set('');
-    this.draftRole.set('User');
     this.draftAllowance.set(30);
     this.note.set('');
     this.error.set('');
@@ -145,7 +149,7 @@ export class AccessPage implements OnInit {
     }
 
     this.http
-      .post(`${API_BASE}/accounts`, { email, role: this.draftRole(), allowance: this.draftAllowance() })
+      .post(`${API_BASE}/accounts`, { email, role: 'User', allowance: this.draftAllowance() })
       .subscribe({
         next: () => {
           this.modalOpen.set(false);
@@ -161,6 +165,31 @@ export class AccessPage implements OnInit {
       next: () => this.load(),
       error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'الحد ماتحفظش.'),
     });
+  }
+
+  /** A row action asks first: a stop and a credential change never fire from one click. */
+  protected askRow(action: 'revoke' | 'reset', row: AccountRow): void {
+    this.note.set('');
+    this.error.set('');
+    this.rowConfirm.set({ action, row });
+  }
+
+  protected cancelRow(): void {
+    this.rowConfirm.set(null);
+  }
+
+  protected runRow(): void {
+    const pending = this.rowConfirm();
+    if (!pending) {
+      return;
+    }
+
+    this.rowConfirm.set(null);
+    if (pending.action === 'reset') {
+      this.resetPassword(pending.row);
+    } else {
+      this.revoke(pending.row);
+    }
   }
 
   protected resetPassword(row: AccountRow): void {

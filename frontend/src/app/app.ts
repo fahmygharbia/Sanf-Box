@@ -107,9 +107,26 @@ export class App implements OnInit {
     return links;
   });
 
+  /**
+   * Exactly one item is active. The longest match wins, so /admin/access lights الصلاحيات and not the
+   * المفاتيح item whose group also starts with /admin.
+   */
   protected isActive(link: NavLink): boolean {
     const url = this.url().split('?')[0];
-    return link.matches.some((match) => (match === '/' ? url === '/' : url === match || url.startsWith(match + '/')));
+    const matching = this.links().filter((candidate) =>
+      candidate.matches.some((match) => (match === '/' ? url === '/' : url === match || url.startsWith(match + '/'))),
+    );
+
+    const longest = matching.reduce<NavLink | null>(
+      (best, candidate) => (best === null || this.longestMatch(candidate) > this.longestMatch(best) ? candidate : best),
+      null,
+    );
+
+    return longest?.path === link.path;
+  }
+
+  private longestMatch(link: NavLink): number {
+    return Math.max(...link.matches.map((match) => match.length));
   }
 
   ngOnInit(): void {

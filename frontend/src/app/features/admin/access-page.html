@@ -5,7 +5,7 @@
     كام محاولة بيبي. لو المحاولات خلصت، الاستخراج بيتوقف لحد ما تزوّدها. ولو حد نسي الباسورد، تفضّره من هنا
     من غير إيميل — وبعدها بيعمل باسورد جديد أول ما يدخل.
   </p>
-  <button class="primary" type="button" (click)="openModal()">أضيف إيميل</button>
+  <button class="primary" type="button" (click)="openModal()">ضيف إيميل</button>
 
   @if (selected().size > 0) {
     <div class="selection-bar">
@@ -79,9 +79,9 @@
                 @if (row.role === 'Owner') {
                   <span class="ghost-static">مالك الحساب</span>
                 } @else {
-                  <button class="ghost" type="button" (click)="resetPassword(row)">باسورد جديد</button>
+                  <button class="ghost" type="button" (click)="askRow('reset', row)">باسورد جديد</button>
                   @if (row.isActive) {
-                    <button class="ghost" type="button" (click)="revoke(row)">الغي الصلاحية</button>
+                    <button class="ghost" type="button" (click)="askRow('revoke', row)">الغي الصلاحية</button>
                   } @else {
                     <button class="ghost" type="button" (click)="reallow(row)">ارجع الصلاحية</button>
                   }
@@ -115,9 +115,8 @@
           </svg>
         } @else {
           <svg viewBox="0 0 24 24">
-            <path d="M5 7h14" />
-            <path d="M5 12h14" />
-            <path d="M5 17h9" />
+            <circle cx="12" cy="8" r="3.4" />
+            <path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" />
           </svg>
         }
       </span>
@@ -131,7 +130,7 @@
         }
       </h2>
       @if (pending.action === 'allowance') {
-        <label>
+        <div class="counter-inline">
           <span>عدد المحاولات</span>
           <input
             class="counter-input"
@@ -140,7 +139,7 @@
             [value]="arabicDigits(counterDraft())"
             (input)="counterDraft.set(latinDigits($any($event.target).value))"
           />
-        </label>
+        </div>
       }
       <p class="hint">
         @if (pending.action === 'revoke') {
@@ -172,33 +171,87 @@
   </div>
 }
 
+@if (rowConfirm(); as pending) {
+  <div class="modal-backdrop" (click)="cancelRow()">
+    <div class="modal card" (click)="$event.stopPropagation()">
+      <span class="modal-icon" aria-hidden="true">
+        @if (pending.action === 'reset') {
+          <svg viewBox="0 0 24 24">
+            <rect x="5" y="10" width="14" height="10" rx="2" />
+            <path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10" />
+          </svg>
+        } @else {
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="8" r="3.4" />
+            <path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" />
+          </svg>
+        }
+      </span>
+      <h2>
+        @if (pending.action === 'reset') {
+          تصفّر باسورد {{ pending.row.email }}؟
+        } @else {
+          تلغي صلاحية {{ pending.row.email }}؟
+        }
+      </h2>
+      <p class="hint">
+        @if (pending.action === 'reset') {
+          كلمة المرور الحالية هتتشال، وأول ما يدخل بالإيميل ده هيتطلب منه يحدد كلمة مرور جديدة. المحاولات
+          والصلاحية زي ما هما.
+        } @else {
+          الحساب مش هيقدر يدخل، بس بيفضل في القائمة بكاونتره وسجله، وتقدر ترجعه في أي وقت.
+        }
+      </p>
+      <div class="modal-actions">
+        @if (pending.action === 'reset') {
+          <button class="primary" type="button" (click)="runRow()">صفّر الباسورد</button>
+        } @else {
+          <button class="primary" type="button" (click)="runRow()">الغي الصلاحية</button>
+        }
+        <button class="ghost" type="button" (click)="cancelRow()">سيبها</button>
+      </div>
+    </div>
+  </div>
+}
+
 @if (modalOpen()) {
   <div class="modal-backdrop" (click)="closeModal()">
     <div class="modal card" (click)="$event.stopPropagation()">
-      <h2>أضيف إيميل</h2>
-      <p class="hint">الإيميل ده بس هو اللي هيقدر يدخل ويحدد كلمة السر أول مرة.</p>
+      <span class="modal-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="8" r="3.4" />
+          <path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" />
+        </svg>
+      </span>
+      <h2>ضيف إيميل جديد</h2>
 
       <label>
-        <span>البريد الإلكتروني</span>
-        <input type="email" name="newEmail" dir="ltr" [ngModel]="draftEmail()" (ngModelChange)="draftEmail.set($event)" />
+        <span>البريد</span>
+        <input
+          type="email"
+          name="newEmail"
+          dir="ltr"
+          placeholder="name@sanfbox.com"
+          [ngModel]="draftEmail()"
+          (ngModelChange)="draftEmail.set($event)"
+        />
       </label>
 
       <label>
-        <span>الدور</span>
-        <select [ngModel]="draftRole()" (ngModelChange)="draftRole.set($event)">
-          <option value="User">مستخدم</option>
-          <option value="Admin">أدمن</option>
-        </select>
+        <span>المحاولات</span>
+        <input
+          type="text"
+          inputmode="numeric"
+          name="allowance"
+          [value]="arabicDigits(draftAllowance())"
+          (input)="onDraftAllowance($any($event.target).value)"
+        />
       </label>
-
-      <label>
-        <span>عدد المحاولات</span>
-        <input type="number" name="allowance" min="0" [ngModel]="draftAllowance()" (ngModelChange)="draftAllowance.set($event)" />
-      </label>
+      <p class="hint">عدد المحاولات اللي هيتدخل بيها الاستخراج، تقدر تزوّدها أو تقللها بعدين من القائمة.</p>
 
       <div class="modal-actions">
-        <button class="primary" type="button" (click)="add()">احفظ</button>
-        <button class="ghost" type="button" (click)="closeModal()">إلغاء</button>
+        <button class="primary" type="button" (click)="add()">ضيف الإيميل</button>
+        <button class="ghost" type="button" (click)="closeModal()">سيبها</button>
       </div>
     </div>
   </div>

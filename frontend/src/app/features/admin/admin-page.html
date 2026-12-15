@@ -68,16 +68,6 @@
           <span class="muted"></span>
         }
       </div>
-      <input
-        class="key-input"
-        type="password"
-        dir="ltr"
-        autocomplete="off"
-        placeholder="الصق مفتاح جديد"
-        [name]="'key-' + row.provider"
-        [ngModel]="drafts()[row.provider] ?? ''"
-        (ngModelChange)="setDraft(row.provider, $event)"
-      />
       <button class="ghost" type="button" (click)="askReplace(row)">استبدل المفتاح</button>
     </div>
   }
@@ -99,10 +89,25 @@
     <div class="modal card" (click)="$event.stopPropagation()">
       <span class="modal-icon" aria-hidden="true">🔑</span>
       <h2>تستبدل مفتاح {{ replaceLabel() }}؟</h2>
+      <label>
+        <span>المفتاح الجديد</span>
+        <input
+          type="password"
+          dir="ltr"
+          autocomplete="off"
+          placeholder="الصق مفتاح جديد"
+          [name]="'key-' + (replaceFor() ?? '')"
+          [ngModel]="draft()"
+          (ngModelChange)="setDraft($event)"
+        />
+      </label>
       <p class="hint">
         المفتاح القديم مش بيرجع تاني، أي ملف منتجات هيتعمل بعد كده هيستخدم المفتاح الجديد. والملفات اللي
         اتعملت خلاص مش بتتأثر.
       </p>
+      @if (replaceError()) {
+        <p class="state error" role="status">{{ replaceError() }}</p>
+      }
       <div class="modal-actions">
         <button class="danger" type="button" (click)="confirmReplace()">استبدل المفتاح</button>
         <button class="ghost" type="button" (click)="cancelReplace()">سيبها</button>

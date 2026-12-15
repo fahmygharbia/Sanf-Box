@@ -37,11 +37,10 @@ export class AdminPage implements OnInit {
 
   protected readonly dateOnly = dateOnly;
 
-  /** One pasted key per provider, held here so both rows can be typed into at once. */
-  protected readonly drafts = signal<Record<string, string>>({});
-
   protected readonly replaceOpen = signal(false);
   protected readonly replaceFor = signal<string | null>(null);
+  protected readonly draft = signal('');
+  protected readonly replaceError = signal('');
 
   protected readonly rows = computed<ProviderRow[]>(() => {
     const stored = this.providers();
@@ -113,19 +112,16 @@ export class AdminPage implements OnInit {
     return row?.label ?? '';
   }
 
-  protected setDraft(provider: string, value: string): void {
-    this.drafts.update((current) => ({ ...current, [provider]: value }));
+  protected setDraft(value: string): void {
+    this.draft.set(value);
+    this.replaceError.set('');
   }
 
   protected askReplace(row: ProviderRow): void {
     this.note.set('');
     this.error.set('');
-
-    if (!(this.drafts()[row.provider] ?? '').trim()) {
-      this.error.set('الصق مفتاح جديد في الخانة الأول، وبعدها استبدل.');
-      return;
-    }
-
+    this.draft.set('');
+    this.replaceError.set('');
     this.replaceFor.set(row.provider);
     this.replaceOpen.set(true);
   }
@@ -137,15 +133,21 @@ export class AdminPage implements OnInit {
 
   protected confirmReplace(): void {
     const provider = this.replaceFor();
-    const secret = provider ? (this.drafts()[provider] ?? '').trim() : '';
-    if (!provider || !secret) {
+    const secret = this.draft().trim();
+    if (!provider) {
+      return;
+    }
+
+    if (!secret) {
+      // A visible refusal, not a click that does nothing.
+      this.replaceError.set('الصق المفتاح الجديد الأول.');
       return;
     }
 
     this.api.saveProvider(provider, secret).subscribe({
       next: (row) => {
         this.providers.update((rows) => [...rows.filter((entry) => entry.provider !== row.provider), row]);
-        this.drafts.update((current) => ({ ...current, [provider]: '' }));
+        this.draft.set('');
         this.replaceOpen.set(false);
         this.replaceFor.set(null);
         this.note.set('المفتاح اتستبدل. اللي بيتعرض آخر ٤ حروف بس.');

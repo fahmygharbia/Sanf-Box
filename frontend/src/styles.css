@@ -642,11 +642,15 @@ td a {
   flex-wrap: nowrap;
 }
 
+/* The attempts box is a number you can change, not a form field: frame 05 keeps it small and light. */
 .attempts input {
-  width: 64px;
-  min-width: 64px;
-  padding: 8px 6px;
+  width: 42px;
+  min-width: 42px;
+  padding: 4px 2px;
+  font-size: 15px;
   text-align: center;
+  border-color: var(--line);
+  background: transparent;
 }
 
 .muted {
@@ -1108,7 +1112,7 @@ button.danger {
    with the last-updated day, so nothing wraps into a stack of short lines. */
 .key-row {
   display: grid;
-  grid-template-columns: minmax(300px, 1.15fr) minmax(220px, 1fr) auto;
+  grid-template-columns: minmax(300px, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 14px 0;
@@ -1141,8 +1145,24 @@ button.danger {
   white-space: nowrap;
 }
 
-.key-input {
-  min-width: 0;
+/* The counter dialog puts its label beside a short field, as frame 39 draws it. */
+.counter-inline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.counter-inline span {
+  color: var(--muted);
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.counter-inline input {
+  width: 240px;
+  padding: 10px 12px;
+  text-align: center;
 }
 
 /* The fields of a settings screen sit in their own panel; the save row stays outside it. */
