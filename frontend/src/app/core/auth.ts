@@ -26,10 +26,15 @@ export class Auth {
   readonly isAdmin = computed(() => this.me()?.role === 'Owner' || this.me()?.role === 'Admin');
 
   load(): void {
-    this.http.get<Me>(`${API_BASE}/auth/me`).subscribe({
+    this.meRequest().subscribe({
       next: (me) => this.me.set(me),
       error: () => this.me.set(null),
     });
+  }
+
+  /** The one request that answers "who is this". The guard waits on it instead of guessing. */
+  meRequest(): Observable<Me> {
+    return this.http.get<Me>(`${API_BASE}/auth/me`);
   }
 
   signIn(email: string, password: string): Observable<Me> {

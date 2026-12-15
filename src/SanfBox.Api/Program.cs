@@ -105,6 +105,15 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierStore>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierStore(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
         sp.GetRequiredService<TimeProvider>()));
+    builder.Services.AddSingleton<SanfBox.Application.Accounts.IPasswordResetStore>(sp => new SanfBox.Infrastructure.Persistence.EfPasswordResetStore(
+        () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
+    builder.Services.AddSingleton(sp => new SanfBox.Application.Accounts.PasswordResetService(
+        sp.GetRequiredService<SanfBox.Application.Accounts.IAccountStore>(),
+        sp.GetRequiredService<SanfBox.Application.Accounts.IPasswordResetStore>(),
+        sp.GetRequiredService<SanfBox.Application.Accounts.IPasswordHasher>(),
+        sp.GetRequiredService<SanfBox.Application.Email.IEmailSender>(),
+        sp.GetRequiredService<SanfBox.Application.Email.IEmailTemplateStore>(),
+        sp.GetRequiredService<SanfBox.Application.Accounts.AccountsOptions>()));
     builder.Services.AddSingleton<SanfBox.Application.Accounts.IAccountStore>(sp => new SanfBox.Infrastructure.Persistence.EfAccountStore(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
         sp.GetRequiredService<TimeProvider>()));
@@ -228,6 +237,47 @@ app.MapPost("/api/auth/sign-in", async (
             // One answer for "not allowed" and "wrong password": the form must not say who exists.
             return Results.Json(new { error = "الإيميل أو الباسورد مش صح." }, statusCode: 401);
     }
+});
+
+// Forgotten password: the answer never says whether the email is on the list. A missing sender is said
+// plainly, because that is about the tool and not about the person asking.
+app.MapPost("/api/auth/forgot", async (
+    ForgotModel body,
+    [FromServices] SanfBox.Application.Accounts.PasswordResetService? resets,
+    [FromServices] SanfBox.Application.Accounts.AccountsOptions? settings,
+    CancellationToken cancellationToken) =>
+{
+    if (resets is null || settings is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var result = await resets
+        .RequestAsync(body.Email, settings.ResetLinkBase, DateTimeOffset.UtcNow, cancellationToken)
+        .ConfigureAwait(false);
+
+    return result.LinkCreated && result.Failure is not null
+        ? Results.Ok(new { sent = false, error = result.Failure })
+        : Results.Ok(new { sent = true });
+});
+
+app.MapPost("/api/auth/reset", async (
+    ResetModel body,
+    [FromServices] SanfBox.Application.Accounts.PasswordResetService? resets,
+    CancellationToken cancellationToken) =>
+{
+    if (resets is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var outcome = await resets.CompleteAsync(body.Token, body.Password, DateTimeOffset.UtcNow, cancellationToken).ConfigureAwait(false);
+    return outcome switch
+    {
+        SanfBox.Application.Accounts.ResetOutcome.Reset => Results.Ok(new { reset = true }),
+        SanfBox.Application.Accounts.ResetOutcome.PasswordTooShort => Results.BadRequest(new { error = "الباسورد لازم ٨ حروف على الأقل." }),
+        _ => Results.BadRequest(new { error = "اللينك ده مش صالح أو استخدم قبل كده. اطلب لينك جديد." }),
+    };
 });
 
 app.MapPost("/api/auth/sign-out", async (HttpContext http) =>
@@ -593,6 +643,127 @@ app.MapPut("/api/providers/{provider}/model", async (
     return Results.Ok(new { provider = name, selectedModel = row?.SelectedModel, supportsVision = chosen.SupportsVision });
 }).RequireAuthorization("Admin");
 
+// The email provider and the reset template. Admin-only, and the secret only ever comes back masked.
+app.MapGet("/api/email/providers", async (
+    [FromServices] SanfBox.Application.Email.IEmailSettingsStore? email,
+    CancellationToken cancellationToken) =>
+{
+    if (email is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var rows = await email.ListAsync(cancellationToken).ConfigureAwait(false);
+    return Results.Ok(rows.Select(row => new
+    {
+        id = row.Id,
+        kind = row.Kind == SanfBox.Application.Email.EmailProviderKind.Smtp ? "smtp" : "token",
+        name = row.Name,
+        host = row.Host,
+        port = row.Port,
+        userName = row.UserName,
+        fromAddress = row.FromAddress,
+        hasSecret = row.HasSecret,
+        maskedTail = row.MaskedTail,
+        isActive = row.IsActive,
+        updatedAt = row.UpdatedAt,
+    }));
+}).RequireAuthorization("Admin");
+
+app.MapPut("/api/email/providers", async (
+    EmailProviderModel body,
+    [FromServices] SanfBox.Application.Email.IEmailSettingsStore? email,
+    CancellationToken cancellationToken) =>
+{
+    if (email is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبططة." }, statusCode: 503);
+    }
+
+    var kind = string.Equals(body.Kind, "token", StringComparison.OrdinalIgnoreCase)
+        ? SanfBox.Application.Email.EmailProviderKind.ApiToken
+        : SanfBox.Application.Email.EmailProviderKind.Smtp;
+
+    if (string.IsNullOrWhiteSpace(body.Name) || string.IsNullOrWhiteSpace(body.FromAddress))
+    {
+        return Results.BadRequest(new { error = "اكتب اسم للإيميل وعنوان المرسل." });
+    }
+
+    if (kind == SanfBox.Application.Email.EmailProviderKind.Smtp && string.IsNullOrWhiteSpace(body.Host))
+    {
+        return Results.BadRequest(new { error = "السيرفر مطلوب للإيميل من نوع SMTP." });
+    }
+
+    var saved = await email.SaveAsync(
+        new SanfBox.Application.Email.EmailSettingsDraft(
+            kind,
+            body.Name,
+            body.Host,
+            body.Port,
+            body.UserName,
+            body.Secret,
+            body.FromAddress,
+            body.IsActive ?? true),
+        cancellationToken).ConfigureAwait(false);
+
+    return Results.Ok(new { id = saved.Id, name = saved.Name, isActive = saved.IsActive, maskedTail = saved.MaskedTail });
+}).RequireAuthorization("Admin");
+
+app.MapDelete("/api/email/providers/{id}", async (
+    string id,
+    [FromServices] SanfBox.Application.Email.IEmailSettingsStore? email,
+    CancellationToken cancellationToken) =>
+{
+    if (email is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var removed = await email.DeleteAsync(id, cancellationToken).ConfigureAwait(false);
+    return removed ? Results.Ok(new { id, removed = true }) : Results.NotFound(new { error = "الإيميل ده مش موجود." });
+}).RequireAuthorization("Admin");
+
+app.MapGet("/api/email/template", async (
+    [FromServices] SanfBox.Application.Email.IEmailTemplateStore? templates,
+    CancellationToken cancellationToken) =>
+{
+    if (templates is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var template = await templates.GetAsync(cancellationToken).ConfigureAwait(false);
+    return Results.Ok(new
+    {
+        subject = template.Subject,
+        body = template.Body,
+        buttonLabel = template.ButtonLabel,
+        placeholders = SanfBox.Application.Email.EmailTemplate.Placeholders,
+    });
+}).RequireAuthorization("Admin");
+
+app.MapPut("/api/email/template", async (
+    EmailTemplateModel body,
+    [FromServices] SanfBox.Application.Email.IEmailTemplateStore? templates,
+    CancellationToken cancellationToken) =>
+{
+    if (templates is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    if (string.IsNullOrWhiteSpace(body.Subject) || string.IsNullOrWhiteSpace(body.Body))
+    {
+        return Results.BadRequest(new { error = "الموضوع والنص مطلوبين." });
+    }
+
+    var saved = await templates
+        .SaveAsync(new SanfBox.Application.Email.EmailTemplate(body.Subject, body.Body, body.ButtonLabel ?? "اختار كلمة سر جديدة"), cancellationToken)
+        .ConfigureAwait(false);
+
+    return Results.Ok(new { subject = saved.Subject, buttonLabel = saved.ButtonLabel });
+}).RequireAuthorization("Admin");
+
 // Suppliers. Reads are open to any signed-in account; writes carry the Admin policy.
 app.MapGet("/api/suppliers", async (
     string? kind,
@@ -776,3 +947,11 @@ internal sealed record AllowanceModel(int? Allowance);
 internal sealed record RoleModel(string? Role);
 
 internal sealed record SupplierModel(string? Kind, string? Value, string? Title, string[]? Tags);
+
+internal sealed record ForgotModel(string? Email);
+
+internal sealed record ResetModel(string? Token, string? Password);
+
+internal sealed record EmailProviderModel(string? Kind, string? Name, string? Host, int? Port, string? UserName, string? Secret, string? FromAddress, bool? IsActive);
+
+internal sealed record EmailTemplateModel(string? Subject, string? Body, string? ButtonLabel);

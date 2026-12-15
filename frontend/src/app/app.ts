@@ -19,10 +19,9 @@ import { ThemeService } from './core/theme';
         @if (auth.signedIn()) {
           <a class="ghost" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">الباك</a>
           @if (auth.isAdmin()) {
-            <a class="ghost" routerLink="/admin" routerLinkActive="active">المفاتيح</a>
+            <a class="ghost" routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">المفاتيح</a>
             <a class="ghost" routerLink="/admin/access" routerLinkActive="active">الصلاحيات</a>
           }
-          <button type="button" class="ghost" (click)="auth.signOut()">خروج</button>
         }
         <button type="button" class="ghost" (click)="theme.toggle()">
           {{ theme.isDark() ? 'الوضع الفاتح' : 'الوضع الغامق' }}

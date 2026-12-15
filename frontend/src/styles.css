@@ -233,43 +233,43 @@ table {
   font-size: 15px;
 }
 
-/* Column widths that keep a price on one line and leave the link the room it needs. */
-th:first-child,
-td:first-child {
+/* Column widths for the pack table only: another table on another screen must not inherit them. */
+.pack-table th:first-child,
+.pack-table td:first-child {
   width: 44px;
 }
 
-th:nth-child(2),
-td:nth-child(2) {
+.pack-table th:nth-child(2),
+.pack-table td:nth-child(2) {
   width: 18%;
 }
 
-th:nth-child(3),
-td:nth-child(3) {
+.pack-table th:nth-child(3),
+.pack-table td:nth-child(3) {
   width: 10%;
 }
 
-th:nth-child(4),
-td:nth-child(4),
-th:nth-child(5),
-td:nth-child(5) {
+.pack-table th:nth-child(4),
+.pack-table td:nth-child(4),
+.pack-table th:nth-child(5),
+.pack-table td:nth-child(5) {
   width: 16%;
   white-space: nowrap;
 }
 
-th:nth-child(6),
-td:nth-child(6) {
+.pack-table th:nth-child(6),
+.pack-table td:nth-child(6) {
   width: 9%;
   white-space: nowrap;
 }
 
-th:nth-child(7),
-td:nth-child(7) {
+.pack-table th:nth-child(7),
+.pack-table td:nth-child(7) {
   width: 9%;
 }
 
-th:last-child,
-td:last-child {
+.pack-table th:last-child,
+.pack-table td:last-child {
   width: 22%;
 }
 
@@ -502,11 +502,52 @@ td a {
 
 /* The access table: the email column carries the most, so it gets the room. */
 .access-table {
-  min-width: 720px;
+  min-width: 760px;
+  table-layout: fixed;
 }
 
+/* Five columns with widths that hold one line each: email, status, attempts, remaining, actions. */
+.access-table th:nth-child(1),
+.access-table td:nth-child(1) {
+  width: 30%;
+}
+
+.access-table th:nth-child(2),
+.access-table td:nth-child(2) {
+  width: 12%;
+}
+
+.access-table th:nth-child(3),
+.access-table td:nth-child(3) {
+  width: 18%;
+}
+
+.access-table th:nth-child(4),
+.access-table td:nth-child(4) {
+  width: 12%;
+}
+
+.access-table th:nth-child(5),
+.access-table td:nth-child(5) {
+  width: 28%;
+}
+
+.access-table th,
 .access-table td {
+  white-space: nowrap;
   vertical-align: middle;
+  padding: 10px 8px;
+}
+
+/* The email column carries two lines, so it is the one that may wrap. */
+.access-table td:first-child {
+  white-space: normal;
+  min-width: 220px;
+}
+
+.access-table td:first-child .muted,
+.access-table td:first-child .chip {
+  display: block;
 }
 
 .chip {
@@ -531,11 +572,13 @@ td a {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: nowrap;
 }
 
 .attempts input {
-  width: 84px;
-  padding: 8px 10px;
+  width: 64px;
+  min-width: 64px;
+  padding: 8px 6px;
   text-align: center;
 }
 
@@ -547,7 +590,7 @@ td a {
 .actions {
   display: flex;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .actions .ghost,

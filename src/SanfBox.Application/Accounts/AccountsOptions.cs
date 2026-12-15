@@ -26,4 +26,10 @@ public sealed class AccountsOptions
 
     /// <summary>How long a download link stays valid, in hours.</summary>
     public int DownloadLinkLifetimeHours { get; set; } = 24;
+
+    /// <summary>How long a password reset link stays valid, in hours.</summary>
+    public int ResetLinkLifetimeHours { get; set; } = 2;
+
+    /// <summary>Where the reset link points. The screen's own address, not the API's.</summary>
+    public string ResetLinkBase { get; set; } = "http://localhost:5210/reset";
 }

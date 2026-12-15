@@ -25,6 +25,8 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<EmailProvider> EmailProviders => Set<EmailProvider>();
 
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+
     public DbSet<EmailTemplateRow> EmailTemplates => Set<EmailTemplateRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -78,6 +80,18 @@ public abstract class SanfBoxDbContext : DbContext
             tag.HasKey(row => new { row.SupplierId, row.Tag });
             tag.Property(row => row.Tag).HasMaxLength(64).IsRequired();
             tag.HasIndex(row => row.Tag);
+        });
+
+        modelBuilder.Entity<PasswordResetToken>(token =>
+        {
+            token.ToTable("PasswordResetTokens");
+            token.HasKey(row => row.Id);
+            token.Property(row => row.Id).HasMaxLength(64);
+            token.Property(row => row.AccountId).HasMaxLength(64).IsRequired();
+            token.Property(row => row.TokenHash).HasMaxLength(128).IsRequired();
+            token.HasIndex(row => row.TokenHash).IsUnique();
+            token.HasIndex(row => row.AccountId);
+            token.Property(row => row.ExpiresAt).IsRequired();
         });
 
         modelBuilder.Entity<EmailProvider>(provider =>

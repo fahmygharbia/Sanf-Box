@@ -31,3 +31,17 @@ public sealed class Account
     /// <summary>When this account last signed in successfully, or null while it never has.</summary>
     public DateTimeOffset? LastSignInAt { get; set; }
 }
+
+/// <summary>A single-use reset link, kept as a hash. The raw token is only ever in the email.</summary>
+public sealed class PasswordResetToken
+{
+    public required string Id { get; set; }
+
+    public required string AccountId { get; set; }
+
+    public required string TokenHash { get; set; }
+
+    public DateTimeOffset ExpiresAt { get; set; }
+
+    public DateTimeOffset? UsedAt { get; set; }
+}

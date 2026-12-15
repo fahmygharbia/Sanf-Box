@@ -9,6 +9,7 @@ export const routes: Routes = [
   },
   {
     path: '',
+    pathMatch: 'full',
     canActivate: [signedIn],
     loadComponent: () => import('./features/pack/pack-page').then((module) => module.PackPage),
   },
