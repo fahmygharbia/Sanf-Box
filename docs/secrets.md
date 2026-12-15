@@ -46,6 +46,7 @@ setx Accounts__OwnerEmail "you@example.com"
 | `ConnectionStrings:SanfBox` | yes | SQL Server: `Server=host;Database=SanfBox;User Id=sa;Password=...;TrustServerCertificate=True`. PostgreSQL: `Host=localhost;Database=sanfbox;Username=postgres;Password=...`, but the API wires the SQL Server context only. |
 | `Security:MasterKey` | yes | base64 of exactly 32 random bytes. It encrypts provider credentials and is never written to the database. |
 | `Accounts:OwnerEmail` | yes | The one email that signs in as the owner. With none, the API refuses every `/api` route but `/api/health`. |
+| `Accounts:ResetLinkBase` | for reset emails | The screen's own address, e.g. `https://app.example.com/reset`. Defaults to `http://localhost:4200/reset`, the dev server. The API has no reset page of its own. |
 | `Vision:GeminiApiKey` | for vision | Google AI Studio key, starts with `AIza` |
 | `Vision:CloudflareAccountId` | for the fallback | 32 hex characters |
 | `Vision:CloudflareApiToken` | for the fallback | Cloudflare API token, 40 characters |

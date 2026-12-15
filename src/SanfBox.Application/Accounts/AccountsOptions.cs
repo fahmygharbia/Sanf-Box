@@ -27,6 +27,9 @@ public sealed class AccountsOptions
     /// <summary>How long a password reset link stays valid, in hours.</summary>
     public int ResetLinkLifetimeHours { get; set; } = 2;
 
-    /// <summary>Where the reset link points. The screen's own address, not the API's.</summary>
-    public string ResetLinkBase { get; set; } = "http://localhost:5210/reset";
+    /// <summary>
+    /// Where the reset link points: the screen's own address, never the API's, because the API has no reset
+    /// page to open. The dev server runs on 4200; a deployment sets this to the address people actually open.
+    /// </summary>
+    public string ResetLinkBase { get; set; } = "http://localhost:4200/reset";
 }
