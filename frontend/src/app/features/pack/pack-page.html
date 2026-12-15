@@ -1,7 +1,7 @@
 <form class="card" (ngSubmit)="build()">
-  <h1>اطلب باك مورد</h1>
+  <h1>استخراج المنتجات</h1>
   <p class="hint">
-    اكتب اسم قناة تلجرام بدون @، أو الصق لينك متجر. الباك بيطلع لك ملف وورد وPDF بنفس التصميم.
+    اكتب اسم قناة تلجرام بدون @، أو الصق لينك متجر. هيطلع لك ملف المنتجات في وورد وPDF بنفس التصميم.
   </p>
 
   <label>
@@ -45,13 +45,13 @@
 
   <p class="hint mode">
     @if (plannedMode() === 'vision') {
-      الطريقة: الموديل {{ plannedModel() }} بيقرا الصور مع نص البوست. كل باك بيستهلك من حصة الموديل.
+      الطريقة: الموديل {{ plannedModel() }} بيقرا الصور مع نص البوست. كل ملف منتجات بيستهلك من حصة الموديل.
     } @else {
       الطريقة: قراءة محلية للصور (OCR) والنص، من غير موديل ومن غير حصة.
     }
   </p>
 
-  <button class="primary" type="submit" [disabled]="busy()">ابنِ الباك</button>
+  <button class="primary" type="submit" [disabled]="busy()">استخرج المنتجات</button>
   <p class="state" [class.error]="phase() === 'failed'" role="status">{{ message() }}</p>
 </form>
 
@@ -60,7 +60,7 @@
     <h2>{{ pack.supplier.title }}</h2>
     <p class="hint">{{ stats() }}</p>
     <p class="hint mode">
-      {{ pack.mode === 'vision' ? 'الباك ده اتعمل بالموديل.' : 'الباك ده اتعمل بقراءة محلية (OCR).' }}
+      {{ pack.mode === 'vision' ? 'ملف المنتجات ده اتعمل بالموديل.' : 'ملف المنتجات ده اتعمل بقراءة محلية (OCR).' }}
       @if (pack.cached) {
         <span>القناة مفيش فيها جديد من آخر مرة، فالملفات دي من الكاش.</span>
       }
@@ -85,8 +85,8 @@
     @if (expired()) {
       <div class="result-state warn">
         <h3>اللينك ده انتهت صلاحيته</h3>
-        <p class="hint">ملفات الباك بتتشال بعد المدة المحددة. ابني الباك تاني وهتلاقي ملفين جداد.</p>
-        <button class="primary" type="button" (click)="rebuild()">ابني الباك تاني</button>
+        <p class="hint">ملفات المنتجات بتتشال بعد المدة المحددة. استخرجها تاني وهتلاقي ملفين جداد.</p>
+        <button class="primary" type="button" (click)="rebuild()">استخرج المنتجات تاني</button>
       </div>
     }
 

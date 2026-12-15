@@ -113,7 +113,7 @@ export class PackPage implements OnInit {
 
     this.summary.set(null);
     this.phase.set('building');
-    this.message.set('بنجهز الباك… القناة اللي فيها بوستات كتير بتاخد دقيقة أو أكتر.');
+    this.message.set('بنجهز ملف المنتجات… القناة اللي فيها بوستات كتير بتاخد دقيقة أو أكتر.');
 
     this.api.build(request).subscribe({
       next: (summary) => {
@@ -122,7 +122,7 @@ export class PackPage implements OnInit {
         this.message.set('خلص. الملفين جاهزين تحت.');
       },
       error: (error: { error?: ApiError; status?: number }) => {
-        this.fail(error?.error?.error ?? 'حصلت مشكلة في بناء الباك.');
+        this.fail(error?.error?.error ?? 'حصلت مشكلة في استخراج المنتجات.');
       },
     });
   }

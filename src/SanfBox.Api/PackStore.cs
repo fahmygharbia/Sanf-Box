@@ -94,7 +94,7 @@ public sealed class PackStore
             // The store lives in memory, so a restart forgets the packs it built. Saying that is better
             // than an empty body the browser reports as a failed download.
             return Results.Json(
-                new { error = "الباك ده مش موجود في الجلسة دي — السيرفر اتعاد تشغيله. ابنيه تاني وهتلاقي الملفين." },
+                new { error = "ملف المنتجات ده مش موجود في الجلسة دي — السيرفر اتعاد تشغيله. استخرجه تاني وهتلاقي الملفين." },
                 statusCode: 404);
         }
 

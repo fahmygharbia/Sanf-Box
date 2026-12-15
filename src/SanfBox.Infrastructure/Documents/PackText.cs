@@ -11,7 +11,7 @@ public sealed record PackLink(string Text, string? Url);
 /// <summary>The words on the cover and in the cells, written once so both formats say the same thing.</summary>
 public static class PackText
 {
-    public const string Title = "Sanf Box · باك المورد";
+    public const string Title = "Sanf Box · ملف المنتجات";
 
     public const string Site = "sanfbox.com";
 

@@ -115,7 +115,8 @@ public sealed class EfAccountStore : IAccountStore
         await using var context = _contexts();
         var rows = await context.Accounts
             .AsNoTracking()
-            .OrderBy(account => account.Email)
+            // Newest first: an email just allowed is the one the admin is looking for.
+            .OrderByDescending(account => account.CreatedAt)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 

@@ -102,7 +102,7 @@ export class AdminPage implements OnInit {
         this.providers.update((rows) =>
           rows.map((entry) => (entry.provider === row.provider ? { ...entry, selectedModel: row.selectedModel } : entry)),
         );
-        this.note.set(row.supportsVision ? 'الموديل اتحفظ. بيقرا الصور، فالباك هيستخدمه.' : 'الموديل اتحفظ. مش بيقرا صور، فالباك هيتعمل بالاسم والنص بس.');
+        this.note.set(row.supportsVision ? 'الموديل اتحفظ. بيقرا الصور، فملف المنتجات هيستخدمه.' : 'الموديل اتحفظ. مش بيقرا صور، فملف المنتجات هيتعمل بالاسم والنص بس.');
       },
       error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'الموديل ماتحفظش.'),
     });

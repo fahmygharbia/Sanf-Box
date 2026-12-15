@@ -20,7 +20,7 @@ dotnet run --project src/SanfBox.Api --urls http://127.0.0.1:5210
 ```
 
 Then open http://127.0.0.1:5210. Type a channel handle, choose how many days back to read, press
-«ابنِ الباك», and download the Word and PDF files from the page. The screen is Arabic right to left,
+«استخرج المنتجات», and download the Word and PDF files from the page. The screen is Arabic right to left,
 with a dark and a light theme, and it is laid out for a phone first.
 
 To work on the screen itself, run the API and the dev server side by side; `proxy.conf.json` sends

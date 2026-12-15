@@ -41,8 +41,8 @@ export class SuppliersAdminPage implements OnInit {
     this.api.list('telegram', '').subscribe({
       next: (channels) =>
         this.api.list('website', '').subscribe({
-          // Frame 27 mixes channels and sites in one list, in the order they were added.
-          next: (sites) => this.rows.set([...channels, ...sites].sort((left, right) => left.createdAt.localeCompare(right.createdAt))),
+          // Channels and sites are one list, newest first: a supplier just added is at the top.
+          next: (sites) => this.rows.set([...channels, ...sites].sort((left, right) => right.createdAt.localeCompare(left.createdAt))),
           error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'مقدرتش أقرأ الموردين.'),
         }),
       error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'مقدرتش أقرأ الموردين.'),
