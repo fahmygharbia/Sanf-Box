@@ -34,10 +34,11 @@ public sealed class BuildProgressRegistry
 
     public BuildProgressRegistry(TimeProvider clock) => _clock = clock;
 
+    /// <summary>Registers the build. Idempotent: the endpoint starts it, so no later throw can lose the entry.</summary>
     public void Start(string id)
     {
         Sweep();
-        _entries[id] = new Entry { StartedAt = _clock.GetUtcNow() };
+        _entries.TryAdd(id, new Entry { StartedAt = _clock.GetUtcNow() });
     }
 
     /// <summary>Records a stage the handler reported. Called from the build's own thread.</summary>

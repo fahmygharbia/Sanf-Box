@@ -885,6 +885,38 @@ app.MapGet("/api/packs/plan", async (IServiceProvider services, CancellationToke
     });
 }).RequireAuthorization().WithName("PackPlan");
 
+// Every build request is logged on the way in and on the way out, with its status and its duration: a
+// request that never reaches the handler (a 401, a 403, a body that does not bind) shows up here as such.
+app.Use(async (context, next) =>
+{
+    if (!context.Request.Path.StartsWithSegments("/api/packs", StringComparison.OrdinalIgnoreCase))
+    {
+        await next(context).ConfigureAwait(false);
+        return;
+    }
+
+    var log = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("SanfBox.Requests");
+    var started = System.Diagnostics.Stopwatch.StartNew();
+    log.LogInformation("{Method} {Path} received", context.Request.Method, context.Request.Path);
+
+    try
+    {
+        await next(context).ConfigureAwait(false);
+    }
+    catch (Exception error)
+    {
+        log.LogError(error, "{Method} {Path} threw before a result was written", context.Request.Method, context.Request.Path);
+        throw;
+    }
+
+    log.LogInformation(
+        "{Method} {Path} answered {Status} in {Elapsed} ms",
+        context.Request.Method,
+        context.Request.Path,
+        context.Response.StatusCode,
+        started.ElapsedMilliseconds);
+});
+
 app.MapPost("/api/packs", async (
     BuildPackRequestModel request,
     BuildSanfBoxHandler channelHandler,
@@ -895,7 +927,27 @@ app.MapPost("/api/packs", async (
     [FromServices] SanfBox.Application.Accounts.IAccountStore? accounts,
     CancellationToken cancellationToken) =>
 {
-    var outcome = await PackBuild
+    var requestLog = services.GetRequiredService<ILoggerFactory>().CreateLogger("SanfBox.PackBuild");
+    requestLog.LogInformation(
+        "Build request reached the handler: channel={Channel} store={Store} days={Days} maxPosts={MaxPosts} buildId={BuildId}",
+        request.Channel,
+        request.Store,
+        request.Days,
+        request.MaxPosts,
+        request.BuildId);
+
+    // The entry exists before the first line of work runs: a build that dies in its first step must still
+    // be pollable, and its reason must still reach the screen.
+    var progressRegistry = services.GetService<SanfBox.Api.BuildProgressRegistry>();
+    if (request.BuildId is { Length: > 0 } id && progressRegistry is not null)
+    {
+        progressRegistry.Start(id);
+    }
+
+    PackBuildOutcome outcome;
+    try
+    {
+    outcome = await PackBuild
         .RunAsync(
             request.Channel,
             request.Store,
@@ -912,6 +964,15 @@ app.MapPost("/api/packs", async (
             accounts,
             cancellationToken)
         .ConfigureAwait(false);
+    }
+    catch (Exception error) when (error is not OperationCanceledException)
+    {
+        // Anything the build's own guard did not catch lands here rather than as a bare 500: the screen gets
+        // a reason, and the progress entry is closed so it stops waiting.
+        var sentence = "البناء وقف قبل ما يبدأ: " + error.GetType().Name + " — " + error.Message;
+        progressRegistry?.Finish(request.BuildId ?? string.Empty, sentence);
+        return Results.Json(new { error = sentence }, statusCode: StatusCodes.Status500InternalServerError);
+    }
 
     return outcome.Error is null
         ? Results.Ok(outcome.Summary)

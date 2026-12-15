@@ -50,6 +50,8 @@ internal static class PackBuild
         IAccountStore? accounts,
         CancellationToken cancellationToken)
     {
+        var logger = services.GetService<ILoggerFactory>()?.CreateLogger("SanfBox.PackBuild");
+
         // The account is read first, because the rule about when a try is spent is the same for both
         // kinds of input and has to be decided before either of them runs.
         var accountId = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -86,7 +88,12 @@ internal static class PackBuild
                     .ConfigureAwait(false);
                 if (account is not null && TrialCounter.ShouldCharge(fromStore.Document.Products.Count, appSettings.CountEmptySearches))
                 {
-                    await accounts!.CountBuildAsync(account.Id, cancellationToken).ConfigureAwait(false);
+                    await Bounded(
+                        logger,
+                        buildId,
+                        "counter-update",
+                        token => accounts!.CountBuildAsync(account.Id, token),
+                        cancellationToken).ConfigureAwait(false);
                 }
 
                 var storeId = store.Save(fromStore);
@@ -106,13 +113,35 @@ internal static class PackBuild
         var now = DateTimeOffset.UtcNow;
         var window = ChannelPostWindow.LastDays(now, days, maxPosts);
 
+        logger?.LogInformation(
+            "Build {BuildId} started: channel={Channel} days={Days} maxPosts={MaxPosts} pictures={Pictures} force={Force}",
+            buildId ?? "-",
+            handle.Value,
+            days,
+            maxPosts,
+            readPictures,
+            force);
+
         var cache = services.GetService<IPackCacheStore>();
         var probe = services.GetService<ISupplierSignalProbe>();
         var settings = services.GetRequiredService<AccountsOptions>();
 
         // Which path this build will take is decided before the cache is consulted, because the answer is
         // part of what makes a cached pack the same pack: switching the reader on must not serve the old one.
-        var plan = await PackPlan.ResolveAsync(services, cancellationToken).ConfigureAwait(false);
+        // Resolving it touches the database (settings, saved keys), so a failure there must not end the build:
+        // it falls back to the local reader and says why, in the log and on the pack.
+        PackPlanDecision plan;
+        string? planFailure = null;
+        try
+        {
+            plan = await PackPlan.ResolveAsync(services, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            planFailure = error.GetType().Name + " — " + error.Message;
+            logger?.LogError(error, "Build {BuildId} could not resolve its plan; falling back to the local reader", buildId ?? "-");
+            plan = new PackPlanDecision(SanfBox.Domain.Catalogue.PackMode.Ocr, null, null) { Reason = "plan-failed" };
+        }
         var recipe = string.Join(
             '|',
             plan.Mode == SanfBox.Domain.Catalogue.PackMode.Vision ? "vision" : "ocr",
@@ -129,7 +158,12 @@ internal static class PackBuild
         {
             var signal = await probe.ForChannelAsync(handle, cancellationToken).ConfigureAwait(false);
             signal = signal is null ? null : signal + "#" + recipe;
-            var cached = await cache.FindAsync(SupplierKind.TelegramChannel, handle.Value, cancellationToken).ConfigureAwait(false);
+            var cached = await Bounded(
+                logger,
+                buildId,
+                "cache-read",
+                token => cache.FindAsync(SupplierKind.TelegramChannel, handle.Value, token),
+                cancellationToken).ConfigureAwait(false);
 
             if (cached is not null
                 && signal is not null
@@ -140,7 +174,12 @@ internal static class PackBuild
                 var cachedId = store.SaveCached(cached.Docx, cached.Pdf, cachedTitle);
                 if (account is not null && TrialCounter.ShouldCharge(cached.ProductCount, appSettings.CountEmptySearches))
                 {
-                    await accounts!.CountBuildAsync(account.Id, cancellationToken).ConfigureAwait(false);
+                    await Bounded(
+                        logger,
+                        buildId,
+                        "counter-update",
+                        token => accounts!.CountBuildAsync(account.Id, token),
+                        cancellationToken).ConfigureAwait(false);
                 }
 
                 return new PackBuildOutcome(CachedSummary(cached.SummaryJson, cachedId, cached.BuiltAt), null, StatusCodes.Status200OK);
@@ -177,6 +216,11 @@ internal static class PackBuild
             // and the screen could only say that something went wrong. A private channel is named
             // separately so the screen can show it as its own panel rather than a line of red text.
             var failureReason = error.Status == ChannelLookupStatus.Private ? "channel-private" : null;
+            logger?.LogWarning(
+                "Build {BuildId} stopped reading {Channel}: {Reason}",
+                buildId ?? "-",
+                handle.Value,
+                error.Message);
             Finish(buildId, registry, error.Message);
             return new PackBuildOutcome(null, error.Message, StatusCodes.Status400BadRequest, failureReason);
         }
@@ -201,6 +245,11 @@ internal static class PackBuild
 
         if (buildId is { Length: > 0 } && registry is not null)
         {
+            if (planFailure is not null)
+            {
+                registry.Warn(buildId, "معرفناش نقرا إعدادات المزود فبنقرا محلي: " + planFailure);
+            }
+
             if (built.Posts.Count >= maxPosts)
             {
                 registry.Warn(buildId, "وقفت عند " + maxPosts + " بوست لأن ده حد البناء الواحد");
@@ -221,7 +270,7 @@ internal static class PackBuild
         {
             // The local reader is the one that ran, and the reason it ran is part of the answer: a build
             // that silently went local is what leaves a person unable to tell a broken key from a good one.
-            built = built with { ReaderNote = plan.Reason };
+            built = built with { ReaderNote = planFailure is null ? plan.Reason : "plan-failed" };
         }
 
         try
@@ -231,23 +280,33 @@ internal static class PackBuild
                 var signal = await probe.ForChannelAsync(handle, cancellationToken).ConfigureAwait(false);
                 signal = signal is null ? null : signal + "#" + recipe;
                 stage = BuildStage.Caching;
-                await cache.SaveAsync(
-                    new PackCacheEntry(
-                        string.Empty,
-                        SupplierKind.TelegramChannel,
-                        handle.Value,
-                        signal,
-                        built.Document.Products.Count,
-                        System.Text.Json.JsonSerializer.Serialize(store.Summary(string.Empty, built)),
-                        store.Bytes(built, SanfBox.Application.Ports.PackFormat.Docx),
-                        store.Bytes(built, SanfBox.Application.Ports.PackFormat.Pdf),
-                        DateTimeOffset.UtcNow),
+                await Bounded(
+                    logger,
+                    buildId,
+                    "cache-write",
+                    token => cache.SaveAsync(
+                        new PackCacheEntry(
+                            string.Empty,
+                            SupplierKind.TelegramChannel,
+                            handle.Value,
+                            signal,
+                            built.Document.Products.Count,
+                            System.Text.Json.JsonSerializer.Serialize(store.Summary(string.Empty, built)),
+                            store.Bytes(built, SanfBox.Application.Ports.PackFormat.Docx),
+                            store.Bytes(built, SanfBox.Application.Ports.PackFormat.Pdf),
+                            DateTimeOffset.UtcNow),
+                        token),
                     cancellationToken).ConfigureAwait(false);
             }
 
             if (account is not null && TrialCounter.ShouldCharge(built.Document.Products.Count, appSettings.CountEmptySearches))
             {
-                await accounts!.CountBuildAsync(account.Id, cancellationToken).ConfigureAwait(false);
+                await Bounded(
+                    logger,
+                    buildId,
+                    "counter-update",
+                    token => accounts!.CountBuildAsync(account.Id, token),
+                    cancellationToken).ConfigureAwait(false);
             }
 
             stage = BuildStage.Writing;
@@ -265,9 +324,58 @@ internal static class PackBuild
             // A finished channel that dies while its files are being written must still say so: this is the
             // step that used to throw away twenty minutes of reading and answer with nothing at all.
             var sentence = "البناء وقف في مرحلة «" + Stage(stage) + "»: " + error.GetType().Name + " — " + error.Message;
+            logger?.LogError(
+                error,
+                "Build {BuildId} failed at stage {Stage}: channel={Channel} days={Days}",
+                buildId ?? "-",
+                Stage(stage),
+                handle.Value,
+                days);
             Finish(buildId, registry, sentence);
             return new PackBuildOutcome(null, sentence, StatusCodes.Status500InternalServerError);
         }
+    }
+
+    /// <summary>How long a database step may take before it is treated as a failure rather than a wait.</summary>
+    private static readonly TimeSpan DatabaseBudget = TimeSpan.FromSeconds(25);
+
+    /// <summary>
+    /// Runs one database step under a time budget and a name. A lock that never clears becomes a sentence the
+    /// screen can show and a line in the terminal, instead of a build that sits there printing SQL for ever.
+    /// </summary>
+    private static async Task<T> Bounded<T>(
+        ILogger? logger,
+        string? buildId,
+        string step,
+        Func<CancellationToken, Task<T>> work,
+        CancellationToken cancellationToken)
+    {
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(DatabaseBudget);
+
+        try
+        {
+            return await work(budget.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException error) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger?.LogError(error, "Build {BuildId}: the {Step} database step did not finish within {Seconds}s", buildId ?? "-", step, DatabaseBudget.TotalSeconds);
+            throw new TimeoutException("خطوة «" + step + "» في قاعدة البيانات خدت أكتر من " + DatabaseBudget.TotalSeconds + " ثانية. شوف لو في استعلام قافل الجدول.", error);
+        }
+    }
+
+    private static async Task Bounded(
+        ILogger? logger,
+        string? buildId,
+        string step,
+        Func<CancellationToken, Task> work,
+        CancellationToken cancellationToken)
+    {
+        await Bounded<bool>(logger, buildId, step, async token =>
+        {
+            await work(token).ConfigureAwait(false);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Closes the progress entry, so the screen stops waiting the moment the build is over.</summary>

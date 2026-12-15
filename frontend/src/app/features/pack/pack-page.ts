@@ -307,7 +307,15 @@ export class PackPage implements OnInit {
           return;
         }
 
-        this.fail(error?.error?.error ?? 'حصلت مشكلة في استخراج المنتجات.');
+        const reason = error?.error?.error;
+        this.fail(
+          reason ??
+            'حصلت مشكلة في استخراج المنتجات' +
+              (error?.status ? ' (السيرفر رد بـ ' + error.status + ' من غير سبب مكتوب)' : ''),
+        );
+        if (!reason) {
+          this.appendLine('السيرفر مردش بسبب مكتوب، شوف رسايل السيرفر', 'error');
+        }
       },
     });
   }
@@ -360,9 +368,33 @@ export class PackPage implements OnInit {
     this.poller = setInterval(() => {
       this.api.progress(buildId).subscribe({
         next: (running) => this.progress.set(running),
-        error: () => undefined,
+        error: (error: { status?: number }) => {
+          // Silence here is what made a dead build look alive: say that the server is not answering.
+          this.appendLine(
+            error?.status === 404
+              ? 'السيرفر ماسجلش متابعة للبناء ده (404)'
+              : 'مش قادرين نجيب متابعة البناء (' + (error?.status ?? '؟') + ')',
+            'warn',
+          );
+        },
       });
     }, 1500);
+  }
+
+  /** Adds one line to the panel, for something the server never got to say. */
+  private appendLine(text: string, kind: 'info' | 'warn' | 'error' | 'done'): void {
+    const running = this.progress();
+    const line = { at: new Date().toISOString(), text, kind };
+    if (!running) {
+      return;
+    }
+
+    // The same line is not repeated on every poll.
+    if (running.log.some((entry) => entry.text === text)) {
+      return;
+    }
+
+    this.progress.set({ ...running, log: [...running.log, line] });
   }
 
   /** The panel keeps what the server said, so a finished or failed build can still be read afterwards. */
