@@ -1,0 +1,170 @@
+using System.Security.Claims;
+
+using SanfBox.Application.Accounts;
+using SanfBox.Application.Building;
+using SanfBox.Application.Ports;
+using SanfBox.Application.Suppliers;
+using SanfBox.Domain.Channels;
+using SanfBox.Domain.Posts;
+using SanfBox.Domain.Sources;
+
+namespace SanfBox.Api;
+
+/// <summary>What one build produced, or the reason it produced nothing and the status to answer with.</summary>
+internal sealed record PackBuildOutcome(object? Summary, string? Error, int Status);
+
+/// <summary>
+/// The one place a pack is built, whichever door it came through: the build screen with a channel or a
+/// shop's link, or a supplier's download action. The counter, the cache and the no-charge rule live here
+/// once, so the two doors cannot drift apart.
+/// </summary>
+internal static class PackBuild
+{
+    public static async Task<PackBuildOutcome> RunAsync(
+        string? channel,
+        string? storeAddress,
+        int days,
+        int maxPosts,
+        bool readPictures,
+        BuildSanfBoxHandler channelHandler,
+        BuildStorePackHandler storeHandler,
+        PackStore store,
+        IServiceProvider services,
+        HttpContext http,
+        IAccountStore? accounts,
+        CancellationToken cancellationToken)
+    {
+        // One path for both kinds of input: a shop's link goes to the store handler, which routes it to
+        // the right platform adapter; anything else is read as a Telegram channel.
+        if (!string.IsNullOrWhiteSpace(storeAddress))
+        {
+            if (!StoreAddress.TryCreate(storeAddress, out var address, out var storeReason))
+            {
+                return new PackBuildOutcome(null, storeReason, StatusCodes.Status400BadRequest);
+            }
+
+            try
+            {
+                var fromStore = await storeHandler
+                    .HandleAsync(new StorePackRequest(address, ReadPictures: readPictures), null, cancellationToken)
+                    .ConfigureAwait(false);
+                var storeId = store.Save(fromStore);
+                return new PackBuildOutcome(store.Summary(storeId, fromStore), null, StatusCodes.Status200OK);
+            }
+            catch (StoreSourceException error)
+            {
+                return new PackBuildOutcome(null, error.Message, StatusCodes.Status400BadRequest);
+            }
+        }
+
+        if (!ChannelHandle.TryCreate(channel, out var handle, out var reason))
+        {
+            return new PackBuildOutcome(null, reason, StatusCodes.Status400BadRequest);
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var window = ChannelPostWindow.LastDays(now, days, maxPosts);
+
+        // The try is checked before anything is built, and spent only if a pack comes out with products
+        // in it: a channel that answered with nothing usable costs nothing.
+        var accountId = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var account = accounts is null || accountId is null
+            ? null
+            : await accounts.FindByIdAsync(accountId, cancellationToken).ConfigureAwait(false);
+
+        if (account is not null && account.Remaining <= 0)
+        {
+            return new PackBuildOutcome(
+                null,
+                "خلاص استهلكت كل المحاولات المسموح بيها (" + account.Allowance.ToString(System.Globalization.CultureInfo.InvariantCulture) + "). اطلب من الأدمن يزودها.",
+                StatusCodes.Status403Forbidden);
+        }
+
+        var cache = services.GetService<IPackCacheStore>();
+        var probe = services.GetService<ISupplierSignalProbe>();
+        var settings = services.GetRequiredService<AccountsOptions>();
+
+        // A channel that has published nothing since the last pull is served from the cache: no pull, no
+        // model call, and the files are already made. The signal is the newest post id, one preview page.
+        // It still spends one try, because the try is for the person's use of the product.
+        if (cache is not null && probe is not null)
+        {
+            var signal = await probe.ForChannelAsync(handle, cancellationToken).ConfigureAwait(false);
+            var cached = await cache.FindAsync(SupplierKind.TelegramChannel, handle.Value, cancellationToken).ConfigureAwait(false);
+
+            if (cached is not null
+                && signal is not null
+                && string.Equals(cached.Signal, signal, StringComparison.Ordinal)
+                && cached.BuiltAt.AddHours(settings.SupplierCacheHours) > DateTimeOffset.UtcNow)
+            {
+                var cachedId = store.SaveCached(cached.Docx, cached.Pdf);
+                if (account is not null)
+                {
+                    await accounts!.CountBuildAsync(account.Id, cancellationToken).ConfigureAwait(false);
+                }
+
+                return new PackBuildOutcome(CachedSummary(cached.SummaryJson, cachedId), null, StatusCodes.Status200OK);
+            }
+        }
+
+        // The model he picked decides the path: a model that reads pictures means the vision path with
+        // that model, anything else means the local OCR path. Which one it was is recorded on the pack.
+        var plan = await PackPlan.ResolveAsync(services, cancellationToken).ConfigureAwait(false);
+
+        BuildPackResult built;
+        try
+        {
+            var handler = plan.Mode == SanfBox.Domain.Catalogue.PackMode.Vision
+                ? PackPlan.VisionHandler(services, plan)
+                : channelHandler;
+
+            built = await handler
+                .HandleAsync(new BuildPackRequest(handle, window, ReadPictures: readPictures) { Mode = plan.Mode }, null, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (PackBuildException error)
+        {
+            // The reason the channel could not be read is the whole answer: an empty 500 threw it away
+            // and the screen could only say that something went wrong.
+            return new PackBuildOutcome(null, error.Message, StatusCodes.Status400BadRequest);
+        }
+        catch (ChannelSourceException error)
+        {
+            return new PackBuildOutcome(null, error.Message, StatusCodes.Status400BadRequest);
+        }
+
+        if (cache is not null && probe is not null && built.Document.Products.Count > 0)
+        {
+            var signal = await probe.ForChannelAsync(handle, cancellationToken).ConfigureAwait(false);
+            await cache.SaveAsync(
+                new PackCacheEntry(
+                    string.Empty,
+                    SupplierKind.TelegramChannel,
+                    handle.Value,
+                    signal,
+                    built.Document.Products.Count,
+                    System.Text.Json.JsonSerializer.Serialize(store.Summary(string.Empty, built)),
+                    store.Bytes(built, SanfBox.Application.Ports.PackFormat.Docx),
+                    store.Bytes(built, SanfBox.Application.Ports.PackFormat.Pdf),
+                    DateTimeOffset.UtcNow),
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        if (account is not null && (!settings.ChargeOnlyWhenProducts || built.Document.Products.Count > 0))
+        {
+            await accounts!.CountBuildAsync(account.Id, cancellationToken).ConfigureAwait(false);
+        }
+
+        var id = store.Save(built);
+        return new PackBuildOutcome(store.Summary(id, built), null, StatusCodes.Status200OK);
+    }
+
+    /// <summary>A cached summary is the same shape, with the id of this session's copy and the cache flag.</summary>
+    private static System.Text.Json.Nodes.JsonNode CachedSummary(string summaryJson, string id)
+    {
+        var node = System.Text.Json.Nodes.JsonNode.Parse(summaryJson)!.AsObject();
+        node["id"] = id;
+        node["cached"] = true;
+        return node;
+    }
+}

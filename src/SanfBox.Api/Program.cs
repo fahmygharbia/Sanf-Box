@@ -463,6 +463,116 @@ app.MapDelete("/api/accounts/{id}", async (
         : Results.BadRequest(new { error = "الحساب ده مش موجود، أو إنه حساب المالك ومش بيتشال." });
 }).RequireAuthorization("Admin");
 
+// Stopping an account and removing it are two different things: a stop keeps the row, its counter and
+// its history, and only closes the door. The owner is refused by both, server-side.
+app.MapPost("/api/accounts/{id}/revoke", async (
+    string id,
+    [FromServices] SanfBox.Application.Accounts.IAccountStore? accounts,
+    CancellationToken cancellationToken) =>
+{
+    if (accounts is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var stopped = await accounts.SetActiveAsync(id, false, cancellationToken).ConfigureAwait(false);
+    return stopped
+        ? Results.Ok(new { id, isActive = false })
+        : Results.BadRequest(new { error = "الحساب ده مش موجود، أو إنه حساب المالك ومش بيتوقف." });
+}).RequireAuthorization("Admin");
+
+app.MapPost("/api/accounts/{id}/reallow", async (
+    string id,
+    [FromServices] SanfBox.Application.Accounts.IAccountStore? accounts,
+    CancellationToken cancellationToken) =>
+{
+    if (accounts is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var restored = await accounts.SetActiveAsync(id, true, cancellationToken).ConfigureAwait(false);
+    return restored
+        ? Results.Ok(new { id, isActive = true })
+        : Results.BadRequest(new { error = "الحساب ده مش موجود، أو إنه حساب المالك." });
+}).RequireAuthorization("Admin");
+
+// The access screen's bulk bar. One call for the whole selection, never a loop of single calls from the
+// client, and the owner is refused here even if a client sends it.
+app.MapPost("/api/accounts/bulk", async (
+    BulkAccountsModel body,
+    [FromServices] SanfBox.Application.Accounts.IAccountStore? accounts,
+    CancellationToken cancellationToken) =>
+{
+    if (accounts is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var action = (body.Action ?? string.Empty).Trim().ToLowerInvariant();
+    if (action is not ("revoke" or "delete" or "allowance"))
+    {
+        return Results.BadRequest(new { error = "الإجراء لازم يكون revoke أو delete أو allowance." });
+    }
+
+    if (action == "allowance" && body.Allowance is null or < 0)
+    {
+        return Results.BadRequest(new { error = "الكاونتر لازم يكون صفر أو أكتر." });
+    }
+
+    var ids = (body.Ids ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToList();
+    if (ids.Count == 0)
+    {
+        return Results.BadRequest(new { error = "اختار حساب واحد على الأقل." });
+    }
+
+    var rows = new List<SanfBox.Application.Accounts.AccountRecord>();
+    foreach (var id in ids)
+    {
+        var row = await accounts.FindByIdAsync(id, cancellationToken).ConfigureAwait(false);
+        if (row is null)
+        {
+            continue;
+        }
+
+        // Nothing in a bulk action may touch the owner, whatever the client sent.
+        if (row.Role == SanfBox.Application.Accounts.AccountRole.Owner)
+        {
+            return Results.BadRequest(new { error = "حساب المالك مش بيتوقف ومش بيتشال وكاونتره مش بيتغير. اقفل التحديد على غيره." });
+        }
+
+        rows.Add(row);
+    }
+
+    var applied = new List<string>();
+    foreach (var row in rows)
+    {
+        var done = action switch
+        {
+            "revoke" => await accounts.SetActiveAsync(row.Id, false, cancellationToken).ConfigureAwait(false),
+            "delete" => await accounts.DeleteAsync(row.Id, cancellationToken).ConfigureAwait(false),
+            _ => await ApplyAllowanceAsync(accounts, row.Id, body.Allowance!.Value, cancellationToken).ConfigureAwait(false),
+        };
+
+        if (done)
+        {
+            applied.Add(row.Id);
+        }
+    }
+
+    return Results.Ok(new { action, applied = applied.Count, skipped = ids.Count - applied.Count, ids = applied });
+}).RequireAuthorization("Admin");
+
+static async Task<bool> ApplyAllowanceAsync(
+    SanfBox.Application.Accounts.IAccountStore accounts,
+    string id,
+    int allowance,
+    CancellationToken cancellationToken)
+{
+    await accounts.SetAllowanceAsync(id, allowance, cancellationToken).ConfigureAwait(false);
+    return true;
+}
+
 app.MapPost("/api/packs", async (
     BuildPackRequestModel request,
     BuildSanfBoxHandler channelHandler,
@@ -473,126 +583,72 @@ app.MapPost("/api/packs", async (
     [FromServices] SanfBox.Application.Accounts.IAccountStore? accounts,
     CancellationToken cancellationToken) =>
 {
-    // One endpoint for both kinds of input: a shop's link goes to the store handler, which routes it
-    // to the right platform adapter; anything else is read as a Telegram channel.
-    if (!string.IsNullOrWhiteSpace(request.Store))
-    {
-        if (!SanfBox.Domain.Sources.StoreAddress.TryCreate(request.Store, out var address, out var storeReason))
-        {
-            return Results.BadRequest(new { error = storeReason });
-        }
-
-        try
-        {
-            var fromStore = await storeHandler
-                .HandleAsync(new StorePackRequest(address, ReadPictures: request.ReadPictures ?? true), null, cancellationToken)
-                .ConfigureAwait(false);
-            var storeId = store.Save(fromStore);
-            return Results.Ok(store.Summary(storeId, fromStore));
-        }
-        catch (StoreSourceException error)
-        {
-            return Results.BadRequest(new { error = error.Message });
-        }
-    }
-
-    if (!SanfBox.Domain.Channels.ChannelHandle.TryCreate(request.Channel, out var handle, out var reason))
-    {
-        return Results.BadRequest(new { error = reason });
-    }
-
-    var now = DateTimeOffset.UtcNow;
-    var window = SanfBox.Domain.Posts.ChannelPostWindow.LastDays(now, request.Days ?? 365, request.MaxPosts ?? 20000);
-
-    // The try is checked before anything is built, and spent only if a pack comes out with products in
-    // it: a channel that answered with nothing usable costs nothing.
-    var accountId = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
-    var account = accounts is null || accountId is null
-        ? null
-        : await accounts.FindByIdAsync(accountId, cancellationToken).ConfigureAwait(false);
-
-    if (account is not null && account.Remaining <= 0)
-    {
-        return Results.Json(
-            new { error = "خلاص استهلكت كل المحاولات المسموح بيها (" + account.Allowance.ToString(System.Globalization.CultureInfo.InvariantCulture) + "). اطلب من الأدمن يزودها." },
-            statusCode: 403);
-    }
-
-    // A supplier whose channel has published nothing since the last pull is served from the cache: no
-    // pull, no model call, and the files are already made. The signal is the newest post id, one preview
-    // page; when it cannot be read, the pull happens and the cache is refreshed.
-    var cache = services.GetService<SanfBox.Application.Suppliers.IPackCacheStore>();
-    var probe = services.GetService<SanfBox.Application.Suppliers.ISupplierSignalProbe>();
-    var settings = services.GetRequiredService<SanfBox.Application.Accounts.AccountsOptions>();
-
-    if (cache is not null && probe is not null)
-    {
-        var signal = await probe.ForChannelAsync(handle, cancellationToken).ConfigureAwait(false);
-        var cached = await cache.FindAsync(SanfBox.Application.Suppliers.SupplierKind.TelegramChannel, handle.Value, cancellationToken).ConfigureAwait(false);
-
-        if (cached is not null
-            && signal is not null
-            && string.Equals(cached.Signal, signal, StringComparison.Ordinal)
-            && cached.BuiltAt.AddHours(settings.SupplierCacheHours) > DateTimeOffset.UtcNow)
-        {
-            var cachedId = store.SaveCached(cached.Docx, cached.Pdf);
-            return Results.Ok(CachedSummary(cached.SummaryJson, cachedId));
-        }
-    }
-
-    // The model he picked decides the path: a model that reads pictures means the vision path with that
-    // model, anything else means the local OCR path. Which one it was is recorded on the pack.
-    var plan = await PackPlan
-        .ResolveAsync(services, cancellationToken)
+    var outcome = await PackBuild
+        .RunAsync(
+            request.Channel,
+            request.Store,
+            request.Days ?? 365,
+            request.MaxPosts ?? 20000,
+            request.ReadPictures ?? true,
+            channelHandler,
+            storeHandler,
+            store,
+            services,
+            http,
+            accounts,
+            cancellationToken)
         .ConfigureAwait(false);
 
-    BuildPackResult built;
-    try
-    {
-        var handler = plan.Mode == SanfBox.Domain.Catalogue.PackMode.Vision
-            ? PackPlan.VisionHandler(services, plan)
-            : channelHandler;
-
-        built = await handler
-            .HandleAsync(new BuildPackRequest(handle, window, ReadPictures: request.ReadPictures ?? true) { Mode = plan.Mode }, null, cancellationToken)
-            .ConfigureAwait(false);
-    }
-    catch (PackBuildException error)
-    {
-        // The reason the channel could not be read is the whole answer: an empty 500 threw it away and
-        // the screen could only say that something went wrong.
-        return Results.BadRequest(new { error = error.Message });
-    }
-    catch (ChannelSourceException error)
-    {
-        return Results.BadRequest(new { error = error.Message });
-    }
-
-    if (cache is not null && probe is not null && built.Document.Products.Count > 0)
-    {
-        var signal = await probe.ForChannelAsync(handle, cancellationToken).ConfigureAwait(false);
-        await cache.SaveAsync(
-            new SanfBox.Application.Suppliers.PackCacheEntry(
-                string.Empty,
-                SanfBox.Application.Suppliers.SupplierKind.TelegramChannel,
-                handle.Value,
-                signal,
-                built.Document.Products.Count,
-                System.Text.Json.JsonSerializer.Serialize(store.Summary(string.Empty, built)),
-                store.Bytes(built, SanfBox.Application.Ports.PackFormat.Docx),
-                store.Bytes(built, SanfBox.Application.Ports.PackFormat.Pdf),
-                DateTimeOffset.UtcNow),
-            cancellationToken).ConfigureAwait(false);
-    }
-
-    if (account is not null && (!settings.ChargeOnlyWhenProducts || built.Document.Products.Count > 0))
-    {
-        await accounts!.CountBuildAsync(account.Id, cancellationToken).ConfigureAwait(false);
-    }
-
-    var id = store.Save(built);
-    return Results.Ok(store.Summary(id, built));
+    return outcome.Error is null
+        ? Results.Ok(outcome.Summary)
+        : Results.Json(new { error = outcome.Error }, statusCode: outcome.Status);
 }).RequireAuthorization().WithName("CreatePack");
+
+// A supplier's own download action: the same build, from the supplier's own row, and the same counter.
+// The files come back as the two links the build screen already hands out.
+app.MapPost("/api/suppliers/{id}/download", async (
+    string id,
+    [FromServices] SanfBox.Application.Suppliers.ISupplierStore? suppliers,
+    BuildSanfBoxHandler channelHandler,
+    BuildStorePackHandler storeHandler,
+    PackStore store,
+    IServiceProvider services,
+    HttpContext http,
+    [FromServices] SanfBox.Application.Accounts.IAccountStore? accounts,
+    CancellationToken cancellationToken) =>
+{
+    if (suppliers is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var supplier = await suppliers.FindAsync(id, cancellationToken).ConfigureAwait(false);
+    if (supplier is null)
+    {
+        return Results.NotFound(new { error = "المورد ده مش موجود." });
+    }
+
+    var isChannel = supplier.Kind == SanfBox.Application.Suppliers.SupplierKind.TelegramChannel;
+    var outcome = await PackBuild
+        .RunAsync(
+            isChannel ? supplier.Value : null,
+            isChannel ? null : supplier.Value,
+            365,
+            20000,
+            readPictures: true,
+            channelHandler,
+            storeHandler,
+            store,
+            services,
+            http,
+            accounts,
+            cancellationToken)
+        .ConfigureAwait(false);
+
+    return outcome.Error is null
+        ? Results.Ok(outcome.Summary)
+        : Results.Json(new { error = outcome.Error }, statusCode: outcome.Status);
+}).RequireAuthorization();
 
 // The admin screen's Providers section. A stored credential is shown as its masked tail and never as
 // the value: the API has no route that returns a secret, by design.
@@ -964,14 +1020,6 @@ app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store) => store.Fil
 app.Run();
 return 0;
 
-static System.Text.Json.Nodes.JsonNode CachedSummary(string summaryJson, string id)
-{
-    var node = System.Text.Json.Nodes.JsonNode.Parse(summaryJson)!.AsObject();
-    node["id"] = id;
-    node["cached"] = true;
-    return node;
-}
-
 static object SupplierView(SanfBox.Application.Suppliers.SupplierRecord row) => new
 {
     id = row.Id,
@@ -1015,6 +1063,8 @@ internal sealed record SignInModel(string? Email, string? Password);
 internal sealed record AllowAccountModel(string? Email, string? Role, int? Allowance);
 
 internal sealed record AllowanceModel(int? Allowance);
+
+internal sealed record BulkAccountsModel(string? Action, string[]? Ids, int? Allowance);
 
 internal sealed record RoleModel(string? Role);
 

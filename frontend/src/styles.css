@@ -127,6 +127,17 @@ h2 {
   margin: 0 0 16px;
 }
 
+/* A link inside a hint is still a link on this product, not the browser's default blue. */
+.hint a {
+  color: var(--brand);
+  text-decoration: none;
+}
+
+.hint a:hover,
+.hint a:focus-visible {
+  text-decoration: underline;
+}
+
 label {
   display: block;
   margin-bottom: 14px;
@@ -972,11 +983,14 @@ button.danger {
   color: var(--muted);
 }
 
+/* One row per provider: what is stored at the right, the paste field in the middle, the button at the
+   end. The state block is two lines of two, the way frame 03 pairs the title with the tail and the role
+   with the last-updated day, so nothing wraps into a stack of short lines. */
 .key-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(300px, 1.15fr) minmax(220px, 1fr) auto;
   align-items: center;
   gap: 12px;
-  flex-wrap: wrap;
   padding: 14px 0;
   border-top: 1px solid var(--line);
   margin-top: 0;
@@ -986,16 +1000,29 @@ button.danger {
   margin-top: 14px;
 }
 
+@media (max-width: 720px) {
+  .key-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .key-state {
-  flex: 0 1 38%;
   display: grid;
-  gap: 0;
-  min-width: 200px;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 12px;
+  min-width: 0;
+}
+
+.key-state strong {
+  white-space: nowrap;
+}
+
+.key-state .muted {
+  white-space: nowrap;
 }
 
 .key-input {
-  flex: 1 1 240px;
-  min-width: 200px;
+  min-width: 0;
 }
 
 /* The fields of a settings screen sit in their own panel; the save row stays outside it. */

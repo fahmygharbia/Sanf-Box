@@ -139,6 +139,8 @@ public sealed class PasswordResetTests
         public Task<IReadOnlyList<AccountRecord>> ListAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<AccountRecord>>([.. _rows]);
 
+        public Task<bool> SetActiveAsync(string id, bool active, CancellationToken cancellationToken) => Task.FromResult(true);
+
         public Task<bool> DeleteAsync(string id, CancellationToken cancellationToken) => Task.FromResult(true);
 
         public Task MarkSignedInAsync(string id, CancellationToken cancellationToken) => Task.CompletedTask;

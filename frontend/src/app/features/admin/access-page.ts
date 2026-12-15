@@ -90,8 +90,9 @@ export class AccessPage implements OnInit {
     });
   }
 
+  /** Stopping an account keeps its row and its counter; only the door closes. */
   protected revoke(row: AccountRow): void {
-    this.http.delete(`${API_BASE}/accounts/${row.id}`).subscribe({
+    this.http.post(`${API_BASE}/accounts/${row.id}/revoke`, {}).subscribe({
       next: () => {
         this.note.set('الصلاحية اتشالت.');
         this.load();
@@ -101,7 +102,7 @@ export class AccessPage implements OnInit {
   }
 
   protected reallow(row: AccountRow): void {
-    this.http.post(`${API_BASE}/accounts`, { email: row.email, role: 'User', allowance: row.allowance }).subscribe({
+    this.http.post(`${API_BASE}/accounts/${row.id}/reallow`, {}).subscribe({
       next: () => this.load(),
       error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'الصلاحية ماترجعتش.'),
     });

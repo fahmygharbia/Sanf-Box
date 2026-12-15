@@ -115,12 +115,31 @@ public sealed class EfAccountStore : IAccountStore
         await using var context = _contexts();
         var rows = await context.Accounts
             .AsNoTracking()
-            // Newest first: an email just allowed is the one the admin is looking for.
-            .OrderByDescending(account => account.CreatedAt)
+            // The owner is the anchor of the list and stays on top; everyone else is newest first,
+            // because an email just allowed is the one the admin is looking for.
+            .OrderByDescending(account => account.Role == AccountRole.Owner)
+            .ThenByDescending(account => account.CreatedAt)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
         return [.. rows.Select(ToRecord)];
+    }
+
+    public async Task<bool> SetActiveAsync(string id, bool active, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+
+        await using var context = _contexts();
+        var row = await context.Accounts.FirstOrDefaultAsync(account => account.Id == id, cancellationToken).ConfigureAwait(false);
+        if (row is null || row.Role == AccountRole.Owner)
+        {
+            // The owner is never stopped, whatever asked for it.
+            return false;
+        }
+
+        row.IsActive = active;
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return true;
     }
 
     public async Task<bool> DeleteAsync(string id, CancellationToken cancellationToken)

@@ -56,14 +56,16 @@
     <div class="key-row">
       <div class="key-state">
         <strong>مفتاح {{ row.label }}</strong>
-        <span class="muted">{{ row.role }}</span>
         @if (row.stored?.maskedTail) {
           <span class="muted">محفوظ <bdi class="tail">…{{ row.stored?.maskedTail }}</bdi></span>
         } @else {
           <span class="muted">مش متسجل</span>
         }
+        <span class="muted">{{ row.role }}</span>
         @if (row.stored?.updatedAt) {
           <span class="muted">آخر تحديث {{ dateOnly(row.stored?.updatedAt) }}</span>
+        } @else {
+          <span class="muted"></span>
         }
       </div>
       <input

@@ -195,6 +195,18 @@ public sealed class AccountServiceTests
         public Task<IReadOnlyList<AccountRecord>> ListAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<AccountRecord>>([.. Rows]);
 
+        public Task<bool> SetActiveAsync(string id, bool active, CancellationToken cancellationToken)
+        {
+            var index = Rows.FindIndex(row => row.Id == id);
+            if (index < 0 || Rows[index].Role == AccountRole.Owner)
+            {
+                return Task.FromResult(false);
+            }
+
+            Rows[index] = Rows[index] with { IsActive = active };
+            return Task.FromResult(true);
+        }
+
         public Task<bool> DeleteAsync(string id, CancellationToken cancellationToken)
         {
             var index = Rows.FindIndex(row => row.Id == id);

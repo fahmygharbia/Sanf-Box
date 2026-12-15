@@ -21,6 +21,10 @@ public interface IAccountStore
 
     Task<IReadOnlyList<AccountRecord>> ListAsync(CancellationToken cancellationToken);
 
+    /// <summary>Stops or restores sign-in for an account and keeps its row. The owner is never stopped.</summary>
+    Task<bool> SetActiveAsync(string id, bool active, CancellationToken cancellationToken);
+
+    /// <summary>Removes the account, its counter and its reset links. The owner is never removed.</summary>
     Task<bool> DeleteAsync(string id, CancellationToken cancellationToken);
 
     /// <summary>Records a successful sign-in. Never called for a refusal.</summary>
