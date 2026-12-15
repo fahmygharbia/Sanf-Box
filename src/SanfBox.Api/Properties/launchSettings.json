@@ -2,11 +2,10 @@
   "profiles": {
     "SanfBox.Api": {
       "commandName": "Project",
-      "launchBrowser": true,
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
-      "applicationUrl": "https://localhost:9074;http://localhost:9075"
+      "applicationUrl": "http://127.0.0.1:5210"
     }
   }
 }

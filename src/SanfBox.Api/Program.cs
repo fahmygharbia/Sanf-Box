@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.FileProviders;
 using SanfBox.Api;
 using SanfBox.Application.Building;
 using SanfBox.Application.Ports;
@@ -234,33 +233,10 @@ if (SanfBox.Infrastructure.Configuration.SecretStatusReader.Missing(secretStatus
         SanfBox.Infrastructure.Configuration.SecretStatusReader.Report(secretStatuses));
 }
 
-// The screen lives at the repository root in frontend/, and the API serves it in development so
-// there is one command to run: dotnet run --project src/SanfBox.Api, then open the printed URL.
-// The built screen wins when it exists (npm run build in frontend/), otherwise the source folder is
-// served so a quick look at the markup still works without a build.
-var repositoryRoot = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, "..", ".."));
-var builtFrontend = Path.Combine(repositoryRoot, "frontend", "dist", "web", "browser");
-var sourceFrontend = Path.Combine(repositoryRoot, "frontend");
-var frontendRoot = Directory.Exists(builtFrontend) ? builtFrontend : sourceFrontend;
-if (Directory.Exists(frontendRoot))
-{
-    var files = new PhysicalFileProvider(frontendRoot);
-    app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
-    app.UseStaticFiles(new StaticFileOptions { FileProvider = files });
-}
-
-// Without a build there is no index.html anywhere the API can serve, so the URL used to answer 404 and
-// the screen looked broken. Say what is missing instead of answering nothing.
-if (!Directory.Exists(builtFrontend))
-{
-    app.MapGet("/", () => Results.Content(
-        "<!doctype html><html lang=\"ar\" dir=\"rtl\"><meta charset=\"utf-8\">"
-        + "<title>Sanf Box</title><body style=\"font-family:system-ui;padding:24px;line-height:1.7\">"
-        + "<h1>الشاشة محتاجة build الأول</h1>"
-        + "<p>شغّل من جذر المستودع:</p><pre>cd frontend\nnpm ci\nnpm run build</pre>"
-        + "<p>وبعدها افتح الصفحة تاني. الـ API شغال: <code>/api/health</code>.</p></body></html>",
-        "text/html; charset=utf-8"));
-}
+// The API serves the API and nothing else. The screen is its own process: ng serve in development, a
+// static host later, meeting the API at /api through frontend/proxy.conf.json. The API used to serve the
+// built screen as well, which is what made one process carry two jobs and left a refresh on /login
+// answering 404, because static files have no fallback to index.html.
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
 

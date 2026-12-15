@@ -6,31 +6,24 @@ first.
 
 ## Run it
 
+The screen is its own process; the API is a separate one on 5210:
+
+```
+dotnet run --project src/SanfBox.Api
+```
+
 ```
 npm ci
-npm run build
-```
-
-Then start the API from the repository root and open the URL it prints:
-
-```
-dotnet run --project src/SanfBox.Api --urls http://127.0.0.1:5210
-```
-
-The API serves `dist/web/browser` when it exists. If it does not, the API falls back to serving this
-folder as it is, which is enough to look at the markup but not at the app.
-
-## Work on it
-
-Two terminals:
-
-```
-dotnet run --project src/SanfBox.Api --urls http://127.0.0.1:5210
 npm start
 ```
 
-`proxy.conf.json` forwards `/api` to the API on port 5210, so the dev server and the API talk to each
-other without CORS.
+Then open http://localhost:4200. `proxy.conf.json` forwards `/api` to the API on port 5210, so the two
+talk to each other without CORS.
+
+`npm run build` writes `dist/web/browser`. That folder is the whole screen and can be served from any
+static host, with one rule: every path that is not a file answers `index.html`, because the routes
+(`/login`, `/forgot`, `/reset?token=...`) belong to the app and not to the disk. `ng serve` already does
+this for you; the API does not serve the screen at all.
 
 A link can carry the request: `/?channel=kidsworldstore&days=30&pictures=0` builds that pack on arrival.
 

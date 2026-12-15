@@ -23,33 +23,28 @@ never joined or retried.
 
 ## Run the web app
 
-From the repository root. `package.json` lives in `frontend/`, not at the root, and the API project is
-`src/SanfBox.Api`:
+Two processes on two ports. The API answers on 5210 and serves no screen of its own; the screen is the
+Angular dev server on 4200, and it reaches the API through `frontend/proxy.conf.json`.
+
+```
+dotnet run --project src/SanfBox.Api
+```
 
 ```
 cd frontend
 npm ci
-npm run build
-cd ..
-
-dotnet run --project src/SanfBox.Api --no-launch-profile --urls http://127.0.0.1:5210
+npm start
 ```
 
-Then open http://127.0.0.1:5210.
+Then open http://localhost:4200.
 
-`--no-launch-profile` matters: with the launch profile active,
-`src/SanfBox.Api/Properties/launchSettings.json` wins over `--urls` and the app listens on
-`https://localhost:9074` and `http://localhost:9075` instead.
+`launchSettings.json` and the proxy name the same port, so `dotnet run`, F5 in Visual Studio and the dev
+server all meet on 5210. `--urls` overrides the launch profile if you want a different port, and then the
+proxy has to move with it.
 
-To work on the screen itself, run the API and the dev server side by side; `frontend/proxy.conf.json`
-sends `/api` to port 5210:
-
-```
-dotnet run --project src/SanfBox.Api --no-launch-profile --urls http://127.0.0.1:5210
-cd frontend && npm start
-```
-
-If `frontend/dist/web/browser` is missing, the API serves the `frontend/` folder as it is.
+For a built screen instead of the dev server, `npm run build` writes `frontend/dist/web/browser`, which is
+a plain folder to serve from any static host. It needs one rule: any path that is not a file answers
+`index.html`, because the routes belong to the app and not to the disk.
 
 ## Before it serves anything
 
