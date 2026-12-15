@@ -42,6 +42,20 @@
     <span>اقرا الصور (أبطأ، بس بيجيب الأسماء والأكواد من الصور)</span>
   </label>
 
+  @if (ocr(); as local) {
+    @if (!local.binaryFound) {
+      <p class="hint mode">
+        القراءة المحلية مش هتشتغل: برنامج Tesseract نفسه مش متثبت على الجهاز. ثبّته على ويندوز من ملف التثبيت
+        الرسمي (UB Mannheim)، وبعد ما تخلص اقفل البرنامج وافتحه تاني.
+      </p>
+    } @else if (local.missingLanguages.length > 0) {
+      <p class="hint mode">
+        القراءة المحلية ناقصها ملف اللغة: {{ local.missingLanguages.join('، ') }}. الملفات المفروض تكون جانب
+        البرنامج في فولدر traineddata، أو يتظبط مكانها في الإعدادات (Images:TessdataPrefix).
+      </p>
+    }
+  }
+
   @if (plan(); as path) {
     <p class="hint mode">
       @if (path.mode === 'vision') {

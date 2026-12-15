@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { API_BASE } from './config';
-import { BuildPackRequest, PackPlan, PackSummary, ProviderCredential, ProviderModel, SaveProviderRequest } from './models';
+import { BuildPackRequest, OcrReadiness, PackPlan, PackSummary, ProviderCredential, ProviderModel, SaveProviderRequest } from './models';
 
 /** The one place that knows the API's URLs. Nothing else in the screen calls HttpClient directly. */
 @Injectable({ providedIn: 'root' })
@@ -12,6 +12,11 @@ export class PackApi {
 
   build(request: BuildPackRequest): Observable<PackSummary> {
     return this.http.post<PackSummary>(`${API_BASE}/packs`, request);
+  }
+
+  /** What the local reader can do on this machine: the program, and each language it needs. */
+  ocr(): Observable<OcrReadiness> {
+    return this.http.get<OcrReadiness>(`${API_BASE}/ocr`);
   }
 
   /** The path the next build will take: the API's own answer, not the screen's guess. */

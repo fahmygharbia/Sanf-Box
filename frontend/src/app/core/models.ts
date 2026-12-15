@@ -91,3 +91,13 @@ export interface PackPlan {
   /** The model that reads the pictures, when the mode is vision. */
   model: string | null;
 }
+
+/** What the local reader can do here, as the API reports it. */
+export interface OcrReadiness {
+  ready: boolean;
+  binaryFound: boolean;
+  languages: string[];
+  missingLanguages: string[];
+  /** "tesseract-not-found", "language-missing", "tesseract-refused", or null when ready. */
+  detail: string | null;
+}

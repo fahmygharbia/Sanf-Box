@@ -15,14 +15,14 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                 table: "AppSettings",
                 type: "bit",
                 nullable: false,
-                defaultValue: false);
+                defaultValue: true);
 
             migrationBuilder.AddColumn<bool>(
                 name: "GeminiEnabled",
                 table: "AppSettings",
                 type: "bit",
                 nullable: false,
-                defaultValue: false);
+                defaultValue: true);
 
             migrationBuilder.AddColumn<bool>(
                 name: "LocalOnly",

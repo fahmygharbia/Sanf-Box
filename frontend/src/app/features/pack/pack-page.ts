@@ -7,7 +7,7 @@ import { PackApi } from '../../core/api';
 import { API_BASE, DAYS_RANGE, DEFAULT_DAYS } from '../../core/config';
 import { Auth } from '../../core/auth';
 import { arabicDigits, latinDigits, orDash, statsLine } from '../../core/format';
-import { ApiError, PackPlan, PackSummary } from '../../core/models';
+import { ApiError, OcrReadiness, PackPlan, PackSummary } from '../../core/models';
 
 type Phase = 'idle' | 'building' | 'done' | 'failed';
 
@@ -78,6 +78,9 @@ export class PackPage implements OnInit {
   /** The API's own answer about the next build's path; the screen only displays it. */
   protected readonly plan = signal<PackPlan | null>(null);
 
+  /** What the local reader can do here. Null until the API answers, so nothing is said before it does. */
+  protected readonly ocr = signal<OcrReadiness | null>(null);
+
   protected readonly busy = computed(() => this.phase() === 'building');
   protected readonly stats = computed(() => {
     const summary = this.summary();
@@ -140,8 +143,17 @@ export class PackPage implements OnInit {
     });
   }
 
+  /** The local reader's own answer, so a machine that cannot read says so before the button is pressed. */
+  private loadOcr(): void {
+    this.api.ocr().subscribe({
+      next: (readiness) => this.ocr.set(readiness),
+      error: () => this.ocr.set(null),
+    });
+  }
+
   ngOnInit(): void {
     this.loadPlan();
+    this.loadOcr();
     this.loadSettings();
 
     const params = this.route.snapshot.queryParamMap;

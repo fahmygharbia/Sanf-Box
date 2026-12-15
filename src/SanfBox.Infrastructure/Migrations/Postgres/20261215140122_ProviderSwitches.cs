@@ -15,14 +15,14 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                 table: "AppSettings",
                 type: "boolean",
                 nullable: false,
-                defaultValue: false);
+                defaultValue: true);
 
             migrationBuilder.AddColumn<bool>(
                 name: "GeminiEnabled",
                 table: "AppSettings",
                 type: "boolean",
                 nullable: false,
-                defaultValue: false);
+                defaultValue: true);
 
             migrationBuilder.AddColumn<bool>(
                 name: "LocalOnly",
