@@ -13,7 +13,7 @@
             <th>المورد</th>
             <th>النوع</th>
             <th>التصنيفات</th>
-            <th>انضاف</th>
+            <th>اتضاف</th>
             <th>إجراءات</th>
           </tr>
         </thead>
@@ -32,7 +32,7 @@
                   }
                 </ul>
               </td>
-              <td class="muted">انضاف {{ when(row.createdAt) }}</td>
+              <td class="muted">اتضاف {{ dateOnly(row.createdAt) }}</td>
               <td class="actions">
                 <button class="ghost" type="button" (click)="openEdit(row)">عدّل</button>
                 <button class="ghost" type="button" (click)="askRemove(row)">شيل</button>

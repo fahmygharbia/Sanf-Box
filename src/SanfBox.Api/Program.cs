@@ -99,9 +99,21 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
         sp.GetRequiredService<TimeProvider>()));
     builder.Services.AddSingleton<SanfBox.Application.Email.IEmailSettingsStore>(sp => sp.GetRequiredService<SanfBox.Infrastructure.Persistence.EfEmailSettingsStore>());
     builder.Services.AddSingleton<SanfBox.Application.Email.IEmailTemplateStore>(sp => sp.GetRequiredService<SanfBox.Infrastructure.Persistence.EfEmailSettingsStore>());
-    builder.Services.AddSingleton<SanfBox.Application.Email.IEmailSender>(sp => new SanfBox.Infrastructure.Email.EmailSender(
-        sp.GetRequiredService<SanfBox.Application.Email.IEmailSettingsStore>(),
-        new HttpClient { Timeout = TimeSpan.FromSeconds(30) }));
+    builder.Services.AddSingleton<SanfBox.Application.Email.IOutboundEmailLog>(sp => new SanfBox.Infrastructure.Persistence.EfOutboundEmailLog(
+        () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
+    // Every send goes through the log, so "last email out" is a fact and not an inference.
+    builder.Services.AddSingleton<SanfBox.Application.Email.IEmailSender>(sp => new SanfBox.Application.Email.LoggedEmailSender(
+        new SanfBox.Infrastructure.Email.EmailSender(
+            sp.GetRequiredService<SanfBox.Application.Email.IEmailSettingsStore>(),
+            new HttpClient { Timeout = TimeSpan.FromSeconds(30) }),
+        sp.GetRequiredService<SanfBox.Application.Email.IOutboundEmailLog>(),
+        sp.GetRequiredService<TimeProvider>()));
+    builder.Services.AddSingleton<SanfBox.Application.Suppliers.IPackCacheStore>(sp => new SanfBox.Infrastructure.Persistence.EfPackCacheStore(
+        () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
+        sp.GetRequiredService<TimeProvider>()));
+    builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierSignalProbe>(sp => new SanfBox.Infrastructure.Telegram.TelegramSignalProbe(
+        new HttpClient(),
+        sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SanfBox.Infrastructure.Telegram.TelegramOptions>>().Value));
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierStore>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierStore(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
         sp.GetRequiredService<TimeProvider>()));
@@ -506,6 +518,28 @@ app.MapPost("/api/packs", async (
             statusCode: 403);
     }
 
+    // A supplier whose channel has published nothing since the last pull is served from the cache: no
+    // pull, no model call, and the files are already made. The signal is the newest post id, one preview
+    // page; when it cannot be read, the pull happens and the cache is refreshed.
+    var cache = services.GetService<SanfBox.Application.Suppliers.IPackCacheStore>();
+    var probe = services.GetService<SanfBox.Application.Suppliers.ISupplierSignalProbe>();
+    var settings = services.GetRequiredService<SanfBox.Application.Accounts.AccountsOptions>();
+
+    if (cache is not null && probe is not null)
+    {
+        var signal = await probe.ForChannelAsync(handle, cancellationToken).ConfigureAwait(false);
+        var cached = await cache.FindAsync(SanfBox.Application.Suppliers.SupplierKind.TelegramChannel, handle.Value, cancellationToken).ConfigureAwait(false);
+
+        if (cached is not null
+            && signal is not null
+            && string.Equals(cached.Signal, signal, StringComparison.Ordinal)
+            && cached.BuiltAt.AddHours(settings.SupplierCacheHours) > DateTimeOffset.UtcNow)
+        {
+            var cachedId = store.SaveCached(cached.Docx, cached.Pdf);
+            return Results.Ok(CachedSummary(cached.SummaryJson, cachedId));
+        }
+    }
+
     // The model he picked decides the path: a model that reads pictures means the vision path with that
     // model, anything else means the local OCR path. Which one it was is recorded on the pack.
     var plan = await PackPlan
@@ -534,7 +568,23 @@ app.MapPost("/api/packs", async (
         return Results.BadRequest(new { error = error.Message });
     }
 
-    var settings = http.RequestServices.GetRequiredService<SanfBox.Application.Accounts.AccountsOptions>();
+    if (cache is not null && probe is not null && built.Document.Products.Count > 0)
+    {
+        var signal = await probe.ForChannelAsync(handle, cancellationToken).ConfigureAwait(false);
+        await cache.SaveAsync(
+            new SanfBox.Application.Suppliers.PackCacheEntry(
+                string.Empty,
+                SanfBox.Application.Suppliers.SupplierKind.TelegramChannel,
+                handle.Value,
+                signal,
+                built.Document.Products.Count,
+                System.Text.Json.JsonSerializer.Serialize(store.Summary(string.Empty, built)),
+                store.Bytes(built, SanfBox.Application.Ports.PackFormat.Docx),
+                store.Bytes(built, SanfBox.Application.Ports.PackFormat.Pdf),
+                DateTimeOffset.UtcNow),
+            cancellationToken).ConfigureAwait(false);
+    }
+
     if (account is not null && (!settings.ChargeOnlyWhenProducts || built.Document.Products.Count > 0))
     {
         await accounts!.CountBuildAsync(account.Id, cancellationToken).ConfigureAwait(false);
@@ -669,6 +719,19 @@ app.MapGet("/api/email/providers", async (
         isActive = row.IsActive,
         updatedAt = row.UpdatedAt,
     }));
+}).RequireAuthorization("Admin");
+
+app.MapGet("/api/email/last-sent", async (
+    [FromServices] SanfBox.Application.Email.IOutboundEmailLog? log,
+    CancellationToken cancellationToken) =>
+{
+    if (log is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var last = await log.LatestAsync(cancellationToken).ConfigureAwait(false);
+    return Results.Ok(last is null ? null : new { recipient = last.Recipient, subject = last.Subject, sentAt = last.SentAt });
 }).RequireAuthorization("Admin");
 
 app.MapPut("/api/email/providers", async (
@@ -900,6 +963,14 @@ app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store) => store.Fil
 
 app.Run();
 return 0;
+
+static System.Text.Json.Nodes.JsonNode CachedSummary(string summaryJson, string id)
+{
+    var node = System.Text.Json.Nodes.JsonNode.Parse(summaryJson)!.AsObject();
+    node["id"] = id;
+    node["cached"] = true;
+    return node;
+}
 
 static object SupplierView(SanfBox.Application.Suppliers.SupplierRecord row) => new
 {

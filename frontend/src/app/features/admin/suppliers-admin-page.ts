@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { when } from '../../core/format';
+import { dateOnly } from '../../core/format';
 import { ApiError } from '../../core/models';
 import { Supplier, SupplierKind, SuppliersApi } from '../../core/suppliers';
 
@@ -18,7 +18,7 @@ import { Supplier, SupplierKind, SuppliersApi } from '../../core/suppliers';
 export class SuppliersAdminPage implements OnInit {
   private readonly api = inject(SuppliersApi);
 
-  protected readonly when = when;
+  protected readonly dateOnly = dateOnly;
   protected readonly rows = signal<Supplier[]>([]);
   protected readonly note = signal('');
   protected readonly error = signal('');
@@ -41,7 +41,8 @@ export class SuppliersAdminPage implements OnInit {
     this.api.list('telegram', '').subscribe({
       next: (channels) =>
         this.api.list('website', '').subscribe({
-          next: (sites) => this.rows.set([...channels, ...sites]),
+          // Frame 27 mixes channels and sites in one list, in the order they were added.
+          next: (sites) => this.rows.set([...channels, ...sites].sort((left, right) => left.createdAt.localeCompare(right.createdAt))),
           error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'مقدرتش أقرأ الموردين.'),
         }),
       error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'مقدرتش أقرأ الموردين.'),

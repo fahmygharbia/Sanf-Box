@@ -30,7 +30,18 @@ public sealed class PackStore
             .GetAwaiter()
             .GetResult();
 
-        _packs[id] = new BuiltPack(result.Document, docx, pdf);
+        _packs[id] = new BuiltPack(docx, pdf);
+        return id;
+    }
+
+    /// <summary>Keeps bytes that were already rendered - a cached pack is handed over, not rebuilt.</summary>
+    public string SaveCached(byte[] docx, byte[] pdf)
+    {
+        ArgumentNullException.ThrowIfNull(docx);
+        ArgumentNullException.ThrowIfNull(pdf);
+
+        var id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
+        _packs[id] = new BuiltPack(docx, pdf);
         return id;
     }
 
@@ -67,6 +78,15 @@ public sealed class PackStore
         };
     }
 
+    /// <summary>The rendered bytes of a pack that was just built, for the cache to keep.</summary>
+    public byte[] Bytes(BuildPackResult result, PackFormat format)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        var writer = new PackWriter();
+        return writer.WriteAsync(result.Document, result.Pictures, format, CancellationToken.None).GetAwaiter().GetResult();
+    }
+
     public IResult File(string id, PackFormat format)
     {
         if (!_packs.TryGetValue(id, out var pack))
@@ -83,5 +103,5 @@ public sealed class PackStore
             : Results.File(pack.Docx, DocxContentType, "supplier-pack.docx");
     }
 
-    private sealed record BuiltPack(SanfBox.Domain.Catalogue.SanfBoxDocument Document, byte[] Docx, byte[] Pdf);
+    private sealed record BuiltPack(byte[] Docx, byte[] Pdf);
 }

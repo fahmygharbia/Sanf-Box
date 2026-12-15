@@ -39,6 +39,11 @@ export class EmailApi {
     return this.http.get<EmailProvider[]>(`${API_BASE}/email/providers`);
   }
 
+  /** The newest email that actually left the system, or null while none has. */
+  lastSent(): Observable<{ recipient: string; subject: string; sentAt: string } | null> {
+    return this.http.get<{ recipient: string; subject: string; sentAt: string } | null>(`${API_BASE}/email/last-sent`);
+  }
+
   save(draft: EmailProviderDraft): Observable<{ id: string; name: string; isActive: boolean; maskedTail: string | null }> {
     return this.http.put<{ id: string; name: string; isActive: boolean; maskedTail: string | null }>(
       `${API_BASE}/email/providers`,

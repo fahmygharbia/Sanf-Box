@@ -3,6 +3,10 @@
   <p class="hint">قنوات تلجرام موردين، كل واحدة بعنوان وتصنيف. دور بالاسم أو بالتصنيف، أو بدّل على مواقع الموردين.</p>
 
   <div class="supplier-toolbar">
+    <div class="segmented" role="tablist">
+      <button type="button" role="tab" [class.on]="kind() === 'telegram'" (click)="choose('telegram')">قنوات تلجرام</button>
+      <button type="button" role="tab" [class.on]="kind() === 'website'" (click)="choose('website')">مواقع موردين</button>
+    </div>
     <input
       type="search"
       class="search"
@@ -10,10 +14,6 @@
       [ngModel]="query()"
       (ngModelChange)="search($event)"
     />
-    <div class="segmented" role="tablist">
-      <button type="button" role="tab" [class.on]="kind() === 'telegram'" (click)="choose('telegram')">قنوات تلجرام</button>
-      <button type="button" role="tab" [class.on]="kind() === 'website'" (click)="choose('website')">مواقع موردين</button>
-    </div>
   </div>
 
   @if (error()) {
@@ -32,8 +32,8 @@
       @for (supplier of rows(); track supplier.id) {
         <article class="supplier-card">
           <div class="supplier-head">
-            <span class="supplier-icon" aria-hidden="true">✈</span>
             <h2>{{ supplier.title }}</h2>
+            <span class="supplier-icon" aria-hidden="true">✈</span>
           </div>
           <p class="supplier-value" dir="ltr">{{ supplier.kind === 'telegram' ? '@' + supplier.value : supplier.value }}</p>
           <ul class="tags">

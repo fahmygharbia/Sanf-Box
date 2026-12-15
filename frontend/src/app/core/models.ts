@@ -21,6 +21,8 @@ export interface PackSummary {
   id: string;
   /** Which path built these rows: the local OCR path, or the model reading each group. */
   mode: 'ocr' | 'vision';
+  /** True when nothing had changed since the last pull and the files came from the cache. */
+  cached?: boolean;
   supplier: { title: string; handle: string; url: string };
   stats: PackStats;
   products: PackProduct[];

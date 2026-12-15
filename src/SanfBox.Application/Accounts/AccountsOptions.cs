@@ -27,6 +27,9 @@ public sealed class AccountsOptions
     /// <summary>How long a download link stays valid, in hours.</summary>
     public int DownloadLinkLifetimeHours { get; set; } = 24;
 
+    /// <summary>How long a supplier's cached pack is served before it is pulled again, in hours.</summary>
+    public int SupplierCacheHours { get; set; } = 24;
+
     /// <summary>How long a password reset link stays valid, in hours.</summary>
     public int ResetLinkLifetimeHours { get; set; } = 2;
 

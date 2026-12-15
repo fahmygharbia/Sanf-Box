@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { Auth } from '../../core/auth';
 import { ApiError } from '../../core/models';
@@ -17,6 +18,8 @@ import { Supplier, SupplierKind, SuppliersApi } from '../../core/suppliers';
 })
 export class SuppliersPage implements OnInit {
   private readonly api = inject(SuppliersApi);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   protected readonly auth = inject(Auth);
 
   protected readonly kind = signal<SupplierKind>('telegram');
@@ -25,6 +28,8 @@ export class SuppliersPage implements OnInit {
   protected readonly error = signal('');
 
   ngOnInit(): void {
+    // The tab is in the address, so /suppliers?kind=website opens the sites and not the channels.
+    this.kind.set(this.kindFromUrl());
     this.load();
   }
 
@@ -34,7 +39,17 @@ export class SuppliersPage implements OnInit {
     }
 
     this.kind.set(kind);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { kind },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
     this.load();
+  }
+
+  private kindFromUrl(): SupplierKind {
+    return this.route.snapshot.queryParamMap.get('kind') === 'website' ? 'website' : 'telegram';
   }
 
   protected search(value: string): void {

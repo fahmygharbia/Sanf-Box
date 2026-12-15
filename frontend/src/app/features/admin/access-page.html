@@ -28,23 +28,23 @@
                 @if (!row.hasPassword) {
                   <span class="chip">لسه ماعملش باسورد</span>
                 } @else if (row.lastSignInAt) {
-                  <span class="muted">آخر دخول {{ when(row.lastSignInAt) }}</span>
+                  <span class="muted">آخر دخول {{ stamp(row.lastSignInAt) }}</span>
                 }
               </td>
               <td>
                 <span class="status" [class.off]="!row.isActive">{{ row.isActive ? 'مسموح' : 'ملغي' }}</span>
               </td>
               <td class="attempts">
+                <span class="muted">من {{ arabicDigits(row.used) }}</span>
                 <input
-                  type="number"
-                  min="0"
-                  [value]="row.allowance"
+                  type="text"
+                  inputmode="numeric"
+                  [value]="arabicDigits(row.allowance)"
                   (change)="onAllowanceInput(row, $any($event.target).value)"
                   [disabled]="row.role === 'Owner'"
                 />
-                <span class="muted">من {{ row.used }}</span>
               </td>
-              <td class="muted">{{ row.createdAt ? when(row.createdAt) : '—' }}</td>
+              <td class="muted">{{ row.createdAt ? 'اتضاف ' + dateOnly(row.createdAt) : '—' }}</td>
               <td class="actions">
                 @if (row.role === 'Owner') {
                   <span class="ghost-static">مالك الحساب</span>

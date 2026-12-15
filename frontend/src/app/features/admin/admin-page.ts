@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 
 import { PackApi } from '../../core/api';
+import { dateOnly } from '../../core/format';
 import { ApiError, ProviderCredential, ProviderModel } from '../../core/models';
 
 interface ProviderRow {
@@ -14,9 +15,9 @@ interface ProviderRow {
 }
 
 /**
- * The keys screen: one provider at a time, its model as a real dropdown with the vision mark on each
- * entry, and its key as a masked row with a replace button. A new key is a modal, never a form inline
- * above a list.
+ * The keys screen, as frame 03 draws it: the provider, its model as a dropdown with the vision mark on
+ * each entry, and both key rows at once, each with its masked tail, its last-updated day and its own
+ * "paste a new key" field. Replacing asks first, in frame 09's confirm.
  */
 @Component({
   selector: 'app-admin-page',
@@ -34,9 +35,13 @@ export class AdminPage implements OnInit {
   protected readonly error = signal('');
   protected readonly modelsOpen = signal(false);
 
+  protected readonly dateOnly = dateOnly;
+
+  /** One pasted key per provider, held here so both rows can be typed into at once. */
+  protected readonly drafts = signal<Record<string, string>>({});
+
   protected readonly replaceOpen = signal(false);
   protected readonly replaceFor = signal<string | null>(null);
-  protected readonly replaceDraft = signal('');
 
   protected readonly rows = computed<ProviderRow[]>(() => {
     const stored = this.providers();
@@ -103,9 +108,25 @@ export class AdminPage implements OnInit {
     });
   }
 
-  protected askReplace(provider: string): void {
-    this.replaceFor.set(provider);
-    this.replaceDraft.set('');
+  protected replaceLabel(): string {
+    const row = this.rows().find((entry) => entry.provider === this.replaceFor());
+    return row?.label ?? '';
+  }
+
+  protected setDraft(provider: string, value: string): void {
+    this.drafts.update((current) => ({ ...current, [provider]: value }));
+  }
+
+  protected askReplace(row: ProviderRow): void {
+    this.note.set('');
+    this.error.set('');
+
+    if (!(this.drafts()[row.provider] ?? '').trim()) {
+      this.error.set('الصق مفتاح جديد في الخانة الأول، وبعدها استبدل.');
+      return;
+    }
+
+    this.replaceFor.set(row.provider);
     this.replaceOpen.set(true);
   }
 
@@ -116,19 +137,15 @@ export class AdminPage implements OnInit {
 
   protected confirmReplace(): void {
     const provider = this.replaceFor();
-    const secret = this.replaceDraft().trim();
-    if (!provider) {
-      return;
-    }
-
-    if (!secret) {
-      this.error.set('الصق المفتاح الجديد الأول.');
+    const secret = provider ? (this.drafts()[provider] ?? '').trim() : '';
+    if (!provider || !secret) {
       return;
     }
 
     this.api.saveProvider(provider, secret).subscribe({
       next: (row) => {
         this.providers.update((rows) => [...rows.filter((entry) => entry.provider !== row.provider), row]);
+        this.drafts.update((current) => ({ ...current, [provider]: '' }));
         this.replaceOpen.set(false);
         this.replaceFor.set(null);
         this.note.set('المفتاح اتستبدل. اللي بيتعرض آخر ٤ حروف بس.');
@@ -136,9 +153,5 @@ export class AdminPage implements OnInit {
       },
       error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'المفتاح ماتحفظش.'),
     });
-  }
-
-  protected mask(tail: string | null | undefined): string {
-    return tail ? '…' + tail : '';
   }
 }

@@ -2,92 +2,93 @@
   <h1>إيميل النظام</h1>
   <p class="hint">
     الإيميل ده هو اللي بيبعت روابط استعادة كلمة المرور. اختار طريقة الإرسال الأول، والباسورد أو التوكن
-    بيتحفظ مشفّر وبيتعرض آخر ٤ حروف بس.
+    بيتحفظ مشفّر وبيتعرض آخر ٤ حروف بس، ومش بيرجع بتقرير تاني بعد الحفظ.
   </p>
 
-  <label>
-    <span>طريقة الإرسال</span>
-    <button type="button" class="dropdown" (click)="kindOpen.set(!kindOpen())" [attr.aria-expanded]="kindOpen()">
-      <span class="dropdown-value">
-        {{ kind() === 'smtp' ? 'SMTP — سيرفر وبورت ومستخدم وباسورد' : 'API token — زي Brevo، توكن بس' }}
+  <div class="settings-panel">
+    <label>
+      <span>طريقة الإرسال</span>
+      <button type="button" class="dropdown" (click)="kindOpen.set(!kindOpen())" [attr.aria-expanded]="kindOpen()">
+        <span class="dropdown-value">
+          {{ kind() === 'smtp' ? 'SMTP — سيرفر وبورت ومستخدم وباسورد' : 'API token — زي Brevo، توكن بس' }}
+        </span>
+        <span class="chevron" aria-hidden="true">⌄</span>
+      </button>
+    </label>
+
+    @if (kindOpen()) {
+      <ul class="dropdown-list">
+        <li>
+          <button type="button" class="dropdown-item" [class.on]="kind() === 'smtp'" (click)="pickKind('smtp')">
+            <span class="tick" aria-hidden="true">{{ kind() === 'smtp' ? '✓' : '' }}</span>
+            <span class="item-main">
+              <span class="item-label">SMTP</span>
+              <span class="item-id">سيرفر وبورت ومستخدم وباسورد</span>
+            </span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="dropdown-item" [class.on]="kind() === 'token'" (click)="pickKind('token')">
+            <span class="tick" aria-hidden="true">{{ kind() === 'token' ? '✓' : '' }}</span>
+            <span class="item-main">
+              <span class="item-label">API token</span>
+              <span class="item-id">زي Brevo — توكن بس</span>
+            </span>
+          </button>
+        </li>
+      </ul>
+    }
+
+    @if (kind() === 'smtp') {
+      <div class="field-row">
+        <label>
+          <span>السيرفر</span>
+          <input type="text" name="host" dir="ltr" [ngModel]="host()" (ngModelChange)="host.set($event)" />
+        </label>
+        <label>
+          <span>البورت</span>
+          <input type="text" inputmode="numeric" name="port" dir="ltr" [ngModel]="port()" (ngModelChange)="port.set($event)" />
+        </label>
+      </div>
+
+      <label>
+        <span>المستخدم</span>
+        <input type="text" name="user" dir="ltr" [ngModel]="userName()" (ngModelChange)="userName.set($event)" />
+      </label>
+    }
+
+    <label>
+      <span>{{ kind() === 'smtp' ? 'الباسورد' : 'التوكن' }}</span>
+      <span class="muted secret-state">
+        @if (current()?.maskedTail) {
+          محفوظ <bdi class="tail">{{ mask(current()?.maskedTail ?? null) }}</bdi>
+        } @else {
+          مش متسجل
+        }
       </span>
-      <span class="chevron" aria-hidden="true">⌄</span>
-    </button>
-  </label>
-
-  @if (kindOpen()) {
-    <ul class="dropdown-list">
-      <li>
-        <button type="button" class="dropdown-item" [class.on]="kind() === 'smtp'" (click)="pickKind('smtp')">
-          <span class="tick" aria-hidden="true">{{ kind() === 'smtp' ? '✓' : '' }}</span>
-          <span class="item-main">
-            <span class="item-label">SMTP</span>
-            <span class="item-id">سيرفر وبورت ومستخدم وباسورد</span>
-          </span>
-        </button>
-      </li>
-      <li>
-        <button type="button" class="dropdown-item" [class.on]="kind() === 'token'" (click)="pickKind('token')">
-          <span class="tick" aria-hidden="true">{{ kind() === 'token' ? '✓' : '' }}</span>
-          <span class="item-main">
-            <span class="item-label">API token</span>
-            <span class="item-id">زي Brevo — توكن بس</span>
-          </span>
-        </button>
-      </li>
-    </ul>
-  }
-
-  @if (kind() === 'smtp') {
-    <div class="field-row">
-      <label>
-        <span>السيرفر</span>
-        <input type="text" name="host" dir="ltr" [ngModel]="host()" (ngModelChange)="host.set($event)" />
-      </label>
-      <label>
-        <span>البورت</span>
-        <input type="number" name="port" dir="ltr" [ngModel]="port()" (ngModelChange)="port.set($event)" />
-      </label>
-    </div>
-
-    <label>
-      <span>المستخدم</span>
-      <input type="text" name="user" dir="ltr" [ngModel]="userName()" (ngModelChange)="userName.set($event)" />
-    </label>
-
-    <label>
-      <span>الباسورد</span>
       <div class="secret-row">
-        <span class="muted">
-          @if (current()?.maskedTail) {
-            محفوظ <bdi class="tail">{{ mask(current()?.maskedTail ?? null) }}</bdi>
-          } @else {
-            مش متسجل
-          }
-        </span>
-        <button class="ghost" type="button" (click)="openSecret()">استبدل الباسورد</button>
+        <input
+          type="password"
+          name="secret"
+          dir="ltr"
+          autocomplete="off"
+          [placeholder]="kind() === 'smtp' ? 'الصق باسورد جديد' : 'الصق توكن جديد'"
+          [ngModel]="secretDraft()"
+          (ngModelChange)="secretDraft.set($event)"
+        />
+        <button class="ghost" type="button" (click)="replaceSecret()">
+          {{ kind() === 'smtp' ? 'استبدل الباسورد' : 'استبدل التوكن' }}
+        </button>
       </div>
     </label>
-  } @else {
-    <label>
-      <span>التوكن</span>
-      <div class="secret-row">
-        <span class="muted">
-          @if (current()?.maskedTail) {
-            محفوظ <bdi class="tail">{{ mask(current()?.maskedTail ?? null) }}</bdi>
-          } @else {
-            مش متسجل
-          }
-        </span>
-        <button class="ghost" type="button" (click)="openSecret()">استبدل التوكن</button>
-      </div>
-    </label>
-  }
 
-  <label>
-    <span>الإيميل اللي بيتبعت منه</span>
-    <input type="email" name="from" dir="ltr" [ngModel]="fromAddress()" (ngModelChange)="fromAddress.set($event)" />
-  </label>
+    @if (kind() === 'token') {
+      <label>
+        <span>الإيميل اللي بيتبعت منه</span>
+        <input type="email" name="from" dir="ltr" [ngModel]="fromAddress()" (ngModelChange)="fromAddress.set($event)" />
+      </label>
+    }
+  </div>
 
   @if (note()) {
     <p class="state" role="status">{{ note() }}</p>
@@ -102,21 +103,10 @@
     <span class="hint">التغيير بيسري على الروابط اللي هتتبعت بعد الحفظ.</span>
     <button class="primary" type="button" (click)="save()">احفظ الإعدادات</button>
   </div>
-</section>
 
-@if (secretOpen()) {
-  <div class="modal-backdrop" (click)="cancelSecret()">
-    <div class="modal card" (click)="$event.stopPropagation()">
-      <h2>{{ kind() === 'smtp' ? 'استبدال الباسورد' : 'استبدال التوكن' }}</h2>
-      <p class="hint">القديم بيتشال، والجديد بيتحفظ مشفّر. اللي بيتعرض بعد كده آخر ٤ حروف بس.</p>
-      <label>
-        <span>{{ kind() === 'smtp' ? 'الباسورد الجديد' : 'التوكن الجديد' }}</span>
-        <input type="password" name="secret" dir="ltr" autocomplete="off" [ngModel]="secretDraft()" (ngModelChange)="secretDraft.set($event)" />
-      </label>
-      <div class="modal-actions">
-        <button class="primary" type="button" (click)="save()">احفظ الإعدادات</button>
-        <button class="ghost" type="button" (click)="cancelSecret()">سيبها</button>
-      </div>
-    </div>
-  </div>
-}
+  @if (lastSent(); as last) {
+    <p class="hint last-sent">آخر إيميل خرج من النظام: {{ last.subject }} لـ {{ last.recipient }} — {{ stamp(last.sentAt) }}</p>
+  } @else {
+    <p class="hint last-sent">مفيش إيميل خرج من النظام لسه.</p>
+  }
+</section>

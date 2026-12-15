@@ -27,7 +27,11 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
 
+    public DbSet<PackCache> PackCache => Set<PackCache>();
+
     public DbSet<EmailTemplateRow> EmailTemplates => Set<EmailTemplateRow>();
+
+    public DbSet<OutboundEmailRow> OutboundEmails => Set<OutboundEmailRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -94,6 +98,22 @@ public abstract class SanfBoxDbContext : DbContext
             token.Property(row => row.ExpiresAt).IsRequired();
         });
 
+        modelBuilder.Entity<PackCache>(cached =>
+        {
+            cached.ToTable("PackCache");
+            cached.HasKey(row => row.Id);
+            cached.Property(row => row.Id).HasMaxLength(64);
+            cached.Property(row => row.Kind).IsRequired();
+            cached.Property(row => row.Value).HasMaxLength(400).IsRequired();
+            cached.Property(row => row.Signal).HasMaxLength(64);
+            cached.Property(row => row.ProductCount).IsRequired();
+            cached.Property(row => row.SummaryJson).IsRequired();
+            cached.Property(row => row.Docx).IsRequired();
+            cached.Property(row => row.Pdf).IsRequired();
+            cached.Property(row => row.BuiltAt).IsRequired();
+            cached.HasIndex(row => new { row.Kind, row.Value }).IsUnique();
+        });
+
         modelBuilder.Entity<EmailProvider>(provider =>
         {
             provider.ToTable("EmailProviders");
@@ -107,6 +127,17 @@ public abstract class SanfBoxDbContext : DbContext
             provider.Property(row => row.FromAddress).HasMaxLength(320).IsRequired();
             provider.Property(row => row.IsActive).IsRequired();
             provider.Property(row => row.UpdatedAt).IsRequired();
+        });
+
+        modelBuilder.Entity<OutboundEmailRow>(email =>
+        {
+            email.ToTable("OutboundEmails");
+            email.HasKey(row => row.Id);
+            email.Property(row => row.Id).HasMaxLength(64);
+            email.Property(row => row.Recipient).HasMaxLength(320).IsRequired();
+            email.Property(row => row.Subject).HasMaxLength(400).IsRequired();
+            email.Property(row => row.SentAt).IsRequired();
+            email.HasIndex(row => row.SentAt);
         });
 
         modelBuilder.Entity<EmailTemplateRow>(template =>

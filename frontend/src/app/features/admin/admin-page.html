@@ -50,18 +50,33 @@
         }
       </ul>
     }
+  }
 
+  @for (row of rows(); track row.provider) {
     <div class="key-row">
       <div class="key-state">
-        <strong>مفتاح {{ provider.label }}</strong>
-        <span class="muted">{{ provider.role }}</span>
-        @if (provider.stored?.maskedTail) {
-          <span class="muted">محفوظ <bdi class="tail">…{{ provider.stored?.maskedTail }}</bdi></span>
+        <strong>مفتاح {{ row.label }}</strong>
+        <span class="muted">{{ row.role }}</span>
+        @if (row.stored?.maskedTail) {
+          <span class="muted">محفوظ <bdi class="tail">…{{ row.stored?.maskedTail }}</bdi></span>
         } @else {
           <span class="muted">مش متسجل</span>
         }
+        @if (row.stored?.updatedAt) {
+          <span class="muted">آخر تحديث {{ dateOnly(row.stored?.updatedAt) }}</span>
+        }
       </div>
-      <button class="ghost" type="button" (click)="askReplace(provider.provider)">استبدل المفتاح</button>
+      <input
+        class="key-input"
+        type="password"
+        dir="ltr"
+        autocomplete="off"
+        placeholder="الصق مفتاح جديد"
+        [name]="'key-' + row.provider"
+        [ngModel]="drafts()[row.provider] ?? ''"
+        (ngModelChange)="setDraft(row.provider, $event)"
+      />
+      <button class="ghost" type="button" (click)="askReplace(row)">استبدل المفتاح</button>
     </div>
   }
 
@@ -80,14 +95,14 @@
 @if (replaceOpen()) {
   <div class="modal-backdrop" (click)="cancelReplace()">
     <div class="modal card" (click)="$event.stopPropagation()">
-      <h2>استبدال مفتاح {{ replaceFor() }}</h2>
-      <p class="hint">المفتاح القديم بيتشال، والجديد بيتحفظ مشفّر. اللي بيتعرض بعد كده آخر ٤ حروف بس.</p>
-      <label>
-        <span>المفتاح الجديد</span>
-        <input type="password" name="secret" dir="ltr" autocomplete="off" [ngModel]="replaceDraft()" (ngModelChange)="replaceDraft.set($event)" />
-      </label>
+      <span class="modal-icon" aria-hidden="true">🔑</span>
+      <h2>تستبدل مفتاح {{ replaceLabel() }}؟</h2>
+      <p class="hint">
+        المفتاح القديم مش بيرجع تاني، أي باك هتتسيج بعد كده هتستخدم المفتاح الجديد. والباكيت اللي اتعملت خلاص
+        مش بتتأثر.
+      </p>
       <div class="modal-actions">
-        <button class="primary" type="button" (click)="confirmReplace()">استبدل</button>
+        <button class="danger" type="button" (click)="confirmReplace()">استبدل المفتاح</button>
         <button class="ghost" type="button" (click)="cancelReplace()">سيبها</button>
       </div>
     </div>
