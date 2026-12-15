@@ -426,6 +426,9 @@ app.MapGet("/api/settings", async (
     {
         tableSampleSize = current.TableSampleSize,
         countEmptySearches = current.CountEmptySearches,
+        localOnly = current.LocalOnly,
+        geminiEnabled = current.GeminiEnabled,
+        cloudflareEnabled = current.CloudflareEnabled,
         sampleSizeRange = new
         {
             min = SanfBox.Application.Settings.AppSettings.MinSampleSize,
@@ -456,11 +459,30 @@ app.MapPut("/api/settings", async (
         return Results.BadRequest(new { error = "حدد إذا كان البحث الفاضي بيتحسب ولا لأ." });
     }
 
+    if (body.LocalOnly is null || body.GeminiEnabled is null || body.CloudflareEnabled is null)
+    {
+        return Results.BadRequest(new { error = "حدد مزود الخدمة شغال ولا مقفول، وهل البناء يستخدم موديل ولا قراءة محلية بس." });
+    }
+
     var saved = await settings
-        .SaveAsync(new SanfBox.Application.Settings.AppSettings(body.TableSampleSize.Value, body.CountEmptySearches.Value), cancellationToken)
+        .SaveAsync(
+            new SanfBox.Application.Settings.AppSettings(
+                body.TableSampleSize.Value,
+                body.CountEmptySearches.Value,
+                body.LocalOnly.Value,
+                body.GeminiEnabled.Value,
+                body.CloudflareEnabled.Value),
+            cancellationToken)
         .ConfigureAwait(false);
 
-    return Results.Ok(new { tableSampleSize = saved.TableSampleSize, countEmptySearches = saved.CountEmptySearches });
+    return Results.Ok(new
+    {
+        tableSampleSize = saved.TableSampleSize,
+        countEmptySearches = saved.CountEmptySearches,
+        localOnly = saved.LocalOnly,
+        geminiEnabled = saved.GeminiEnabled,
+        cloudflareEnabled = saved.CloudflareEnabled,
+    });
 }).RequireAuthorization("Admin");
 
 // The allowed list and the trial counter. Admin-only: the same rule as the keys.
@@ -1249,6 +1271,6 @@ internal sealed record ResetModel(string? Token, string? Password);
 
 internal sealed record EmailProviderModel(string? Kind, string? Name, string? Host, int? Port, string? UserName, string? Secret, string? FromAddress, bool? IsActive);
 
-internal sealed record SettingsModel(int? TableSampleSize, bool? CountEmptySearches);
+internal sealed record SettingsModel(int? TableSampleSize, bool? CountEmptySearches, bool? LocalOnly, bool? GeminiEnabled, bool? CloudflareEnabled);
 
 internal sealed record EmailTemplateModel(string? Subject, string? Body, string? ButtonLabel);

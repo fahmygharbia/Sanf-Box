@@ -43,6 +43,13 @@ export class AccessPage implements OnInit {
   protected readonly tableSampleSize = signal(20);
   protected readonly settingsNote = signal('');
 
+  /** His explicit choice: no provider at all, the local reader only. Wins over every key. */
+  protected readonly localOnly = signal(false);
+
+  /** A provider switched off is never called, even when its key is present and valid. */
+  protected readonly geminiEnabled = signal(true);
+  protected readonly cloudflareEnabled = signal(true);
+
   protected readonly allSelected = computed(() => {
     const rows = this.rows().filter((row) => row.role !== 'Owner');
     return rows.length > 0 && rows.every((row) => this.selected().has(row.id));
@@ -55,19 +62,44 @@ export class AccessPage implements OnInit {
 
   private loadSettings(): void {
     this.http
-      .get<{ tableSampleSize: number; countEmptySearches: boolean }>(`${API_BASE}/settings`)
+      .get<{
+        tableSampleSize: number;
+        countEmptySearches: boolean;
+        localOnly: boolean;
+        geminiEnabled: boolean;
+        cloudflareEnabled: boolean;
+      }>(`${API_BASE}/settings`)
       .subscribe({
         next: (settings) => {
           this.countEmptySearches.set(settings.countEmptySearches);
           this.tableSampleSize.set(settings.tableSampleSize);
+          this.localOnly.set(settings.localOnly);
+          this.geminiEnabled.set(settings.geminiEnabled);
+          this.cloudflareEnabled.set(settings.cloudflareEnabled);
         },
         error: () => undefined,
       });
   }
 
-  /** The switch writes the whole setting, so the other value travels with it unchanged. */
+  /** The switch writes the whole setting, so the other values travel with it unchanged. */
   protected setCountEmptySearches(value: boolean): void {
     this.saveSettings(this.tableSampleSize(), value);
+  }
+
+  /** No provider at all: the build uses the local reader even when a key is stored. */
+  protected setLocalOnly(value: boolean): void {
+    this.localOnly.set(value);
+    this.saveSettings(this.tableSampleSize(), this.countEmptySearches());
+  }
+
+  protected setProviderEnabled(provider: 'gemini' | 'cloudflare', value: boolean): void {
+    if (provider === 'gemini') {
+      this.geminiEnabled.set(value);
+    } else {
+      this.cloudflareEnabled.set(value);
+    }
+
+    this.saveSettings(this.tableSampleSize(), this.countEmptySearches());
   }
 
   /** The sample the table shows. The files still carry every product, and the label says so. */
@@ -83,14 +115,26 @@ export class AccessPage implements OnInit {
 
   private saveSettings(tableSampleSize: number, countEmptySearches: boolean): void {
     this.http
-      .put<{ tableSampleSize: number; countEmptySearches: boolean }>(`${API_BASE}/settings`, {
+      .put<{
+        tableSampleSize: number;
+        countEmptySearches: boolean;
+        localOnly: boolean;
+        geminiEnabled: boolean;
+        cloudflareEnabled: boolean;
+      }>(`${API_BASE}/settings`, {
         tableSampleSize,
         countEmptySearches,
+        localOnly: this.localOnly(),
+        geminiEnabled: this.geminiEnabled(),
+        cloudflareEnabled: this.cloudflareEnabled(),
       })
       .subscribe({
         next: (saved) => {
           this.countEmptySearches.set(saved.countEmptySearches);
           this.tableSampleSize.set(saved.tableSampleSize);
+          this.localOnly.set(saved.localOnly);
+          this.geminiEnabled.set(saved.geminiEnabled);
+          this.cloudflareEnabled.set(saved.cloudflareEnabled);
           this.settingsNote.set('اتحفظ.');
           this.error.set('');
         },

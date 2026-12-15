@@ -30,6 +30,37 @@
       <span class="muted">({{ countEmptySearches() ? 'بيتحسب دلوقتي' : 'مش بيتحسب دلوقتي' }})</span>
     </span>
   </label>
+  <label class="switch-line">
+    <input
+      type="checkbox"
+      [checked]="localOnly()"
+      (change)="setLocalOnly($any($event.target).checked)"
+    />
+    <span>
+      من غير أي مزود — قراءة محلية بس
+      <span class="muted">({{ localOnly() ? 'البناء مش بيستخدم أي API' : 'البناء ممكن يستخدم مزود' }})</span>
+    </span>
+  </label>
+
+  <label class="switch-line">
+    <input
+      type="checkbox"
+      [checked]="geminiEnabled()"
+      [disabled]="localOnly()"
+      (change)="setProviderEnabled('gemini', $any($event.target).checked)"
+    />
+    <span>Gemini <span class="muted">({{ geminiEnabled() ? 'شغال' : 'مقفول' }})</span></span>
+  </label>
+
+  <label class="switch-line">
+    <input
+      type="checkbox"
+      [checked]="cloudflareEnabled()"
+      [disabled]="localOnly()"
+      (change)="setProviderEnabled('cloudflare', $any($event.target).checked)"
+    />
+    <span>Cloudflare <span class="muted">({{ cloudflareEnabled() ? 'شغال' : 'مقفول' }})</span></span>
+  </label>
   </div>
 
   <button class="primary" type="button" (click)="openModal()">ضيف إيميل</button>

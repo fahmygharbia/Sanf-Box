@@ -1,6 +1,7 @@
 using SanfBox.Application.Building;
 using SanfBox.Application.Configuration;
 using SanfBox.Application.Ports;
+using SanfBox.Application.Settings;
 using SanfBox.Domain.Catalogue;
 using SanfBox.Infrastructure.Images;
 using SanfBox.Infrastructure.Telegram;
@@ -27,10 +28,25 @@ public static class PackPlan
         var credentials = services.GetService<IProviderCredentialStore>();
         var catalogue = services.GetRequiredService<IModelCatalogue>();
 
+        // His switches come first: the explicit local-only choice wins over every key, and a provider he
+        // switched off is never called even when its key is present and valid.
+        var settings = services.GetService<IAppSettingsStore>() is { } store
+            ? await store.ReadAsync(cancellationToken).ConfigureAwait(false)
+            : AppSettings.Default;
+        if (settings.LocalOnly)
+        {
+            return new PackPlanDecision(PackMode.Ocr, null, null);
+        }
+
         // A key may be in the database or in configuration; either one is enough to take the vision path.
         // The first provider with a key decides: Gemini is primary, Cloudflare is the fallback.
         foreach (var provider in SecretCatalog.ProviderNames)
         {
+            if (!settings.ProviderEnabled(provider))
+            {
+                continue;
+            }
+
             var stored = credentials is null
                 ? null
                 : await credentials.SecretAsync(provider, cancellationToken).ConfigureAwait(false);

@@ -69,7 +69,16 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
 
+                    b.Property<bool>("CloudflareEnabled")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("CountEmptySearches")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("GeminiEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("LocalOnly")
                         .HasColumnType("bit");
 
                     b.Property<int>("TableSampleSize")

@@ -69,7 +69,16 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<bool>("CloudflareEnabled")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("CountEmptySearches")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("GeminiEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("LocalOnly")
                         .HasColumnType("boolean");
 
                     b.Property<int>("TableSampleSize")

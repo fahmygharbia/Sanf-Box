@@ -14,5 +14,14 @@ public sealed class AppSettingsRow
     /// <summary>Whether a search that came back with nothing spends a try.</summary>
     public bool CountEmptySearches { get; set; }
 
+    /// <summary>His explicit choice: no provider at all, the local reader only.</summary>
+    public bool LocalOnly { get; set; }
+
+    /// <summary>Switched off means never called, even when its key is present and valid.</summary>
+    public bool GeminiEnabled { get; set; } = true;
+
+    /// <summary>Switched off means never called, even when its key is present and valid.</summary>
+    public bool CloudflareEnabled { get; set; } = true;
+
     public DateTimeOffset UpdatedAt { get; set; }
 }
