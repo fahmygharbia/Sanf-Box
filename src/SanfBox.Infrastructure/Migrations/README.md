@@ -16,5 +16,7 @@ dotnet ef migrations add <Name> --project src/SanfBox.Infrastructure \
   -- --provider postgres
 ```
 
-The connection string comes from `SANF_DB_CONNECTION`; a local default is used when it is unset.
-Apply with `dotnet ef database update --project src/SanfBox.Infrastructure -- --provider postgres`.
+The connection string is the app's own: `ConnectionStrings:SanfBox` from the API's appsettings and user
+secrets, or `SANF_DB_CONNECTION` in the environment, which wins when both are set. With neither, the tools
+stop and say which two places to set it. Apply with
+`dotnet ef database update --project src/SanfBox.Infrastructure -- --provider postgres`.

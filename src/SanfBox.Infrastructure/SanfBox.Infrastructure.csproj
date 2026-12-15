@@ -16,6 +16,10 @@
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <!-- Design time only: the migration tools build their own configuration, and the user secrets the app
+         reads are part of it. The API gets this assembly from the shared framework. -->
+    <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" />
     <!-- Design time only: this is what makes Update-Database work in the Package Manager Console. It
          never flows to the API or to anything shipped. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools">

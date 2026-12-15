@@ -6,7 +6,8 @@ namespace SanfBox.Infrastructure.Persistence;
 /// <summary>
 /// How the migration tools reach each engine's context. One project holds both, so the provider is
 /// named on the command line and each engine keeps its own context type, which is what lets EF tell
-/// one engine's migrations from the other's:
+/// one engine's migrations from the other's. The connection string is the app's own configuration, read
+/// by <see cref="DesignTimeConfiguration"/>: there is no default here, so a missing one fails and says so.
 /// <code>
 /// dotnet ef migrations add InitialCreate --context SqlServerSanfBoxDbContext --output-dir Migrations/SqlServer --namespace SanfBox.Infrastructure.Migrations.SqlServer -- --provider sqlserver
 /// dotnet ef migrations add InitialCreate --context PostgresSanfBoxDbContext  --output-dir Migrations/Postgres  --namespace SanfBox.Infrastructure.Migrations.Postgres  -- --provider postgres
@@ -16,8 +17,7 @@ public sealed class SqlServerSanfBoxDbContextFactory : IDesignTimeDbContextFacto
 {
     public SqlServerSanfBoxDbContext CreateDbContext(string[] args)
     {
-        var connection = Environment.GetEnvironmentVariable("SANF_DB_CONNECTION")
-            ?? "Server=localhost;Database=SanfBox;Trusted_Connection=False;User Id=sa;Password=Your_password123;TrustServerCertificate=True";
+        var connection = DesignTimeConfiguration.ConnectionString();
         var migrations = typeof(SqlServerSanfBoxDbContext).Assembly.FullName!;
 
         return new SqlServerSanfBoxDbContext(
@@ -31,8 +31,7 @@ public sealed class PostgresSanfBoxDbContextFactory : IDesignTimeDbContextFactor
 {
     public PostgresSanfBoxDbContext CreateDbContext(string[] args)
     {
-        var connection = Environment.GetEnvironmentVariable("SANF_DB_CONNECTION")
-            ?? "Host=localhost;Database=sanfbox;Username=postgres;Password=postgres";
+        var connection = DesignTimeConfiguration.ConnectionString();
         var migrations = typeof(PostgresSanfBoxDbContext).Assembly.FullName!;
 
         return new PostgresSanfBoxDbContext(
