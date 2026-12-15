@@ -75,6 +75,68 @@ public sealed class EfPackCacheStore : IPackCacheStore
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<PackCacheSummary>> ListAsync(CancellationToken cancellationToken)
+    {
+        await using var context = _contexts();
+        var rows = await context.PackCache
+            .AsNoTracking()
+            .OrderByDescending(cached => cached.BuiltAt)
+            .Select(cached => new
+            {
+                cached.Id,
+                cached.Kind,
+                cached.Value,
+                cached.BuiltAt,
+                cached.ProductCount,
+                cached.SummaryJson,
+                DocxBytes = cached.Docx.Length,
+                PdfBytes = cached.Pdf.Length,
+            })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return
+        [
+            .. rows.Select(row => new PackCacheSummary(
+                row.Id,
+                row.Kind,
+                row.Value,
+                row.BuiltAt,
+                row.ProductCount,
+                ReaderOf(row.SummaryJson),
+                row.DocxBytes,
+                row.PdfBytes)),
+        ];
+    }
+
+    public async Task<int> ClearAsync(CancellationToken cancellationToken)
+    {
+        await using var context = _contexts();
+        var rows = await context.PackCache.ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (rows.Count == 0)
+        {
+            return 0;
+        }
+
+        context.PackCache.RemoveRange(rows);
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return rows.Count;
+    }
+
+    /// <summary>Which reader produced the cached pack, read from the summary that was stored with it.</summary>
+    private static string? ReaderOf(string summaryJson)
+    {
+        try
+        {
+            return System.Text.Json.Nodes.JsonNode.Parse(summaryJson)?["reader"]?.GetValue<string>();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // A summary stored by an older build has no reader: saying nothing beats failing the list.
+            return null;
+        }
+    }
+
     private static PackCacheEntry ToRecord(PackCache row) =>
         new(row.Id, row.Kind, row.Value, row.Signal, row.ProductCount, row.SummaryJson, row.Docx, row.Pdf, row.BuiltAt);
 }

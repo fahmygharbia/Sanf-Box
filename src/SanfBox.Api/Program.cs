@@ -754,6 +754,59 @@ static async Task<bool> ApplyAllowanceAsync(
     return true;
 }
 
+// The cache, in the open: what is stored, when it was built, which reader made it, and how big it is.
+// Admin-only, because emptying it changes what every other person's next build does.
+app.MapGet("/api/cache", async (
+    [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache,
+    CancellationToken cancellationToken) =>
+{
+    if (cache is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة، فالكاش مش موجود." }, statusCode: 503);
+    }
+
+    var entries = await cache.ListAsync(cancellationToken).ConfigureAwait(false);
+    return Results.Ok(entries.Select(entry => new
+    {
+        id = entry.Id,
+        kind = entry.Kind.ToString(),
+        source = entry.Value,
+        builtAt = entry.BuiltAt,
+        products = entry.ProductCount,
+        reader = entry.Reader,
+        docxBytes = entry.DocxBytes,
+        pdfBytes = entry.PdfBytes,
+        bytes = entry.DocxBytes + entry.PdfBytes,
+    }));
+}).RequireAuthorization("Admin").WithName("ListCache");
+
+app.MapDelete("/api/cache/{id}", async (
+    string id,
+    [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache,
+    CancellationToken cancellationToken) =>
+{
+    if (cache is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة، فالكاش مش موجود." }, statusCode: 503);
+    }
+
+    await cache.DeleteAsync(id, cancellationToken).ConfigureAwait(false);
+    return Results.Ok(new { deleted = id });
+}).RequireAuthorization("Admin").WithName("DeleteCacheEntry");
+
+app.MapDelete("/api/cache", async (
+    [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache,
+    CancellationToken cancellationToken) =>
+{
+    if (cache is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة، فالكاش مش موجود." }, statusCode: 503);
+    }
+
+    var removed = await cache.ClearAsync(cancellationToken).ConfigureAwait(false);
+    return Results.Ok(new { cleared = removed });
+}).RequireAuthorization("Admin").WithName("ClearCache");
+
 // Which path a build takes, decided here and only here, so the line on the screen and the build itself
 // cannot disagree. A key in the database or in configuration is enough; a model pick refines it.
 // What the local reader can do here: the program, and each language the settings ask for. The screen says

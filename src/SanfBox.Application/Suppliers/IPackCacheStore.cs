@@ -15,6 +15,17 @@ public sealed record PackCacheEntry(
     byte[] Pdf,
     DateTimeOffset BuiltAt);
 
+/// <summary>One cached pack as the admin screen sees it: what it is, when, by which reader, and how big.</summary>
+public sealed record PackCacheSummary(
+    string Id,
+    SupplierKind Kind,
+    string Value,
+    DateTimeOffset BuiltAt,
+    int ProductCount,
+    string? Reader,
+    int DocxBytes,
+    int PdfBytes);
+
 /// <summary>Where built packs are cached, one row per supplier.</summary>
 public interface IPackCacheStore
 {
@@ -24,4 +35,10 @@ public interface IPackCacheStore
     Task SaveAsync(PackCacheEntry entry, CancellationToken cancellationToken);
 
     Task DeleteAsync(string id, CancellationToken cancellationToken);
+
+    /// <summary>Every cached pack, newest first, without its bytes.</summary>
+    Task<IReadOnlyList<PackCacheSummary>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>Empties the cache and answers how many entries went. The next build of any source is a real build.</summary>
+    Task<int> ClearAsync(CancellationToken cancellationToken);
 }
