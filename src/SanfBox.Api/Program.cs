@@ -93,6 +93,9 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
     builder.Services.AddDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>(options =>
         options.UseSqlServer(connectionString));
     builder.Services.AddSingleton(SanfBox.Infrastructure.Security.CredentialCipher.FromBase64(masterKey));
+    builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierStore>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierStore(
+        () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
+        sp.GetRequiredService<TimeProvider>()));
     builder.Services.AddSingleton<SanfBox.Application.Accounts.IAccountStore>(sp => new SanfBox.Infrastructure.Persistence.EfAccountStore(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
         sp.GetRequiredService<TimeProvider>()));
@@ -558,11 +561,175 @@ app.MapPut("/api/providers/{provider}/model", async (
     return Results.Ok(new { provider = name, selectedModel = row?.SelectedModel, supportsVision = chosen.SupportsVision });
 }).RequireAuthorization("Admin");
 
+// Suppliers. Reads are open to any signed-in account; writes carry the Admin policy.
+app.MapGet("/api/suppliers", async (
+    string? kind,
+    string? tag,
+    string? q,
+    [FromServices] SanfBox.Application.Suppliers.ISupplierStore? suppliers,
+    CancellationToken cancellationToken) =>
+{
+    if (suppliers is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    SanfBox.Application.Suppliers.SupplierKind? wanted = null;
+    if (!string.IsNullOrWhiteSpace(kind))
+    {
+        if (!TryParseKind(kind, out var parsed))
+        {
+            return Results.BadRequest(new { error = "نوع المورد لازم يكون telegram أو website." });
+        }
+
+        wanted = parsed;
+    }
+
+    var rows = await suppliers.ListAsync(wanted, tag, q, cancellationToken).ConfigureAwait(false);
+    return Results.Ok(rows.Select(SupplierView));
+}).RequireAuthorization();
+
+app.MapGet("/api/suppliers/{id}", async (
+    string id,
+    [FromServices] SanfBox.Application.Suppliers.ISupplierStore? suppliers,
+    CancellationToken cancellationToken) =>
+{
+    if (suppliers is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var row = await suppliers.FindAsync(id, cancellationToken).ConfigureAwait(false);
+    return row is null ? Results.NotFound(new { error = "المورد ده مش موجود." }) : Results.Ok(SupplierView(row));
+}).RequireAuthorization();
+
+app.MapPost("/api/suppliers", async (
+    SupplierModel body,
+    HttpContext http,
+    [FromServices] SanfBox.Application.Suppliers.ISupplierStore? suppliers,
+    CancellationToken cancellationToken) =>
+{
+    if (suppliers is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    if (!TryParseKind(body.Kind, out var kind))
+    {
+        return Results.BadRequest(new { error = "نوع المورد لازم يكون telegram أو website." });
+    }
+
+    if (string.IsNullOrWhiteSpace(body.Title))
+    {
+        return Results.BadRequest(new { error = "اكتب اسم للمورد." });
+    }
+
+    var value = (body.Value ?? string.Empty).Trim();
+    if (kind == SanfBox.Application.Suppliers.SupplierKind.TelegramChannel)
+    {
+        if (!SanfBox.Domain.Channels.ChannelHandle.TryCreate(value, out var handle, out var reason))
+        {
+            return Results.BadRequest(new { error = reason });
+        }
+
+        value = handle.Value;
+    }
+    else
+    {
+        if (!SanfBox.Domain.Sources.StoreAddress.TryCreate(value, out var address, out var reason))
+        {
+            return Results.BadRequest(new { error = reason });
+        }
+
+        value = address.Origin;
+    }
+
+    try
+    {
+        var created = await suppliers
+            .CreateAsync(kind, value, body.Title.Trim(), body.Tags ?? [], http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty, cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(SupplierView(created));
+    }
+    catch (Microsoft.EntityFrameworkCore.DbUpdateException)
+    {
+        return Results.Conflict(new { error = "المورد ده متضاف قبل كده." });
+    }
+}).RequireAuthorization("Admin");
+
+app.MapPut("/api/suppliers/{id}", async (
+    string id,
+    SupplierModel body,
+    [FromServices] SanfBox.Application.Suppliers.ISupplierStore? suppliers,
+    CancellationToken cancellationToken) =>
+{
+    if (suppliers is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    if (string.IsNullOrWhiteSpace(body.Title))
+    {
+        return Results.BadRequest(new { error = "اكتب اسم للمورد." });
+    }
+
+    var updated = await suppliers.UpdateAsync(id, body.Title.Trim(), body.Tags ?? [], cancellationToken).ConfigureAwait(false);
+    return updated is null ? Results.NotFound(new { error = "المورد ده مش موجود." }) : Results.Ok(SupplierView(updated));
+}).RequireAuthorization("Admin");
+
+app.MapDelete("/api/suppliers/{id}", async (
+    string id,
+    [FromServices] SanfBox.Application.Suppliers.ISupplierStore? suppliers,
+    CancellationToken cancellationToken) =>
+{
+    if (suppliers is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var removed = await suppliers.DeleteAsync(id, cancellationToken).ConfigureAwait(false);
+    return removed ? Results.Ok(new { id, removed = true }) : Results.NotFound(new { error = "المورد ده مش موجود." });
+}).RequireAuthorization("Admin");
+
 app.MapGet("/api/packs/{id}/pack.docx", (string id, PackStore store) => store.File(id, PackFormat.Docx)).RequireAuthorization();
 app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store) => store.File(id, PackFormat.Pdf)).RequireAuthorization();
 
 app.Run();
 return 0;
+
+static object SupplierView(SanfBox.Application.Suppliers.SupplierRecord row) => new
+{
+    id = row.Id,
+    kind = row.Kind == SanfBox.Application.Suppliers.SupplierKind.TelegramChannel ? "telegram" : "website",
+    value = row.Value,
+    title = row.Title,
+    tags = row.Tags,
+    createdAt = row.CreatedAt,
+};
+
+static bool TryParseKind(string? kind, out SanfBox.Application.Suppliers.SupplierKind parsed)
+{
+    parsed = SanfBox.Application.Suppliers.SupplierKind.TelegramChannel;
+    if (string.IsNullOrWhiteSpace(kind))
+    {
+        return false;
+    }
+
+    if (string.Equals(kind, "telegram", StringComparison.OrdinalIgnoreCase))
+    {
+        return true;
+    }
+
+    if (string.Equals(kind, "website", StringComparison.OrdinalIgnoreCase))
+    {
+        parsed = SanfBox.Application.Suppliers.SupplierKind.Website;
+        return true;
+    }
+
+    return false;
+}
+
+internal sealed record BuildPackRequestModel(string? Channel, string? Store, int? Days, int? MaxPosts, bool? ReadPictures);
 
 internal sealed record ProviderSecretModel(string? Secret);
 
@@ -576,4 +743,4 @@ internal sealed record AllowanceModel(int? Allowance);
 
 internal sealed record RoleModel(string? Role);
 
-internal sealed record BuildPackRequestModel(string? Channel, string? Store, int? Days, int? MaxPosts, bool? ReadPictures);
+internal sealed record SupplierModel(string? Kind, string? Value, string? Title, string[]? Tags);

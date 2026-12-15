@@ -126,6 +126,71 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
 
                     b.ToTable("ProviderCredentials", (string)null);
                 });
+
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.Supplier", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Kind", "Value")
+                        .IsUnique();
+
+                    b.ToTable("Suppliers", (string)null);
+                });
+
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.SupplierTag", b =>
+                {
+                    b.Property<string>("SupplierId")
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Tag")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("SupplierId", "Tag");
+
+                    b.HasIndex("Tag");
+
+                    b.ToTable("SupplierTags", (string)null);
+                });
+
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.SupplierTag", b =>
+                {
+                    b.HasOne("SanfBox.Infrastructure.Persistence.Supplier", null)
+                        .WithMany("Tags")
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.Supplier", b =>
+                {
+                    b.Navigation("Tags");
+                });
 #pragma warning restore 612, 618
         }
     }

@@ -19,6 +19,10 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<Account> Accounts => Set<Account>();
 
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+
+    public DbSet<SupplierTag> SupplierTags => Set<SupplierTag>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -47,6 +51,28 @@ public abstract class SanfBoxDbContext : DbContext
             account.Property(row => row.Used).IsRequired();
             account.Property(row => row.IsActive).IsRequired();
             account.Property(row => row.CreatedAt).IsRequired();
+        });
+
+        modelBuilder.Entity<Supplier>(supplier =>
+        {
+            supplier.ToTable("Suppliers");
+            supplier.HasKey(row => row.Id);
+            supplier.Property(row => row.Id).HasMaxLength(64);
+            supplier.Property(row => row.Kind).IsRequired();
+            supplier.Property(row => row.Value).HasMaxLength(400).IsRequired();
+            supplier.Property(row => row.Title).HasMaxLength(400).IsRequired();
+            supplier.Property(row => row.CreatedAt).IsRequired();
+            supplier.Property(row => row.CreatedBy).HasMaxLength(64).IsRequired();
+            supplier.HasIndex(row => new { row.Kind, row.Value }).IsUnique();
+            supplier.HasMany(row => row.Tags).WithOne().HasForeignKey(tag => tag.SupplierId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SupplierTag>(tag =>
+        {
+            tag.ToTable("SupplierTags");
+            tag.HasKey(row => new { row.SupplierId, row.Tag });
+            tag.Property(row => row.Tag).HasMaxLength(64).IsRequired();
+            tag.HasIndex(row => row.Tag);
         });
 
         modelBuilder.Entity<ProviderCredential>(credential =>
