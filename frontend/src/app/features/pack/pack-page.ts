@@ -7,7 +7,7 @@ import { PackApi } from '../../core/api';
 import { API_BASE, DAYS_RANGE, DEFAULT_DAYS } from '../../core/config';
 import { Auth } from '../../core/auth';
 import { arabicDigits, latinDigits, orDash, statsLine } from '../../core/format';
-import { ApiError, PackSummary } from '../../core/models';
+import { ApiError, PackPlan, PackSummary } from '../../core/models';
 
 type Phase = 'idle' | 'building' | 'done' | 'failed';
 
@@ -75,8 +75,8 @@ export class PackPage implements OnInit {
   /** The link outlived its window: the files are gone even though the pack was built. */
   protected readonly expired = signal(false);
 
-  protected readonly plannedMode = signal<'ocr' | 'vision'>('ocr');
-  protected readonly plannedModel = signal<string | null>(null);
+  /** The API's own answer about the next build's path; the screen only displays it. */
+  protected readonly plan = signal<PackPlan | null>(null);
 
   protected readonly busy = computed(() => this.phase() === 'building');
   protected readonly stats = computed(() => {
@@ -132,32 +132,16 @@ export class PackPage implements OnInit {
   }
 
   /** A link can carry the request: ?channel=kidsworldstore&days=30&pictures=0 builds it on arrival. */
-  /** The pick decides the path, so the screen reads it the same way the API does. */
-  private loadPlannedMode(): void {
-    this.api.providers().subscribe({
-      next: (rows) => {
-        const picked = rows.find((row) => row.selectedModel);
-        if (!picked?.selectedModel) {
-          this.plannedMode.set('ocr');
-          return;
-        }
-
-        const model = picked.selectedModel;
-        this.api.models(picked.provider).subscribe({
-          next: (models) => {
-            const chosen = models.find((entry) => entry.id === model);
-            this.plannedModel.set(chosen?.label ?? model);
-            this.plannedMode.set(chosen?.supportsVision ? 'vision' : 'ocr');
-          },
-          error: () => this.plannedMode.set('ocr'),
-        });
-      },
-      error: () => this.plannedMode.set('ocr'),
+  /** The path is the API's decision, so the line here is the same answer the build acts on. */
+  private loadPlan(): void {
+    this.api.plan().subscribe({
+      next: (plan) => this.plan.set(plan),
+      error: () => this.plan.set(null),
     });
   }
 
   ngOnInit(): void {
-    this.loadPlannedMode();
+    this.loadPlan();
     this.loadSettings();
 
     const params = this.route.snapshot.queryParamMap;

@@ -82,3 +82,12 @@ export interface ApiError {
   /** A name for the failure when the screen shows it as its own panel, such as channel-private. */
   reason?: string | null;
 }
+
+/** The path the API will take for the next build, decided by the API itself. */
+export interface PackPlan {
+  mode: 'ocr' | 'vision';
+  /** Which provider serves the vision path, when the mode is vision. */
+  provider: string | null;
+  /** The model that reads the pictures, when the mode is vision. */
+  model: string | null;
+}

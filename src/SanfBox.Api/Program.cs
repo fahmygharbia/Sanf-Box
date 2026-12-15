@@ -732,6 +732,20 @@ static async Task<bool> ApplyAllowanceAsync(
     return true;
 }
 
+// Which path a build takes, decided here and only here, so the line on the screen and the build itself
+// cannot disagree. A key in the database or in configuration is enough; a model pick refines it.
+app.MapGet("/api/packs/plan", async (IServiceProvider services, CancellationToken cancellationToken) =>
+{
+    var plan = await PackPlan.ResolveAsync(services, cancellationToken).ConfigureAwait(false);
+    var vision = plan.Mode == SanfBox.Domain.Catalogue.PackMode.Vision;
+    return Results.Ok(new
+    {
+        mode = vision ? "vision" : "ocr",
+        provider = plan.Provider,
+        model = vision ? plan.Model : null,
+    });
+}).RequireAuthorization().WithName("PackPlan");
+
 app.MapPost("/api/packs", async (
     BuildPackRequestModel request,
     BuildSanfBoxHandler channelHandler,

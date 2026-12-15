@@ -23,22 +23,32 @@ public static class PackPlan
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        var configured = services.GetRequiredService<VisionOptions>();
         var credentials = services.GetService<IProviderCredentialStore>();
         var catalogue = services.GetRequiredService<IModelCatalogue>();
-        if (credentials is null)
-        {
-            return new PackPlanDecision(PackMode.Ocr, null, null);
-        }
 
+        // A key may be in the database or in configuration; either one is enough to take the vision path.
+        // The first provider with a key decides: Gemini is primary, Cloudflare is the fallback.
         foreach (var provider in SecretCatalog.ProviderNames)
         {
-            var selected = await credentials.SelectedModelAsync(provider, cancellationToken).ConfigureAwait(false);
-            if (string.IsNullOrWhiteSpace(selected))
+            var stored = credentials is null
+                ? null
+                : await credentials.SecretAsync(provider, cancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(stored) && !HasConfiguredKey(configured, provider))
             {
                 continue;
             }
 
-            // The first provider with a pick decides: Gemini is primary, Cloudflare is the fallback.
+            var selected = credentials is null
+                ? null
+                : await credentials.SelectedModelAsync(provider, cancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(selected))
+            {
+                // A key with no pick still reads pictures: the model configured for that provider is the
+                // one it uses, so a key on its own is never dead weight.
+                return new PackPlanDecision(PackMode.Vision, provider, ConfiguredModel(configured, provider));
+            }
+
             var models = await catalogue.ListAsync(provider, cancellationToken).ConfigureAwait(false);
             var choice = models.FirstOrDefault(model => string.Equals(model.Id, selected, StringComparison.OrdinalIgnoreCase));
             return choice is { SupportsVision: true }
@@ -48,6 +58,19 @@ public static class PackPlan
 
         return new PackPlanDecision(PackMode.Ocr, null, null);
     }
+
+    /// <summary>Whether configuration carries a usable key for this provider.</summary>
+    private static bool HasConfiguredKey(VisionOptions configured, string provider) =>
+        string.Equals(provider, "gemini", StringComparison.OrdinalIgnoreCase)
+            ? !string.IsNullOrWhiteSpace(configured.GeminiApiKey)
+            : !string.IsNullOrWhiteSpace(configured.CloudflareAccountId)
+              && !string.IsNullOrWhiteSpace(configured.CloudflareApiToken);
+
+    /// <summary>The model configuration names for this provider, used when nothing was picked.</summary>
+    private static string ConfiguredModel(VisionOptions configured, string provider) =>
+        string.Equals(provider, "cloudflare", StringComparison.OrdinalIgnoreCase)
+            ? configured.CloudflareModel
+            : configured.GeminiModel;
 
     /// <summary>The channel handler for a vision build: the same OCR reader, plus the model that was picked.</summary>
     public static BuildSanfBoxHandler VisionHandler(IServiceProvider services, PackPlanDecision plan)

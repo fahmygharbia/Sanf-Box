@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { API_BASE } from './config';
-import { BuildPackRequest, PackSummary, ProviderCredential, ProviderModel, SaveProviderRequest } from './models';
+import { BuildPackRequest, PackPlan, PackSummary, ProviderCredential, ProviderModel, SaveProviderRequest } from './models';
 
 /** The one place that knows the API's URLs. Nothing else in the screen calls HttpClient directly. */
 @Injectable({ providedIn: 'root' })
@@ -12,6 +12,11 @@ export class PackApi {
 
   build(request: BuildPackRequest): Observable<PackSummary> {
     return this.http.post<PackSummary>(`${API_BASE}/packs`, request);
+  }
+
+  /** The path the next build will take: the API's own answer, not the screen's guess. */
+  plan(): Observable<PackPlan> {
+    return this.http.get<PackPlan>(`${API_BASE}/packs/plan`);
   }
 
   /** Every provider credential that is stored, masked. The API has no route that returns a secret. */
