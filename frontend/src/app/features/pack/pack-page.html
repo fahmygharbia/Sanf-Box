@@ -74,6 +74,9 @@
     <p class="hint attempts-line">حساب المالك مالهوش حد في المحاولات</p>
   }
   <p class="state" [class.error]="phase() === 'failed'" role="status">{{ message() }}</p>
+  @if (busy() && progressLine()) {
+    <p class="hint progress-line" aria-live="polite">{{ progressLine() }}</p>
+  }
 
   @if (failure(); as problem) {
     <div class="result-state warn" role="alert">

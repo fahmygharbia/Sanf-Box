@@ -59,6 +59,7 @@ builder.Services.AddSingleton(sp =>
     var options = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<ImageReaderOptions>>().Value;
     return options;
 });
+builder.Services.AddSingleton<SanfBox.Api.BuildProgressRegistry>();
 builder.Services.AddSingleton<TesseractOcr>();
 builder.Services.AddSingleton<CornerStampDetector>();
 builder.Services.AddSingleton<IProductImageReader, TesseractProductImageReader>();
@@ -754,6 +755,25 @@ static async Task<bool> ApplyAllowanceAsync(
     return true;
 }
 
+// What the running build is doing, so the screen can say which stage it is in and how far it has got.
+app.MapGet("/api/packs/progress/{id}", (string id, SanfBox.Api.BuildProgressRegistry registry) =>
+{
+    var snapshot = registry.Read(id);
+    return snapshot is null
+        ? Results.Json(new { error = "مفيش بناء بالرقم ده." }, statusCode: 404)
+        : Results.Ok(new
+        {
+            stage = snapshot.Stage,
+            stageLabel = snapshot.StageLabel,
+            done = snapshot.Done,
+            total = snapshot.Total,
+            postsRead = snapshot.PostsRead,
+            finished = snapshot.Finished,
+            error = snapshot.Error,
+            startedAt = snapshot.StartedAt,
+        });
+}).RequireAuthorization().WithName("PackProgress");
+
 // The cache, in the open: what is stored, when it was built, which reader made it, and how big it is.
 // Admin-only, because emptying it changes what every other person's next build does.
 app.MapGet("/api/cache", async (
@@ -854,6 +874,7 @@ app.MapPost("/api/packs", async (
             request.MaxPosts ?? 20000,
             request.ReadPictures ?? true,
             request.Force ?? false,
+            request.BuildId,
             channelHandler,
             storeHandler,
             store,
@@ -901,6 +922,7 @@ app.MapPost("/api/suppliers/{id}/download", async (
             20000,
             readPictures: true,
             force: false,
+            buildId: null,
             channelHandler,
             storeHandler,
             store,
@@ -1317,7 +1339,7 @@ static bool TryParseKind(string? kind, out SanfBox.Application.Suppliers.Supplie
     return false;
 }
 
-internal sealed record BuildPackRequestModel(string? Channel, string? Store, int? Days, int? MaxPosts, bool? ReadPictures, bool? Force);
+internal sealed record BuildPackRequestModel(string? Channel, string? Store, int? Days, int? MaxPosts, bool? ReadPictures, bool? Force, string? BuildId);
 
 internal sealed record ProviderSecretModel(string? Secret);
 

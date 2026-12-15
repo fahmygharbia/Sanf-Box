@@ -46,6 +46,8 @@ export interface BuildPackRequest {
   readPictures: boolean;
   /** Ignore any cached pack and build it again from the channel. */
   force?: boolean;
+  /** The id this screen made up for this build, so it can watch its progress. */
+  buildId?: string;
 }
 
 /** One account in the access screen: what it may do and how many tries it has left. */
@@ -108,4 +110,16 @@ export interface OcrReadiness {
   missingLanguages: string[];
   /** "tesseract-not-found", "language-missing", "tesseract-refused", or null when ready. */
   detail: string | null;
+}
+
+/** What a running build is doing, as the API reports it. */
+export interface BuildProgress {
+  stage: string;
+  stageLabel: string;
+  done: number;
+  total: number;
+  postsRead: number;
+  finished: boolean;
+  error: string | null;
+  startedAt: string;
 }

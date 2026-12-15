@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { API_BASE } from './config';
-import { BuildPackRequest, OcrReadiness, PackPlan, PackSummary, ProviderCredential, ProviderModel, SaveProviderRequest } from './models';
+import { BuildPackRequest, BuildProgress, OcrReadiness, PackPlan, PackSummary, ProviderCredential, ProviderModel, SaveProviderRequest } from './models';
 
 /** The one place that knows the API's URLs. Nothing else in the screen calls HttpClient directly. */
 @Injectable({ providedIn: 'root' })
@@ -12,6 +12,11 @@ export class PackApi {
 
   build(request: BuildPackRequest): Observable<PackSummary> {
     return this.http.post<PackSummary>(`${API_BASE}/packs`, request);
+  }
+
+  /** Where the running build has got to. The build itself is one long request; this is its window. */
+  progress(buildId: string): Observable<BuildProgress> {
+    return this.http.get<BuildProgress>(`${API_BASE}/packs/progress/${buildId}`);
   }
 
   /** What the local reader can do on this machine: the program, and each language it needs. */

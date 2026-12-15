@@ -41,6 +41,7 @@ internal static class PackBuild
         int maxPosts,
         bool readPictures,
         bool force,
+        string? buildId,
         BuildSanfBoxHandler channelHandler,
         BuildStorePackHandler storeHandler,
         PackStore store,
@@ -149,6 +150,16 @@ internal static class PackBuild
         // The plan resolved above decides the path; which one it was is recorded on the pack.
 
         BuildPackResult built;
+        var registry = services.GetService<BuildProgressRegistry>();
+        if (buildId is { Length: > 0 } && registry is not null)
+        {
+            registry.Start(buildId);
+        }
+
+        var sink = buildId is { Length: > 0 } && registry is not null
+            ? new Progress<PackProgress>(progress => registry.Report(buildId, progress))
+            : null;
+
         var stage = BuildStage.Reading;
         try
         {
@@ -157,7 +168,7 @@ internal static class PackBuild
                 : channelHandler;
 
             built = await handler
-                .HandleAsync(new BuildPackRequest(handle, window, ReadPictures: readPictures) { Mode = plan.Mode }, null, cancellationToken)
+                .HandleAsync(new BuildPackRequest(handle, window, ReadPictures: readPictures) { Mode = plan.Mode }, sink, cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (PackBuildException error)
@@ -166,10 +177,12 @@ internal static class PackBuild
             // and the screen could only say that something went wrong. A private channel is named
             // separately so the screen can show it as its own panel rather than a line of red text.
             var failureReason = error.Status == ChannelLookupStatus.Private ? "channel-private" : null;
+            Finish(buildId, registry, error.Message);
             return new PackBuildOutcome(null, error.Message, StatusCodes.Status400BadRequest, failureReason);
         }
         catch (ChannelSourceException error)
         {
+            Finish(buildId, registry, error.Message);
             return new PackBuildOutcome(null, error.Message, StatusCodes.Status400BadRequest);
         }
         catch (OperationCanceledException)
@@ -221,20 +234,30 @@ internal static class PackBuild
 
         stage = BuildStage.Writing;
         var id = store.Save(built);
+        Finish(buildId, registry, null);
         return new PackBuildOutcome(store.Summary(id, built), null, StatusCodes.Status200OK);
         }
         catch (OperationCanceledException)
         {
+            Finish(buildId, registry, "اتلغى");
             return new PackBuildOutcome(null, "البناء اتلغى قبل ما يخلص. جرّب تاني.", StatusCodes.Status400BadRequest);
         }
         catch (Exception error)
         {
             // A finished channel that dies while its files are being written must still say so: this is the
             // step that used to throw away twenty minutes of reading and answer with nothing at all.
-            return new PackBuildOutcome(
-                null,
-                "البناء وقف في مرحلة «" + Stage(stage) + "»: " + error.GetType().Name + " — " + error.Message,
-                StatusCodes.Status500InternalServerError);
+            var sentence = "البناء وقف في مرحلة «" + Stage(stage) + "»: " + error.GetType().Name + " — " + error.Message;
+            Finish(buildId, registry, sentence);
+            return new PackBuildOutcome(null, sentence, StatusCodes.Status500InternalServerError);
+        }
+    }
+
+    /// <summary>Closes the progress entry, so the screen stops waiting the moment the build is over.</summary>
+    private static void Finish(string? buildId, BuildProgressRegistry? registry, string? error)
+    {
+        if (buildId is { Length: > 0 } && registry is not null)
+        {
+            registry.Finish(buildId, error);
         }
     }
 

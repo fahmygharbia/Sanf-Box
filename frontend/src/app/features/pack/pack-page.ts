@@ -7,7 +7,7 @@ import { PackApi } from '../../core/api';
 import { API_BASE, DAYS_RANGE, DEFAULT_DAYS } from '../../core/config';
 import { Auth } from '../../core/auth';
 import { arabicDigits, latinDigits, orDash, statsLine } from '../../core/format';
-import { ApiError, OcrReadiness, PackPlan, PackSummary } from '../../core/models';
+import { ApiError, BuildProgress, OcrReadiness, PackPlan, PackSummary } from '../../core/models';
 
 type Phase = 'idle' | 'building' | 'done' | 'failed';
 
@@ -77,6 +77,28 @@ export class PackPage implements OnInit {
 
   /** The API's own answer about the next build's path; the screen only displays it. */
   protected readonly plan = signal<PackPlan | null>(null);
+
+  /** What the running build is doing, polled while it runs so a long build never looks like a hang. */
+  protected readonly progress = signal<BuildProgress | null>(null);
+  private poller: ReturnType<typeof setInterval> | null = null;
+
+  /** One line the person can read while waiting: the stage, and how far it has got. */
+  protected readonly progressLine = computed(() => {
+    const running = this.progress();
+    if (!running) {
+      return '';
+    }
+
+    const parts = [running.stageLabel];
+    if (running.postsRead > 0) {
+      parts.push('قريت ' + arabicDigits(running.postsRead) + ' بوست');
+    }
+    if (running.total > 0 && running.stage === 'ReadingPictures') {
+      parts.push('صور ' + arabicDigits(running.done) + ' من ' + arabicDigits(running.total));
+    }
+
+    return parts.join(' — ');
+  });
 
   /** What the local reader can do here. Null until the API answers, so nothing is said before it does. */
   protected readonly ocr = signal<OcrReadiness | null>(null);
@@ -202,18 +224,21 @@ export class PackPage implements OnInit {
       return;
     }
 
+    const buildId = crypto.randomUUID();
     const request = looksLikeStore(typed)
-      ? { store: typed, days: this.days(), readPictures: this.readPictures(), force }
-      : { channel: typed.replace(/^@/, ''), days: this.days(), readPictures: this.readPictures(), force };
+      ? { store: typed, days: this.days(), readPictures: this.readPictures(), force, buildId }
+      : { channel: typed.replace(/^@/, ''), days: this.days(), readPictures: this.readPictures(), force, buildId };
 
     this.summary.set(null);
     this.failure.set(null);
     this.page.set(0);
     this.phase.set('building');
+    this.watch(buildId);
     this.message.set('بنجهز ملف المنتجات… القناة اللي فيها بوستات كتير بتاخد دقيقة أو أكتر.');
 
     this.api.build(request).subscribe({
       next: (summary) => {
+        this.stopWatching();
         this.summary.set(summary);
         this.phase.set('done');
         this.message.set('خلص. الملفين جاهزين تحت.');
@@ -221,6 +246,7 @@ export class PackPage implements OnInit {
         this.auth.load();
       },
       error: (error: { error?: ApiError; status?: number }) => {
+        this.stopWatching();
         // The sentence is the API's own, shown character for character. A private channel gets the
         // warning panel the rest of the set uses; anything else stays one clear line.
         if (error?.error?.reason === 'channel-private' && error.error.error) {
@@ -258,6 +284,26 @@ export class PackPage implements OnInit {
       },
       error: () => this.expired.set(true),
     });
+  }
+
+  /** Starts polling the build's own progress, and stops as soon as the build answers. */
+  private watch(buildId: string): void {
+    this.stopWatching();
+    this.poller = setInterval(() => {
+      this.api.progress(buildId).subscribe({
+        next: (running) => this.progress.set(running),
+        error: () => undefined,
+      });
+    }, 1500);
+  }
+
+  private stopWatching(): void {
+    if (this.poller !== null) {
+      clearInterval(this.poller);
+      this.poller = null;
+    }
+
+    this.progress.set(null);
   }
 
   /** A rebuild ignores the cache: the whole point is that the pack on screen may be an old one. */

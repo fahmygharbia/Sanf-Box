@@ -18,7 +18,7 @@ string? output = null;
 string? dumpPosts = null;
 var checkSecrets = false;
 var useVision = false;
-var days = 365;
+var days = 30;
 var maxPosts = 20000;
 var readPictures = true;
 

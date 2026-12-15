@@ -10,7 +10,7 @@ public sealed class TelegramOptions
     public int PageDelayMilliseconds { get; set; } = 700;
 
     /// <summary>A hard ceiling on pages walked for one channel, so a run cannot walk forever.</summary>
-    public int MaxPages { get; set; } = 400;
+    public int MaxPages { get; set; } = 150;
 
     public int RequestTimeoutSeconds { get; set; } = 30;
 
