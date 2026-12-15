@@ -221,34 +221,34 @@ internal static class PackBuild
 
         try
         {
-        if (cache is not null && probe is not null && built.Document.Products.Count > 0)
-        {
-            var signal = await probe.ForChannelAsync(handle, cancellationToken).ConfigureAwait(false);
-            signal = signal is null ? null : signal + "#" + recipe;
-            stage = BuildStage.Caching;
-            await cache.SaveAsync(
-                new PackCacheEntry(
-                    string.Empty,
-                    SupplierKind.TelegramChannel,
-                    handle.Value,
-                    signal,
-                    built.Document.Products.Count,
-                    System.Text.Json.JsonSerializer.Serialize(store.Summary(string.Empty, built)),
-                    store.Bytes(built, SanfBox.Application.Ports.PackFormat.Docx),
-                    store.Bytes(built, SanfBox.Application.Ports.PackFormat.Pdf),
-                    DateTimeOffset.UtcNow),
-                cancellationToken).ConfigureAwait(false);
-        }
+            if (cache is not null && probe is not null && built.Document.Products.Count > 0)
+            {
+                var signal = await probe.ForChannelAsync(handle, cancellationToken).ConfigureAwait(false);
+                signal = signal is null ? null : signal + "#" + recipe;
+                stage = BuildStage.Caching;
+                await cache.SaveAsync(
+                    new PackCacheEntry(
+                        string.Empty,
+                        SupplierKind.TelegramChannel,
+                        handle.Value,
+                        signal,
+                        built.Document.Products.Count,
+                        System.Text.Json.JsonSerializer.Serialize(store.Summary(string.Empty, built)),
+                        store.Bytes(built, SanfBox.Application.Ports.PackFormat.Docx),
+                        store.Bytes(built, SanfBox.Application.Ports.PackFormat.Pdf),
+                        DateTimeOffset.UtcNow),
+                    cancellationToken).ConfigureAwait(false);
+            }
 
-        if (account is not null && TrialCounter.ShouldCharge(built.Document.Products.Count, appSettings.CountEmptySearches))
-        {
-            await accounts!.CountBuildAsync(account.Id, cancellationToken).ConfigureAwait(false);
-        }
+            if (account is not null && TrialCounter.ShouldCharge(built.Document.Products.Count, appSettings.CountEmptySearches))
+            {
+                await accounts!.CountBuildAsync(account.Id, cancellationToken).ConfigureAwait(false);
+            }
 
-        stage = BuildStage.Writing;
-        var id = store.Save(built);
-        Finish(buildId, registry, null);
-        return new PackBuildOutcome(store.Summary(id, built), null, StatusCodes.Status200OK);
+            stage = BuildStage.Writing;
+            var id = store.Save(built);
+            Finish(buildId, registry, null);
+            return new PackBuildOutcome(store.Summary(id, built), null, StatusCodes.Status200OK);
         }
         catch (OperationCanceledException)
         {
