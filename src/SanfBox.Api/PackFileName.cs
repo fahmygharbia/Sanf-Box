@@ -33,9 +33,22 @@ internal static class PackFileName
             return string.Empty;
         }
 
+        // Emoji and other characters outside the Basic Multilingual Plane are not just unprintable in a
+        // name: they are what Windows refuses or mangles, and a supplier's title carries them often.
         var builder = new StringBuilder(source.Length);
-        foreach (var character in source)
+        foreach (var rune in source.EnumerateRunes())
         {
+            if (!rune.IsAscii && rune.Value >= 0x1F000 && rune.Value <= 0x1FAFF)
+            {
+                continue;
+            }
+
+            if (rune.Value > 0xFFFF)
+            {
+                continue;
+            }
+
+            var character = (char)rune.Value;
             if (char.IsControl(character) || Forbidden.Contains(character))
             {
                 builder.Append(' ');

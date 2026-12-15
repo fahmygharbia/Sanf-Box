@@ -37,6 +37,19 @@ public sealed class FontSafeTests
     }
 
     [Fact]
+    public void A_supplier_title_with_an_emoji_still_produces_both_files()
+    {
+        // The exact case that killed the build: the channel is called with a bikini emoji in its own name.
+        var document = Document("طقم سكاكين", "سنتر محمود الباشا لانجيري 👙");
+
+        var pdf = new PdfPackWriter().Write(document, new Dictionary<string, byte[]>());
+        var docx = new DocxPackWriter().Write(document, new Dictionary<string, byte[]>());
+
+        Assert.True(pdf.Length > 1000);
+        Assert.True(docx.Length > 1000);
+    }
+
+    [Fact]
     public void Both_files_are_written_when_a_product_name_carries_an_emoji()
     {
         var document = Document("سنتر محمود الباشا لانجيري 👙");
@@ -48,7 +61,7 @@ public sealed class FontSafeTests
         Assert.True(docx.Length > 1000);
     }
 
-    private static SanfBoxDocument Document(string productName)
+    private static SanfBoxDocument Document(string productName, string supplierTitle = "ماركت سوريا")
     {
         Assert.True(ChannelHandle.TryCreate("dayoody", out var handle, out _));
         var post = new ChannelPost(
@@ -58,7 +71,7 @@ public sealed class FontSafeTests
             "طقم سكاكين",
             [new PostMedia(MediaKind.Photo, "https://example.invalid/p.jpg", 0)]);
 
-        var supplier = new SupplierIdentity(handle, "ماركت سوريا 👙", "عن القناة", [], null, null);
+        var supplier = new SupplierIdentity(handle, supplierTitle, "عن القناة", [], null, null);
 
         var product = new ProductEntry
         {

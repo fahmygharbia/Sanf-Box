@@ -14,6 +14,10 @@ public sealed class PackWriter : IPackWriter
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(pictures);
 
+        // The one boundary: whatever produced this document, no writer below ever sees a character the
+        // bundled fonts cannot draw. A supplier's own title carries emoji as often as a product name does.
+        document = FontSafe.Document(document);
+
         return Task.FromResult(format switch
         {
             PackFormat.Docx => new DocxPackWriter().Write(document, pictures),

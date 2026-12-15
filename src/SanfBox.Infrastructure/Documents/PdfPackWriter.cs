@@ -23,6 +23,10 @@ public sealed class PdfPackWriter
         ArabicFont.Register();
         QuestPDF.Settings.License = LicenseType.Community;
 
+        // The second net. FontSafe has already dropped what the fonts cannot draw, and this makes a missed
+        // character render as nothing rather than abort a build that has already read the whole channel.
+        QuestPDF.Settings.ThrowOnMissingTextGlyphs = false;
+
         return Document.Create(container =>
         {
             container.Page(page => Cover(page, document));
