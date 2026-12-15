@@ -6,11 +6,8 @@ first.
 
 ## Run it
 
-The screen is its own process; the API is a separate one on 5210:
-
-```
-dotnet run --project src/SanfBox.Api
-```
+The screen is its own process; the API is a separate one on 5210. From the repository root, `dev` starts
+both, and `dev web` starts this half alone against an API that is already running:
 
 ```
 npm ci

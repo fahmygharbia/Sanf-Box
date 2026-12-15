@@ -6,6 +6,12 @@
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
       "applicationUrl": "http://127.0.0.1:5210"
+    },
+    "SanfBox (API + web)": {
+      "commandName": "Executable",
+      "executablePath": "cmd",
+      "commandLineArgs": "/c \"..\\..\\dev.cmd\"",
+      "workingDirectory": "."
     }
   }
 }

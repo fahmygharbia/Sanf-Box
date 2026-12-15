@@ -26,27 +26,49 @@ never joined or retried.
 Two processes on two ports. The API answers on 5210 and serves no screen of its own; the screen is the
 Angular dev server on 4200, and it reaches the API through `frontend/proxy.conf.json`.
 
-```
-dotnet run --project src/SanfBox.Api
-```
+One command for both:
 
 ```
-cd frontend
-npm ci
-npm start
+dev
 ```
 
-Then open http://localhost:4200. In Development the API publishes its own document at
-http://127.0.0.1:5210/swagger: every endpoint, the cookie that sign-in sets, and the 503 that every
-`/api` route answers until the three settings exist. Outside Development that page is not there.
+Either half on its own:
 
-`launchSettings.json` and the proxy name the same port, so `dotnet run`, F5 in Visual Studio and the dev
-server all meet on 5210. `--urls` overrides the launch profile if you want a different port, and then the
-proxy has to move with it.
+```
+dev api
+dev web
+```
 
-For a built screen instead of the dev server, `npm run build` writes `frontend/dist/web/browser`, which is
-a plain folder to serve from any static host. It needs one rule: any path that is not a file answers
-`index.html`, because the routes belong to the app and not to the disk.
+Then open http://localhost:4200.
+
+`dev` starts the API on http://127.0.0.1:5210 and the dev server on http://localhost:4200, tags their
+output `[api]` and `[web]`, and stops both when you press Ctrl+C or close the window. `dev api` is the API
+alone on 5210 and `dev web` is the dev server alone on 4200, against an API that is already running. It
+runs on the `node` and `dotnet` the two halves already need, so there is nothing extra to install; on macOS
+or Linux the same three are `./dev.sh both|api|web`, or `node tools/dev.mjs both|api|web`.
+
+What it does not do: no database, no migrations, no secrets, no settings check. If a port it needs is
+already busy it says which and stops, rather than starting half of it and leaving you with a page that
+cannot be reached. The first run needs the screen's packages once: `cd frontend && npm ci`.
+
+F5 in Visual Studio offers the same three. `SanfBox.Api` is `api`: the API alone, under the debugger.
+`SanfBox (API + web)` is `both`: it runs this same script, so both come up, but the debugger is not attached
+to the API and Stop ends the script rather than the two processes it started, so for stepping through code
+run `dev api` and start the screen with `dev web` in a terminal. There is no profile for `web`, because the
+screen is not a Visual Studio project: Visual Studio's startup-project choice is per user, in the `.suo`,
+and not part of the repository.
+
+In Development the API publishes its own document at http://127.0.0.1:5210/swagger: every endpoint, the
+cookie that sign-in sets, and the 503 that every `/api` route answers until the three settings exist.
+Outside Development that page is not there, and `/` on the API redirects to it, because the API has no
+screen to serve.
+
+`launchSettings.json` and `frontend/proxy.conf.json` name the same port, so the two meet on 5210. `--urls`
+overrides the launch profile if you want another port, and then the proxy has to move with it.
+
+For a built screen instead of the dev server, `npm run build` writes `frontend/dist/web/browser`, a plain
+folder to serve from any static host with one rule: any path that is not a file answers `index.html`,
+because the routes belong to the app and not to the disk.
 
 ## Before it serves anything
 
