@@ -19,7 +19,7 @@ string? dumpPosts = null;
 var checkSecrets = false;
 var useVision = false;
 var days = 30;
-var maxPosts = 20000;
+var maxPosts = 300;
 var readPictures = true;
 
 for (var i = 0; i < args.Length; i++)

@@ -201,6 +201,11 @@ internal static class PackBuild
 
         if (buildId is { Length: > 0 } && registry is not null)
         {
+            if (built.Posts.Count >= maxPosts)
+            {
+                registry.Warn(buildId, "وقفت عند " + maxPosts + " بوست لأن ده حد البناء الواحد");
+            }
+
             if (built.Document.Stats.PictureReadFailures > 0)
             {
                 registry.Warn(buildId, built.Document.Stats.PictureReadFailures + " صورة مانزلتش، الصفوف بتاعتها ناقصة صورة");

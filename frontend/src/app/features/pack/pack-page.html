@@ -30,6 +30,21 @@
       (input)="setDays($any($event.target).value)"
     />
   </label>
+
+  <label>
+    <span>عدد البوستات (آخر بوستات القناة)</span>
+    <input
+      type="text"
+      inputmode="numeric"
+      name="posts"
+      required
+      [value]="arabicDigits(maxPosts())"
+      (input)="setMaxPosts($any($event.target).value)"
+    />
+    <small class="muted">
+      البناء بيقرا آخر {{ arabicDigits(maxPosts()) }} بوست بس ويقف — المدة المتوقعة {{ postsEstimate() }}.
+    </small>
+  </label>
   }
 
   <label class="check">
@@ -67,13 +82,6 @@
   }
 
   <button class="primary" type="submit" [disabled]="busy()">استخرج المنتجات</button>
-
-  @if (attempts(); as left) {
-    <p class="hint attempts-line">فاضل لك {{ left }} محاولة من {{ allowanceLine() }}</p>
-  } @else if (unlimited()) {
-    <p class="hint attempts-line">حساب المالك مالهوش حد في المحاولات</p>
-  }
-  <p class="state" [class.error]="phase() === 'failed'" role="status">{{ message() }}</p>
   @if (busy() && progressLine()) {
     <p class="hint progress-line" aria-live="polite">{{ progressLine() }}</p>
   }
@@ -84,6 +92,14 @@
       }
     </ol>
   }
+
+  @if (attempts(); as left) {
+    <p class="hint attempts-line">فاضل لك {{ left }} محاولة من {{ allowanceLine() }}</p>
+  } @else if (unlimited()) {
+    <p class="hint attempts-line">حساب المالك مالهوش حد في المحاولات</p>
+  }
+  <p class="state" [class.error]="phase() === 'failed'" role="status">{{ message() }}</p>
+
 
   @if (failure(); as problem) {
     <div class="result-state warn" role="alert">

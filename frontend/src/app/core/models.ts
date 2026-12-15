@@ -43,6 +43,8 @@ export interface BuildPackRequest {
   channel?: string;
   store?: string;
   days: number;
+  /** How many of the newest posts to read. The build stops there. */
+  maxPosts?: number;
   readPictures: boolean;
   /** Ignore any cached pack and build it again from the channel. */
   force?: boolean;

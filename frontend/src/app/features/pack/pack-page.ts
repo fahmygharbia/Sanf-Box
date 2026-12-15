@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 
 import { HttpClient } from '@angular/common/http';
 import { PackApi } from '../../core/api';
-import { API_BASE, DAYS_RANGE, DEFAULT_DAYS } from '../../core/config';
+import { API_BASE, DAYS_RANGE, DEFAULT_DAYS, DEFAULT_POSTS, POSTS_RANGE } from '../../core/config';
 import { Auth } from '../../core/auth';
 import { arabicDigits, latinDigits, orDash, statsLine } from '../../core/format';
 import { ApiError, BuildProgress, OcrReadiness, PackPlan, PackSummary } from '../../core/models';
@@ -38,6 +38,29 @@ export class PackPage implements OnInit {
   protected readonly page = signal(0);
   protected readonly source = signal('');
   protected readonly days = signal(DEFAULT_DAYS);
+
+  /** How many of the newest posts one build reads. Bounded by a number he can see and change. */
+  protected readonly maxPosts = signal(DEFAULT_POSTS);
+  protected readonly postsRange = POSTS_RANGE;
+
+  /** Roughly how long that many posts take to read, said next to the number so the wait is expected. */
+  protected readonly postsEstimate = computed(() => {
+    const pages = Math.ceil(this.maxPosts() / 10);
+    const low = Math.max(1, Math.round((pages * 1.8) / 60));
+    const high = Math.max(low, Math.round((pages * 5) / 60));
+    return low === high
+      ? 'حوالي ' + arabicDigits(low) + ' دقيقة'
+      : 'حوالي ' + arabicDigits(low) + '-' + arabicDigits(high) + ' دقيقة';
+  });
+
+  protected setMaxPosts(value: string): void {
+    const typed = Number(latinDigits(value));
+    if (!Number.isFinite(typed)) {
+      return;
+    }
+
+    this.maxPosts.set(Math.min(POSTS_RANGE.max, Math.max(POSTS_RANGE.min, Math.trunc(typed))));
+  }
 
   /** What is left of this account's tries, read from the account rather than counted on the screen. */
   protected readonly attempts = computed(() => {
@@ -231,9 +254,10 @@ export class PackPage implements OnInit {
     }
 
     const buildId = crypto.randomUUID();
+    const maxPosts = this.maxPosts();
     const request = looksLikeStore(typed)
-      ? { store: typed, days: this.days(), readPictures: this.readPictures(), force, buildId }
-      : { channel: typed.replace(/^@/, ''), days: this.days(), readPictures: this.readPictures(), force, buildId };
+      ? { store: typed, days: this.days(), maxPosts, readPictures: this.readPictures(), force, buildId }
+      : { channel: typed.replace(/^@/, ''), days: this.days(), maxPosts, readPictures: this.readPictures(), force, buildId };
 
     this.summary.set(null);
     this.failure.set(null);
@@ -295,6 +319,22 @@ export class PackPage implements OnInit {
   /** Starts polling the build's own progress, and stops as soon as the build answers. */
   private watch(buildId: string): void {
     this.stopWatching();
+
+    // The first line is ours and it is instant: a screen that says nothing for the first second reads as broken.
+    this.progress.set({
+      stage: 'Starting',
+      stageLabel: 'بدأنا',
+      done: 0,
+      total: 0,
+      postsRead: 0,
+      productsFound: 0,
+      picturesRead: 0,
+      finished: false,
+      error: null,
+      startedAt: new Date().toISOString(),
+      log: [{ at: new Date().toISOString(), text: 'بدأنا — بنجيب القناة', kind: 'info' }],
+    });
+
     this.poller = setInterval(() => {
       this.api.progress(buildId).subscribe({
         next: (running) => this.progress.set(running),

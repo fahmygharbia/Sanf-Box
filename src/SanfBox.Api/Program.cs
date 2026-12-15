@@ -874,7 +874,7 @@ app.MapPost("/api/packs", async (
             request.Channel,
             request.Store,
             request.Days ?? 365,
-            request.MaxPosts ?? 20000,
+            request.MaxPosts ?? 300,
             request.ReadPictures ?? true,
             request.Force ?? false,
             request.BuildId,
