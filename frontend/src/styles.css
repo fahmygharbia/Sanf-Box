@@ -267,37 +267,42 @@ table {
 }
 
 /* Column widths for the pack table only: another table on another screen must not inherit them. */
-.pack-table th:first-child,
-.pack-table td:first-child {
-  width: 44px;
+.pack-table th:nth-child(1),
+.pack-table td:nth-child(1) {
+  width: 56px;
 }
 
 .pack-table th:nth-child(2),
 .pack-table td:nth-child(2) {
-  width: 18%;
+  width: 40px;
 }
 
 .pack-table th:nth-child(3),
 .pack-table td:nth-child(3) {
-  width: 10%;
+  width: 17%;
 }
 
 .pack-table th:nth-child(4),
-.pack-table td:nth-child(4),
-.pack-table th:nth-child(5),
-.pack-table td:nth-child(5) {
-  width: 16%;
-  white-space: nowrap;
+.pack-table td:nth-child(4) {
+  width: 10%;
 }
 
+.pack-table th:nth-child(5),
+.pack-table td:nth-child(5),
 .pack-table th:nth-child(6),
 .pack-table td:nth-child(6) {
-  width: 9%;
+  width: 15%;
   white-space: nowrap;
 }
 
 .pack-table th:nth-child(7),
 .pack-table td:nth-child(7) {
+  width: 9%;
+  white-space: nowrap;
+}
+
+.pack-table th:nth-child(8),
+.pack-table td:nth-child(8) {
   width: 9%;
 }
 
@@ -1123,6 +1128,80 @@ button.danger {
 /* A quiet row action that destroys something: the same words as the others, in the warning colour. */
 button.ghost.danger-text {
   color: #d6544f;
+}
+
+/* The product picture in a row: small enough that the row stays a row. */
+.pack-table td.picture-cell {
+  padding-block: 6px;
+}
+
+.pack-table td.picture-cell img {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  display: block;
+}
+
+.picture-none {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+}
+
+.product-picture {
+  width: 100%;
+  max-height: 180px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+
+/* The table's own settings, together above it rather than scattered down the screen. */
+.table-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block: 14px 10px;
+}
+
+.chip-button {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.chip-button.picked {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--brand-ink);
+}
+
+.pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 /* A dropdown that can carry a mark on each entry: a button, then a list. */

@@ -71,6 +71,7 @@ public sealed class PackStore
                 unitsPerCarton = product.UnitsPerCarton,
                 status = PackText.Status(product.Status),
                 reposts = product.RepostCount,
+                image = product.ImageUrl,
                 link = product.Permalink,
             }),
             docx = $"/api/packs/{id}/pack.docx",

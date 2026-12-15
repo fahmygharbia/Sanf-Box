@@ -8,6 +8,8 @@ export interface PackProduct {
   unitsPerCarton: number | null;
   status: string;
   reposts: number;
+  /** Where the product's picture is, when the source published one. */
+  image: string | null;
   link: string;
 }
 

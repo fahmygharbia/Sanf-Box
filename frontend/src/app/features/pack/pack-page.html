@@ -108,10 +108,31 @@
       </div>
     }
 
+    <div class="table-settings">
+      <span class="muted">عدد الصفوف في الصفحة</span>
+      @for (size of pageSizes; track size) {
+        <button
+          type="button"
+          class="chip-button"
+          [class.picked]="pageSize() === size"
+          (click)="setPageSize(size)"
+        >
+          {{ arabicDigits(size) }}
+        </button>
+      }
+      @if (pages() > 1) {
+        <span class="pager">
+          <button class="ghost" type="button" [disabled]="page() === 0" (click)="turn(-1)">السابق</button>
+          <span class="muted">صفحة {{ arabicDigits(page() + 1) }} من {{ arabicDigits(pages()) }}</span>
+          <button class="ghost" type="button" [disabled]="page() >= pages() - 1" (click)="turn(1)">التالي</button>
+        </span>
+      }
+    </div>
     <div class="table-wrap">
     <table class="pack-table">
       <thead>
         <tr>
+          <th class="picture-col"><span class="visually-hidden">الصورة</span></th>
           <th>#</th>
           <th>المنتج</th>
           <th>الكود</th>
@@ -123,8 +144,15 @@
         </tr>
       </thead>
       <tbody>
-        @for (product of pack.products; track product.position) {
+        @for (product of visibleProducts(); track product.position) {
           <tr>
+            <td class="picture-cell">
+              @if (product.image) {
+                <img [src]="product.image" [alt]="product.name ?? ''" loading="lazy" referrerpolicy="no-referrer" />
+              } @else {
+                <span class="picture-none" aria-label="من غير صورة">—</span>
+              }
+            </td>
             <td>{{ arabicDigits(product.position) }}</td>
             <td>{{ orDash(product.name) }}</td>
             <td>{{ orDash(product.sku) }}</td>
@@ -139,8 +167,11 @@
     </table>
     </div>
     <ul class="products">
-      @for (product of pack.products; track product.position) {
+      @for (product of visibleProducts(); track product.position) {
         <li class="product">
+          @if (product.image) {
+            <img class="product-picture" [src]="product.image" [alt]="product.name ?? ''" loading="lazy" referrerpolicy="no-referrer" />
+          }
           <div class="product-head">
             <span class="num">{{ arabicDigits(product.position) }}</span>
             <strong>{{ orDash(product.name) }}</strong>

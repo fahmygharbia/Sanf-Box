@@ -28,6 +28,11 @@ export class PackPage implements OnInit {
   protected readonly auth = inject(Auth);
 
   protected readonly daysRange = DAYS_RANGE;
+
+  /** How many rows he wants to read at a time. His choice, on the screen, not a constant in the build. */
+  protected readonly pageSizes = [10, 20, 30, 40];
+  protected readonly pageSize = signal(20);
+  protected readonly page = signal(0);
   protected readonly source = signal('');
   protected readonly days = signal(DEFAULT_DAYS);
 
@@ -81,6 +86,31 @@ export class PackPage implements OnInit {
   });
 
   protected readonly orDash = orDash;
+
+  /** The rows on this page of the table, and how many pages there are. */
+  protected readonly visibleProducts = computed(() => {
+    const pack = this.summary();
+    if (!pack) {
+      return [];
+    }
+
+    const start = this.page() * this.pageSize();
+    return pack.products.slice(start, start + this.pageSize());
+  });
+
+  protected readonly pages = computed(() => {
+    const total = this.summary()?.products.length ?? 0;
+    return Math.max(1, Math.ceil(total / this.pageSize()));
+  });
+
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
+
+  protected turn(by: number): void {
+    this.page.update((current) => Math.min(this.pages() - 1, Math.max(0, current + by)));
+  }
 
   /** A link can carry the request: ?channel=kidsworldstore&days=30&pictures=0 builds it on arrival. */
   /** The pick decides the path, so the screen reads it the same way the API does. */
@@ -143,6 +173,7 @@ export class PackPage implements OnInit {
 
     this.summary.set(null);
     this.failure.set(null);
+    this.page.set(0);
     this.phase.set('building');
     this.message.set('بنجهز ملف المنتجات… القناة اللي فيها بوستات كتير بتاخد دقيقة أو أكتر.');
 
