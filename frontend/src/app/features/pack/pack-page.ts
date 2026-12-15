@@ -384,13 +384,15 @@ export class PackPage implements OnInit {
           }
         },
         error: (error: { status?: number }) => {
-          // Silence here is what made a dead build look alive: say that the server is not answering.
-          this.appendLine(
-            error?.status === 404
-              ? 'السيرفر ماسجلش متابعة للبناء ده (404)'
-              : 'مش قادرين نجيب متابعة البناء (' + (error?.status ?? '؟') + ')',
-            'warn',
-          );
+          // A 404 here means the build was never registered: the start call failed, and this id is a ghost.
+          if (error?.status === 404) {
+            this.stopWatching();
+            this.phase.set('failed');
+            this.fail('البناء مبدأش أصلاً — السيرفر مردش على طلب البداية. شوف رسايل السيرفر.');
+            return;
+          }
+
+          this.appendLine('مش قادرين نجيب متابعة البناء (' + (error?.status ?? '؟') + ')', 'warn');
         },
       });
     }, 2000);

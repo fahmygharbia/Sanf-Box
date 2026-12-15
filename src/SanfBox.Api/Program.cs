@@ -257,6 +257,37 @@ app.Use(async (context, next) =>
     await next(context).ConfigureAwait(false);
 });
 
+// Nothing leaves this app as an empty 500. Whatever throws - a service that cannot be built, a body that
+// does not bind, a database that is down - is logged with its stack and its inner exception, and answered
+// with a sentence the screen can show.
+app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
+{
+    var feature = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>();
+    var error = feature?.Error;
+    var log = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("SanfBox.Unhandled");
+
+    if (error is not null)
+    {
+        log.LogError(
+            error,
+            "Unhandled {Type} on {Method} {Path}; inner: {Inner}",
+            error.GetType().Name,
+            context.Request.Method,
+            context.Request.Path,
+            error.InnerException?.Message ?? "none");
+    }
+
+    context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+    await context.Response.WriteAsJsonAsync(new
+    {
+        error = error is null
+            ? "حصلت مشكلة في السيرفر من غير تفاصيل."
+            : "حصلت مشكلة في السيرفر: " + error.GetType().Name + " — " + error.Message
+              + (error.InnerException is { } inner ? " (" + inner.Message + ")" : string.Empty),
+        path = context.Request.Path.Value,
+    }).ConfigureAwait(false);
+}));
+
 app.UseAuthentication();
 app.UseAuthorization();
 
