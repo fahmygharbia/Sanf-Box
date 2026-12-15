@@ -15,5 +15,8 @@ public sealed class ProviderCredential
     /// <summary>Last four characters only, for the screen.</summary>
     public required string MaskedTail { get; set; }
 
+    /// <summary>The model the person picked for this provider, or null while none is picked.</summary>
+    public string? SelectedModel { get; set; }
+
     public DateTimeOffset UpdatedAt { get; set; }
 }

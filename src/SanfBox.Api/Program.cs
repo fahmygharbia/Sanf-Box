@@ -176,7 +176,7 @@ app.MapGet("/api/providers", async ([FromServices] IProviderCredentialStore? cre
     }
 
     var stored = await credentials.ListAsync(cancellationToken).ConfigureAwait(false);
-    return Results.Ok(stored.Select(state => new { provider = state.Provider, maskedTail = state.MaskedTail, updatedAt = state.UpdatedAt }));
+    return Results.Ok(stored.Select(state => new { provider = state.Provider, maskedTail = state.MaskedTail, selectedModel = state.SelectedModel, updatedAt = state.UpdatedAt }));
 });
 
 // What the provider actually offers, asked with the key that was saved. Each entry says whether it
@@ -228,6 +228,44 @@ app.MapPut("/api/providers/{provider}", async (
     return Results.Ok(new { provider = row.Provider, maskedTail = row.MaskedTail, updatedAt = row.UpdatedAt });
 });
 
+// The model he picked for a provider. The choice is checked against the list the provider actually
+// offers, so a model that is not in it cannot be stored by hand.
+app.MapPut("/api/providers/{provider}/model", async (
+    string provider,
+    ModelChoiceModel body,
+    [FromServices] IProviderCredentialStore? credentials,
+    [FromServices] SanfBox.Application.Ports.IModelCatalogue catalogue,
+    CancellationToken cancellationToken) =>
+{
+    if (credentials is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة، فالموديل مش هيتحفظ." }, statusCode: 503);
+    }
+
+    if (!SanfBox.Application.Configuration.SecretCatalog.ProviderNames.Contains(provider, StringComparer.OrdinalIgnoreCase))
+    {
+        return Results.BadRequest(new { error = "البروفايدر ده مش معروف." });
+    }
+
+    var name = provider.ToLowerInvariant();
+    if (string.IsNullOrWhiteSpace(body.Model))
+    {
+        return Results.BadRequest(new { error = "اختار موديل الأول." });
+    }
+
+    var models = await catalogue.ListAsync(name, cancellationToken).ConfigureAwait(false);
+    var chosen = models.FirstOrDefault(model => string.Equals(model.Id, body.Model.Trim(), StringComparison.OrdinalIgnoreCase));
+    if (chosen is null)
+    {
+        return Results.BadRequest(new { error = "الموديل ده مش من ضمن اللي البروفايدر بيعرضه." });
+    }
+
+    await credentials.SaveSelectedModelAsync(name, chosen.Id, cancellationToken).ConfigureAwait(false);
+    var stored = await credentials.ListAsync(cancellationToken).ConfigureAwait(false);
+    var row = stored.FirstOrDefault(state => state.Provider == name);
+    return Results.Ok(new { provider = name, selectedModel = row?.SelectedModel, supportsVision = chosen.SupportsVision });
+});
+
 app.MapGet("/api/packs/{id}/pack.docx", (string id, PackStore store) => store.File(id, PackFormat.Docx));
 app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store) => store.File(id, PackFormat.Pdf));
 
@@ -235,5 +273,7 @@ app.Run();
 return 0;
 
 internal sealed record ProviderSecretModel(string? Secret);
+
+internal sealed record ModelChoiceModel(string? Model);
 
 internal sealed record BuildPackRequestModel(string? Channel, string? Store, int? Days, int? MaxPosts, bool? ReadPictures);

@@ -39,6 +39,7 @@ public abstract class SanfBoxDbContext : DbContext
             credential.Property(row => row.Provider).HasMaxLength(64);
             credential.Property(row => row.CipherText).IsRequired();
             credential.Property(row => row.MaskedTail).HasMaxLength(32).IsRequired();
+            credential.Property(row => row.SelectedModel).HasMaxLength(128);
             credential.Property(row => row.UpdatedAt).IsRequired();
         });
     }

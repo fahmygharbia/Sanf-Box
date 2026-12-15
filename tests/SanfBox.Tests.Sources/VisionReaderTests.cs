@@ -133,6 +133,10 @@ public sealed class VisionReaderTests
 
         public Task<IReadOnlyList<ProviderCredentialState>> ListAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<ProviderCredentialState>>([]);
+
+        public Task<string?> SelectedModelAsync(string provider, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+
+        public Task SaveSelectedModelAsync(string provider, string model, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private static int Count(string haystack, string needle)

@@ -67,7 +67,43 @@ public sealed class EfProviderCredentialStore : IProviderCredentialStore
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return [.. rows.Select(row => new ProviderCredentialState(row.Provider, row.MaskedTail, row.UpdatedAt))];
+        return [.. rows.Select(row => new ProviderCredentialState(row.Provider, row.MaskedTail, row.UpdatedAt, row.SelectedModel))];
+    }
+
+    public async Task<string?> SelectedModelAsync(string provider, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(provider);
+
+        await using var context = _contexts();
+        var row = await context.Credentials
+            .AsNoTracking()
+            .FirstOrDefaultAsync(credential => credential.Provider == Normalise(provider), cancellationToken)
+            .ConfigureAwait(false);
+
+        return row?.SelectedModel;
+    }
+
+    public async Task SaveSelectedModelAsync(string provider, string model, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(provider);
+        ArgumentException.ThrowIfNullOrWhiteSpace(model);
+
+        await using var context = _contexts();
+        var name = Normalise(provider);
+        var row = await context.Credentials
+            .FirstOrDefaultAsync(credential => credential.Provider == name, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (row is null)
+        {
+            // A model is only ever picked for a provider that already has a key, so a missing row means
+            // the key was never saved: there is nothing to attach the choice to.
+            return;
+        }
+
+        row.SelectedModel = model.Trim();
+        row.UpdatedAt = _clock.GetUtcNow();
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private static string Normalise(string provider) => provider.Trim().ToLowerInvariant();
