@@ -1,0 +1,132 @@
+using Microsoft.EntityFrameworkCore;
+using SanfBox.Application.Accounts;
+
+namespace SanfBox.Infrastructure.Persistence;
+
+/// <summary>The account store on top of the tool's own database.</summary>
+public sealed class EfAccountStore : IAccountStore
+{
+    private readonly Func<SanfBoxDbContext> _contexts;
+    private readonly TimeProvider _clock;
+
+    public EfAccountStore(Func<SanfBoxDbContext> contexts, TimeProvider clock)
+    {
+        _contexts = contexts;
+        _clock = clock;
+    }
+
+    public async Task<AccountRecord?> FindAsync(string email, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+
+        await using var context = _contexts();
+        var row = await context.Accounts
+            .AsNoTracking()
+            .FirstOrDefaultAsync(account => account.Email == Normalise(email), cancellationToken)
+            .ConfigureAwait(false);
+
+        return row is null ? null : ToRecord(row);
+    }
+
+    public async Task<AccountRecord> CreateAsync(string email, string passwordHash, AccountRole role, int allowance, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+        ArgumentException.ThrowIfNullOrEmpty(passwordHash);
+
+        await using var context = _contexts();
+        var row = new Account
+        {
+            Id = Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture),
+            Email = Normalise(email),
+            PasswordHash = passwordHash,
+            Role = role,
+            Allowance = allowance,
+            Used = 0,
+            IsActive = true,
+            CreatedAt = _clock.GetUtcNow(),
+        };
+
+        context.Accounts.Add(row);
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return ToRecord(row);
+    }
+
+    public async Task SetPasswordAsync(string id, string passwordHash, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+
+        await using var context = _contexts();
+        var row = await context.Accounts.FirstOrDefaultAsync(account => account.Id == id, cancellationToken).ConfigureAwait(false);
+        if (row is null)
+        {
+            return;
+        }
+
+        row.PasswordHash = passwordHash;
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task SetRoleAsync(string id, AccountRole role, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+
+        await using var context = _contexts();
+        var row = await context.Accounts.FirstOrDefaultAsync(account => account.Id == id, cancellationToken).ConfigureAwait(false);
+        if (row is null || row.Role == AccountRole.Owner)
+        {
+            // The owner is never demoted, whatever asked for it.
+            return;
+        }
+
+        row.Role = role;
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<AccountRecord>> ListAsync(CancellationToken cancellationToken)
+    {
+        await using var context = _contexts();
+        var rows = await context.Accounts
+            .AsNoTracking()
+            .OrderBy(account => account.Email)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return [.. rows.Select(ToRecord)];
+    }
+
+    public async Task<bool> DeleteAsync(string id, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+
+        await using var context = _contexts();
+        var row = await context.Accounts.FirstOrDefaultAsync(account => account.Id == id, cancellationToken).ConfigureAwait(false);
+        if (row is null || row.Role == AccountRole.Owner)
+        {
+            return false;
+        }
+
+        context.Accounts.Remove(row);
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    public async Task CountBuildAsync(string id, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+
+        await using var context = _contexts();
+        var row = await context.Accounts.FirstOrDefaultAsync(account => account.Id == id, cancellationToken).ConfigureAwait(false);
+        if (row is null)
+        {
+            return;
+        }
+
+        row.Used++;
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static AccountRecord ToRecord(Account row) =>
+        new(row.Id, row.Email, row.Role, row.PasswordHash, row.Allowance, row.Used, row.IsActive, row.CreatedAt);
+
+    private static string Normalise(string email) => email.Trim().ToLowerInvariant();
+}

@@ -1,3 +1,6 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
@@ -43,6 +46,36 @@ builder.Services.AddSingleton<IStoreSource, SanfBox.Infrastructure.Sources.Custo
 builder.Services.AddSingleton<SanfBox.Application.Sources.StoreSourceOrchestrator>();
 builder.Services.AddSingleton<BuildStorePackHandler>();
 builder.Services.AddSingleton<PackStore>();
+
+// Accounts and the one authorization rule. The owner is named in settings; nobody becomes the owner by
+// arriving first.
+builder.Services.Configure<SanfBox.Application.Accounts.AccountsOptions>(
+    builder.Configuration.GetSection(SanfBox.Application.Accounts.AccountsOptions.SectionName));
+builder.Services.AddSingleton(sp =>
+    sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SanfBox.Application.Accounts.AccountsOptions>>().Value);
+builder.Services.AddSingleton<SanfBox.Application.Accounts.IPasswordHasher, SanfBox.Infrastructure.Security.Pbkdf2PasswordHasher>();
+builder.Services.AddAuthentication(Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = Microsoft.AspNetCore.Http.SameSiteMode.Lax;
+        options.Cookie.Name = "sanfbox";
+        options.SlidingExpiration = false;
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
+    });
+builder.Services.AddAuthorization(options => options.AddPolicy("Admin", policy =>
+    policy.RequireRole(
+        SanfBox.Application.Accounts.AccountRole.Owner.ToString(),
+        SanfBox.Application.Accounts.AccountRole.Admin.ToString())));
 builder.Services.AddSingleton<SanfBox.Application.Ports.VisionOptions>(sp =>
     sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SanfBox.Application.Ports.VisionOptions>>().Value);
 builder.Services.AddSingleton<SanfBox.Application.Ports.IModelCatalogue>(sp => new SanfBox.Infrastructure.Vision.ProviderModelCatalogue(
@@ -60,6 +93,13 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
     builder.Services.AddDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>(options =>
         options.UseSqlServer(connectionString));
     builder.Services.AddSingleton(SanfBox.Infrastructure.Security.CredentialCipher.FromBase64(masterKey));
+    builder.Services.AddSingleton<SanfBox.Application.Accounts.IAccountStore>(sp => new SanfBox.Infrastructure.Persistence.EfAccountStore(
+        () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
+        sp.GetRequiredService<TimeProvider>()));
+    builder.Services.AddSingleton(sp => new SanfBox.Application.Accounts.AccountService(
+        sp.GetRequiredService<SanfBox.Application.Accounts.IAccountStore>(),
+        sp.GetRequiredService<SanfBox.Application.Accounts.IPasswordHasher>(),
+        sp.GetRequiredService<SanfBox.Application.Accounts.AccountsOptions>()));
     builder.Services.AddSingleton<IProviderCredentialStore>(sp => new SanfBox.Infrastructure.Persistence.EfProviderCredentialStore(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
         sp.GetRequiredService<SanfBox.Infrastructure.Security.CredentialCipher>(),
@@ -67,6 +107,35 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
 }
 
 var app = builder.Build();
+
+// Nothing is served on the API without accounts: with no database, no master key or no owner email,
+// sign-in cannot work, and an app that cannot check who is asking must not answer as if it could.
+var ownerEmail = builder.Configuration[SanfBox.Application.Accounts.AccountsOptions.SectionName + ":" + nameof(SanfBox.Application.Accounts.AccountsOptions.OwnerEmail)];
+var accountsConfigured = !string.IsNullOrWhiteSpace(connectionString)
+    && !string.IsNullOrWhiteSpace(masterKey)
+    && !string.IsNullOrWhiteSpace(ownerEmail);
+
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path;
+    var isApi = path.StartsWithSegments("/api");
+    var isHealth = path.StartsWithSegments("/api/health");
+
+    if (!accountsConfigured && isApi && !isHealth)
+    {
+        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        await context.Response.WriteAsJsonAsync(new
+        {
+            error = "مفيش حسابات متظبطة، فالـ API مش بيشتغل. ظبّط ConnectionStrings:SanfBox و Security:MasterKey و Accounts:OwnerEmail الأول.",
+        }).ConfigureAwait(false);
+        return;
+    }
+
+    await next(context).ConfigureAwait(false);
+});
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 // The screen and the packs run without secrets; persistence and provider credentials do not, so the
 // API says what is missing once at startup instead of throwing on the first request that needs it.
@@ -107,6 +176,59 @@ if (!Directory.Exists(builtFrontend))
 }
 
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
+
+// Sign-in. There is no registration: the owner email in settings, or an email an admin allowed.
+app.MapPost("/api/auth/sign-in", async (
+    SignInModel body,
+    [FromServices] SanfBox.Application.Accounts.AccountService? accounts,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (accounts is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة، فمفيش تسجيل دخول." }, statusCode: 503);
+    }
+
+    var result = await accounts.SignInAsync(body.Email, body.Password, cancellationToken).ConfigureAwait(false);
+    switch (result.Outcome)
+    {
+        case SanfBox.Application.Accounts.SignInOutcome.SignedIn when result.Account is { } account:
+            var identity = new ClaimsIdentity(
+                [
+                    new Claim(ClaimTypes.NameIdentifier, account.Id),
+                    new Claim(ClaimTypes.Email, account.Email),
+                    new Claim(ClaimTypes.Role, account.Role.ToString()),
+                ],
+                CookieAuthenticationDefaults.AuthenticationScheme);
+            await http.SignInAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                new ClaimsPrincipal(identity),
+                new AuthenticationProperties { IsPersistent = false }).ConfigureAwait(false);
+            return Results.Ok(new { email = account.Email, role = account.Role.ToString(), remaining = account.Remaining });
+
+        case SanfBox.Application.Accounts.SignInOutcome.PasswordTooShort:
+            return Results.BadRequest(new { error = "الباسورد لازم ٨ حروف على الأقل." });
+
+        case SanfBox.Application.Accounts.SignInOutcome.Deactivated:
+            return Results.Json(new { error = "الحساب ده متوقف." }, statusCode: 403);
+
+        default:
+            // One answer for "not allowed" and "wrong password": the form must not say who exists.
+            return Results.Json(new { error = "الإيميل أو الباسورد مش صح." }, statusCode: 401);
+    }
+});
+
+app.MapPost("/api/auth/sign-out", async (HttpContext http) =>
+{
+    await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme).ConfigureAwait(false);
+    return Results.Ok(new { signedOut = true });
+}).RequireAuthorization();
+
+app.MapGet("/api/auth/me", (HttpContext http) => Results.Ok(new
+{
+    email = http.User.FindFirstValue(ClaimTypes.Email),
+    role = http.User.FindFirstValue(ClaimTypes.Role),
+})).RequireAuthorization();
 
 app.MapPost("/api/packs", async (
     BuildPackRequestModel request,
@@ -177,7 +299,7 @@ app.MapPost("/api/packs", async (
 
     var id = store.Save(built);
     return Results.Ok(store.Summary(id, built));
-}).WithName("CreatePack");
+}).RequireAuthorization().WithName("CreatePack");
 
 // The admin screen's Providers section. A stored credential is shown as its masked tail and never as
 // the value: the API has no route that returns a secret, by design.
@@ -190,7 +312,7 @@ app.MapGet("/api/providers", async ([FromServices] IProviderCredentialStore? cre
 
     var stored = await credentials.ListAsync(cancellationToken).ConfigureAwait(false);
     return Results.Ok(stored.Select(state => new { provider = state.Provider, maskedTail = state.MaskedTail, selectedModel = state.SelectedModel, updatedAt = state.UpdatedAt }));
-});
+}).RequireAuthorization("Admin");
 
 // What the provider actually offers, asked with the key that was saved. Each entry says whether it
 // reads pictures, and the answer says whether the list is live or the documented one.
@@ -212,7 +334,7 @@ app.MapGet("/api/providers/{provider}/models", async (
         supportsVision = model.SupportsVision,
         source = model.Source == SanfBox.Application.Ports.ModelListSource.Live ? "live" : "documented",
     }));
-});
+}).RequireAuthorization("Admin");
 
 app.MapPut("/api/providers/{provider}", async (
     string provider,
@@ -239,7 +361,7 @@ app.MapPut("/api/providers/{provider}", async (
     var saved = await credentials.ListAsync(cancellationToken).ConfigureAwait(false);
     var row = saved.First(state => state.Provider == provider.ToLowerInvariant());
     return Results.Ok(new { provider = row.Provider, maskedTail = row.MaskedTail, updatedAt = row.UpdatedAt });
-});
+}).RequireAuthorization("Admin");
 
 // The model he picked for a provider. The choice is checked against the list the provider actually
 // offers, so a model that is not in it cannot be stored by hand.
@@ -277,10 +399,10 @@ app.MapPut("/api/providers/{provider}/model", async (
     var stored = await credentials.ListAsync(cancellationToken).ConfigureAwait(false);
     var row = stored.FirstOrDefault(state => state.Provider == name);
     return Results.Ok(new { provider = name, selectedModel = row?.SelectedModel, supportsVision = chosen.SupportsVision });
-});
+}).RequireAuthorization("Admin");
 
-app.MapGet("/api/packs/{id}/pack.docx", (string id, PackStore store) => store.File(id, PackFormat.Docx));
-app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store) => store.File(id, PackFormat.Pdf));
+app.MapGet("/api/packs/{id}/pack.docx", (string id, PackStore store) => store.File(id, PackFormat.Docx)).RequireAuthorization();
+app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store) => store.File(id, PackFormat.Pdf)).RequireAuthorization();
 
 app.Run();
 return 0;
@@ -288,5 +410,7 @@ return 0;
 internal sealed record ProviderSecretModel(string? Secret);
 
 internal sealed record ModelChoiceModel(string? Model);
+
+internal sealed record SignInModel(string? Email, string? Password);
 
 internal sealed record BuildPackRequestModel(string? Channel, string? Store, int? Days, int? MaxPosts, bool? ReadPictures);
