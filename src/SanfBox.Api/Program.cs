@@ -361,6 +361,28 @@ app.MapPut("/api/accounts/{id}/role", async (
     return Results.Ok(new { id, role = role.ToString() });
 }).RequireAuthorization("Admin");
 
+// The admin reset: clears the stored password, so the person's next sign-in sets a new one. No email
+// needed, and the admin never learns the password.
+app.MapPost("/api/accounts/{id}/reset-password", async (
+    string id,
+    [FromServices] SanfBox.Application.Accounts.IAccountStore? accounts,
+    CancellationToken cancellationToken) =>
+{
+    if (accounts is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var row = await accounts.FindByIdAsync(id, cancellationToken).ConfigureAwait(false);
+    if (row is null)
+    {
+        return Results.NotFound(new { error = "الحساب ده مش موجود." });
+    }
+
+    await accounts.SetPasswordAsync(id, string.Empty, cancellationToken).ConfigureAwait(false);
+    return Results.Ok(new { id, passwordCleared = true });
+}).RequireAuthorization("Admin");
+
 app.MapDelete("/api/accounts/{id}", async (
     string id,
     [FromServices] SanfBox.Application.Accounts.IAccountStore? accounts,

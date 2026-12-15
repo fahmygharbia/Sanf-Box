@@ -1,0 +1,45 @@
+<div class="login-shell">
+  <div class="login-brand">
+    <span class="name">Sanf Box</span>
+    <span class="mark">SB</span>
+  </div>
+
+  <form class="card login-card" (ngSubmit)="submit()">
+    <h1>ادخل على حسابك</h1>
+    <p class="hint">الباك والملفات محتاجة صلاحية</p>
+
+    <label>
+      <span>البريد الإلكتروني</span>
+      <input
+        type="email"
+        name="email"
+        autocomplete="username"
+        dir="ltr"
+        [ngModel]="email()"
+        (ngModelChange)="email.set($event)"
+      />
+    </label>
+
+    <label>
+      <span>كلمة المرور</span>
+      <input
+        type="password"
+        name="password"
+        autocomplete="current-password"
+        dir="ltr"
+        [ngModel]="password()"
+        (ngModelChange)="password.set($event)"
+      />
+    </label>
+
+    <p class="login-forgot"><a href="/forgot">نسيت كلمة المرور؟</a></p>
+
+    @if (message()) {
+      <p class="state error" role="status">{{ message() }}</p>
+    }
+
+    <button class="primary login-submit" type="submit" [disabled]="busy()">ادخل</button>
+
+    <p class="hint login-foot">الدخول بإذن من اللي بيدير النظام</p>
+  </form>
+</div>

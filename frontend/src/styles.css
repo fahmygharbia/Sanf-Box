@@ -450,3 +450,163 @@ td a {
   color: var(--brand);
   font-weight: 600;
 }
+
+/* Sign-in: one card, the brand above it, nothing else on the page. */
+.login-shell {
+  min-height: 70vh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 20px;
+}
+
+.login-card {
+  width: min(520px, 100%);
+}
+
+.login-card h1 {
+  text-align: center;
+  margin-bottom: 4px;
+}
+
+.login-card .hint {
+  text-align: center;
+}
+
+.login-forgot {
+  margin: 0 0 12px;
+  text-align: left;
+}
+
+.login-forgot a {
+  color: var(--brand);
+}
+
+.login-submit {
+  width: 100%;
+  text-align: center;
+}
+
+.login-foot {
+  margin: 14px 0 0;
+  text-align: center;
+}
+
+/* The access table: the email column carries the most, so it gets the room. */
+.access-table {
+  min-width: 720px;
+}
+
+.access-table td {
+  vertical-align: middle;
+}
+
+.chip {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.status {
+  color: var(--brand);
+}
+
+.status.off {
+  color: var(--muted);
+}
+
+.attempts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.attempts input {
+  width: 84px;
+  padding: 8px 10px;
+  text-align: center;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.actions .ghost,
+.ghost-static {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.ghost-static {
+  color: var(--muted);
+  border-style: dashed;
+}
+
+.empty {
+  margin-top: 16px;
+}
+
+select {
+  width: 100%;
+  padding: 13px 14px;
+  font-size: 17px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+/* A modal, not a form above a table. */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 10, 16, 0.62);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  z-index: 20;
+}
+
+.modal {
+  width: min(520px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.modal h2 {
+  margin: 0 0 6px;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.bar-actions .active {
+  border-color: var(--brand);
+  color: var(--brand);
+}

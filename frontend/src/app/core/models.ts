@@ -36,6 +36,18 @@ export interface BuildPackRequest {
   readPictures: boolean;
 }
 
+/** One account in the access screen: what it may do and how many tries it has left. */
+export interface AccountRow {
+  id: string;
+  email: string;
+  role: 'Owner' | 'Admin' | 'User';
+  allowance: number;
+  used: number;
+  remaining: number;
+  hasPassword: boolean;
+  isActive: boolean;
+}
+
 /** A provider credential as the admin screen may see it: the masked tail, never the value. */
 export interface ProviderCredential {
   provider: string;

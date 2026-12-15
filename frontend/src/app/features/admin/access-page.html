@@ -1,0 +1,103 @@
+<section class="card">
+  <h1>الصلاحيات</h1>
+  <p class="hint">
+    اللي في القائمة دي بس هو اللي بيدخل. مفيش تسجيل، والأدمن هو اللي بيضيف الإيميل. لو حساب مستخدم عايز
+    تحدد محاولات أقل، عدّل الرقم في عمود المحاولات.
+  </p>
+  <button class="primary" type="button" (click)="openModal()">أضيف إيميل</button>
+
+  @if (rows().length === 0) {
+    <p class="hint empty">مفيش إيميلات مسموحة لسه. أول إيميل تضيفه هو اللي هيدخل.</p>
+  } @else {
+    <div class="table-wrap">
+      <table class="access-table">
+        <thead>
+          <tr>
+            <th>البريد</th>
+            <th>الحالة</th>
+            <th>المحاولات</th>
+            <th>انتهاء</th>
+            <th>إجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.id) {
+            <tr>
+              <td>
+                <div>{{ row.email }}</div>
+                @if (!row.hasPassword) {
+                  <span class="chip">لسه ماعملش باسورد</span>
+                }
+              </td>
+              <td>
+                <span class="status" [class.off]="!row.isActive">{{ row.isActive ? 'مسموح' : 'ملغي' }}</span>
+              </td>
+              <td class="attempts">
+                <input
+                  type="number"
+                  min="0"
+                  [value]="row.allowance"
+                  (change)="onAllowanceInput(row, $any($event.target).value)"
+                  [disabled]="row.role === 'Owner'"
+                />
+                <span class="muted">من {{ row.used }}</span>
+              </td>
+              <td class="muted">{{ row.remaining }} فاضل</td>
+              <td class="actions">
+                @if (row.role === 'Owner') {
+                  <span class="ghost-static">مالك الحساب</span>
+                } @else {
+                  <button class="ghost" type="button" (click)="resetPassword(row)">باسورد جديد</button>
+                  @if (row.isActive) {
+                    <button class="ghost" type="button" (click)="revoke(row)">الغي الصلاحية</button>
+                  } @else {
+                    <button class="ghost" type="button" (click)="reallow(row)">ارجع الصلاحية</button>
+                  }
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (note()) {
+    <p class="state" role="status">{{ note() }}</p>
+  }
+  @if (error()) {
+    <p class="state error" role="status">{{ error() }}</p>
+  }
+</section>
+
+@if (modalOpen()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    <div class="modal card" (click)="$event.stopPropagation()">
+      <h2>أضيف إيميل</h2>
+      <p class="hint">الإيميل ده بس هو اللي هيقدر يدخل ويحدد كلمة السر أول مرة.</p>
+
+      <label>
+        <span>البريد الإلكتروني</span>
+        <input type="email" name="newEmail" dir="ltr" [ngModel]="draftEmail()" (ngModelChange)="draftEmail.set($event)" />
+      </label>
+
+      <label>
+        <span>الدور</span>
+        <select [ngModel]="draftRole()" (ngModelChange)="draftRole.set($event)">
+          <option value="User">مستخدم</option>
+          <option value="Admin">أدمن</option>
+        </select>
+      </label>
+
+      <label>
+        <span>عدد المحاولات</span>
+        <input type="number" name="allowance" min="0" [ngModel]="draftAllowance()" (ngModelChange)="draftAllowance.set($event)" />
+      </label>
+
+      <div class="modal-actions">
+        <button class="primary" type="button" (click)="add()">احفظ</button>
+        <button class="ghost" type="button" (click)="closeModal()">إلغاء</button>
+      </div>
+    </div>
+  </div>
+}
