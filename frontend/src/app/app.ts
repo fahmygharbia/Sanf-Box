@@ -26,6 +26,13 @@ import { ThemeService } from './core/theme';
         <button type="button" class="ghost" (click)="theme.toggle()">
           {{ theme.isDark() ? 'الوضع الفاتح' : 'الوضع الغامق' }}
         </button>
+        @if (auth.signedIn()) {
+          <span class="divider" aria-hidden="true"></span>
+          <button type="button" class="ghost signout" (click)="auth.signOut()">
+            <span class="glyph" aria-hidden="true">⏻</span>
+            <span>خروج</span>
+          </button>
+        }
       </nav>
     </header>
 

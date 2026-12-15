@@ -547,7 +547,8 @@ td a {
 
 .access-table td:first-child .muted,
 .access-table td:first-child .chip {
-  display: block;
+  display: inline-block;
+  margin-top: 4px;
 }
 
 .chip {
@@ -652,4 +653,32 @@ select {
 .bar-actions .active {
   border-color: var(--brand);
   color: var(--brand);
+}
+
+/* Sign-out sits apart from the nav run: a thin rule, then a quiet button that only darkens on hover. */
+.bar-actions .divider {
+  width: 1px;
+  height: 24px;
+  background: var(--line);
+  margin: 0 4px;
+}
+
+.signout {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+}
+
+.signout:hover,
+.signout:focus-visible {
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.signout .glyph {
+  font-size: 15px;
+  line-height: 1;
 }
