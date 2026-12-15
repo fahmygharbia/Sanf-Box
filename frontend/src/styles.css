@@ -140,7 +140,9 @@ label > span {
 }
 
 input[type='text'],
-input[type='number'] {
+input[type='number'],
+input[type='password'],
+input[type='email'] {
   width: 100%;
   padding: 13px 14px;
   font-size: 17px;
@@ -148,6 +150,12 @@ input[type='number'] {
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 10px;
+}
+
+/* The placeholder is a hint, not text the person typed: it has to be readable on both themes. */
+input::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 .check {
@@ -370,10 +378,45 @@ td a {
 }
 
 /* The admin screen: one block per provider, and its models as a list of picks. */
-.provider {
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
-  margin-top: 14px;
+.provider-card h2 {
+  margin: 0 0 4px;
+}
+
+.provider-card .hint {
+  margin-bottom: 14px;
+}
+
+/* Live list and documented list must not look the same: a stale list is a warning. */
+.source {
+  font-size: 14px;
+  margin: 14px 0 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.source.warn {
+  border-color: #c98a1b;
+  color: #c98a1b;
+  background: rgba(201, 138, 27, 0.08);
+}
+
+/* The way back is a control, with room around it, never flush against the card edge. */
+.back {
+  display: inline-block;
+  margin: 16px 0 4px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* The masked tail is the end of a value, so it keeps its own left-to-right run. */
+.tail {
+  unicode-bidi: isolate;
+  direction: ltr;
 }
 
 .models {

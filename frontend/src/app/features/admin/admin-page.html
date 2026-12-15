@@ -1,56 +1,63 @@
-<section class="card" aria-labelledby="providers-title">
-  <h1 id="providers-title">مفاتيح البروفايدرز والموديلات</h1>
-  <p class="hint">
-    المفتاح بيتحفظ مشفّر، وبيتعرض آخر ٤ حروف بس. بعد الحفظ الشاشة بتجيب الموديلات اللي البروفايدر بيعرضها،
-    وكل واحد مكتوب جنبه إذا كان بيقرا الصور ولا لأ.
-  </p>
+<section class="card">
+  <h1>المفاتيح والموديلات</h1>
+  <p class="hint">المفتاح بيتحفظ مشفّر، وبيتعرض آخر ٤ حروف بس.</p>
+</section>
 
-  @for (row of rows(); track row.provider) {
-    <div class="provider">
-      <label>
-        <span>{{ row.label }} — {{ row.state ? 'محفوظ ' + row.state : 'مش متسجل' }}</span>
-        <input
-          type="password"
-          [name]="'secret-' + row.provider"
-          placeholder="الصق المفتاح هنا"
-          autocomplete="off"
-          dir="ltr"
-          [ngModel]="row.draft"
-          (ngModelChange)="typeSecret(row.provider, $event)"
-        />
-      </label>
-      <button type="button" class="primary" (click)="save(row.provider)">احفظ المفتاح</button>
-
-      @if (row.models.length > 0) {
-        <p class="hint">{{ sourceNote(row.models) }}</p>
-        <ul class="models">
-          @for (model of row.models; track model.id) {
-            <li>
-              <button
-                type="button"
-                class="ghost"
-                [class.picked]="isPicked(row.provider, model.id)"
-                (click)="pick(row.provider, model.id)"
-              >
-                {{ model.label }}
-                <span class="mark-vision">{{ model.supportsVision ? 'بيقرا صور' : 'نص بس' }}</span>
-                @if (isPicked(row.provider, model.id)) {
-                  <span class="mark-picked">المختار</span>
-                }
-              </button>
-            </li>
-          }
-        </ul>
+@for (row of rows(); track row.provider) {
+  <section class="card provider-card" [attr.aria-labelledby]="'provider-' + row.provider">
+    <h2 [id]="'provider-' + row.provider">{{ row.label }}</h2>
+    <p class="hint">
+      @if (row.state) {
+        محفوظ: <bdi class="tail">…{{ row.state }}</bdi>
+      } @else {
+        مش متسجل — الصق المفتاح واحفظه.
       }
-    </div>
-  }
+    </p>
 
+    <label>
+      <span>المفتاح</span>
+      <input
+        type="password"
+        [name]="'secret-' + row.provider"
+        placeholder="الصق المفتاح هنا"
+        autocomplete="off"
+        dir="ltr"
+        [ngModel]="row.draft"
+        (ngModelChange)="typeSecret(row.provider, $event)"
+      />
+    </label>
+    <button type="button" class="primary" (click)="save(row.provider)">احفظ المفتاح</button>
+
+    @if (row.models.length > 0) {
+      <p class="source" [class.warn]="row.models[0].source !== 'live'">{{ sourceNote(row.models) }}</p>
+      <ul class="models">
+        @for (model of row.models; track model.id) {
+          <li>
+            <button
+              type="button"
+              class="ghost"
+              [class.picked]="isPicked(row.provider, model.id)"
+              (click)="pick(row.provider, model.id)"
+            >
+              <span>{{ model.label }}</span>
+              <span class="mark-vision">{{ model.supportsVision ? 'بيقرا صور' : 'نص بس' }}</span>
+              @if (isPicked(row.provider, model.id)) {
+                <span class="mark-picked">المختار</span>
+              }
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+}
+
+<section class="card">
   @if (note()) {
     <p class="state" role="status">{{ note() }}</p>
   }
   @if (error()) {
     <p class="state error" role="status">{{ error() }}</p>
   }
-
-  <p class="hint"><a href="/">رجع لشاشة الباك</a></p>
+  <a class="back" href="/">رجع لشاشة الباك</a>
 </section>
