@@ -6,6 +6,23 @@
   </p>
   <button class="primary" type="button" (click)="openModal()">أضيف إيميل</button>
 
+  @if (selected().size > 0) {
+    <div class="selection-bar">
+      <strong>{{ arabicDigits(selected().size) }} مختارين</strong>
+      <button class="ghost" type="button" (click)="askBulk('revoke')">الغي الصلاحية</button>
+      <button class="ghost" type="button" (click)="askBulk('delete')">احذف</button>
+      <span class="muted counter-label">كاونتر موحد</span>
+      <input
+        class="counter-input"
+        type="text"
+        inputmode="numeric"
+        [value]="counterDraft()"
+        (input)="counterDraft.set($any($event.target).value)"
+      />
+      <button class="primary" type="button" (click)="askBulk('allowance')">طبّق</button>
+    </div>
+  }
+
   @if (rows().length === 0) {
     <p class="hint empty">مفيش إيميلات مسموحة لسه. أول إيميل تضيفه هو اللي هيدخل.</p>
   } @else {
@@ -13,6 +30,9 @@
       <table class="access-table">
         <thead>
           <tr>
+            <th class="select-col">
+              <input type="checkbox" aria-label="اختار الكل" [checked]="allSelected()" (change)="toggleAll()" />
+            </th>
             <th>البريد</th>
             <th>الحالة</th>
             <th>المحاولات</th>
@@ -22,7 +42,16 @@
         </thead>
         <tbody>
           @for (row of rows(); track row.id) {
-            <tr>
+            <tr [class.picked]="selected().has(row.id)">
+              <td class="select-col">
+                <input
+                  type="checkbox"
+                  [attr.aria-label]="'اختار ' + row.email"
+                  [checked]="selected().has(row.id)"
+                  [disabled]="row.role === 'Owner'"
+                  (change)="toggle(row)"
+                />
+              </td>
               <td>
                 <div>{{ row.email }}</div>
                 @if (!row.hasPassword) {
@@ -71,6 +100,51 @@
     <p class="state error" role="status">{{ error() }}</p>
   }
 </section>
+
+@if (bulk(); as pending) {
+  <div class="modal-backdrop" (click)="cancelBulk()">
+    <div class="modal card" (click)="$event.stopPropagation()">
+      <span class="modal-icon" [class.danger]="pending.action === 'delete'" aria-hidden="true">
+        {{ pending.action === 'delete' ? '⚠' : '👤' }}
+      </span>
+      <h2>
+        @if (pending.action === 'revoke') {
+          توقف {{ arabicDigits(pending.count) }} حسابات؟
+        } @else if (pending.action === 'delete') {
+          تحذف {{ arabicDigits(pending.count) }} حسابات؟
+        } @else {
+          تحدد كاونتر {{ arabicDigits(pending.count) }} حسابات؟
+        }
+      </h2>
+      <p class="hint">
+        @if (pending.action === 'revoke') {
+          الحسابات دي مش هتقدر تدخل، بس بتفضل في القائمة بكاونترها وسجلها، وتقدر ترجعها في أي وقت.
+        } @else if (pending.action === 'delete') {
+          الحذف مش زي إلغاء الصلاحية: الحساب بيتشال خالص هو وعدّاده ومش بيرجع تاني. اللي محتاج توقفه بس، الغي صلاحيته.
+        } @else {
+          الرقم ده هو اللي كل حساب مختار هياخده. اللي استخدموه خلاص بيتحسب، والباقي بيتحسب من الرقم الجديد.
+        }
+      </p>
+      <div class="modal-actions">
+        <button
+          [class.danger]="pending.action === 'delete'"
+          [class.primary]="pending.action !== 'delete'"
+          type="button"
+          (click)="runBulk()"
+        >
+          @if (pending.action === 'revoke') {
+            الغي الصلاحية
+          } @else if (pending.action === 'delete') {
+            احذف نهائي
+          } @else {
+            طبّق
+          }
+        </button>
+        <button class="ghost" type="button" (click)="cancelBulk()">سيبها</button>
+      </div>
+    </div>
+  </div>
+}
 
 @if (modalOpen()) {
   <div class="modal-backdrop" (click)="closeModal()">

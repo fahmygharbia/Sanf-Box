@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 
 import { API_BASE } from '../../core/config';
 import { arabicDigits, dateOnly, latinDigits, stamp } from '../../core/format';
+
+type BulkAction = 'revoke' | 'delete' | 'allowance';
 import { AccountRow, ApiError } from '../../core/models';
 
 /**
@@ -26,12 +28,92 @@ export class AccessPage implements OnInit {
   protected readonly note = signal('');
   protected readonly error = signal('');
   protected readonly modalOpen = signal(false);
+  protected readonly selected = signal<ReadonlySet<string>>(new Set<string>());
+  protected readonly counterDraft = signal('30');
+  protected readonly bulk = signal<{ action: BulkAction; count: number } | null>(null);
   protected readonly draftEmail = signal('');
   protected readonly draftRole = signal<'User' | 'Admin'>('User');
   protected readonly draftAllowance = signal(30);
 
+  protected readonly allSelected = computed(() => {
+    const rows = this.rows().filter((row) => row.role !== 'Owner');
+    return rows.length > 0 && rows.every((row) => this.selected().has(row.id));
+  });
+
   ngOnInit(): void {
     this.load();
+  }
+
+  /** The owner is never selectable, so no bulk action can ever be aimed at it. */
+  protected toggle(row: AccountRow): void {
+    if (row.role === 'Owner') {
+      return;
+    }
+
+    this.selected.update((current) => {
+      const next = new Set(current);
+      if (next.has(row.id)) {
+        next.delete(row.id);
+      } else {
+        next.add(row.id);
+      }
+
+      return next;
+    });
+  }
+
+  protected toggleAll(): void {
+    const rows = this.rows().filter((row) => row.role !== 'Owner');
+    this.selected.set(this.allSelected() ? new Set<string>() : new Set(rows.map((row) => row.id)));
+  }
+
+  protected askBulk(action: BulkAction): void {
+    this.error.set('');
+    this.note.set('');
+    this.bulk.set({ action, count: this.selected().size });
+  }
+
+  protected cancelBulk(): void {
+    this.bulk.set(null);
+  }
+
+  /** One call for the whole selection, never a loop of single calls from here. */
+  protected runBulk(): void {
+    const pending = this.bulk();
+    if (!pending || pending.count === 0) {
+      return;
+    }
+
+    const allowance = pending.action === 'allowance' ? Number(latinDigits(this.counterDraft())) : null;
+    if (pending.action === 'allowance' && (!Number.isFinite(allowance) || (allowance ?? -1) < 0)) {
+      this.error.set('الكاونتر لازم يكون صفر أو أكتر.');
+      return;
+    }
+
+    this.http
+      .post<{ applied: number; skipped: number }>(`${API_BASE}/accounts/bulk`, {
+        action: pending.action,
+        ids: [...this.selected()],
+        allowance,
+      })
+      .subscribe({
+        next: (result) => {
+          this.bulk.set(null);
+          this.selected.set(new Set<string>());
+          this.note.set(
+            pending.action === 'delete'
+              ? 'اتشال ' + arabicDigits(result.applied) + ' حساب.'
+              : pending.action === 'revoke'
+                ? 'اتوقف ' + arabicDigits(result.applied) + ' حساب. الحسابات لسه في القائمة.'
+                : 'الكاونتر اتحدد لـ ' + arabicDigits(result.applied) + ' حساب.',
+          );
+          this.load();
+        },
+        error: (error: { error?: ApiError }) => {
+          this.bulk.set(null);
+          this.error.set(error?.error?.error ?? 'الإجراء ماتنفذش.');
+        },
+      });
   }
 
   protected load(): void {

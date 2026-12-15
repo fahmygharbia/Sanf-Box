@@ -517,30 +517,85 @@ td a {
   table-layout: fixed;
 }
 
-/* Five columns with widths that hold one line each: email, status, attempts, remaining, actions. */
+/* Six columns: the checkbox, then email, status, attempts, added and actions. */
 .access-table th:nth-child(1),
 .access-table td:nth-child(1) {
-  width: 30%;
+  width: 44px;
 }
 
 .access-table th:nth-child(2),
 .access-table td:nth-child(2) {
-  width: 12%;
+  width: 28%;
 }
 
 .access-table th:nth-child(3),
 .access-table td:nth-child(3) {
-  width: 18%;
+  width: 11%;
 }
 
 .access-table th:nth-child(4),
 .access-table td:nth-child(4) {
-  width: 12%;
+  width: 17%;
 }
 
 .access-table th:nth-child(5),
 .access-table td:nth-child(5) {
-  width: 28%;
+  width: 12%;
+}
+
+.access-table th:nth-child(6),
+.access-table td:nth-child(6) {
+  width: 26%;
+}
+
+.access-table .select-col {
+  width: 44px;
+  padding-inline: 4px;
+}
+
+.access-table .select-col input {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+
+.access-table tr.picked td {
+  background: rgba(79, 155, 214, 0.08);
+}
+
+/* The bar appears only while something is selected, and says what each action will do to how many. */
+.selection-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  border: 1px solid var(--brand);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin: 4px 0 14px;
+}
+
+.selection-bar strong {
+  margin-inline-end: auto;
+}
+
+.selection-bar .counter-label {
+  margin-inline-start: 8px;
+}
+
+.selection-bar .counter-input {
+  width: 90px;
+  padding: 8px 10px;
+  text-align: center;
+}
+
+.selection-bar .primary {
+  min-height: 40px;
+  padding: 8px 18px;
+}
+
+.selection-bar .ghost {
+  min-height: 40px;
 }
 
 .access-table th,
@@ -551,13 +606,13 @@ td a {
 }
 
 /* The email column carries two lines, so it is the one that may wrap. */
-.access-table td:first-child {
+.access-table td:nth-child(2) {
   white-space: normal;
   min-width: 220px;
 }
 
-.access-table td:first-child .muted,
-.access-table td:first-child .chip {
+.access-table td:nth-child(2) .muted,
+.access-table td:nth-child(2) .chip {
   display: inline-block;
   margin-top: 4px;
 }
