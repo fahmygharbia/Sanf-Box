@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { API_BASE } from './config';
+import { PackSummary } from './models';
 
 export type SupplierKind = 'telegram' | 'website';
 
@@ -35,6 +36,11 @@ export class SuppliersApi {
 
   update(id: string, body: { title: string; tags: string[] }): Observable<Supplier> {
     return this.http.put<Supplier>(`${API_BASE}/suppliers/${id}`, body);
+  }
+
+  /** Pulls this supplier's data and hands back the files. Spends one of the account's tries. */
+  download(id: string): Observable<PackSummary> {
+    return this.http.post<PackSummary>(`${API_BASE}/suppliers/${id}/download`, {});
   }
 
   remove(id: string): Observable<unknown> {

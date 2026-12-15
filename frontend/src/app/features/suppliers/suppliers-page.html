@@ -16,6 +16,9 @@
     />
   </div>
 
+  @if (note()) {
+    <p class="state" role="status">{{ note() }}</p>
+  }
   @if (error()) {
     <p class="state error" role="status">{{ error() }}</p>
   }
@@ -41,11 +44,43 @@
               <li>{{ tag }}</li>
             }
           </ul>
-          <a class="supplier-link" [href]="link(supplier)" target="_blank" rel="noreferrer">
-            {{ supplier.kind === 'telegram' ? 'افتح القناة' : 'افتح الموقع' }}
-          </a>
+          <div class="supplier-actions">
+            <a class="supplier-link" [href]="link(supplier)" target="_blank" rel="noreferrer">
+              {{ supplier.kind === 'telegram' ? 'افتح القناة' : 'افتح الموقع' }}
+            </a>
+            <button class="ghost supplier-download" type="button" (click)="askDownload(supplier)">
+              <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 4v10" />
+                <path d="M8 11l4 4 4-4" />
+                <path d="M5 19h14" />
+              </svg>
+              <span>نزّل البيانات</span>
+            </button>
+          </div>
+          <p class="hint cost">التنزيل بياخد ١ من كاونترك.</p>
         </article>
       }
     </div>
   }
 </section>
+
+@if (downloadOpen()) {
+  <div class="modal-backdrop" (click)="cancelDownload()">
+    <div class="modal card" (click)="$event.stopPropagation()">
+      <span class="modal-icon" aria-hidden="true">⬇</span>
+      <h2>تنزيل بيانات {{ downloading()?.title }}؟</h2>
+      <p class="hint">
+        الملف فيه المنتجات وأسعارها والصور اللي على البوستات. التنزيل بياخد ١ من كاونترك،
+        @if (auth.me()?.remaining !== undefined) {
+          ويتبقى لك {{ arabicDigits((auth.me()?.remaining ?? 1) - 1) }}.
+        } @else {
+          وباقي الكاونتر بيتخصم لما الملفات تجهز.
+        }
+      </p>
+      <div class="modal-actions">
+        <button class="primary" type="button" (click)="confirmDownload()">نزّل</button>
+        <button class="ghost" type="button" (click)="cancelDownload()">سيبها</button>
+      </div>
+    </div>
+  </div>
+}

@@ -824,6 +824,38 @@ select {
   font-size: 14px;
 }
 
+/* The card's two actions sit on one line, the link first and the download beside it. */
+.supplier-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.supplier-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 14px;
+  min-height: 34px;
+}
+
+.supplier-download .glyph {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cost {
+  margin: 0;
+  font-size: 13px;
+}
+
 /* The admin suppliers table: five columns, one line per row. */
 .suppliers-table {
   min-width: 720px;
