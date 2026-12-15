@@ -1,6 +1,8 @@
 @import './assets/fonts/fonts.css';
 
 :root {
+  /* Say which scheme this is, so a browser cannot re-colour the page or wash out native controls. */
+  color-scheme: light;
   --font-body: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
   --font-display: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
   --bg: #f5f7fa;
@@ -13,6 +15,7 @@
 }
 
 [data-theme='dark'] {
+  color-scheme: dark;
   --bg: #0d141b;
   --panel: #141d26;
   --ink: #eaf1f7;
@@ -523,13 +526,16 @@ td a {
   font-weight: 600;
 }
 
-/* Sign-in: one card, the brand above it, nothing else on the page. */
+/* Sign-in, as frame 04 draws it: the brand at the top of the page, then one narrow card, and nothing
+   else. The brand is not centred with the card, it is pinned above it. */
 .login-shell {
-  min-height: 70vh;
+  min-height: 100vh;
   display: grid;
-  align-content: center;
+  align-content: start;
   justify-items: center;
-  gap: 16px;
+  gap: 22px;
+  padding: 34px 16px 60px;
+  background: var(--bg);
 }
 
 .login-brand {
@@ -538,10 +544,13 @@ td a {
   gap: 10px;
   font-weight: 700;
   font-size: 20px;
+  color: var(--ink);
 }
 
 .login-card {
-  width: min(520px, 100%);
+  width: min(420px, 100%);
+  /* Solid, never translucent: a card you can see through is a card with a contrast problem. */
+  background: var(--panel);
 }
 
 .login-card h1 {
@@ -560,11 +569,20 @@ td a {
 
 .login-forgot a {
   color: var(--brand);
+  text-decoration: none;
+}
+
+.login-forgot a:hover,
+.login-forgot a:focus-visible {
+  text-decoration: underline;
 }
 
 .login-submit {
   width: 100%;
   text-align: center;
+  background: var(--brand);
+  color: var(--brand-ink);
+  border: 1px solid var(--brand);
 }
 
 .login-foot {

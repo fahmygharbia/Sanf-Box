@@ -19,6 +19,7 @@ interface NavLink {
   imports: [RouterOutlet, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (showHeader()) {
     <header class="bar">
       <div class="brand">
         <span class="name">Sanf Box</span>
@@ -76,6 +77,7 @@ interface NavLink {
         }
       </nav>
     </header>
+    }
 
     <main>
       <router-outlet />
@@ -111,6 +113,15 @@ export class App implements OnInit {
    * Exactly one item is active. The longest match wins, so /admin/access lights الصلاحيات and not the
    * المفاتيح item whose group also starts with /admin.
    */
+  /**
+   * The header belongs to the signed-in product. The sign-in, forgot and reset screens are one card and
+   * nothing else, which is how frame 04 draws them: no nav, no theme toggle, no sign-out.
+   */
+  protected readonly showHeader = computed(() => {
+    const url = this.url().split('?')[0];
+    return !['/login', '/forgot', '/reset'].some((path) => url === path || url.startsWith(path + '/'));
+  });
+
   protected isActive(link: NavLink): boolean {
     const url = this.url().split('?')[0];
     const matching = this.links().filter((candidate) =>
