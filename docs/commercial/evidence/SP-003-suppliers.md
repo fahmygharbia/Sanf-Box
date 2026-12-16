@@ -90,6 +90,8 @@ for one ephemeral container on a runner unreachable from outside, the database i
 is nothing behind it worth reaching. The real fix is a repository secret, which needs the owner's decision and would
 make the job depend on one. It is not done, and this is where it would be revisited.
 
+| The second CI run stopped in setup: `POST /api/accounts` answered 400 for every account, so no test that needs a second account could run. The cause was in the product, not the harness: `AccountService.AllowAsync` creates the row with an empty password hash, because an allowed account has no password until that person signs in, and `EfAccountStore.CreateAsync` refused empty with `ThrowIfNullOrEmpty` | Main, from the second CI run | The store refuses null and accepts empty, with the reason in the code. No unit test asserted the old refusal, so nothing was weakened | `AuthenticatedRouteTests.ASecondAccountIsRefusedTheAdminSurfaceAndKeptOutOfTheDirectory`, which now runs because the account can exist | 8824c44 |
+| A harness failure said only "expected OK, got 400", which cost a whole CI round trip to learn nothing | Main, from the second CI run | Every setup call goes through `ExpectAsync`, which fails with the status and the server's own body | `AuthenticatedRouteTests` setup | 8824c44 |
 
 ## Decisions that changed scope
 

@@ -55,17 +55,23 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
 
         _owner = _factory.CreateClient();
         _owner.DefaultRequestHeaders.Add(ClientHeader, ClientValue);
-        var signIn = await _owner.PostAsJsonAsync("/api/auth/sign-in", new { email = OwnerEmail, password = OwnerPassword }, cancellationToken);
-        Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
+        await ExpectAsync(
+            await _owner.PostAsJsonAsync("/api/auth/sign-in", new { email = OwnerEmail, password = OwnerPassword }, cancellationToken),
+            HttpStatusCode.OK,
+            "the owner signs in");
 
         // A second account, allowed by the owner and not an admin. Its first sign-in sets its password.
-        var allowed = await _owner.PostAsJsonAsync("/api/accounts", new { email = SecondEmail, role = "User", allowance = 5 }, cancellationToken);
-        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        await ExpectAsync(
+            await _owner.PostAsJsonAsync("/api/accounts", new { email = SecondEmail, role = "User", allowance = 5 }, cancellationToken),
+            HttpStatusCode.OK,
+            "the owner allows a second account");
 
         _second = _factory.CreateClient();
         _second.DefaultRequestHeaders.Add(ClientHeader, ClientValue);
-        var secondSignIn = await _second.PostAsJsonAsync("/api/auth/sign-in", new { email = SecondEmail, password = SecondPassword }, cancellationToken);
-        Assert.Equal(HttpStatusCode.OK, secondSignIn.StatusCode);
+        await ExpectAsync(
+            await _second.PostAsJsonAsync("/api/auth/sign-in", new { email = SecondEmail, password = SecondPassword }, cancellationToken),
+            HttpStatusCode.OK,
+            "the second account signs in for the first time");
     }
 
     public async ValueTask DisposeAsync()
@@ -192,6 +198,21 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
 
         var after = await client.GetAsync("/api/directory", cancellationToken);
         Assert.Equal(HttpStatusCode.Unauthorized, after.StatusCode);
+    }
+
+    /// <summary>
+    /// A failure here has to carry the server's own words. The first version of this file asserted the status alone,
+    /// so a 400 from the accounts route cost a whole CI round trip to learn nothing.
+    /// </summary>
+    private static async Task ExpectAsync(HttpResponseMessage response, HttpStatusCode expected, string what)
+    {
+        if (response.StatusCode == expected)
+        {
+            return;
+        }
+
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.Fail($"{what}: expected {(int)expected} {expected}, got {(int)response.StatusCode} {response.StatusCode}. The server said: {body}");
     }
 
     private async Task<string> NewSupplierAsync(string title)

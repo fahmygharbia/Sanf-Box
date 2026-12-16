@@ -59,7 +59,11 @@ public sealed class EfAccountStore : IAccountStore
     public async Task<AccountRecord> CreateAsync(string email, string passwordHash, AccountRole role, int allowance, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(email);
-        ArgumentException.ThrowIfNullOrEmpty(passwordHash);
+
+        // An empty hash is a real state, not a mistake: an account an admin allowed has no password until that
+        // person signs in for the first time and sets one. Refusing empty here made POST /api/accounts answer 400
+        // for every account, which is how the CI database run found it. Null is still refused.
+        ArgumentNullException.ThrowIfNull(passwordHash);
 
         await using var context = _contexts();
         var row = new Account
