@@ -107,11 +107,8 @@ shops) not declined, because a substring match would turn a real store away.
 
 ## Open items
 
-- The private and unavailable source refusal is typed at the lookup (`ChannelLookup.Private` / `Unavailable`) and the
-  build names the private case at the route (`channel-private`); the unavailable case still arrives as a sentence
-  without its own reason.
-- Nothing yet refuses an ineligible source (private, unavailable) with a typed result at the boundary the plan
-  describes.
+- The Facebook refusal is answered at the route for a shop's link; the same address pasted as a channel is refused by
+  the handle rule with a different sentence, which is honest but says less.
 
 ## Closed since this file was first written
 
@@ -122,6 +119,8 @@ shops) not declined, because a substring match would turn a real store away.
 - The request boundary has finite caps (`PackLimits`), and the routes refuse a request outside them with the ceiling
   named.
 - A Facebook page or group is declined by name instead of failing anonymously (`UnsupportedPlatformTests`).
+- Every channel refusal has its own token at the route: closed, unreachable and non-existent are told apart instead of
+  all arriving as a null reason (`ChannelFailureReasonTests`).
 
 ## Next
 

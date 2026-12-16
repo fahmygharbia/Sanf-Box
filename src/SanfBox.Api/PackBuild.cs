@@ -225,9 +225,10 @@ internal static class PackBuild
         catch (PackBuildException error)
         {
             // The reason the channel could not be read is the whole answer: an empty 500 threw it away
-            // and the screen could only say that something went wrong. A private channel is named
-            // separately so the screen can show it as its own panel rather than a line of red text.
-            var failureReason = error.Status == ChannelLookupStatus.Private ? "channel-private" : null;
+            // and the screen could only say that something went wrong. Each refusal carries its own token,
+            // so a channel that is closed, one that does not exist and one that could not be reached are
+            // told apart on the screen instead of arriving as the same line of red text.
+            var failureReason = ChannelFailureReason.For(error.Status);
             logger?.LogWarning(
                 "Build {BuildId} stopped reading {Channel}: {Reason}",
                 buildId ?? "-",
