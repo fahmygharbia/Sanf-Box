@@ -37,9 +37,10 @@ public static class RefreshPlan
         var paused = 0;
         var overBudget = 0;
 
-        // Sorted by what was read longest ago, with never-read first. A source read in the future sorts with the oldest,
-        // because its age cannot be established and it is no more trustworthy than one that has never been read.
-        foreach (var candidate in candidates.OrderBy(candidate => candidate.LastRead ?? DateTimeOffset.MinValue))
+        // Sorted by what was read longest ago. A source never read, and one whose last read is dated in the future, both
+        // sort with the oldest: neither has an age anybody can establish, and an unestablishable age is no more
+        // trustworthy than no read at all. Ordering on the raw value would put the future-dated one last instead.
+        foreach (var candidate in candidates.OrderBy(candidate => OrderKey(candidate.LastRead, now)))
         {
             var decision = rules.Decide(candidate.LastRead, now, candidate.Paused, refreshesToday, due.Count);
 
@@ -62,4 +63,11 @@ public static class RefreshPlan
 
         return new RefreshPlanResult([.. due.Select(entry => entry.Source)], notDue, paused, overBudget);
     }
+
+    /// <summary>
+    /// What the ordering uses as "when this was read": the oldest possible instant for a source that has never been read
+    /// and for one dated in the future, and its own time otherwise.
+    /// </summary>
+    private static DateTimeOffset OrderKey(DateTimeOffset? lastRead, DateTimeOffset now) =>
+        lastRead is null || lastRead.Value > now ? DateTimeOffset.MinValue : lastRead.Value;
 }

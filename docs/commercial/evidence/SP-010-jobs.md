@@ -9,9 +9,11 @@ no table and no migration is added until the `Database` job has run them green.
 reads of the same source, a ceiling per run and a ceiling per day, and it returns one of four answers rather than a bool,
 because the four call for different things:
 
-- `Due` - read it now. A source never read is due once, which is the only case where the minimum age does not apply.
-- `NotDue` - read too recently. A clock that went backwards lands here too: an age that cannot be trusted is not a reason
-  to fetch.
+- `Due` - read it now. A source never read, and one whose last read is dated in the future, are the same case: neither
+  has an age anybody can establish, so there is no stored reading to trust and the minimum age does not apply. That is the
+  same judgement the freshness rule makes from the other side, where a reading of unknown age is expired rather than
+  current.
+- `NotDue` - read too recently.
 - `Paused` - somebody switched this source off, and that outranks every other rule, including an ancient last read.
 - `OverBudget` - the run's or the day's ceiling is reached. It stops the refresh rather than deferring it, so a crawl
   cannot quietly queue up work it will do later.
@@ -40,8 +42,10 @@ asserted rather than papered over. Tests: `FreshnessTests`, five cases.
 
 `RefreshPlan` turns the candidates into the work of a single pass. A pass that cannot afford every due source chooses
 deliberately rather than taking the order the database returned: the sources read longest ago go first, and a source never
-read goes before any of them because it is the one with no coverage at all. A source read at a time in the future sorts
-with the oldest, since its age cannot be established and it is no more trustworthy than one never read. Paused sources are
+read goes before any of them because it is the one with no coverage at all. A source whose last read is dated in the future
+sorts with those, since its age cannot be established and it is no more trustworthy than one never read - the ordering
+key maps both to the oldest instant, which is what the test `AFutureDatedReadSortsWithTheOldestRatherThanTheNewest`
+pins down. Paused sources are
 counted and never planned, and the sources the ceilings kept out are counted as over budget rather than dropped silently.
 `Considered` adds the four counts back up, so a caller can check that every candidate was accounted for. Tests:
 `RefreshPlanTests`, five cases.
@@ -52,6 +56,19 @@ counted and never planned, and the sources the ceilings kept out are counted as 
 when all six match. A missing account or scope is refused rather than keyed as empty: an empty part in a cache key does not
 mean "unknown", it means "everybody", and two accounts would share a reading. The parts are length-prefixed before hashing,
 so a value containing the separator cannot be arranged to look like two parts. Tests: `CacheKeyTests`, five cases.
+
+## The settings an admin owns, and how long a broken source waits
+
+`RefreshSettings` holds both halves in one object - when a source is due, and how old a stored reading may be - because
+they answer one question from two sides, and an admin screen that changed one without the other could leave a source
+refreshed every hour into a reading that expires in a day. `From` takes the numbers a screen or a configuration file
+actually holds, and `Validated` corrects both halves.
+
+`FailureBackoff` decides how long to wait before trying a source again: five minutes after the first failure, doubling to
+an hour, reset by a success. Without it a broken source is retried on every pass and turns the day's allowance into
+errors. The doubling is bounded before it is applied, because a large failure count would otherwise overflow the shift and
+produce a negative wait - which reads as "retry immediately", the opposite of the intent. Tests: `RefreshSettingsTests`,
+five cases, including the overflow case and the retry-after-it-is-due check.
 
 ## What is not built yet
 

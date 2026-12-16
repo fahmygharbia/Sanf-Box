@@ -63,13 +63,15 @@ public sealed record RefreshPolicy(TimeSpan MinimumAge, int MaxRefreshesPerRun, 
             return RefreshDecision.OverBudget;
         }
 
-        if (lastRead is null)
+        // A source never read, and one whose last read is dated in the future, are the same case: neither has an age
+        // anybody can establish, so there is no stored reading to trust and the source is due. This is the same judgement
+        // the freshness rule makes from the other side - a reading of unknown age is not presented as current, therefore
+        // it has to be read again rather than waited on.
+        if (lastRead is null || lastRead.Value > now)
         {
             return RefreshDecision.Due;
         }
 
-        // A clock that went backwards leaves an age that cannot be trusted, and an untrustworthy age is not a reason to
-        // fetch. It reads as "too soon", which is the safe side.
         var age = now - lastRead.Value;
         return age < policy.MinimumAge ? RefreshDecision.NotDue : RefreshDecision.Due;
     }

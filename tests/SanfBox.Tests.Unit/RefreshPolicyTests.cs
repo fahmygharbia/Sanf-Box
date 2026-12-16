@@ -59,12 +59,14 @@ public sealed class RefreshPolicyTests
     }
 
     [Fact]
-    public void AClockThatWentBackwardsIsNotAReasonToFetch()
+    public void AReadDatedInTheFutureIsTreatedAsNeverRead()
     {
-        // Last read "in the future" relative to now: the age cannot be trusted, and an untrustworthy age reads as too soon.
+        // The age of a future-dated read cannot be established, so there is no stored reading to trust: the source is due,
+        // exactly as if it had never been read. The freshness rule reaches the same conclusion from the other side, where
+        // a reading of unknown age is expired rather than current.
         var decision = RefreshPolicy.Default.Decide(Now.AddHours(2), Now, paused: false, refreshesToday: 0, refreshesThisRun: 0);
 
-        Assert.Equal(RefreshDecision.NotDue, decision);
+        Assert.Equal(RefreshDecision.Due, decision);
     }
 
     [Fact]
