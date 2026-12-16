@@ -141,11 +141,24 @@ jobs:
         with:
           dotnet-version: "10.0.405"
 
+      - name: Mask the CI password
+        run: echo "::add-mask::$MSSQL_SA_PASSWORD"
+
       - name: Restore
         run: dotnet restore SanfBox.slnx
 
       - name: Build
         run: dotnet build SanfBox.slnx --no-restore --configuration Release
+
+      # The server is up and answering, but a named database is not a database that exists: without this the
+      # first connection fails on "cannot open database sanf_ci" and the run says nothing about the code.
+      - name: Create the test database
+        run: |
+          docker exec ${{ job.services.sqlserver.id }} /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b \
+            -Q "IF DB_ID('sanf_ci') IS NULL CREATE DATABASE sanf_ci;"
+          docker exec ${{ job.services.sqlserver.id }} /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -Q "SELECT name FROM sys.databases WHERE name = 'sanf_ci';"
 
       # GATE. Every test in the project skips when no database is configured, and CI is not allowed to skip:
       # SANF_REQUIRE_LIVE_DB=1 turns a missing connection into a failure, and the count check below catches a
@@ -167,8 +180,8 @@ jobs:
             echo "::error::${skipped:-?} database tests were skipped; this job exists to run them."
             exit 1
           fi
-          if [ "${total:-0}" -lt 21 ]; then
-            echo "::error::Only ${total:-0} database tests ran; the project is expected to run at least 21."
+          if [ "${total:-0}" -lt 22 ]; then
+            echo "::error::Only ${total:-0} database tests ran; the project is expected to run at least 22."
             exit 1
           fi
 

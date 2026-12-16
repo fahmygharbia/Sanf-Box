@@ -113,7 +113,11 @@ public abstract class SupplierDirectoryDatabaseTests : LiveDatabaseTests
         Assert.Equal(3, trail.Count);
         Assert.All(trail, row => Assert.False(string.IsNullOrWhiteSpace(row.Actor)));
         Assert.All(trail, row => Assert.False(string.IsNullOrWhiteSpace(row.Reason)));
-        Assert.Contains(trail, row => row.Action.Contains("visibility", StringComparison.OrdinalIgnoreCase));
+        // The product's own words: a source added, a status change, a supplier hidden. The first version of this
+        // test looked for "visibility", which the product never writes, so it failed on both engines while the
+        // rows were there. The expectation was wrong, not the trail.
+        Assert.Contains(trail, row => row.Action == "source-added");
+        Assert.Contains(trail, row => row.Action == "supplier-hidden");
     }
 
     [Fact]

@@ -20,6 +20,13 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     private const string SecondEmail = "second@example.com";
     private const string SecondPassword = "second-password-1";
 
+    /// <summary>
+    /// The header the screen sends on every mutation, and the API refuses a mutation without it. The tests send it
+    /// because the real client does; the guard itself has its own test below rather than being bypassed here.
+    /// </summary>
+    private const string ClientHeader = "X-Sanf-Client";
+    private const string ClientValue = "web";
+
     private WebApplicationFactory<Program>? _factory;
     private string _connection = string.Empty;
     private HttpClient _owner = null!;
@@ -47,6 +54,7 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         });
 
         _owner = _factory.CreateClient();
+        _owner.DefaultRequestHeaders.Add(ClientHeader, ClientValue);
         var signIn = await _owner.PostAsJsonAsync("/api/auth/sign-in", new { email = OwnerEmail, password = OwnerPassword }, cancellationToken);
         Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
 
@@ -55,6 +63,7 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
 
         _second = _factory.CreateClient();
+        _second.DefaultRequestHeaders.Add(ClientHeader, ClientValue);
         var secondSignIn = await _second.PostAsJsonAsync("/api/auth/sign-in", new { email = SecondEmail, password = SecondPassword }, cancellationToken);
         Assert.Equal(HttpStatusCode.OK, secondSignIn.StatusCode);
     }
@@ -153,10 +162,28 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AMutationWithoutTheClientHeaderIsRefused()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var client = _factory!.CreateClient();
+        var signIn = await client.PostAsJsonAsync("/api/auth/sign-in", new { email = OwnerEmail, password = OwnerPassword }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
+
+        // Signed in as the owner, and still refused: the second lock is about where the request came from.
+        var refused = await client.PostAsJsonAsync(
+            "/api/directory/anything/visibility",
+            new { visibility = "Visible", reason = "no header" },
+            cancellationToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+    }
+
+    [Fact]
     public async Task SigningOutEndsTheSession()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var client = _factory!.CreateClient();
+        client.DefaultRequestHeaders.Add(ClientHeader, ClientValue);
         var signIn = await client.PostAsJsonAsync("/api/auth/sign-in", new { email = OwnerEmail, password = OwnerPassword }, cancellationToken);
         Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
 
