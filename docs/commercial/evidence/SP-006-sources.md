@@ -25,8 +25,8 @@ the old constants as defaults, so a test can reach them without 400 pages of fix
 
 | Acceptance item | Where it stands |
 |---|---|
-| Fixtures per supported existing adapter | Shopify only so far: `StorePaginationTests` |
-| Multiple pages and variants | `StorePaginationTests.ShopifyIsWalkedUntilTheShopRunsOut` (3 pages, 577 products) and the new cap tests |
+| Fixtures per supported existing adapter | Shopify (`StorePaginationTests`) plus a multi-page walk of Zid, WooCommerce and EasyOrders against each one's own list endpoint (`StoreAdapterPageWalks`); the custom adapter is sitemap-driven and covered by its own refusal and partial tests |
+| Multiple pages and variants | `StorePaginationTests.ShopifyIsWalkedUntilTheShopRunsOut` (3 pages, 577 products) and the cap tests; page two of Zid, WooCommerce and EasyOrders asserted row by row with its own SKU, stock and price. Variants are a Shopify and custom-sitemap shape; the other three publish one offer per row |
 | A later page failing leaves a partial read | `StorePaginationTests.APageThatFailsAfterTheFirstLeavesAPartialReadThatSaysSo` |
 | Cap and partial handling | `AShopWithMorePagesThanTheCeilingIsCappedRatherThanCalledComplete`, `AProductCeilingStopsTheReadAndTheNoticeSaysWhatWasRead` |
 | No claim of full history | `ClaimsFullHistory` asserted false in both capped and partial tests |
