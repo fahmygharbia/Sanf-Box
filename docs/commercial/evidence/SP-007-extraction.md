@@ -168,18 +168,17 @@ checked by reverting each fix and watching five tests fail.
 
 ## Open items
 
-- A committed benchmark set of real supplier images: the harness is proven, the set is not yet in the repository.
-- A second local engine for a free local-versus-local comparison. Tesseract is the only local engine wired today, and its
-  legacy and LSTM modes are the same binary, so adding one means a real dependency decision rather than a flag.
+- A committed benchmark set of real supplier images: the harness is proven on one synthetic image, the set is not yet in
+  the repository, so no quality number exists for real supplier photos.
+- A second local engine for a free local-versus-local comparison. Tesseract is the only local engine wired, and its legacy
+  and LSTM modes are the same binary, so a second engine is a dependency decision rather than a flag.
 - MOQ is not extracted.
+- Which price the pack keeps when two posts price one product differently is the catalogue's rule, tested in SP-004
+  (`TheNewestPriceWinsAndTheOldOneStaysReadable`); nothing in this milestone asserts it, and this file does not pretend to.
 
-- Before-caption grouping (above) and repeated pictures (above).
-- Conflicting offers is fixtured as far as the builder goes: two posts pricing one product become two rows carrying
-  their own prices, because collapsing them is the catalogue's job. Which one the catalogue keeps is SP-004's rule and
-  is not asserted here.
-- Fixtures for the plan's named cases: before/after caption, repeated images, more than ten images, corrupt images,
-  conflicting offers, a malformed model response mixed with a good one.
+## Closed in this milestone
 
-## Next
-
-- The remaining named fixtures: conflicting offers, before/after caption, repeated images.
+Everything else the plan's acceptance list names: the evidence-based image price, the per-field uncertainty, the prompt
+that asks for both, variants, the caption before and after the pictures, the collage, the unfetchable picture, the refused
+group beside an answered one, the repeated picture counted once and downloaded once, and the OCR benchmark with its paid
+comparison behind a flag that was not run.
