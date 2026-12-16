@@ -119,7 +119,7 @@ Public pilot: simple sample/offer page or approved direct sales channel, actual 
 ## 6. Pilot execution ledger (initial)
 | ID | State | Evidence / tested SHA / commit |
 |---|---|---|
-| SP-001 | NOT_STARTED | — |
+| SP-001 | PARTIAL | Tested SHA 4a8e0d0. Build 0 warnings/0 errors, 234 tests passed, API starts and answers /api/health 200 while data routes answer 503 without configuration, Angular builds from the lockfile, CLI produced DOCX 456,103 B and PDF 222,317 B from a public channel in 12.9 s. Evidence: evidence/SP-001-baseline.md. BLOCKED: SQL Server runtime evidence (migrations, fresh/upgrade, persistence round trips, authenticated routes) - no database on the execution machine; command recorded in the evidence file. Not closed. |
 | SP-002 | NOT_STARTED | — |
 | SP-003 | NOT_STARTED | — |
 | SP-004 | NOT_STARTED | — |
