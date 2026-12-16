@@ -446,6 +446,10 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("AccountId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<DateTimeOffset>("BuiltAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -487,7 +491,7 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Kind", "Value")
+                    b.HasIndex("AccountId", "Kind", "Value")
                         .IsUnique();
 
                     b.ToTable("PackCache", (string)null);

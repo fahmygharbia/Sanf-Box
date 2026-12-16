@@ -446,6 +446,10 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<string>("AccountId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<DateTimeOffset>("BuiltAt")
                         .HasColumnType("datetimeoffset");
 
@@ -487,8 +491,9 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Kind", "Value")
-                        .IsUnique();
+                    b.HasIndex("AccountId", "Kind", "Value")
+                        .IsUnique()
+                        .HasFilter("[AccountId] IS NOT NULL");
 
                     b.ToTable("PackCache", (string)null);
                 });

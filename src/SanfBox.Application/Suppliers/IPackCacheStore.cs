@@ -6,6 +6,7 @@ namespace SanfBox.Application.Suppliers;
 /// </summary>
 public sealed record PackCacheEntry(
     string Id,
+    string? AccountId,
     SupplierKind Kind,
     string Value,
     string? Signal,
@@ -31,15 +32,23 @@ public sealed record PackCacheSummary(
 /// <summary>Where built packs are cached, one row per supplier.</summary>
 public interface IPackCacheStore
 {
-    Task<PackCacheEntry?> FindAsync(SupplierKind kind, string value, CancellationToken cancellationToken);
+    /// <summary>
+    /// The cached pack for this account's build of that supplier. The account is part of the key: one supplier's
+    /// cached pack belongs to the account that built it, and another account building the same supplier gets its own
+    /// rather than replacing somebody else's.
+    /// </summary>
+    Task<PackCacheEntry?> FindAsync(SupplierKind kind, string value, string? accountId, CancellationToken cancellationToken);
 
     /// <summary>Writes the entry for this supplier, replacing whatever was there and deleting it.</summary>
     Task SaveAsync(PackCacheEntry entry, CancellationToken cancellationToken);
 
     Task DeleteAsync(string id, CancellationToken cancellationToken);
 
-    /// <summary>The cached files for one built pack, so a download does not die with the process.</summary>
-    Task<(byte[] Docx, byte[] Pdf, string? Source, string? DocxPath, string? PdfPath, DateTimeOffset BuiltAt)?> FindByPackIdAsync(string packId, CancellationToken cancellationToken);
+    /// <summary>
+    /// The cached files for one built pack, so a download does not die with the process. The account that built it
+    /// comes back too: a cached pack is one person's document and the download has to check who is asking.
+    /// </summary>
+    Task<(byte[] Docx, byte[] Pdf, string? Source, string? DocxPath, string? PdfPath, DateTimeOffset BuiltAt, string? AccountId)?> FindByPackIdAsync(string packId, CancellationToken cancellationToken);
 
     /// <summary>Every cached pack, newest first, without its bytes.</summary>
     Task<IReadOnlyList<PackCacheSummary>> ListAsync(CancellationToken cancellationToken);

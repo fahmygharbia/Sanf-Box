@@ -9,6 +9,12 @@ public sealed class PackCache
 
     public SupplierKind Kind { get; set; }
 
+    /// <summary>
+    /// The account whose build produced this pack. A cached pack is one person's document, so a download is answered
+    /// for that account and nobody else. Null on rows written before the column existed, and a null owner fails closed.
+    /// </summary>
+    public string? AccountId { get; set; }
+
     public required string Value { get; set; }
 
     /// <summary>The newest post id at the time of the pull, or null when there was no cheap signal.</summary>

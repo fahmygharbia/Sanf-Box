@@ -110,7 +110,9 @@ public sealed class PackStore
         {
             // A pack built in this process belongs to the account that asked for it. A wrong account gets the same
             // answer as a wrong id, so the id does not confirm that a pack exists.
-            if (built.AccountId is { Length: > 0 } owner && !string.Equals(owner, accountId, StringComparison.Ordinal))
+            // Fail closed: a pack with no owner is not handed to anybody. Only a pack built for the account asking,
+            // in this process, is served.
+            if (built.AccountId is not { Length: > 0 } owner || !string.Equals(owner, accountId, StringComparison.Ordinal))
             {
                 return Results.Json(
                     new { error = "ملفات الباك ده مش موجودة. اضغط «استخرج من جديد» وهتتولد تاني." },
@@ -128,7 +130,17 @@ public sealed class PackStore
                 statusCode: 404);
         }
 
-        var (docx, pdf, source, docxPath, pdfPath, builtAt) = cached.Value;
+        var (docx, pdf, source, docxPath, pdfPath, builtAt, cacheOwner) = cached.Value;
+
+        // The cached path is the one a restart takes, and it is where a guessed id used to download somebody else's
+        // pack. It fails closed: a row with no owner is not served to anyone.
+        if (cacheOwner is not { Length: > 0 } || !string.Equals(cacheOwner, accountId, StringComparison.Ordinal))
+        {
+            return Results.Json(
+                new { error = "ملفات الباك ده مش موجودة. اضغط «استخرج من جديد» وهتتولد تاني." },
+                statusCode: 404);
+        }
+
         var files = _files ?? SanfBox.Infrastructure.Storage.PackFileStore.BesideApp();
         var bytes = format == PackFormat.Pdf
             ? files.Read(pdfPath) ?? (pdf.Length > 0 ? pdf : null)

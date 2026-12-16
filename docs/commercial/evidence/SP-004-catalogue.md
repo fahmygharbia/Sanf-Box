@@ -56,21 +56,32 @@ Every row a person reads carries the account that owns it, so a scoped read is a
 ## Pack ownership, the half of SP-002's isolation matrix that was missing
 
 A build belonged to nobody once it had an id: any signed-in account could read another account's build progress, stop
-their build, and download their pack by guessing the id. The registry already knew which account started a build, so
-the fix is the routes asking it:
+their build, and download their pack by guessing the id - and the cached path, the one a restart takes, served the
+bytes with no account check at all.
+
+The fix, after review found the first attempt incomplete:
 
 - `GET /api/packs/progress/{id}` and `POST /api/packs/{id}/cancel` answer 404 unless the build belongs to the account
-  asking - the same answer as an id that does not exist, so an id does not confirm that somebody else is building;
-- `GET /api/packs/{id}/pack.docx` and `.pdf` carry the account through to the store, which refuses a pack built for
-  another account with the same 404.
+  asking - the same answer as an id that does not exist, so an id confirms nothing.
+- `PackCache` gained an owner column and its key became (account, kind, value): a cached pack belongs to the account
+  whose build produced it, a second account building the same supplier gets its own row instead of replacing the
+  first one's, and the cached download checks the owner.
+- Both download paths fail closed: a pack with no owner - including every row written before the column existed - is
+  served to nobody. The first version only refused when a non-empty stored owner differed, so an ownerless pack passed.
 
-`BuildOwnershipTests` pins the rule at the registry (the account that started it owns it, another account does not, an
-id nobody started is owned by nobody, and a build with no account cannot be claimed by whoever asks first), and
-`ABuildThatIsNotYoursAnswersAsIfItDoesNotExist` drives all three routes over HTTP with the second account.
+Tests, and what each one actually reaches:
 
-One decision recorded rather than left implicit: the supplier cache is one row per supplier and shared by design, so
-ownership applies to a build and to the pack it produced, not to a cached supplier pack reached after a restart. If
-that sharing is not wanted, it is a separate change to the cache's key, not a bug in this one.
+- `BuildOwnershipTests` pins the registry rule, including a build started with no account, which cannot be claimed by
+  whoever asks first.
+- `ABuildBelongsToTheAccountThatStartedIt` starts a real registry entry for the owner and drives progress and cancel
+  over HTTP as both accounts: the owner reads and cancels, the other account gets 404 from both.
+- `ACachedPackIsServedToTheAccountThatBuiltItAndToNobodyElse` writes a real cache row through the store - which is the
+  state a restart leaves - and drives the download over HTTP: the owner gets the DOCX, the other account gets 404 for
+  the DOCX and the PDF, and an ownerless row answers 404 to both. This is the path that was leaking.
+
+Still not driven end to end: a download from the in-memory pack built by a real build, because a real build needs a live
+source and a full document. The rule there is the same code shape as the cached path, and it fails closed the same way,
+but it is not observed by a test and this file does not claim it is.
 
 ## The routes
 

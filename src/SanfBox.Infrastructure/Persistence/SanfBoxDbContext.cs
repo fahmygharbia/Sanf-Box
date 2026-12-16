@@ -187,7 +187,10 @@ public abstract class SanfBoxDbContext : DbContext
             cached.Property(row => row.Docx).IsRequired();
             cached.Property(row => row.Pdf).IsRequired();
             cached.Property(row => row.BuiltAt).IsRequired();
-            cached.HasIndex(row => new { row.Kind, row.Value }).IsUnique();
+            cached.Property(row => row.AccountId).HasMaxLength(64);
+            // One cached pack per account per supplier: a second account building the same supplier gets its own row
+            // rather than replacing the first one's.
+            cached.HasIndex(row => new { row.AccountId, row.Kind, row.Value }).IsUnique();
         });
 
         modelBuilder.Entity<EmailProvider>(provider =>

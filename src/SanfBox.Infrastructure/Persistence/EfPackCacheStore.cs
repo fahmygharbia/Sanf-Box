@@ -20,12 +20,12 @@ public sealed class EfPackCacheStore : IPackCacheStore
         _files = files;
     }
 
-    public async Task<PackCacheEntry?> FindAsync(SupplierKind kind, string value, CancellationToken cancellationToken)
+    public async Task<PackCacheEntry?> FindAsync(SupplierKind kind, string value, string? accountId, CancellationToken cancellationToken)
     {
         await using var context = _contexts();
         var row = await context.PackCache
             .AsNoTracking()
-            .FirstOrDefaultAsync(entry => entry.Kind == kind && entry.Value == value, cancellationToken)
+            .FirstOrDefaultAsync(entry => entry.Kind == kind && entry.Value == value && entry.AccountId == accountId, cancellationToken)
             .ConfigureAwait(false);
 
         return row is null ? null : ToRecord(row);
@@ -37,7 +37,7 @@ public sealed class EfPackCacheStore : IPackCacheStore
 
         await using var context = _contexts();
         var row = await context.PackCache
-            .FirstOrDefaultAsync(cached => cached.Kind == entry.Kind && cached.Value == entry.Value, cancellationToken)
+            .FirstOrDefaultAsync(cached => cached.Kind == entry.Kind && cached.Value == entry.Value && cached.AccountId == entry.AccountId, cancellationToken)
             .ConfigureAwait(false);
 
         if (row is null)
@@ -47,6 +47,7 @@ public sealed class EfPackCacheStore : IPackCacheStore
                 Id = Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture),
                 Kind = entry.Kind,
                 Value = entry.Value,
+                AccountId = entry.AccountId,
                 SummaryJson = entry.SummaryJson,
                 Docx = [],
                 Pdf = [],
@@ -70,6 +71,7 @@ public sealed class EfPackCacheStore : IPackCacheStore
         row.Pdf = [];
         row.BuiltAt = _clock.GetUtcNow();
         row.PackId = entry.Id;
+        row.AccountId = entry.AccountId;
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -91,7 +93,7 @@ public sealed class EfPackCacheStore : IPackCacheStore
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<(byte[] Docx, byte[] Pdf, string? Source, string? DocxPath, string? PdfPath, DateTimeOffset BuiltAt)?> FindByPackIdAsync(string packId, CancellationToken cancellationToken)
+    public async Task<(byte[] Docx, byte[] Pdf, string? Source, string? DocxPath, string? PdfPath, DateTimeOffset BuiltAt, string? AccountId)?> FindByPackIdAsync(string packId, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packId);
 
@@ -101,7 +103,7 @@ public sealed class EfPackCacheStore : IPackCacheStore
             .FirstOrDefaultAsync(cached => cached.PackId == packId, cancellationToken)
             .ConfigureAwait(false);
 
-        return row is null ? null : (row.Docx, row.Pdf, row.Value, row.DocxPath, row.PdfPath, row.BuiltAt);
+        return row is null ? null : (row.Docx, row.Pdf, row.Value, row.DocxPath, row.PdfPath, row.BuiltAt, row.AccountId);
     }
 
     public async Task<IReadOnlyList<PackCacheSummary>> ListAsync(CancellationToken cancellationToken)
@@ -169,5 +171,5 @@ public sealed class EfPackCacheStore : IPackCacheStore
     }
 
     private static PackCacheEntry ToRecord(PackCache row) =>
-        new(row.Id, row.Kind, row.Value, row.Signal, row.ProductCount, row.SummaryJson, row.Docx, row.Pdf, row.BuiltAt, row.DocxPath, row.PdfPath);
+        new(row.Id, row.AccountId, row.Kind, row.Value, row.Signal, row.ProductCount, row.SummaryJson, row.Docx, row.Pdf, row.BuiltAt, row.DocxPath, row.PdfPath);
 }

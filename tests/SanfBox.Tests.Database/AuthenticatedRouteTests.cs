@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using SanfBox.Infrastructure.Persistence;
 
 namespace SanfBox.Tests.Database;
@@ -404,20 +405,76 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ABuildThatIsNotYoursAnswersAsIfItDoesNotExist()
+    public async Task ABuildBelongsToTheAccountThatStartedIt()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        const string buildId = "build-that-nobody-started";
+        var (ownerId, secondId) = await AccountIdsAsync(cancellationToken);
+        Assert.NotEqual(ownerId, secondId);
 
-        // The same answer for progress, cancelling and the files: an id that is not yours does not confirm anything.
-        var progress = await _second.GetAsync($"/api/packs/progress/{buildId}", cancellationToken);
-        await ExpectAsync(progress, HttpStatusCode.NotFound, "another account reading a build's progress");
+        // A real entry in the registry, started for the owner exactly as a build started through the API would be.
+        var registry = _factory!.Services.GetRequiredService<SanfBox.Api.BuildProgressRegistry>();
+        registry.Start("build-owned", ownerId);
 
-        var cancel = await _second.PostAsync($"/api/packs/{buildId}/cancel", content: null, cancellationToken);
-        await ExpectAsync(cancel, HttpStatusCode.NotFound, "another account cancelling a build");
+        await ExpectAsync(await _owner.GetAsync("/api/packs/progress/build-owned", cancellationToken), HttpStatusCode.OK, "the owner reading their own build's progress");
+        await ExpectAsync(await _second.GetAsync("/api/packs/progress/build-owned", cancellationToken), HttpStatusCode.NotFound, "another account reading that progress");
+        await ExpectAsync(await _second.PostAsync("/api/packs/build-owned/cancel", content: null, cancellationToken), HttpStatusCode.NotFound, "another account cancelling that build");
+        await ExpectAsync(await _owner.PostAsync("/api/packs/build-owned/cancel", content: null, cancellationToken), HttpStatusCode.OK, "the owner cancelling their own build");
+    }
 
-        var download = await _second.GetAsync($"/api/packs/{buildId}/pack.docx", cancellationToken);
-        await ExpectAsync(download, HttpStatusCode.NotFound, "another account downloading a pack");
+    [Fact]
+    public async Task ACachedPackIsServedToTheAccountThatBuiltItAndToNobodyElse()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var (ownerId, secondId) = await AccountIdsAsync(cancellationToken);
+        var cache = _factory!.Services.GetRequiredService<SanfBox.Application.Suppliers.IPackCacheStore>();
+
+        // A cached pack is what a restart leaves behind: the in-memory copy is gone and the download reads this row.
+        await cache.SaveAsync(
+            new SanfBox.Application.Suppliers.PackCacheEntry(
+                "pack-of-the-owner",
+                ownerId,
+                SanfBox.Application.Suppliers.SupplierKind.TelegramChannel,
+                "@owned-shop",
+                null,
+                1,
+                "{}",
+                [1, 2, 3],
+                [4, 5, 6],
+                DateTimeOffset.UtcNow),
+            cancellationToken);
+
+        await ExpectAsync(await _owner.GetAsync("/api/packs/pack-of-the-owner/pack.docx", cancellationToken), HttpStatusCode.OK, "the owner downloading their own cached pack");
+        await ExpectAsync(await _second.GetAsync("/api/packs/pack-of-the-owner/pack.docx", cancellationToken), HttpStatusCode.NotFound, "another account downloading that pack");
+        await ExpectAsync(await _second.GetAsync("/api/packs/pack-of-the-owner/pack.pdf", cancellationToken), HttpStatusCode.NotFound, "another account downloading its PDF");
+
+        // Fail closed: a row written before the owner column existed belongs to nobody, so nobody is served it.
+        await cache.SaveAsync(
+            new SanfBox.Application.Suppliers.PackCacheEntry(
+                "pack-with-no-owner",
+                null,
+                SanfBox.Application.Suppliers.SupplierKind.TelegramChannel,
+                "@unowned-shop",
+                null,
+                1,
+                "{}",
+                [7, 8, 9],
+                [10, 11, 12],
+                DateTimeOffset.UtcNow),
+            cancellationToken);
+
+        await ExpectAsync(await _owner.GetAsync("/api/packs/pack-with-no-owner/pack.docx", cancellationToken), HttpStatusCode.NotFound, "the owner downloading a pack with no owner");
+        await ExpectAsync(await _second.GetAsync("/api/packs/pack-with-no-owner/pack.docx", cancellationToken), HttpStatusCode.NotFound, "another account downloading a pack with no owner");
+    }
+
+    /// <summary>The two accounts as the database holds them, because ownership is compared by account id.</summary>
+    private async Task<(string OwnerId, string SecondId)> AccountIdsAsync(CancellationToken cancellationToken)
+    {
+        var options = new DbContextOptionsBuilder<SqlServerSanfBoxDbContext>().UseSqlServer(_connection).Options;
+        await using var context = new SqlServerSanfBoxDbContext(options);
+
+        var owner = await context.Accounts.AsNoTracking().FirstAsync(account => account.Email == OwnerEmail, cancellationToken);
+        var second = await context.Accounts.AsNoTracking().FirstAsync(account => account.Email == SecondEmail, cancellationToken);
+        return (owner.Id, second.Id);
     }
 
     private async Task<string> NewSupplierAsync(string title)

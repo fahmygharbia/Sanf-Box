@@ -161,7 +161,7 @@ internal static class PackBuild
                 logger,
                 buildId,
                 "cache-read",
-                token => cache.FindAsync(SupplierKind.TelegramChannel, handle.Value, token),
+                token => cache.FindAsync(SupplierKind.TelegramChannel, handle.Value, accountId, token),
                 cancellationToken).ConfigureAwait(false);
 
             if (cached is not null
@@ -333,6 +333,7 @@ internal static class PackBuild
                         token => cache.SaveAsync(
                             new PackCacheEntry(
                                 packId,
+                                accountId,
                                 SupplierKind.TelegramChannel,
                                 handle.Value,
                                 signal,
