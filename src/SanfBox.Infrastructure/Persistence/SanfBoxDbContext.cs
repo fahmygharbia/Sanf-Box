@@ -63,6 +63,8 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<JobRow> Jobs => Set<JobRow>();
 
+    public DbSet<ContentCacheRow> ContentCache => Set<ContentCacheRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -87,6 +89,21 @@ public abstract class SanfBoxDbContext : DbContext
             call.Property(row => row.Outcome).HasMaxLength(64);
             call.Property(row => row.Model).HasMaxLength(120);
             call.HasIndex(row => new { row.Provider, row.Day });
+        });
+
+        modelBuilder.Entity<ContentCacheRow>(entry =>
+        {
+            entry.ToTable("ContentCache");
+            entry.HasKey(row => row.Id);
+            entry.Property(row => row.Id).HasMaxLength(64);
+            entry.Property(row => row.Kind).HasMaxLength(32);
+            entry.Property(row => row.Source).HasMaxLength(200);
+            entry.Property(row => row.Account).HasMaxLength(64);
+            entry.Property(row => row.ArtifactPath).HasMaxLength(400);
+            entry.Property(row => row.Digest).HasMaxLength(64);
+            entry.HasIndex(row => new { row.Kind, row.Source });
+            entry.HasIndex(row => row.Account);
+            entry.HasIndex(row => row.ObservedAt);
         });
 
         modelBuilder.Entity<JobRow>(job =>

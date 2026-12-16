@@ -143,6 +143,31 @@ also fails on a claim that names a test file which does not exist, because a num
 better than a wrong one. Run it on its own with `./tools/check-evidence-counts.sh` from the repository root; the wrapper
 runs the same test rather than reimplementing the rule, so there is one definition of it.
 
+## The structured cache, separate from artifacts
+
+Second table, on its own: `ContentCache` (`src/SanfBox.Infrastructure/Persistence/ContentCacheRow.cs`, migrations
+`20261216233117_ContentCache` for SQL Server and `20261216233141_ContentCache` for PostgreSQL - see the parity check, which refuses a pair that exists for one engine only).
+One row per cache key, and the key is the id, so an entry can only be found under the full source/account/scope/version/
+window/config identity it was stored with. The kind is `Observations`, `Media` or `Artifact`: the structured reading, the
+pictures it refers to, and a generated file are kept apart because they age differently and are deleted for different
+reasons - a revoked account loses its readings and media, but an issued pack is a record.
+
+The payload is text rather than bytes: a reading is structured facts, and holding picture bytes in the same row would make
+every lookup read them. A media or artifact entry points at where its file lives.
+
+Two facts are stored rather than one. `ObservedAt` is when the source was read and `StoredAt` is when the row was written,
+because freshness is a question about the source: a row written today from a reading a week old is stale, not fresh, and
+`FreshnessPolicy` decides that at read time so a changed policy applies to what is already stored.
+
+Database tests, both engines: `AnEntryIsFoundByItsKeyAndAReplacementDoesNotAddASecondRow` (a second save replaces rather
+than adding a row beside it), `OneAccountsEntriesAreNeverFoundUnderAnotherAccountsKey`,
+`CleanupTakesOnlyWhatIsPastTheCutoff`, `RevokingAnAccountRemovesItsEntriesAndNobodyElses`, and
+`FreshnessIsDecidedFromWhenTheSourceWasReadNotWhenTheRowWasWritten`. Five tests, each running twice.
+
+**Nothing calls it yet.** The cache is a store with a port and no caller: the refresh scheduler that reads and writes it is
+the next slice, and until then this table is a place to put things rather than something the product uses. Said here
+rather than implied by the word "cache".
+
 ## What is not built yet
 
 Everything durable: the job record with lease, cancel, progress and resume; the structured observation and media cache

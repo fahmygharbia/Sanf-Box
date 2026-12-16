@@ -1,0 +1,132 @@
+using SanfBox.Application.Jobs;
+using SanfBox.Application.Refresh;
+using SanfBox.Infrastructure.Persistence;
+
+namespace SanfBox.Tests.Database;
+
+/// <summary>
+/// The structured cache against a real engine. What only a database can show: one row per key under a replacement, an
+/// account's entries removed without touching another's, cleanup that takes only what is past its cutoff, and freshness
+/// decided from when the source was read rather than when the row was written.
+/// </summary>
+public abstract class ContentCacheDatabaseTests : LiveDatabaseTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 17, 1, 0, 0, TimeSpan.Zero);
+
+    private EfContentCache Cache() => new(Context);
+
+    private static CachedEntry Entry(
+        string account = "account-1",
+        string source = "jokergomla",
+        string payload = "{\"products\":[]}",
+        DateTimeOffset? observedAt = null,
+        CacheKind kind = CacheKind.Observations) =>
+        new(
+            CacheKey.For(source, account, "pack", "v1", "30d", "local"),
+            kind,
+            source,
+            account,
+            payload,
+            observedAt ?? Now,
+            Now);
+
+    [Fact]
+    public async Task AnEntryIsFoundByItsKeyAndAReplacementDoesNotAddASecondRow()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var entry = Entry();
+
+        await Cache().SaveAsync(entry, cancellationToken);
+        var found = await Cache().FindAsync(entry.Id, cancellationToken);
+
+        Assert.NotNull(found);
+        Assert.Equal(entry.Payload, found!.Payload);
+        Assert.Equal(CacheKind.Observations, found.Kind);
+
+        await Cache().SaveAsync(Entry(payload: "{\"products\":[1]}"), cancellationToken);
+        var replaced = await Cache().FindAsync(entry.Id, cancellationToken);
+
+        Assert.Equal("{\"products\":[1]}", replaced!.Payload);
+        await using var context = Context();
+        Assert.Equal(1, await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(context.ContentCache, cancellationToken));
+    }
+
+    [Fact]
+    public async Task OneAccountsEntriesAreNeverFoundUnderAnotherAccountsKey()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var mine = Entry(account: "account-1");
+        var theirs = Entry(account: "account-2");
+
+        await Cache().SaveAsync(mine, cancellationToken);
+
+        Assert.NotEqual(mine.Id, theirs.Id);
+        Assert.Null(await Cache().FindAsync(theirs.Id, cancellationToken));
+    }
+
+    [Fact]
+    public async Task CleanupTakesOnlyWhatIsPastTheCutoff()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        await Cache().SaveAsync(Entry(observedAt: Now.AddDays(-30), payload: "old"), cancellationToken);
+        await Cache().SaveAsync(Entry(account: "account-2", observedAt: Now.AddDays(-1), payload: "recent"), cancellationToken);
+
+        var removed = await Cache().DeleteOlderThanAsync(Now.AddDays(-7), cancellationToken);
+
+        Assert.Equal(1, removed);
+        await using var context = Context();
+        Assert.Equal(1, await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(context.ContentCache, cancellationToken));
+    }
+
+    [Fact]
+    public async Task RevokingAnAccountRemovesItsEntriesAndNobodyElses()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        await Cache().SaveAsync(Entry(account: "account-1"), cancellationToken);
+        await Cache().SaveAsync(Entry(account: "account-1", source: "other-shop"), cancellationToken);
+        await Cache().SaveAsync(Entry(account: "account-2"), cancellationToken);
+
+        var removed = await Cache().DeleteForAccountAsync("account-1", cancellationToken);
+
+        Assert.Equal(2, removed);
+        await using var context = Context();
+        Assert.Equal(1, await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(context.ContentCache, cancellationToken));
+        Assert.NotNull(await Cache().FindAsync(Entry(account: "account-2").Id, cancellationToken));
+    }
+
+    /// <summary>
+    /// Freshness is a question about the source, so a row written today from a reading a week old is stale, not fresh.
+    /// </summary>
+    [Fact]
+    public async Task FreshnessIsDecidedFromWhenTheSourceWasReadNotWhenTheRowWasWritten()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var entry = Entry(observedAt: Now.AddDays(-3));
+
+        await Cache().SaveAsync(entry, cancellationToken);
+        var found = await Cache().FindAsync(entry.Id, cancellationToken);
+
+        Assert.Equal(Now, found!.StoredAt);
+        Assert.Equal(FreshnessState.Stale, FreshnessPolicy.Default.Of(found.ObservedAt, Now));
+    }
+}
+
+/// <summary>The same checks against SQL Server.</summary>
+[Collection("live-database")]
+public sealed class SqlServerContentCacheTests : ContentCacheDatabaseTests
+{
+    protected override string Engine => "SqlServer";
+
+    protected override string ConnectionString => LiveDatabase.SqlServer();
+}
+
+/// <summary>The same checks against PostgreSQL.</summary>
+[Collection("live-database")]
+public sealed class PostgresContentCacheTests : ContentCacheDatabaseTests
+{
+    protected override string Engine => "Postgres";
+
+    protected override string ConnectionString => LiveDatabase.Postgres();
+}
