@@ -35,14 +35,27 @@ public sealed class BuildProgressRegistry
     private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private readonly TimeProvider _clock;
 
+    /// <summary>
+    /// Where a change goes when it happens: the API wires this to the build's own channel, so the screen is
+    /// told instead of asking. Without it the poll is the only reader and everything still works.
+    /// </summary>
+    public Func<string, BuildProgressSnapshot, Task>? Push { get; set; }
+
     public BuildProgressRegistry(TimeProvider clock) => _clock = clock;
 
     /// <summary>Registers the build. Idempotent: the endpoint starts it, so no later throw can lose the entry.</summary>
-    public void Start(string id)
+    public void Start(string id, string? accountId = null)
     {
         Sweep();
-        _entries.TryAdd(id, new Entry { StartedAt = _clock.GetUtcNow() });
+        _entries.TryAdd(id, new Entry { StartedAt = _clock.GetUtcNow(), AccountId = accountId });
+        Notify(id);
     }
+
+    /// <summary>True only when this build was started by this account: a wrong account subscribes to nothing.</summary>
+    public bool OwnedBy(string id, string? accountId) =>
+        accountId is { Length: > 0 }
+        && _entries.TryGetValue(id, out var entry)
+        && string.Equals(entry.AccountId, accountId, StringComparison.Ordinal);
 
     /// <summary>Records a stage the handler reported. Called from the build's own thread.</summary>
     public void Report(string id, PackProgress progress)
@@ -90,6 +103,8 @@ public sealed class BuildProgressRegistry
         {
             entry.Add(Line(progress.Stage == PackStage.ReadingPosts ? "بنقرا بوستات القناة" : "بنقرا الصور", "info"));
         }
+
+        Notify(id);
     }
 
     /// <summary>A warning the build wants the person to see, in the server's own Arabic.</summary>
@@ -98,6 +113,7 @@ public sealed class BuildProgressRegistry
         if (_entries.TryGetValue(id, out var entry))
         {
             entry.Add(Line(text, "warn"));
+            Notify(id);
         }
     }
 
@@ -111,6 +127,7 @@ public sealed class BuildProgressRegistry
             entry.PackId = packId;
             entry.Finished = true;
             entry.Add(Line("خلصنا — الملفين جاهزين", "done"));
+            Notify(id);
         }
     }
 
@@ -128,6 +145,7 @@ public sealed class BuildProgressRegistry
 
         entry.Status = "cancelled";
         entry.Cancellation.Cancel();
+        Notify(id);
         return true;
     }
 
@@ -139,7 +157,21 @@ public sealed class BuildProgressRegistry
             entry.Error = error;
             entry.Status = error is null ? "done" : "failed";
             entry.Add(Line(error ?? "خلصنا — الملفين جاهزين", error is null ? "done" : "error"));
+            Notify(id);
         }
+    }
+
+    /// <summary>Sends the state as it stands to whoever is following this build. A dead socket is not an error.</summary>
+    private void Notify(string id)
+    {
+        var push = Push;
+        var snapshot = push is null ? null : Read(id);
+        if (push is null || snapshot is null)
+        {
+            return;
+        }
+
+        _ = push(id, snapshot).ContinueWith(static task => _ = task.Exception, TaskScheduler.Default);
     }
 
     private static BuildLogLine Line(string text, string kind) =>
@@ -168,6 +200,33 @@ public sealed class BuildProgressRegistry
             entry.Status,
             entry.SummaryJson,
             entry.PackId);
+    }
+
+    /// <summary>
+    /// The snapshot as the screen receives it. The poll and the channel use the same projection, so a stage
+    /// that arrives by push and the same stage read by asking are one shape.
+    /// </summary>
+    public static object Wire(BuildProgressSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return new
+        {
+            stage = snapshot.Stage,
+            stageLabel = snapshot.StageLabel,
+            done = snapshot.Done,
+            total = snapshot.Total,
+            postsRead = snapshot.PostsRead,
+            productsFound = snapshot.ProductsFound,
+            picturesRead = snapshot.PicturesRead,
+            picturesTotal = snapshot.PicturesTotal,
+            log = snapshot.Log.Select(line => new { at = line.At, text = line.Text, kind = line.Kind }),
+            finished = snapshot.Finished,
+            error = snapshot.Error,
+            startedAt = snapshot.StartedAt,
+            status = snapshot.Status,
+            packId = snapshot.PackId,
+            summary = snapshot.SummaryJson is null ? null : System.Text.Json.Nodes.JsonNode.Parse(snapshot.SummaryJson),
+        };
     }
 
     /// <summary>The stage in the words the screen shows, so the API does not leak an enum name to a person.</summary>
@@ -215,6 +274,9 @@ public sealed class BuildProgressRegistry
         public string? Error { get; set; }
 
         public DateTimeOffset StartedAt { get; set; }
+
+        /// <summary>The account that asked for this build, so the channel can refuse anyone else.</summary>
+        public string? AccountId { get; set; }
 
         public string Status { get; set; } = "running";
 

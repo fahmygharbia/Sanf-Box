@@ -31,7 +31,7 @@ public sealed class BuildJobs
             ? Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture)
             : request.BuildId;
 
-        _registry.Start(id);
+        _registry.Start(id, request.AccountId);
         var token = _registry.Token(id);
 
         _ = Task.Run(

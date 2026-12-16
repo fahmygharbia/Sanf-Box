@@ -6,6 +6,7 @@ import { HttpClient } from '@angular/common/http';
 import { PackApi } from '../../core/api';
 import { API_BASE, DAYS_RANGE, DEFAULT_DAYS } from '../../core/config';
 import { Auth } from '../../core/auth';
+import { BuildHub } from '../../core/build-hub';
 import { arabicDigits, latinDigits, orDash, statsLine } from '../../core/format';
 import { ApiError, BuildProgress, OcrReadiness, PackPlan, PackSummary } from '../../core/models';
 
@@ -25,6 +26,7 @@ export class PackPage implements OnInit {
   private readonly api = inject(PackApi);
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
+  private readonly hub = inject(BuildHub);
   protected readonly auth = inject(Auth);
 
   protected readonly daysRange = DAYS_RANGE;
@@ -225,11 +227,22 @@ export class PackPage implements OnInit {
 
   /** How much of the pack the table is showing, said plainly so the sample cannot be mistaken for the pack. */
   protected readonly sampleLine = computed(() => {
-    const total = this.summary()?.products.length ?? 0;
+    // What the build found, not how many rows the API sent: the sentence is about the pack, not the payload.
+    const found = this.summary()?.stats.products ?? 0;
     const shown = this.sampled().length;
-    return shown === total
-      ? 'الجدول بيعرض كل ' + arabicDigits(total) + ' منتج'
-      : 'الجدول بيعرض عيّنة من ' + arabicDigits(shown) + ' من أصل ' + arabicDigits(total) + ' منتج';
+    if (found === 0) {
+      return '';
+    }
+
+    if (shown >= found) {
+      return 'البناء لقى ' + arabicDigits(found) + ' منتج، والجدول بيعرضهم كلهم.';
+    }
+
+    // One sentence that names both numbers and says why they differ: "عينة من ٢٠ من أصل ٥٠" named neither.
+    return (
+      'البناء لقى ' + arabicDigits(found) + ' منتج، والجدول بيعرض ' + arabicDigits(shown) +
+      ' منهم بس لأن عدد الصفوف اللي بتتعرض متحدد من الإعدادات، والملف فيه الـ' + arabicDigits(found) + ' كلهم.'
+    );
   });
 
   /** The admin sets this on the permissions screen; here it is only read, and the line above the table says it. */
@@ -390,7 +403,10 @@ export class PackPage implements OnInit {
     });
   }
 
-  /** Starts polling the build's own progress, and stops as soon as the build answers. */
+  /**
+   * Watches the build. The server's own channel comes first and the poll stays behind it as the fallback:
+   * the poll starts at once, so a build is never unwatched, and stops the moment the channel is up.
+   */
   private watch(buildId: string): void {
     this.stopWatching();
     this.buildId.set(buildId);
@@ -411,25 +427,54 @@ export class PackPage implements OnInit {
       log: [{ at: new Date().toISOString(), text: 'بدأنا — بنجيب القناة', kind: 'info' }],
     });
 
-    this.poller = setInterval(() => {
-      this.api.progress(buildId).subscribe({
-        next: (running) => {
-          this.progress.set(running);
-
-          if (running.summary) {
-            // The pack arrives through the poll, not through the request that started the build.
-            this.summary.set(running.summary);
-            this.phase.set('done');
-            this.message.set('خلص. الملفين جاهزين تحت.');
-            this.auth.load();
-          } else if (running.finished) {
-            this.fail(running.error ?? 'البناء خلص من غير ملف.');
-          }
-
-          if (running.finished) {
-            this.stopWatching();
+    // The fallback runs from the first moment, and gives way to the channel as soon as it is up.
+    this.startPolling(buildId);
+    void this.hub
+      .follow(
+        buildId,
+        (running) => this.applyProgress(running),
+        () => {
+          // The channel dropped: the screen asks again, and the build carries on regardless.
+          if (this.buildId() === buildId) {
+            this.startPolling(buildId);
           }
         },
+      )
+      .then((up) => {
+        if (up && this.buildId() === buildId) {
+          this.stopPolling();
+        }
+      });
+  }
+
+  /** One push or one poll answer, handled the same way: the screen has one path, not two. */
+  private applyProgress(running: BuildProgress): void {
+    this.progress.set(running);
+
+    if (running.summary) {
+      // The pack arrives through the channel or the poll, not through the request that started the build.
+      this.summary.set(running.summary);
+      this.phase.set('done');
+      this.message.set('خلص. الملفين جاهزين تحت.');
+      this.auth.load();
+    } else if (running.finished) {
+      this.fail(running.error ?? 'البناء خلص من غير ملف.');
+    }
+
+    if (running.finished) {
+      this.stopWatching();
+    }
+  }
+
+  /** The fallback: ask every two seconds, until the channel takes over or the build ends. */
+  private startPolling(buildId: string): void {
+    if (this.poller !== null) {
+      return;
+    }
+
+    this.poller = setInterval(() => {
+      this.api.progress(buildId).subscribe({
+        next: (running: BuildProgress) => this.applyProgress(running),
         error: (error: { status?: number }) => {
           // A 404 here means the build was never registered: the start call failed, and this id is a ghost.
           if (error?.status === 404) {
@@ -443,6 +488,13 @@ export class PackPage implements OnInit {
         },
       });
     }, 2000);
+  }
+
+  private stopPolling(): void {
+    if (this.poller !== null) {
+      clearInterval(this.poller);
+      this.poller = null;
+    }
   }
 
   /** Adds one line to the panel, for something the server never got to say. */
@@ -463,10 +515,8 @@ export class PackPage implements OnInit {
 
   /** The panel keeps what the server said, so a finished or failed build can still be read afterwards. */
   private stopWatching(): void {
-    if (this.poller !== null) {
-      clearInterval(this.poller);
-      this.poller = null;
-    }
+    this.stopPolling();
+    void this.hub.stop();
   }
 
   /** A rebuild ignores the cache: the whole point is that the pack on screen may be an old one. */

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using SanfBox.Api;
@@ -60,6 +61,9 @@ builder.Services.AddSingleton(sp =>
     return options;
 });
 builder.Services.AddSingleton<SanfBox.Api.BuildProgressRegistry>();
+
+// The build's progress channel: one socket per screen, and the server says what changed instead of being asked.
+builder.Services.AddSignalR();
 builder.Services.AddSingleton<SanfBox.Api.AccountGateCache>();
 builder.Services.AddSingleton<SanfBox.Api.BuildJobs>();
 builder.Services.AddSingleton<SanfBox.Api.ChannelPostCounter>();
@@ -179,6 +183,16 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
 
 var app = builder.Build();
 
+// Every change to a running build goes out on its own channel. The poll stays as the fallback for a screen
+// whose socket dropped: a push that fails is the fallback's problem, never the build's.
+{
+    var buildRegistry = app.Services.GetRequiredService<SanfBox.Api.BuildProgressRegistry>();
+    var buildHub = app.Services.GetRequiredService<Microsoft.AspNetCore.SignalR.IHubContext<SanfBox.Api.BuildHub>>();
+    buildRegistry.Push = (id, snapshot) =>
+        buildHub.Clients.Group(SanfBox.Api.BuildHub.GroupFor(id))
+            .SendAsync("progress", id, SanfBox.Api.BuildProgressRegistry.Wire(snapshot));
+}
+
 // Migrations, when this deployment asks for them. The flag wins when it is set; when it is absent the
 // environment decides, so a fresh clone in Development works without a manual step and anything else
 // stays explicit. A failure here stops the host before it serves anything: a half-migrated database
@@ -292,6 +306,8 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.MapHub<SanfBox.Api.BuildHub>("/hubs/build");
 
 // A stopped account keeps the cookie it signed in with until the browser closes, so the door is not the
 // only place to check: every authenticated request re-reads the row that cookie names. Without this,
@@ -840,24 +856,7 @@ app.MapGet("/api/packs/progress/{id}", (string id, SanfBox.Api.BuildProgressRegi
     var snapshot = registry.Read(id);
     return snapshot is null
         ? Results.Json(new { error = "مفيش بناء بالرقم ده." }, statusCode: 404)
-        : Results.Ok(new
-        {
-            stage = snapshot.Stage,
-            stageLabel = snapshot.StageLabel,
-            done = snapshot.Done,
-            total = snapshot.Total,
-            postsRead = snapshot.PostsRead,
-            productsFound = snapshot.ProductsFound,
-            picturesRead = snapshot.PicturesRead,
-            picturesTotal = snapshot.PicturesTotal,
-            log = snapshot.Log.Select(line => new { at = line.At, text = line.Text, kind = line.Kind }),
-            finished = snapshot.Finished,
-            error = snapshot.Error,
-            startedAt = snapshot.StartedAt,
-            status = snapshot.Status,
-            packId = snapshot.PackId,
-            summary = snapshot.SummaryJson is null ? null : System.Text.Json.Nodes.JsonNode.Parse(snapshot.SummaryJson),
-        });
+        : Results.Ok(SanfBox.Api.BuildProgressRegistry.Wire(snapshot));
 }).RequireAuthorization().WithName("PackProgress");
 
 // The cache, in the open: what is stored, when it was built, which reader made it, and how big it is.
