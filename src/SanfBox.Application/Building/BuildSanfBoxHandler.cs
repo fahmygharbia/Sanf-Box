@@ -49,7 +49,9 @@ public sealed class BuildSanfBoxHandler
         var posts = new List<ChannelPost>();
         progress?.Report(new PackProgress(PackStage.ReadingPosts, 0, 0, "Reading posts"));
 
-        await foreach (var post in _source.ReadPostsAsync(request.Channel, request.Window, cancellationToken).ConfigureAwait(false))
+        var readState = new SanfBox.Domain.Sources.ChannelReadState();
+
+        await foreach (var post in _source.ReadPostsAsync(request.Channel, request.Window, readState, cancellationToken).ConfigureAwait(false))
         {
             posts.Add(post);
             if (posts.Count % 50 == 0)
@@ -102,6 +104,7 @@ public sealed class BuildSanfBoxHandler
                 _clock.GetUtcNow(),
                 "EGP")
             {
+                Coverage = readState.Notice,
                 Mode = PackMode.Vision,
             };
 
@@ -209,6 +212,7 @@ public sealed class BuildSanfBoxHandler
             _clock.GetUtcNow(),
             "EGP")
         {
+            Coverage = readState.Notice,
             Mode = PackMode.Ocr,
         };
 

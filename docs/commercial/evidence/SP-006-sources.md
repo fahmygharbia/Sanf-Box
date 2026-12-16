@@ -69,10 +69,17 @@ Tests over a stubbed t.me serving the captured preview page: complete when the c
 ceiling of two, and partial when the second page fails. The existing callers are unchanged; the interface keeps the
 old signature as a default that passes a throwaway state, so a caller that does not care about the notice still compiles.
 
+## The notice reaches the pack
+
+`SanfBoxDocument` carries a `Coverage` notice, the builder fills it from the channel read's state, and `PackText.Coverage`
+turns it into the line a pack prints under the supplier's name - nothing at all when the read was whole. The DOCX and PDF
+writers print it there. Tests: a document with a capped notice prints the count it read and the ceiling it stopped at, and
+a document from a whole read prints no coverage line.
+
 ## Open items
 
-- The notice is not yet carried into the pack or the build result: the sources now report, but nothing prints it. That is
-  the next slice, and it is what makes the notice worth having.
+- A store build (as opposed to a channel build) does not yet carry its notice into the pack: `StoreCatalogue.Notice` is
+  produced by every adapter, but the pack path that reads a shop does not pass it on.
 - The Telegram channel source has no notice either; a private or empty channel is a refusal today, but a channel read
   that stops early is not reported.
 - Nothing yet refuses an ineligible source (private, unavailable) with a typed result at the boundary the plan describes.

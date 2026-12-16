@@ -49,6 +49,11 @@ public sealed class PdfPackWriter
 
             column.Item().PaddingTop(10).AlignCenter().Text(PackText.SupplierMeta(document.Supplier)).FontSize(10).FontColor("#63727F");
 
+            if (PackText.Coverage(document) is { Length: > 0 } coverage)
+            {
+                column.Item().PaddingTop(4).AlignCenter().Text(coverage).FontSize(8.5f).FontColor("#63727F");
+            }
+
             if (document.Supplier.AgentDirectedNote is { Length: > 0 } agentNote)
             {
                 column.Item().PaddingTop(6).AlignCenter().Text(agentNote).FontSize(8).FontColor("#8A5A00");

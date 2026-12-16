@@ -41,6 +41,47 @@ public sealed class PackWriterTests
     }
 
     [Fact]
+    public async Task ADocxFromACappedReadPrintsHowMuchWasRead()
+    {
+        var capped = PackFixture.Document() with
+        {
+            Coverage = SanfBox.Domain.Sources.SourceNotice.Capped(
+                SanfBox.Domain.Sources.SourceStopReason.PageCap,
+                pages: 3,
+                products: 700,
+                pageCap: 3),
+        };
+
+        var bytes = await new PackWriter().WriteAsync(capped, NoPictures, PackFormat.Docx, CancellationToken.None);
+
+        using var stream = new MemoryStream(bytes);
+        using var package = WordprocessingDocument.Open(stream, false);
+        var text = package.MainDocumentPart?.Document?.Body?.InnerText ?? string.Empty;
+
+        Assert.Contains("700", text, StringComparison.Ordinal);
+        Assert.Contains("3", text, StringComparison.Ordinal);
+        Assert.False(capped.Coverage!.ClaimsFullHistory);
+    }
+
+    [Fact]
+    public async Task ADocxFromAWholeReadSaysNothingAboutCoverage()
+    {
+        var whole = PackFixture.Document() with
+        {
+            Coverage = SanfBox.Domain.Sources.SourceNotice.Complete(2, 40, 400),
+        };
+
+        Assert.Equal(string.Empty, PackText.Coverage(whole));
+
+        var bytes = await new PackWriter().WriteAsync(whole, NoPictures, PackFormat.Docx, CancellationToken.None);
+        using var stream = new MemoryStream(bytes);
+        using var package = WordprocessingDocument.Open(stream, false);
+        var text = package.MainDocumentPart?.Document?.Body?.InnerText ?? string.Empty;
+
+        Assert.DoesNotContain("وقفنا عند", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheLegendExplainsTheEmDash()
     {
         Assert.Contains("«—»", PackText.Legend(), StringComparison.Ordinal);

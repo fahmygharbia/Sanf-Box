@@ -48,6 +48,11 @@ public sealed class DocxPackWriter
 
         body.AppendChild(Paragraph(PackText.SupplierMeta(document.Supplier), 20, center: true, grey: true));
 
+        if (PackText.Coverage(document) is { Length: > 0 } coverage)
+        {
+            body.AppendChild(Paragraph(coverage, 18, center: true, grey: true));
+        }
+
         if (document.Supplier.AgentDirectedNote is { Length: > 0 } agentNote)
         {
             body.AppendChild(Paragraph(agentNote, 16, center: true, grey: true));

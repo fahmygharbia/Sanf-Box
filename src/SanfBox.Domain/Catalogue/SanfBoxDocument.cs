@@ -14,4 +14,10 @@ public sealed record SanfBoxDocument(
 {
     /// <summary>Which path built these rows, so the cover can say it instead of leaving it to a guess.</summary>
     public PackMode Mode { get; init; } = PackMode.Ocr;
+
+    /// <summary>
+    /// How much of the source was read. A pack built from a capped or partial read says so on its face: a supplier's list
+    /// presented as complete when half of it was read is a wrong answer dressed as a good one.
+    /// </summary>
+    public SanfBox.Domain.Sources.SourceNotice? Coverage { get; init; }
 }

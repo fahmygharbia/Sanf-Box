@@ -51,6 +51,16 @@ public static class PackText
     public static string SourcePrefix(SupplierIdentity supplier) =>
         supplier.IsWebsite ? "المصدر: متجر إلكتروني " : "المصدر: قناة تلجرام العامة ";
 
+    /// <summary>
+    /// The line that says how much of the source was read, or nothing at all when the read was whole. A pack never
+    /// claims a completeness its read did not have.
+    /// </summary>
+    public static string Coverage(SanfBox.Domain.Catalogue.SanfBoxDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return document.Coverage?.Sentence ?? string.Empty;
+    }
+
     /// <summary>The note a reviewer must see when the shop writes text aimed at agents.</summary>
     public static string AgentNote(SupplierIdentity supplier) => supplier.AgentDirectedNote ?? string.Empty;
 
