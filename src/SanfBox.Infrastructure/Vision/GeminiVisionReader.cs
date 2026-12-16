@@ -28,6 +28,9 @@ public sealed class GeminiVisionReader : IProductVisionReader
 
     public string Name => "Gemini " + _options.GeminiModel;
 
+    /// <summary>The provider, not the model: the ceiling is per provider and must not move when the model does.</summary>
+    public string Provider => "gemini";
+
     public async Task<VisionReading> ReadAsync(
         IReadOnlyList<VisionImage> images,
         string? postText,

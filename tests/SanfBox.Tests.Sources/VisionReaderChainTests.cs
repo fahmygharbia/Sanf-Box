@@ -154,9 +154,42 @@ public sealed class VisionReaderChainTests
     private static VisionReading Answered(string model) =>
         new() { Model = model, Products = [new VisionProduct { Name = "شامبو", Confidence = 0.9 }] };
 
-    private sealed class Fake(string name, VisionReading reading) : IProductVisionReader
+    /// <summary>
+    /// The ceiling is per provider, not per model. Gemini names itself "Gemini " + the selected model, so keying the
+    /// budget on the name let a model change inside the same day hand out a fresh allowance - the limit in the plan is
+    /// per provider. Two readers of one provider with different models share one day's allowance.
+    /// </summary>
+    [Fact]
+    public async Task ChangingTheModelDoesNotBuyAFreshDaysAllowance()
+    {
+        var budget = SanfBox.Application.Building.ProviderBudget.InMemory(
+            new SanfBox.Application.Building.ProviderLimits(MaxCallsPerDay: 1, MaxConcurrentCalls: 5),
+            TimeProvider.System);
+
+        var flash = new Fake("Gemini gemini-2.5-flash", Answered("gemini-2.5-flash"), provider: "gemini");
+        var pro = new Fake("Gemini gemini-2.5-pro", Answered("gemini-2.5-pro"), provider: "gemini");
+
+        // The same installation, two days apart in nothing but the model the operator picked.
+        var onFlash = new VisionReaderChain([flash], budget: budget);
+        var onPro = new VisionReaderChain([pro], budget: budget);
+
+        var first = await onFlash.ReadAsync(One, null, TestContext.Current.CancellationToken);
+        Assert.Null(first.Failure);
+        Assert.Equal(1, flash.Calls);
+
+        var second = await onPro.ReadAsync(One, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, pro.Calls);
+        Assert.NotNull(second.Failure);
+        Assert.Contains("gemini", second.Failure!, StringComparison.Ordinal);
+    }
+
+    /// <summary>A provider name that differs from the reader's name is the whole point of this fake.</summary>
+    private sealed class Fake(string name, VisionReading reading, string? provider = null) : IProductVisionReader
     {
         public string Name => name;
+
+        public string Provider => provider ?? name;
 
         public int Calls { get; private set; }
 

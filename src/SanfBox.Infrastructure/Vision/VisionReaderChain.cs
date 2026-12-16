@@ -24,7 +24,7 @@ public sealed class VisionReaderChain : IProductVisionReader
         _budget = budget;
 
         var off = new HashSet<string>(disabled ?? [], StringComparer.OrdinalIgnoreCase);
-        var enabled = readers.Where(reader => !off.Contains(reader.Name)).ToList();
+        var enabled = readers.Where(reader => !off.Contains(reader.Provider)).ToList();
 
         var wanted = (order ?? []).Select(name => name.Trim()).Where(name => name.Length > 0).ToList();
         if (wanted.Count > 0)
@@ -35,7 +35,7 @@ public sealed class VisionReaderChain : IProductVisionReader
             var ordered = new List<IProductVisionReader>(enabled.Count);
             foreach (var name in wanted)
             {
-                ordered.AddRange(enabled.Where(reader => string.Equals(reader.Name, name, StringComparison.OrdinalIgnoreCase) && !ordered.Contains(reader)));
+                ordered.AddRange(enabled.Where(reader => string.Equals(reader.Provider, name, StringComparison.OrdinalIgnoreCase) && !ordered.Contains(reader)));
             }
 
             ordered.AddRange(enabled.Where(reader => !ordered.Contains(reader)));
@@ -46,6 +46,8 @@ public sealed class VisionReaderChain : IProductVisionReader
     }
 
     public string Name => _readers.Count == 0 ? "none" : string.Join(" then ", _readers.Select(reader => reader.Name));
+
+    public string Provider => _readers.Count == 0 ? "none" : string.Join("+", _readers.Select(reader => reader.Provider));
 
     /// <summary>True when nothing is enabled, which the caller reads as "use the local reader".</summary>
     public bool IsEmpty => _readers.Count == 0;
@@ -69,10 +71,10 @@ public sealed class VisionReaderChain : IProductVisionReader
         {
             // The ceiling is checked before the call, not after: a call that is not allowed is a call that is not paid
             // for, and a reader cannot forget the rule because it is not the reader's to remember.
-            var lease = _budget?.Begin(reader.Name);
+            var lease = _budget?.Begin(reader.Provider);
             if (lease is { Allowed: false })
             {
-                failures.Add(reader.Name + ": " + lease.Sentence);
+                failures.Add(reader.Provider + ": " + lease.Sentence);
                 exhausted = false;
                 continue;
             }

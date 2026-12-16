@@ -88,7 +88,15 @@ public sealed record VisionReading
 /// </summary>
 public interface IProductVisionReader
 {
+    /// <summary>What this reader is called in a log or on a pack: it may include the model.</summary>
     string Name { get; }
+
+    /// <summary>
+    /// The provider this reader bills to, stable across model changes: "gemini", "cloudflare". The daily ceiling is per
+    /// provider, not per model - otherwise choosing a different model inside the same day would hand out a fresh
+    /// allowance, and the limit would be a suggestion. Defaults to the name for a reader that has only one.
+    /// </summary>
+    string Provider => Name;
 
     Task<VisionReading> ReadAsync(
         IReadOnlyList<VisionImage> images,

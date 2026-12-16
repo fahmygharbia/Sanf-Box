@@ -27,6 +27,9 @@ public sealed class CloudflareVisionReader : IProductVisionReader
 
     public string Name => "Cloudflare " + _options.CloudflareModel;
 
+    /// <summary>The provider, not the model: the ceiling is per provider and must not move when the model does.</summary>
+    public string Provider => "cloudflare";
+
     public async Task<VisionReading> ReadAsync(
         IReadOnlyList<VisionImage> images,
         string? postText,

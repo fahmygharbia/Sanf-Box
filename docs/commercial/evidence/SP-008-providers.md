@@ -81,3 +81,36 @@ today.
 
 - The admin toggle over API and UI.
 - The CLI's budget is per run, not persisted: it has no database of its own.
+
+## The ceiling had two holes, both closed in the SP-009 re-cut
+
+**One allowance per provider, not per model.** The budget was keyed on `IProductVisionReader.Name`, and the real readers
+name themselves `"Gemini " + model` and `"Cloudflare " + model`. The count was therefore per provider *and model*, so an
+operator who changed the selected model inside the same UTC day was handed a fresh allowance: the plan's ceiling is per
+provider, and a limit that moves when a setting moves is not a limit. The port now carries `Provider` (defaulting to
+`Name`), Gemini answers `"gemini"` and Cloudflare `"cloudflare"` regardless of the model, and the budget, the usage rows
+and the chain's order and disabled lists are keyed on it. The model still goes into the call record, so the audit trail
+keeps the detail the ceiling must not depend on. Test: `ChangingTheModelDoesNotBuyAFreshDaysAllowance` spends a
+one-call day on `gemini-2.5-flash` and asserts a call on `gemini-2.5-pro` is refused with the provider named.
+
+**The increment is now the database's, not the process's.** `EfProviderUsageStore.RecordAsync` read the day's row and
+wrote `Calls + 1` in application code, while the budget allows two calls in flight. Two completions could read the same
+count and both write the same increment, and on the first two calls of a day both could see no row and one insert would
+fail after its provider call had already been paid for. After a restart that undercounts spend, so the durable ceiling
+was only as good as that write. The increment is now one statement the engine applies atomically: `INSERT ... ON
+CONFLICT ... DO UPDATE SET Calls = Calls + 1` on PostgreSQL, and `UPDATE` then a guarded `INSERT` that turns a duplicate
+key back into the increment on SQL Server. It commits in the same transaction as the call record, and a deadlock or lost
+race is retried whole. Tests: `ConcurrentRecordingsAllLandInTheCount` (eight simultaneous recordings across two models of
+one provider, then the count is 8 and the record holds 8 rows) and `ARestartReadsTheCountItWrote`, both in
+`SanfBox.Tests.Database`, so they run against the real store on the real engine - the in-memory store cannot lose an
+update, so a test against it would pass whatever the store did.
+
+Status of that proof: the two database tests **skip on a machine with no engine** and are proved by the `Database` CI job
+only. Until that job has run on this commit, the atomic increment is compiled and reasoned about, not observed.
+
+### Open item for the owner
+
+The plan's ceiling is per provider per day. `MaxCallsPerDay` is a single number shared by every provider, so a day's 200
+calls can all be spent on one provider and none left for the other. Whether the ceiling should be one number for the
+installation or one per provider is the owner's call; the code today is the single number, and the count is kept per
+provider so either reading can be read off the same rows.
