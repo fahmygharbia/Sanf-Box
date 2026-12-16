@@ -1121,13 +1121,20 @@ app.MapPost("/api/packs", async (
         }
     }
 
+    // The caps are finite: a request for ten years or a hundred thousand posts is answered with the ceiling the tool
+    // works inside, not attempted.
+    if (!SanfBox.Domain.Posts.PackLimits.TryNormalise(request.Days, request.MaxPosts, out var windowDays, out var maxPosts, out var limitsRefusal))
+    {
+        return Results.Json(new { error = limitsRefusal }, statusCode: StatusCodes.Status400BadRequest);
+    }
+
     try
     {
         var id = jobs.Start(new SanfBox.Api.BuildJobs.BuildRequest(
             request.Channel,
             request.Store,
-            request.Days ?? 365,
-            request.MaxPosts ?? 20000,
+            windowDays,
+            maxPosts,
             request.ReadPictures ?? true,
             request.Force ?? false,
             request.BuildId,

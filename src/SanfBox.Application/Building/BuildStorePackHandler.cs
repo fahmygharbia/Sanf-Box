@@ -164,7 +164,11 @@ public sealed class BuildStorePackHandler
             stats,
             ChannelPostWindow.LastYear(_clock.GetUtcNow()),
             _clock.GetUtcNow(),
-            entries.Select(entry => entry.UnitPrice?.Currency).FirstOrDefault(code => !string.IsNullOrEmpty(code)) ?? string.Empty);
+            entries.Select(entry => entry.UnitPrice?.Currency).FirstOrDefault(code => !string.IsNullOrEmpty(code)) ?? string.Empty)
+        {
+            // A shop read that stopped at a ceiling or lost a page says so on the pack, the same way a channel read does.
+            Coverage = catalogue.Notice,
+        };
 
         progress?.Report(new PackProgress(PackStage.Assembling, entries.Count, entries.Count, "Assembling the pack"));
         return new BuildPackResult(document, pictures);

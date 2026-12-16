@@ -87,10 +87,17 @@ turns it into the line a pack prints under the supplier's name - nothing at all 
 writers print it there. Tests: a document with a capped notice prints the count it read and the ceiling it stopped at, and
 a document from a whole read prints no coverage line.
 
+## The request boundary has finite caps
+
+`PackLimits` holds the ceilings a request is read inside - 365 days and 20,000 posts - and the route refuses a request
+outside them with the ceiling named, instead of quietly reading less or trying to read ten years. A request that says
+nothing gets the defaults. Tests: defaults, a request inside the ceilings, and two theories over day and post counts
+outside them.
+
 ## Open items
 
-- A store build (as opposed to a channel build) does not yet carry its notice into the pack: `StoreCatalogue.Notice` is
-  produced by every adapter, but the pack path that reads a shop does not pass it on.
+- The private and unavailable source refusal is typed at the lookup (`ChannelLookup.Private` / `Unavailable`) but not yet
+  carried into a build result as a structured reason; today it becomes a `PackBuildException` with the sentence.
 - The Telegram channel source has no notice either; a private or empty channel is a refusal today, but a channel read
   that stops early is not reported.
 - Nothing yet refuses an ineligible source (private, unavailable) with a typed result at the boundary the plan describes.
