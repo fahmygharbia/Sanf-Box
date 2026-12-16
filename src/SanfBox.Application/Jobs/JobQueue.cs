@@ -34,5 +34,17 @@ public interface IJobQueue
 
     Task FailAsync(string id, string worker, string error, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Stops a job. A queued job has no owner and anyone may stop it; a running job may only be stopped by the worker
+    /// holding its lease, because a worker that lost the lease no longer speaks for the job.
+    /// </summary>
+    Task<bool> CancelAsync(string id, string by, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Puts a cancelled or failed job back in the queue to be picked up again, keeping its attempt count so a job that
+    /// keeps failing stays visible. A job that is queued or running is not requeued: it is already somewhere.
+    /// </summary>
+    Task<bool> RequeueAsync(string id, CancellationToken cancellationToken);
+
     Task<JobRecord?> FindAsync(string id, CancellationToken cancellationToken);
 }

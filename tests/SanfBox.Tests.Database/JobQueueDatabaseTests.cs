@@ -132,6 +132,52 @@ public abstract class JobQueueDatabaseTests : LiveDatabaseTests
     }
 
     [Fact]
+    public async Task AQueuedJobCanBeStoppedByAnyoneAndARunningOneOnlyByItsHolder()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var queued = await Queue().EnqueueAsync("build", "one", cancellationToken);
+        var running = await Queue().EnqueueAsync("build", "two", cancellationToken);
+
+        Assert.True(await Queue().CancelAsync(queued, "anybody", cancellationToken));
+        Assert.Equal("Cancelled", (await Queue().FindAsync(queued, cancellationToken))!.Status);
+
+        await Queue().LeaseNextAsync("worker-a", DateTimeOffset.UtcNow, Lease, cancellationToken);
+
+        // A worker that does not hold the lease cannot stop the job.
+        Assert.False(await Queue().CancelAsync(running, "worker-b", cancellationToken));
+        Assert.Equal("Running", (await Queue().FindAsync(running, cancellationToken))!.Status);
+
+        // The holder can.
+        Assert.True(await Queue().CancelAsync(running, "worker-a", cancellationToken));
+        var cancelled = await Queue().FindAsync(running, cancellationToken);
+        Assert.Equal("Cancelled", cancelled!.Status);
+        Assert.Null(cancelled.LeaseOwner);
+
+        // A stopped job is never handed out.
+        Assert.Null(await Queue().LeaseNextAsync("worker-c", DateTimeOffset.UtcNow, Lease, cancellationToken));
+    }
+
+    [Fact]
+    public async Task AStoppedJobCanBePutBackAndIsLeasedAgainWithItsAttemptCountKept()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var id = await Queue().EnqueueAsync("build", "one", cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+
+        await Queue().LeaseNextAsync("worker-a", now, Lease, cancellationToken);
+        await Queue().CancelAsync(id, "worker-a", cancellationToken);
+
+        Assert.True(await Queue().RequeueAsync(id, cancellationToken));
+
+        var resumed = await Queue().LeaseNextAsync("worker-b", now.AddMinutes(1), Lease, cancellationToken);
+        Assert.Equal(id, resumed!.Id);
+        Assert.Equal(2, resumed.Attempts);
+
+        // A job that is already running is not requeued: it is somewhere.
+        Assert.False(await Queue().RequeueAsync(id, cancellationToken));
+    }
+
+    [Fact]
     public async Task AFailedJobKeepsItsReason()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

@@ -100,6 +100,47 @@ public sealed class EfJobQueue : IJobQueue
     public Task FailAsync(string id, string worker, string error, CancellationToken cancellationToken) =>
         FinishAsync(id, worker, "Failed", error, cancellationToken);
 
+    public async Task<bool> CancelAsync(string id, string by, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(by);
+        await using var context = _contexts();
+
+        var now = _clock.GetUtcNow();
+        var changed = await context.Jobs
+            .Where(job => job.Id == id
+                && (job.Status == "Queued" || (job.Status == "Running" && job.LeaseOwner == by)))
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(job => job.Status, "Cancelled")
+                    .SetProperty(job => job.LeaseOwner, (string?)null)
+                    .SetProperty(job => job.LeaseExpiresAt, (DateTimeOffset?)null)
+                    .SetProperty(job => job.UpdatedAt, now),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return changed > 0;
+    }
+
+    public async Task<bool> RequeueAsync(string id, CancellationToken cancellationToken)
+    {
+        await using var context = _contexts();
+
+        var now = _clock.GetUtcNow();
+        var changed = await context.Jobs
+            .Where(job => job.Id == id && (job.Status == "Cancelled" || job.Status == "Failed"))
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(job => job.Status, "Queued")
+                    .SetProperty(job => job.LastError, (string?)null)
+                    .SetProperty(job => job.LeaseOwner, (string?)null)
+                    .SetProperty(job => job.LeaseExpiresAt, (DateTimeOffset?)null)
+                    .SetProperty(job => job.UpdatedAt, now),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        return changed > 0;
+    }
+
     public async Task<JobRecord?> FindAsync(string id, CancellationToken cancellationToken)
     {
         await using var context = _contexts();
