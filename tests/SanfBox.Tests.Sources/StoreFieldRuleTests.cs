@@ -52,7 +52,9 @@ public sealed class StoreFieldRuleTests
 
         var withoutCurrency = Shop("/products.json?limit=250&page=1", "{\"products\":[{\"id\":1,\"title\":\"Vest\",\"handle\":\"vest\",\"variants\":[{\"price\":\"99.00\"}]}]}");
         var bare = await new ShopifyStoreSource(withoutCurrency).ReadAsync(Address(), TestContext.Current.CancellationToken);
-        Assert.Equal(string.Empty, bare.Products[0].Price!.Value.Currency);
+        // Changed when money learned to hold "no currency": a shop that says nothing now yields null rather than an
+        // empty string that reads like a currency code. The rule the test is about is unchanged - nothing is printed.
+        Assert.Null(bare.Products[0].Price!.Value.Currency);
     }
 
     [Fact]

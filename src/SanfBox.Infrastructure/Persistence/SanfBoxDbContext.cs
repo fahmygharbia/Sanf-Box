@@ -41,9 +41,23 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<AppSettingsRow> AppSettings => Set<AppSettingsRow>();
 
+    public DbSet<CatalogueProductRow> CatalogueProducts => Set<CatalogueProductRow>();
+
+    public DbSet<CatalogueVariantRow> CatalogueVariants => Set<CatalogueVariantRow>();
+
+    public DbSet<OfferRow> Offers => Set<OfferRow>();
+
+    public DbSet<OfferPriceRevisionRow> OfferPriceRevisions => Set<OfferPriceRevisionRow>();
+
+    public DbSet<OfferPriceTierRow> OfferPriceTiers => Set<OfferPriceTierRow>();
+
+    public DbSet<FieldEvidenceRow> FieldEvidence => Set<FieldEvidenceRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
+
+        ConfigureCatalogue(modelBuilder);
 
         modelBuilder.Entity<PackRecord>(pack =>
         {
@@ -234,6 +248,93 @@ public abstract class SanfBoxDbContext : DbContext
             credential.Property(row => row.UpdatedAt).IsRequired();
         });
     }
+    /// <summary>
+    /// The catalogue: products, their variants, offers, the price revisions that supersede each other, the tiers
+    /// inside a revision, and the evidence for each field. Every row a person may read carries the account that owns
+    /// it, so a scoped read is a filter rather than a convention.
+    /// </summary>
+    private static void ConfigureCatalogue(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<CatalogueProductRow>(product =>
+        {
+            product.ToTable("CatalogueProducts");
+            product.HasKey(row => row.Id);
+            product.Property(row => row.Id).HasMaxLength(64);
+            product.Property(row => row.AccountId).HasMaxLength(64).IsRequired();
+            product.Property(row => row.IdentityKey).HasMaxLength(400).IsRequired();
+            product.Property(row => row.Title).HasMaxLength(400);
+            product.Property(row => row.SourceCategory).HasMaxLength(200);
+            product.Property(row => row.ApprovedCategory).HasMaxLength(200);
+            product.Property(row => row.FirstObservedAt).IsRequired();
+            product.HasIndex(row => new { row.AccountId, row.IdentityKey }).IsUnique();
+        });
+
+        modelBuilder.Entity<CatalogueVariantRow>(variant =>
+        {
+            variant.ToTable("CatalogueVariants");
+            variant.HasKey(row => new { row.ProductId, row.Name });
+            variant.Property(row => row.ProductId).HasMaxLength(64);
+            variant.Property(row => row.Name).HasMaxLength(200);
+            variant.HasOne<CatalogueProductRow>().WithMany().HasForeignKey(row => row.ProductId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<OfferRow>(offer =>
+        {
+            offer.ToTable("Offers");
+            offer.HasKey(row => row.Id);
+            offer.Property(row => row.Id).HasMaxLength(64);
+            offer.Property(row => row.AccountId).HasMaxLength(64).IsRequired();
+            offer.Property(row => row.SupplierId).HasMaxLength(64).IsRequired();
+            offer.Property(row => row.ProductId).HasMaxLength(64);
+            offer.Property(row => row.SourceSku).HasMaxLength(120);
+            offer.Property(row => row.VariantName).HasMaxLength(200);
+            offer.Property(row => row.SaleUnit).HasMaxLength(120);
+            offer.HasIndex(row => new { row.AccountId, row.SupplierId, row.SourceSku });
+            offer.HasIndex(row => new { row.AccountId, row.ProductId });
+        });
+
+        modelBuilder.Entity<OfferPriceRevisionRow>(revision =>
+        {
+            revision.ToTable("OfferPriceRevisions");
+            revision.HasKey(row => row.Id);
+            revision.Property(row => row.Id).HasMaxLength(64);
+            revision.Property(row => row.OfferId).HasMaxLength(64).IsRequired();
+            revision.Property(row => row.SourceReference).HasMaxLength(400);
+            revision.HasIndex(row => new { row.OfferId, row.EffectiveAt });
+            revision.HasOne<OfferRow>().WithMany().HasForeignKey(row => row.OfferId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<OfferPriceTierRow>(tier =>
+        {
+            tier.ToTable("OfferPriceTiers");
+            tier.HasKey(row => row.Id);
+            tier.Property(row => row.Id).HasMaxLength(64);
+            tier.Property(row => row.RevisionId).HasMaxLength(64).IsRequired();
+            // Two decimal places in the currency's own minor units: a price is not a float and is never rounded twice.
+            tier.Property(row => row.Amount).HasPrecision(18, 2);
+            tier.Property(row => row.Currency).HasMaxLength(3);
+            tier.Property(row => row.Audience).HasMaxLength(120);
+            tier.Property(row => row.SaleUnit).HasMaxLength(120);
+            tier.HasIndex(row => row.RevisionId);
+            tier.HasOne<OfferPriceRevisionRow>().WithMany().HasForeignKey(row => row.RevisionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<FieldEvidenceRow>(evidence =>
+        {
+            evidence.ToTable("FieldEvidence");
+            evidence.HasKey(row => row.Id);
+            evidence.Property(row => row.Id).HasMaxLength(64);
+            evidence.Property(row => row.AccountId).HasMaxLength(64).IsRequired();
+            evidence.Property(row => row.OfferId).HasMaxLength(64);
+            evidence.Property(row => row.ProductId).HasMaxLength(64);
+            evidence.Property(row => row.Field).HasMaxLength(120).IsRequired();
+            evidence.Property(row => row.Value).HasMaxLength(400);
+            evidence.Property(row => row.Excerpt).HasMaxLength(1000);
+            evidence.Property(row => row.Region).HasMaxLength(120);
+            evidence.HasIndex(row => new { row.AccountId, row.OfferId });
+            evidence.HasIndex(row => new { row.AccountId, row.ProductId });
+        });
+    }
 }
 
 /// <summary>The default engine. Its migrations live in Migrations/SqlServer.</summary>
@@ -250,4 +351,6 @@ public sealed class PostgresSanfBoxDbContext : SanfBoxDbContext
     public PostgresSanfBoxDbContext(DbContextOptions<PostgresSanfBoxDbContext> options) : base(options)
     {
     }
+
+
 }

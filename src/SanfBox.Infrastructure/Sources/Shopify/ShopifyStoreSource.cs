@@ -97,7 +97,8 @@ public sealed class ShopifyStoreSource : IStoreSource
                 Name = Text(product, "title"),
                 Sku = first is { } v ? Text(v, "sku") : null,
                 Quantity = null,
-                Price = price is null ? null : new Money(price.Value, currency ?? string.Empty),
+                // A shop that did not state a currency has not told us the price is in EGP: it is null, not an empty code.
+                Price = price is null ? null : new Money(price.Value, string.IsNullOrWhiteSpace(currency) ? null : currency),
                 ImageUrl = FirstImage(product),
                 Category = Text(product, "product_type"),
                 Availability = first is { } avail && Bool(avail, "available") == true ? "متوفر" : "غير متوفر",

@@ -28,7 +28,7 @@ The domain model, extending the catalogue types the earlier milestones already h
 
 ## Acceptance list, as tests
 
-`tests/SanfBox.Tests.Unit/CatalogueModelTests.cs`, 17 tests, all passing: same SKU at two suppliers is two offers;
+`tests/SanfBox.Tests.Unit/CatalogueModelTests.cs`, 16 tests, all passing (sixteen `[Fact]` methods and no theories, so the number is the number of methods in the file): same SKU at two suppliers is two offers;
 source category and approved category kept apart; absent price is unknown and never zero; an amount in an unknown
 currency is not a price; absent stock is unknown while a stated zero is a known count; each tier answers for its own
 band; two overlapping bands that disagree answer nothing; the newest price wins and the old stays readable; a late
@@ -36,6 +36,30 @@ observation with an older date does not become current; a future-dated revision 
 price is stale rather than current; a field the source does not state stays absent; a model reading needs review;
 an offer belongs to one account; a carton price and a unit price are two facts about one offer; a tier that cannot
 be true is refused.
+
+## Storage
+
+Six tables, additive beside what exists, with migrations for both engines (`CatalogueSchema`):
+
+- `CatalogueProducts` (account, identity key, title and whether it was inferred, source category, approved category,
+  first observed) with a unique index on account and identity key, so one identity cannot exist twice in one account.
+- `CatalogueVariants` (product, name), cascading from the product.
+- `Offers` (account, supplier, optional product, the source's own SKU, variant, sale unit, units per carton, minimum
+  order, stock state and optional count, source update time).
+- `OfferPriceRevisions` (offer, effective time, observed time, source, source reference), cascading from the offer.
+- `OfferPriceTiers` (revision, kind, amount at 18,2, currency of up to three letters or null, band, audience, sale
+  unit, calculated), cascading from the revision.
+- `FieldEvidence` (account, offer or product, field, value, source, excerpt, region, confidence, review, observed at).
+
+Every row a person reads carries the account that owns it, so a scoped read is a filter rather than a convention.
+
+## An existing expectation that had to change, and why
+
+`StoreFieldRuleTests.ShopifyTakesItsCurrencyFromTheShopAndPrintsNoneWhenTheShopSaysNothing` asserted that a shop which
+states no currency produces `string.Empty` in the price. Once money can hold "no currency", an empty string is a code
+that looks like a currency and is not one, so the source now passes null and the test asserts null. The rule the test
+exists for - nothing is printed when the shop says nothing - is unchanged; only the representation of "unknown"
+changed. Three source tests failed on this before it was fixed, which is how it was found.
 
 ## A mistake caught before it landed
 
