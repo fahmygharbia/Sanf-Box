@@ -80,6 +80,17 @@ internal static class PackBuild
                 return new PackBuildOutcome(null, storeReason, StatusCodes.Status400BadRequest);
             }
 
+            // A platform this milestone declines to read is answered here, before any request leaves, with the
+            // sentence that says what does work. Its own reason, so the screen can say it as its own thing.
+            if (SanfBox.Domain.Sources.UnsupportedPlatform.For(address) is { } platform)
+            {
+                return new PackBuildOutcome(
+                    null,
+                    SanfBox.Domain.Sources.UnsupportedPlatform.Sentence(platform),
+                    StatusCodes.Status400BadRequest,
+                    "source-unsupported");
+            }
+
             try
             {
                 var fromStore = await storeHandler

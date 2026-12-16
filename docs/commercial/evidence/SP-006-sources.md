@@ -31,7 +31,7 @@ the old constants as defaults, so a test can reach them without 400 pages of fix
 | Cap and partial handling | `AShopWithMorePagesThanTheCeilingIsCappedRatherThanCalledComplete`, `AProductCeilingStopsTheReadAndTheNoticeSaysWhatWasRead` |
 | No claim of full history | `ClaimsFullHistory` asserted false in both capped and partial tests |
 | Private or unavailable source, no successful-use charge | **Not built in this milestone yet** |
-| Facebook page or group import path | **Not built**; direct files work (SP-005) |
+| Facebook page or group import path | Declined by name, as the plan allows: `UnsupportedPlatformTests` (six hosts refused, five lookalike shops not), answered before any request leaves |
 | The rest of the adapters (Zid, WooCommerce, EasyOrders, custom) | Wired and tested: each has a malformed-first-page refusal and a malformed-later-page partial test, and the custom adapter also has no-product-pages refusal and unparseable-JSON-LD partial |
 
 ## A page that answers nothing properly is not a shop that ran out
@@ -94,16 +94,35 @@ outside them with the ceiling named, instead of quietly reading less or trying t
 nothing gets the defaults. Tests: defaults, a request inside the ceilings, and two theories over day and post counts
 outside them.
 
+## A platform the plan allows us to decline
+
+The plan asks for a Facebook page or group import path "where viable (otherwise clear unsupported; direct files
+work)". Reading Facebook means a login-walled, rate-limited surface on somebody else's account, so this milestone
+declines it and says so. `UnsupportedPlatform.For` matches the platform's own hosts on a label boundary -
+`facebook.com`, `m.facebook.com`, `web.facebook.com`, `fb.com`, `fb.me`, `fb.watch`, `facebook.net` - and the route
+answers before any request leaves, with its own reason (`source-unsupported`) and a sentence that names what does
+work: a price file through «استيراد ملف», or the shop's own link. Tests: six hosts declined, and five shops whose
+name merely contains the word (`notfacebook.com`, `facebook.com.example.shop`, `myfacebook.example`, plus two real
+shops) not declined, because a substring match would turn a real store away.
+
 ## Open items
 
-- The private and unavailable source refusal is typed at the lookup (`ChannelLookup.Private` / `Unavailable`) but not yet
-  carried into a build result as a structured reason; today it becomes a `PackBuildException` with the sentence.
-- The Telegram channel source has no notice either; a private or empty channel is a refusal today, but a channel read
-  that stops early is not reported.
-- Nothing yet refuses an ineligible source (private, unavailable) with a typed result at the boundary the plan describes.
+- The private and unavailable source refusal is typed at the lookup (`ChannelLookup.Private` / `Unavailable`) and the
+  build names the private case at the route (`channel-private`); the unavailable case still arrives as a sentence
+  without its own reason.
+- Nothing yet refuses an ineligible source (private, unavailable) with a typed result at the boundary the plan
+  describes.
+
+## Closed since this file was first written
+
+- The Telegram channel source reports too: `ChannelReadState` carries the notice out of the stream, so a capped,
+  partial or complete channel read is named the same way a shop read is (`TelegramReadNoticeTests`).
+- The notice reaches the pack, so a capped or partial read prints its sentence (`PartialChannelReadTests`,
+  `PackWriterTests`).
+- The request boundary has finite caps (`PackLimits`), and the routes refuse a request outside them with the ceiling
+  named.
+- A Facebook page or group is declined by name instead of failing anonymously (`UnsupportedPlatformTests`).
 
 ## Next
 
-- Wire the remaining store adapters, then the Telegram channel source.
-- Carry the notice into the pack so a capped or partial read prints its sentence.
-- Then the source date range and post count caps at the request boundary, with the same typed result.
+- Give the unavailable case its own reason at the route, the way the private case already has one.
