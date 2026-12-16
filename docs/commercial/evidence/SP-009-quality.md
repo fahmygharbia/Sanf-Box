@@ -143,3 +143,23 @@ and a history that cannot be read comes back as unknown rather than as none.
 serves it, but nothing shows it to a person yet. The held-out benchmark over authorised real groups is outstanding for the same reason
 SP-007's real-image set is: there is no committed set of real supplier posts in the repository, and inventing one would be
 the exact kind of plausible-but-wrong evidence this program is meant to avoid.
+
+## The acceptance list, clause by clause
+
+The plan's acceptance line for this milestone is one sentence with several separate promises in it, so it is answered
+here one clause at a time rather than as a single claim. Each line says where the clause is satisfied and by which test,
+or that it is open.
+
+| Clause | Where it stands | Evidence |
+|---|---|---|
+| same product repeated dedups | Built: pictures are grouped per supplier and one product's reposts fold into one row. | `DuplicateClustererTests`, `PackQualityBenchmarkTests` |
+| same image different supplier or variant never merges | Built: the supplier is part of a picture's identity on both clustering paths, and an empty supplier is its own offer. | `DuplicateClustererTests`, `EmptyIdentityBuildTests` |
+| older price never replaces a valid newer compatible price | Built in SP-004: revisions are kept with an effective time and the newest compatible one wins. | `PriceBook` and the SP-004 evidence file |
+| source removal evidence | **Open.** `OfferValidation` takes a `withdrawn` input and rejects the row on it, but no path in the build supplies it: nothing yet compares a fresh read with what was stored, so a deleted post is not noticed. That belongs with SP-010's refresh, where the previous read exists to compare against. | `OfferValidation` (the parameter, and its absence of callers) |
+| uncertain fields stay unknown | Built in SP-007: a field carries its own confidence and a value below the floor is not published; a field the source did not state is kept as absent rather than filled. | `FieldEvidence.MayPublish`, the SP-007 evidence file |
+| operator overrides are checked and their history retained | Built: `OperatorActions` is append-only with operator, time, reason, field, old and new value, an action that would prove nothing is refused, and corrections that do not fit their field are refused with a reason. | `OperatorWorkflowTests`, `OperatorLedgerDatabaseTests` |
+| no mandatory manual workflow | Built by construction: a row with no problems is `Valid` and publishes untouched, and no route or build path requires a decision. | `ACleanRowIsValidAndNeedsNobody` |
+| demonstrate owner-approved usable coverage and quality | **Open, and the owner's**: the report counts coverage and missing fields per pack, and the queue lists what needs a person, but nothing here can approve the result for sale. | `PackQualityReport`, the queue route |
+| record missing fields and failures | Built: `PackQualityReport` counts each kind of missing field, and the pack summary carries the counts and the queued rows. | `PackQualityReport`, `QualityQueueTests` |
+| existing architecture benchmark targets retained | Retained: the architecture suite still runs its eleven checks unchanged. | `SanfBox.Tests.Architecture` |
+| pilot sample may be smaller with explicit uncertainty, never ship known wrong fields | **Open:** the uncertainty is explicit, but the held-out set over real supplier data does not exist in this repository, so the "smaller pilot sample" cannot be demonstrated yet. | — |
