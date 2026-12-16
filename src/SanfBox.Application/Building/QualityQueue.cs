@@ -8,7 +8,8 @@ public sealed record QualityQueueEntry(
     int Position,
     string? Name,
     OfferValidation Validation,
-    OperatorState Operator);
+    OperatorState? Operator,
+    bool HistoryKnown);
 
 /// <summary>
 /// The queue a person works from: the rows of a built pack that the automated checks did not pass, each with its
@@ -33,7 +34,7 @@ public static class QualityQueue
     /// The rows that need a person, in pack order. A suppressed row is still listed - it is a decision somebody made, and
     /// hiding it would make the queue look as if the row never existed.
     /// </summary>
-    public static IReadOnlyList<QualityQueueEntry> Of(SanfBoxDocument document, OperatorLedger? ledger = null)
+    public static IReadOnlyList<QualityQueueEntry> Of(SanfBoxDocument document, OperatorLookup? history = null)
     {
         ArgumentNullException.ThrowIfNull(document);
 
@@ -42,11 +43,6 @@ public static class QualityQueue
 
         foreach (var row in report.Rows_)
         {
-            if (row.Clean)
-            {
-                continue;
-            }
-
             var product = document.Products.FirstOrDefault(candidate => candidate.Position == row.Position);
             if (product is null)
             {
@@ -56,10 +52,19 @@ public static class QualityQueue
             }
 
             var key = RowKeyOf(product);
-            var state = ledger?.For(key) ?? OperatorState.None;
-            var validation = OfferValidation.Of(row, suppressed: state.Suppressed);
+            var state = history?.StateOf(key);
+            var suppressed = state?.Suppressed == true;
 
-            entries.Add(new QualityQueueEntry(key, row.Position, row.Name, validation, state));
+            // A clean row is normally not in the queue, but a clean row somebody suppressed is: that is a decision to
+            // see, and hiding it would make the queue look as if the row never existed.
+            if (row.Clean && !suppressed)
+            {
+                continue;
+            }
+
+            var validation = OfferValidation.Of(row, suppressed: suppressed);
+
+            entries.Add(new QualityQueueEntry(key, row.Position, row.Name, validation, state, history?.Known == true));
 
             if (entries.Count >= Limit)
             {

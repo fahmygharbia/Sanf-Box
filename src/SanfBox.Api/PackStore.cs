@@ -44,11 +44,11 @@ public sealed class PackStore
         return id;
     }
 
-    public object Summary(string id, BuildPackResult result)
+    public object Summary(string id, BuildPackResult result, SanfBox.Application.Building.OperatorLookup? history = null)
     {
         ArgumentNullException.ThrowIfNull(result);
         var document = result.Document;
-        var report = SanfBox.Application.Building.PackQualityReport.Of(document);
+        var quality = SanfBox.Application.Building.QualitySummary.Of(document, history);
         return new
         {
             id,
@@ -77,26 +77,8 @@ public sealed class PackStore
                 image = product.ImageUrl,
                 link = product.Permalink,
             }),
-            // SP-009: the rows that need a person, carried with the pack so the queue can be read without rebuilding it.
-            quality = new
-            {
-                rows = report.Rows,
-                ready = report.Ready,
-                needsReview = report.NeedsReview,
-                withoutName = report.WithoutName,
-                withoutPrice = report.WithoutPrice,
-                withoutSku = report.WithoutSku,
-                withoutUnitsPerCarton = report.WithoutUnitsPerCarton,
-                queue = SanfBox.Application.Building.QualityQueue.Of(document).Select(entry => new
-                {
-                    rowKey = entry.RowKey,
-                    position = entry.Position,
-                    name = entry.Name,
-                    status = entry.Validation.Status.ToString(),
-                    sentence = entry.Validation.Sentence,
-                    reasons = entry.Validation.Reasons.Select(reason => reason.ToString()),
-                }),
-            },
+            // SP-009: the rows that need a person, and whether the decisions about them were actually read.
+            quality,
             docx = $"/api/packs/{id}/pack.docx",
             pdf = $"/api/packs/{id}/pack.pdf",
 

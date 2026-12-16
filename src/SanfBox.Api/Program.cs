@@ -773,6 +773,48 @@ app.MapPost("/api/quality/actions", async (
     });
 }).RequireAuthorization("Admin");
 
+// SP-009: the queue a person works from. Assembled from what each built pack already carries plus the decisions already
+// recorded, so nothing is rebuilt to answer it. Admin-only: it spans every account's cached packs.
+app.MapGet("/api/quality/queue", async (
+    [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache,
+    [FromServices] SanfBox.Application.Building.IOperatorLedgerStore? ledger,
+    CancellationToken cancellationToken) =>
+{
+    if (cache is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة، فالطابور مش موجود." }, statusCode: 503);
+    }
+
+    var entries = await cache.ListAsync(cancellationToken).ConfigureAwait(false);
+
+    // Unknown rather than empty when it cannot be read: the queue says it could not read the decisions.
+    var history = await SanfBox.Application.Building.OperatorHistory.ReadAsync(ledger, cancellationToken).ConfigureAwait(false);
+
+    var rows = SanfBox.Application.Building.QualityQueuePage.Of(
+        entries.Select(entry => (entry.Id, (string?)entry.Value, entry.BuiltAt, entry.SummaryJson)),
+        history);
+
+    return Results.Ok(new
+    {
+        count = rows.Count,
+        rows = rows.Select(row => new
+        {
+            packId = row.PackId,
+            source = row.Source,
+            builtAt = row.BuiltAt,
+            rowKey = row.RowKey,
+            position = row.Position,
+            name = row.Name,
+            status = row.Status,
+            sentence = row.Sentence,
+            reasons = row.Reasons,
+            suppressed = row.Suppressed,
+            approved = row.Approved,
+            corrections = row.Corrections,
+        }),
+    });
+}).RequireAuthorization("Admin");
+
 // The allowed list and the trial counter. Admin-only: the same rule as the keys.
 app.MapGet("/api/accounts", async (
     [FromServices] SanfBox.Application.Accounts.IAccountStore? accounts,

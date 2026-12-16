@@ -127,10 +127,19 @@ link, so a decision made about a row is still about that row the next time the s
 listed as rejected rather than dropped: hiding it would make the queue look as if the row never existed.
 
 Every built pack's summary now carries that list, its counts, and the per-row reasons, so the queue can be read from a pack
-that was built earlier instead of paying for the pull again. Tests: `QualityQueueTests` - only rows with something wrong
-are listed, a row's key survives a rebuild, and a suppressed row comes back as rejected with the decision attached.
+that was built earlier instead of paying for the pull again. The summary reads the operator history when it is written and
+carries what people decided, and it carries the fact that it could not read it when the read fails: `historyKnown` false,
+with each row's decision fields null rather than false. An unread decision must never be presented as no decision, which is
+the same fail-closed rule as the spend ceiling. `OperatorHistory.ReadAsync` is the one place that rule is applied, because
+the build and the queue route both need it and a second reading of the same rule is how one of them ends up reporting an
+empty history.
 
-**Still open, and not claimed done:** there is no route and no screen over that list yet - the data is in every pack, and
-nothing serves it or shows it. The held-out benchmark over authorised real groups is outstanding for the same reason
+`GET /api/quality/queue` serves the queue across cached packs, admin-only, assembled from those summaries and the recorded
+decisions with nothing rebuilt. Tests: `QualityQueueTests` - only rows with something wrong are listed, a row's key
+survives a rebuild, a suppressed row comes back as rejected with the decision attached, the summary carries an approval,
+and a history that cannot be read comes back as unknown rather than as none.
+
+**Still open, and not claimed done:** there is no screen over the queue. The data is in every built pack and the route
+serves it, but nothing shows it to a person yet. The held-out benchmark over authorised real groups is outstanding for the same reason
 SP-007's real-image set is: there is no committed set of real supplier posts in the repository, and inventing one would be
 the exact kind of plausible-but-wrong evidence this program is meant to avoid.

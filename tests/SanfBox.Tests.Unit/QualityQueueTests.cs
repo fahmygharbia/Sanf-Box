@@ -28,7 +28,9 @@ public sealed class QualityQueueTests
             Sku = "FJ-6530",
             UnitsPerCarton = 12,
             UnitPrice = new Money(240m, "EGP"),
-            Status = DataStatus.Text,
+            // A row read from a picture rather than from the text alone: "text only" is itself a reason to review, so a
+            // row built as text would never be the clean row this file needs to compare against.
+            Status = DataStatus.ImageRead,
             PermalinkOverride = permalink,
         };
 
@@ -40,6 +42,86 @@ public sealed class QualityQueueTests
             ChannelPostWindow.LastDays(At, 30, 40),
             At,
             "EGP");
+
+    /// <summary>
+    /// The summary is what a screen reads, so this is where an approval has to show up: a queue that says nothing was
+    /// decided while a decision exists tells a person the opposite of the truth.
+    /// </summary>
+    [Fact]
+    public void ASummaryCarriesTheDecisionsThatExist()
+    {
+        var pack = Pack(Row(1, null));
+        var key = QualityQueue.RowKeyOf(pack.Products[0]);
+        var ledger = new OperatorLedger()
+            .Record(new OperatorAction(key, OperatorActionKind.Approve, "fahmy", At, "اتأكدت منه"));
+
+        var summary = QualitySummary.Of(pack, OperatorLookup.From(ledger));
+
+        Assert.True(summary.HistoryKnown);
+        var row = Assert.Single(summary.Queue);
+        Assert.True(row.Approved);
+        Assert.False(row.Suppressed);
+    }
+
+    /// <summary>
+    /// A history that cannot be read is unknown, not empty. This is the fail-closed rule the spend ceiling uses, applied
+    /// to the queue: an unread decision must never be presented as no decision.
+    /// </summary>
+    [Fact]
+    public async Task AHistoryThatCannotBeReadIsUnknownRatherThanNone()
+    {
+        var pack = Pack(Row(1, null));
+
+        var lookup = await OperatorHistory.ReadAsync(new ThrowingLedger(), TestContext.Current.CancellationToken);
+        var summary = QualitySummary.Of(pack, lookup);
+
+        Assert.False(lookup.Known);
+        Assert.False(summary.HistoryKnown);
+        var row = Assert.Single(summary.Queue);
+        Assert.Null(row.Approved);
+        Assert.Null(row.Suppressed);
+        Assert.Null(row.Corrections);
+        // The row is still queued for its own reasons: an unread history does not hide the row, it only refuses to
+        // claim anything about what was decided.
+        Assert.Equal("NeedsReview", row.Status);
+    }
+
+    /// <summary>
+    /// The wiring, not just the type: what the API actually serializes for a built pack has to carry the decision.
+    /// </summary>
+    [Fact]
+    public void TheBuiltPacksSummaryCarriesTheDecision()
+    {
+        var pack = Pack(Row(1, null));
+        var key = QualityQueue.RowKeyOf(pack.Products[0]);
+        var ledger = new OperatorLedger()
+            .Record(new OperatorAction(key, OperatorActionKind.Approve, "fahmy", At, "اتأكدت منه"));
+
+        var summary = new SanfBox.Api.PackStore().Summary("pack-1", new BuildPackResult(pack, new Dictionary<string, byte[]>()), OperatorLookup.From(ledger));
+        var json = System.Text.Json.JsonSerializer.Serialize(summary);
+
+        // The summary is serialized without a naming policy on the path that stores it: the anonymous member keeps its
+        // own name ("quality") while the record it carries uses its declared property names. That mix is why the reader
+        // that serves the queue looks every key up ignoring case.
+        var node = System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject();
+        var quality = node["quality"]!.AsObject();
+        Assert.True(quality["HistoryKnown"]!.GetValue<bool>());
+        var row = quality["Queue"]!.AsArray()[0]!.AsObject();
+        Assert.True(row["Approved"]!.GetValue<bool>());
+        Assert.Equal(key, row["RowKey"]!.GetValue<string>());
+    }
+
+    private sealed class ThrowingLedger : SanfBox.Application.Building.IOperatorLedgerStore
+    {
+        public Task<IReadOnlyList<OperatorAction>> HistoryAsync(string rowKey, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("the store is down");
+
+        public Task<OperatorLedger> LedgerAsync(CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("the store is down");
+
+        public Task AppendAsync(OperatorAction action, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("the store is down");
+    }
 
     [Fact]
     public void OnlyRowsWithSomethingWrongAreQueued()
@@ -70,10 +152,11 @@ public sealed class QualityQueueTests
         var key = QualityQueue.RowKeyOf(pack.Products[0]);
         var ledger = new OperatorLedger().Record(new OperatorAction(key, OperatorActionKind.Suppress, "fahmy", At, "مكرر"));
 
-        var queue = QualityQueue.Of(pack, ledger);
+        var queue = QualityQueue.Of(pack, OperatorLookup.From(ledger));
 
         Assert.Single(queue);
         Assert.Equal(ValidationStatus.Rejected, queue[0].Validation.Status);
-        Assert.True(queue[0].Operator.Suppressed);
+        Assert.True(queue[0].Operator!.Suppressed);
+        Assert.True(queue[0].HistoryKnown);
     }
 }

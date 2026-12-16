@@ -27,7 +27,8 @@ public sealed record PackCacheSummary(
     int ProductCount,
     string? Reader,
     int DocxBytes,
-    int PdfBytes);
+    int PdfBytes,
+    string? SummaryJson = null);
 
 /// <summary>Where built packs are cached, one row per supplier.</summary>
 public interface IPackCacheStore

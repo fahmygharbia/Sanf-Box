@@ -138,7 +138,8 @@ public sealed class EfPackCacheStore : IPackCacheStore
                 row.ProductCount,
                 ReaderOf(row.SummaryJson),
                 row.DocxBytes,
-                row.PdfBytes)),
+                row.PdfBytes,
+                row.SummaryJson)),
         ];
     }
 
