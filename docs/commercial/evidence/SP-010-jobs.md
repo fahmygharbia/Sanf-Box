@@ -124,6 +124,14 @@ so they are the `Database` job's to prove. The riskiest line in the whole slice 
 the claimed id through an aliased column (`AS "Value"`) because that is what EF's scalar query expects; nothing here can
 confirm the alias survives both providers, so a red `Database` job should be read there first.
 
+## A table added for one engine and not the other fails the build
+
+`MigrationParityTests` (architecture suite) reads the two engines' migration folders and fails when a migration exists for one
+engine only, or when a migration has no designer file. Both engines keep their own migrations here, so a table added with
+the wrong `--context` compiles, passes every unit test and then fails on the deployment that uses the other engine. Proven
+by probe rather than by inspection: a throwaway SQL Server migration was added and the check failed with "SQL Server only:
+ParityProbe" on both assertions, then passed once it was removed.
+
 ## The counts in these files are checked by the build
 
 `EvidenceCountTests` (in the architecture suite) reads every "`SomeTests`, N cases" claim out of `docs/commercial/evidence`
