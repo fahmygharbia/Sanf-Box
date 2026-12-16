@@ -142,7 +142,8 @@ builder.Services.AddSingleton(sp =>
     var vision = sp.GetRequiredService<SanfBox.Application.Ports.VisionOptions>();
     return new SanfBox.Application.Building.ProviderBudget(
         new SanfBox.Application.Building.ProviderLimits(vision.MaxCallsPerDay, vision.MaxConcurrentCalls),
-        sp.GetRequiredService<TimeProvider>());
+        sp.GetRequiredService<TimeProvider>(),
+        sp.GetService<SanfBox.Application.Building.IProviderUsageStore>());
 });
 builder.Services.AddSingleton<SanfBox.Application.Ports.IModelCatalogue>(sp => new SanfBox.Infrastructure.Vision.ProviderModelCatalogue(
     sp.GetRequiredService<SanfBox.Application.Ports.IStoreHttp>(),
@@ -240,9 +241,32 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
         sp.GetRequiredService<SanfBox.Infrastructure.Security.CredentialCipher>(),
         sp.GetRequiredService<TimeProvider>()));
+
+    // The day's counts live in the database, so a restart inside the day does not hand out a fresh allowance.
+    builder.Services.AddSingleton<SanfBox.Application.Building.IProviderUsageStore>(sp =>
+        new SanfBox.Infrastructure.Persistence.EfProviderUsageStore(
+            () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
+            sp.GetRequiredService<TimeProvider>()));
 }
 
 var app = builder.Build();
+
+// What was spent today is read before the first call can be made. A store that cannot be read is logged and the
+// counters start empty: a database problem must not stop the app from answering, and the next call still checks the
+// in-memory ceiling.
+{
+    var budget = app.Services.GetRequiredService<SanfBox.Application.Building.ProviderBudget>();
+    try
+    {
+        await budget.HydrateAsync(CancellationToken.None);
+    }
+    catch (Exception error) when (error is not OperationCanceledException)
+    {
+        app.Services.GetRequiredService<ILoggerFactory>()
+            .CreateLogger("SanfBox.ProviderBudget")
+            .LogWarning(error, "today's provider usage could not be read; the counters start from zero");
+    }
+}
 
 // Every change to a running build goes out on its own channel. The poll stays as the fallback for a screen
 // whose socket dropped: a push that fails is the fallback's problem, never the build's.

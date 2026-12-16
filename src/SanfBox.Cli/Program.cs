@@ -167,6 +167,8 @@ services.AddSingleton<IProductVisionReader>(sp =>
         disabled: options.Disabled,
         budget: sp.GetService<SanfBox.Application.Building.ProviderBudget>());
 });
+// The CLI has no database of its own, so its budget is per run: the counters start at zero and the record is in memory.
+// The API, which is what spends across restarts, persists both.
 services.AddSingleton<SanfBox.Application.Building.ProviderBudget>(sp =>
 {
     var vision = sp.GetRequiredService<VisionOptions>();

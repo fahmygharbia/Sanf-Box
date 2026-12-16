@@ -61,10 +61,16 @@ at once) and hand it to the chain. It is a singleton on purpose: a budget rebuil
 the first one and no limit would ever be reached. Tests: `ProviderBudgetTests`, seven cases, and a chain case proving a
 refused call is never made.
 
-The record lives in memory for now. Writing it where an operator can read it after a restart is the next step, and this
-file does not claim the plan's cost record until it is.
+**The count and the record survive a restart.** Both are kept in the product's own database: `ProviderUsage` holds one row
+per provider per UTC day, `ProviderCalls` holds one row per allowed call with its outcome and model, and the two are
+written in one unit of work so they cannot disagree after a crash. The budget reads the day's counts when the host starts,
+so a restart inside the day does not hand out a fresh allowance; a store that cannot be read is logged and the counters
+start from zero rather than stopping the app from answering. The CLI has no database of its own, so its budget stays per
+run - said here rather than implied. Tests: `ProviderBudgetRestartTests` - a restart after the day's allowance is spent
+refuses the next call, a restart with allowance left keeps exactly what is left, and yesterday does not count against
+today.
 
 ## What is still open
 
 - The admin toggle over API and UI.
-- A durable cost record: the counters and the record are in memory, so a restart forgets the day's usage.
+- The CLI's budget is per run, not persisted: it has no database of its own.

@@ -55,11 +55,35 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<ImportRunRow> ImportRuns => Set<ImportRunRow>();
 
+    public DbSet<ProviderUsageRow> ProviderUsage => Set<ProviderUsageRow>();
+
+    public DbSet<ProviderCallRow> ProviderCalls => Set<ProviderCallRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
 
         ConfigureCatalogue(modelBuilder);
+
+        modelBuilder.Entity<ProviderUsageRow>(usage =>
+        {
+            usage.ToTable("ProviderUsage");
+            usage.HasKey(row => new { row.Provider, row.Day });
+            usage.Property(row => row.Provider).HasMaxLength(64);
+            usage.Property(row => row.Day).HasMaxLength(10);
+        });
+
+        modelBuilder.Entity<ProviderCallRow>(call =>
+        {
+            call.ToTable("ProviderCalls");
+            call.HasKey(row => row.Id);
+            call.Property(row => row.Id).HasMaxLength(64);
+            call.Property(row => row.Provider).HasMaxLength(64);
+            call.Property(row => row.Day).HasMaxLength(10);
+            call.Property(row => row.Outcome).HasMaxLength(64);
+            call.Property(row => row.Model).HasMaxLength(120);
+            call.HasIndex(row => new { row.Provider, row.Day });
+        });
 
         modelBuilder.Entity<PackRecord>(pack =>
         {

@@ -12,13 +12,13 @@ public sealed class ProviderBudgetTests
         new(new ProviderLimits(perDay, concurrent), TimeProvider.System);
 
     [Fact]
-    public void TheDailyLimitStopsTheThirdCallAndSaysWhichLimitItWas()
+    public async Task TheDailyLimitStopsTheThirdCallAndSaysWhichLimitItWas()
     {
         var budget = Budget(perDay: 2, concurrent: 5);
 
         var first = budget.Begin("gemini");
         Assert.True(first.Allowed);
-        budget.Release(first, "answered");
+        await budget.ReleaseAsync(first, "answered", cancellationToken: TestContext.Current.CancellationToken);
         var second = budget.Begin("gemini");
         Assert.True(second.Allowed);
         var third = budget.Begin("gemini");
@@ -31,17 +31,17 @@ public sealed class ProviderBudgetTests
     }
 
     [Fact]
-    public void OneProviderRunningOutDoesNotStopAnother()
+    public async Task OneProviderRunningOutDoesNotStopAnother()
     {
         var budget = Budget(perDay: 1, concurrent: 5);
-        budget.Release(budget.Begin("gemini"), "answered");
+        await budget.ReleaseAsync(budget.Begin("gemini"), "answered", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(budget.Begin("gemini").Allowed);
         Assert.True(budget.Begin("cloudflare").Allowed);
     }
 
     [Fact]
-    public void TheConcurrencyCapHoldsWhileCallsAreInFlight()
+    public async Task TheConcurrencyCapHoldsWhileCallsAreInFlight()
     {
         var budget = Budget(perDay: 10, concurrent: 1);
 
@@ -53,19 +53,19 @@ public sealed class ProviderBudgetTests
         Assert.Equal(ProviderRefusal.TooManyAtOnce, second.Refusal);
 
         // Releasing the first lets the next one through: the cap is on calls in flight, not a permanent lock.
-        budget.Release(first, "answered");
+        await budget.ReleaseAsync(first, "answered", cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(budget.Begin("gemini").Allowed);
     }
 
     [Fact]
-    public void EveryAllowedCallIsInTheRecordWithItsOutcome()
+    public async Task EveryAllowedCallIsInTheRecordWithItsOutcome()
     {
         var budget = Budget(perDay: 5, concurrent: 5);
 
         var answered = budget.Begin("gemini");
-        budget.Release(answered, "answered", "gemini-2.5-flash");
+        await budget.ReleaseAsync(answered, "answered", "gemini-2.5-flash", cancellationToken: TestContext.Current.CancellationToken);
         var failed = budget.Begin("cloudflare");
-        budget.Release(failed, "failed");
+        await budget.ReleaseAsync(failed, "failed", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, budget.Record.Count);
         Assert.Equal("answered", budget.Record[0].Outcome);
@@ -74,10 +74,10 @@ public sealed class ProviderBudgetTests
     }
 
     [Fact]
-    public void ARefusedCallIsNotRecordedAsASpentOne()
+    public async Task ARefusedCallIsNotRecordedAsASpentOne()
     {
         var budget = Budget(perDay: 1, concurrent: 5);
-        budget.Release(budget.Begin("gemini"), "answered");
+        await budget.ReleaseAsync(budget.Begin("gemini"), "answered", cancellationToken: TestContext.Current.CancellationToken);
 
         budget.Begin("gemini");
 
@@ -86,20 +86,20 @@ public sealed class ProviderBudgetTests
     }
 
     [Fact]
-    public void ReleasingARefusedLeaseChangesNothing()
+    public async Task ReleasingARefusedLeaseChangesNothing()
     {
         var budget = Budget(perDay: 1, concurrent: 5);
-        budget.Release(budget.Begin("gemini"), "answered");
+        await budget.ReleaseAsync(budget.Begin("gemini"), "answered", cancellationToken: TestContext.Current.CancellationToken);
         var refused = budget.Begin("gemini");
 
-        budget.Release(refused, "answered");
+        await budget.ReleaseAsync(refused, "answered", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Single(budget.Record);
         Assert.False(budget.Begin("gemini").Allowed);
     }
 
     [Fact]
-    public void LimitsThatMakeNoSenseAreCorrectedRatherThanTakenLiterally()
+    public async Task LimitsThatMakeNoSenseAreCorrectedRatherThanTakenLiterally()
     {
         var budget = new ProviderBudget(new ProviderLimits(0, 0), TimeProvider.System);
 

@@ -86,7 +86,7 @@ public sealed class VisionReaderChain : IProductVisionReader
             {
                 if (lease is not null)
                 {
-                    _budget!.Release(lease, "threw");
+                    await _budget!.ReleaseAsync(lease, "threw", model: null, cancellationToken).ConfigureAwait(false);
                 }
 
                 throw;
@@ -94,7 +94,9 @@ public sealed class VisionReaderChain : IProductVisionReader
 
             if (lease is not null)
             {
-                _budget!.Release(lease, reading.Failure is null ? "answered" : "failed", reading.Model);
+                await _budget!
+                    .ReleaseAsync(lease, reading.Failure is null ? "answered" : "failed", reading.Model, cancellationToken)
+                    .ConfigureAwait(false);
             }
 
             if (reading.Failure is null)

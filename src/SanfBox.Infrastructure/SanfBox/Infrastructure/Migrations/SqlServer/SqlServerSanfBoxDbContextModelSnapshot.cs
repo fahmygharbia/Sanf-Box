@@ -639,6 +639,41 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                     b.ToTable("PasswordResetTokens", (string)null);
                 });
 
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.ProviderCallRow", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Day")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Provider", "Day");
+
+                    b.ToTable("ProviderCalls", (string)null);
+                });
+
             modelBuilder.Entity("SanfBox.Infrastructure.Persistence.ProviderCredential", b =>
                 {
                     b.Property<string>("Provider")
@@ -664,6 +699,24 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                     b.HasKey("Provider");
 
                     b.ToTable("ProviderCredentials", (string)null);
+                });
+
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.ProviderUsageRow", b =>
+                {
+                    b.Property<string>("Provider")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Day")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int>("Calls")
+                        .HasColumnType("int");
+
+                    b.HasKey("Provider", "Day");
+
+                    b.ToTable("ProviderUsage", (string)null);
                 });
 
             modelBuilder.Entity("SanfBox.Infrastructure.Persistence.Supplier", b =>

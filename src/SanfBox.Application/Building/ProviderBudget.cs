@@ -57,14 +57,41 @@ public sealed class ProviderBudget
     private readonly Lock _gate = new();
     private DateOnly _day;
 
-    public ProviderBudget(ProviderLimits limits, TimeProvider clock)
+    private readonly IProviderUsageStore? _store;
+
+    public ProviderBudget(ProviderLimits limits, TimeProvider clock, IProviderUsageStore? store = null)
     {
         ArgumentNullException.ThrowIfNull(limits);
         ArgumentNullException.ThrowIfNull(clock);
 
         _limits = limits.Validated();
         _clock = clock;
+        _store = store;
         _day = Today();
+    }
+
+    /// <summary>
+    /// Reads what was already spent today, so a restart inside the day does not hand out a fresh allowance. Called once
+    /// when the host starts; a store that cannot be read leaves the counters empty and the reason is the caller's to log.
+    /// </summary>
+    public async Task HydrateAsync(CancellationToken cancellationToken)
+    {
+        if (_store is null)
+        {
+            return;
+        }
+
+        var counts = await _store.CountsAsync(Today(), cancellationToken).ConfigureAwait(false);
+
+        lock (_gate)
+        {
+            _day = Today();
+            _callsToday.Clear();
+            foreach (var pair in counts)
+            {
+                _callsToday[pair.Key] = pair.Value;
+            }
+        }
     }
 
     public ProviderLimits Limits => _limits;
@@ -109,7 +136,7 @@ public sealed class ProviderBudget
     }
 
     /// <summary>Closes a lease and records what came of the call: answered, refused, or threw.</summary>
-    public void Release(ProviderLease lease, string outcome, string? model = null)
+    public async Task ReleaseAsync(ProviderLease lease, string outcome, string? model = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(lease);
         ArgumentException.ThrowIfNullOrWhiteSpace(outcome);
@@ -119,11 +146,20 @@ public sealed class ProviderBudget
             return;
         }
 
+        ProviderCall call;
         lock (_gate)
         {
             var running = _inFlight.GetValueOrDefault(lease.Provider);
             _inFlight[lease.Provider] = Math.Max(0, running - 1);
-            _record.Add(new ProviderCall(lease.Provider, _clock.GetUtcNow(), outcome) { Model = model });
+            call = new ProviderCall(lease.Provider, _clock.GetUtcNow(), outcome) { Model = model };
+            _record.Add(call);
+        }
+
+        if (_store is not null)
+        {
+            // Written where a restart can read it. A store that fails must not make the call look unrecorded in memory
+            // only: the exception is the caller's, and the in-memory record already has the call.
+            await _store.RecordAsync(call, DateOnly.FromDateTime(call.At.UtcDateTime), cancellationToken).ConfigureAwait(false);
         }
     }
 
