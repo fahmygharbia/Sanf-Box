@@ -1,5 +1,7 @@
 # Execution ledger — commercial launch
 
+> **V2 update:** This is the original SB ledger, not the active pilot ledger. The authoritative 15 milestone pilot ledger is in [PILOT-EXECUTION.md](PILOT-EXECUTION.md). No original SB task closed by the planning change.
+
 Baseline: 59d1deb47be32b60b4e2d3fc9cfeefed18df0a38. Snapshot: 2026-12-16. This is a planning commit, not implementation, testing or deployment. All 83 IDs start NOT_STARTED. Technically completed 0/83; independently verified 0/83; commercial launch externally unapproved. Existing functionality is not counted as closure until reviewed against task acceptance.
 
 Status values: NOT_STARTED | IN_PROGRESS | PARTIAL | BLOCKED | TECH_COMPLETE | INDEPENDENT_PASS. For each change record tested SHA, task-specific test commands/results, relevant SQL migrations/engine evidence, artifact/screenshot refs sanitized, code commit link, residual limitations, next step. For live/owner checks track separately, never count as engineering closure. Do not overwrite historical evidence. No fake tests or manual counts based on code alone.
