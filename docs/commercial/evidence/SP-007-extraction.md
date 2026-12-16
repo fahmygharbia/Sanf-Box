@@ -62,7 +62,7 @@ This belongs to the plan's "normalize Arabic/mixed digits" and to the "OCR price
 | Missing or corrupt images | **Fixtured**: a picture that cannot be fetched is counted and does not take the others with it |
 | Repeated images | **Fixtured at two layers**: identical bytes cluster as one (`DuplicateClustererTests`), and a picture posted twice is downloaded once (`TheSamePicturePostedTwiceIsFetchedOnce`) |
 | Conflicting offers | Fixtured where the rule lives, in the catalogue: `TheNewestPriceWinsAndTheOldOneStaysReadable` and `AnObservationThatArrivesLateWithAnOlderDateDoesNotBecomeCurrent` |
-| Reproducible local versus alternative OCR benchmark, no mandatory remote spend | **Not built.** The only acceptance line in this milestone that is still open |
+| Reproducible local versus alternative OCR benchmark, no mandatory remote spend | **Local half built**: `sanfbox --ocr-bench <dir>`, a manifest, one table, tested scoring, and a real run against Tesseract on this machine. The alternative engine is not wired yet - the only one available spends per request, so it needs an explicit opt-in rather than being part of a run that must not spend |
 
 ## Pictures past the request cap are counted, and the pack says so
 
@@ -136,10 +136,30 @@ the plan's acceptance line for "more than ten images" says no silent loss. This 
 the same slice because the fix has to reach the pack's own text (`SanfBoxDocument` and `PackText.Coverage`) to be worth
 anything, and that is a change to what a buyer reads, not a one-line counter. Next slice.
 
+## The OCR benchmark
+
+`sanfbox --ocr-bench <dir>` scores a reader over a fixed set of images and prints one table. The set is a directory with
+an `expected.json` manifest - one entry per image, with the name, SKU and price a person read in it - so the same set can
+be re-run by anyone, and nothing in the run reaches the network or spends.
+
+The scoring is harsh where it matters and generous where it should be: a field the image does not state is not counted
+at all, because an engine is not wrong for not inventing a value; a field it states wrongly is wrong; and a name is also
+scored by character error rate, so a nearly-right name is not the same as a right one. Prices are compared as digits, so
+a price read in Arabic-Indic digits is the same price.
+
+It runs against the local engine on this machine. One synthetic image, as a proof of the harness rather than a claim
+about quality: `TesseractProductImageReader`, 1 image, name 0/1, SKU 0/1, price 0/1, name error rate 5.0 %, 0.89 s per
+image. The arithmetic is tested on its own in `OcrBenchmarkTests` (a perfect reading, an unstated field not counted, a
+nearly-right name, Arabic-Indic price digits, the manifest shape, the table, the error rate's ends).
+
+**What is not there yet:** the "versus alternative" half. The only alternative reader in the product is the vision model,
+which spends money per request, so it is deliberately not wired into a benchmark that must not require remote spend. A
+second local engine, or the vision reader behind an explicit opt-in flag, is the next piece.
+
 ## Open items
 
-- The OCR benchmark: the plan asks for a reproducible local-versus-alternative comparison with no mandatory remote
-  spend. Nothing here produces one yet, and nothing claims a quality number without it.
+- The alternative engine for the benchmark (see above).
+- A committed benchmark set of real supplier images: the harness is proven, the set is not yet in the repository.
 - MOQ is not extracted.
 
 - Before-caption grouping (above) and repeated pictures (above).

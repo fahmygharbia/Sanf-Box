@@ -17,6 +17,7 @@ string? store = null;
 string? output = null;
 string? dumpPosts = null;
 var checkSecrets = false;
+string? benchmarkDirectory = null;
 var useVision = false;
 var days = 30;
 
@@ -55,6 +56,9 @@ for (var i = 0; i < args.Length; i++)
         case "--vision":
             useVision = true;
             break;
+        case "--ocr-bench" when i + 1 < args.Length:
+            benchmarkDirectory = args[++i];
+            break;
         case "--check-secrets":
             checkSecrets = true;
             break;
@@ -64,7 +68,7 @@ for (var i = 0; i < args.Length; i++)
     }
 }
 
-if (!checkSecrets && (output is null || (channel is null && store is null)))
+if (!checkSecrets && benchmarkDirectory is null && (output is null || (channel is null && store is null)))
 {
     Console.Error.WriteLine(Usage);
     return 2;
@@ -74,7 +78,11 @@ if (!checkSecrets && (output is null || (channel is null && store is null)))
 // is decided later, by the orchestrator, from what the shop answers.
 SanfBox.Domain.Channels.ChannelHandle handle = default;
 SanfBox.Domain.Sources.StoreAddress address = null!;
-if (checkSecrets)
+if (benchmarkDirectory is not null)
+{
+    // The benchmark reads a local directory: no channel, no shop and no output path to validate.
+}
+else if (checkSecrets)
 {
     // Nothing else to validate: the status check reads configuration only.
 }
@@ -153,6 +161,14 @@ services.AddSingleton<IProductVisionReader>(sp =>
 services.AddSingleton<VisionPackBuilder>();
 
 using var provider = services.BuildServiceProvider();
+
+if (benchmarkDirectory is not null)
+{
+    return await SanfBox.Cli.OcrBenchCommand
+        .RunAsync(benchmarkDirectory, provider.GetRequiredService<IProductImageReader>(), Console.Out, CancellationToken.None)
+        .ConfigureAwait(false);
+}
+
 var writer = provider.GetRequiredService<IPackWriter>();
 
 var now = DateTimeOffset.UtcNow;
