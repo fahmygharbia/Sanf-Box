@@ -77,23 +77,27 @@ body of `/api/ocr` names exactly those three.
 
 No startup blocker was found, so nothing outside SP-001's "fix startup blockers only" was changed.
 
-## BLOCKED — SQL Server runtime evidence
+## Runtime evidence, now run in CI
 
-This machine has no SQL Server, so the plan's "disposable SQL Server" and "actual SQL runtime" acceptance
-cannot be produced here. Nothing above pretends otherwise. The commands that produce it, on a machine with
-Docker:
+The plan's "disposable SQL Server" and "actual SQL runtime" acceptance could not be produced on the machine this
+milestone was built on: there was no SQL Server and no PostgreSQL server there. It is produced in CI now, by the
+`Database` job, which starts both engines as service containers and runs `tests/SanfBox.Tests.Database` against
+them. What that job covers from this milestone's BLOCKED list:
 
-```bash
-docker run --rm -d --name sanf-sql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD='<local-password>' \
-  -p 1433:1433 mcr.microsoft.com/mssql/server:2022-latest
+| Was BLOCKED | Now |
+|---|---|
+| Migrations applied against a real database, fresh | `EveryMigrationAppliesToAnEmptyDatabase` on both engines: every migration applied from empty, and the count matches the list |
+| The upgrade path | `AnOlderSchemaUpgradesToTheCurrentOne` on both engines: migrate to three versions back, prove a later table is genuinely absent, then migrate to the current one |
+| Persistence round trips | `AProviderSecretRoundTripsAndTheRowHoldsNoPlainText` and `AnAppSettingSurvivesARestart` on both engines |
+| Every API route behind authentication | `AuthenticatedRouteTests`: sign-in, the admin surface, the client-header guard, the rate limit, and the store-address refusal, all over HTTP against a real server |
 
-export SANF_DB_CONNECTION='Server=localhost,1433;Database=SanfBox;User Id=sa;Password=<local-password>;TrustServerCertificate=True'
-dotnet ef database update --project src/SanfBox.Infrastructure --context SqlServerSanfBoxDbContext
-dotnet run --project src/SanfBox.Api
-```
+First green run: CI run 49793673027 on 87990ab, Database job 22 of 22. The tests added since then run in the same job.
 
-What that would add, and what is missing until it runs: migrations applied against a real database, the
-fresh-database and upgrade paths, persistence round trips, and every API route behind authentication.
+Still not covered, and why:
+
+- The frontend build and the CLI pack build were run on the execution machine at this milestone and are not part of
+  the CI database job. They run in the `frontend` job and in the unit suite respectively.
+- The pack's own end-to-end build against a live source is SP-004/SP-005 scope, not this milestone's.
 
 ## State
 

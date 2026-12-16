@@ -64,30 +64,29 @@ the acceptance cannot run on this machine and is recorded as BLOCKED with the re
 | Connection unit tests | a resolver that answers public then private is called exactly once and the public address is the one kept; a private answer, a mixed answer, an empty answer and a throwing resolver are all refused; and against a real listener on this machine, a refused name opens no socket at all |
 | API with no configuration | starts; `/api/health` 200; data routes 503 with the application's own message |
 
-## BLOCKED
+## Runtime evidence, now run in CI
 
-- **The isolation matrix for two accounts and an admin**, and the **audit actor/reason** rows, need SQL
-  Server. No database is reachable from this machine.
-- **The middleware was not exercised over HTTP.** With no database the application refuses to serve: without
-  configuration every data route answers 503 before any guard runs, and with a connection string present the
-  host stops at startup when it cannot reach the server. The guard and the limiter are therefore unit-tested
-  at the level of their decisions and compiled as middleware, not observed on a live request. The command
-  that would observe them is the same one recorded in the SP-001 evidence file:
+The middleware and the isolation matrix needed a database, and the execution machine had none. The CI `Database`
+job now starts SQL Server and PostgreSQL and runs the API in process against them, so the checks this milestone
+listed as BLOCKED are observed on live requests:
 
-  ```bash
-  docker run --rm -d --name sanf-sql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD='<local-password>' \
-    -p 1433:1433 mcr.microsoft.com/mssql/server:2022-latest
-  export SANF_DB_CONNECTION='Server=localhost,1433;Database=SanfBox;User Id=sa;Password=<local-password>;TrustServerCertificate=True'
-  dotnet ef database update --project src/SanfBox.Infrastructure --context SqlServerSanfBoxDbContext
-  dotnet run --project src/SanfBox.Api
-  ```
+| Was BLOCKED | Now |
+|---|---|
+| `POST /api/auth/sign-in` without the client header answers 403 | `AMutationWithoutTheClientHeaderIsRefused`: signs in with the header, then sends a mutation without it and asserts 403 and the guard's own sentence |
+| Twelve attempts in a minute end in 429 | `RepeatedSignInAttemptsEndInTooManyRequests`: twelve attempts, a 429 with `Retry-After`, and no 429 before it |
+| `POST /api/packs` with a `127.0.0.1` store answers 400 with the refusal | `AStoreAddressOnThisMachineIsRefusedBeforeAnyBuildStarts` |
+| The two-account isolation matrix | `ASecondAccountIsRefusedEveryAdminRouteItTries` and `ASecondAccountIsRefusedTheAdminSurfaceAndKeptOutOfTheDirectory`: a non-admin is refused the account list, allowing an account, changing settings, the directory and deleting a supplier, while the owner holds the same routes |
+| The audit actor/reason rows | `EveryChangeWritesItsRowWithItsActorAndReason` and the delete-refusal checks in the SP-003 evidence file, on both engines |
 
-  With that running, the checks are: `POST /api/auth/sign-in` without the client header answers 403; with it
-  answers normally; twelve attempts in a minute end in 429; `POST /api/packs` with a `127.0.0.1` store
-  answers 400 with the refusal sentence; and two accounts cannot see each other's pack, cache row or progress.
+First green run: CI run 49793673027 on 87990ab, Database job 22 of 22.
 
-- **Oversized uploads**: there is no upload route at this SHA. The 8 MB ceiling applies to what the tool
-  reads from a source. Upload safety is SP-005 scope and is recorded there, not claimed here.
+Still not covered, and why - stated rather than dropped:
+
+- **Two accounts cannot see each other's pack, cache row or progress.** The admin-surface half of the matrix runs
+  now. The pack half needs a completed build to exist before a second account can be refused it, and a completed
+  build needs a live source; that harness is not written. It stays on this list until a test refuses one account
+  another account's pack, and it is the first thing to add when the pack flow moves onto the directory in SP-004.
+- **Oversized uploads**: there is no upload route at this SHA. Upload safety is SP-005 scope.
 
 ## Not done in this milestone
 

@@ -224,6 +224,62 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         Assert.Fail($"{what}: expected {(int)expected} {expected}, got {(int)response.StatusCode} {response.StatusCode}. The server said: {body}");
     }
 
+    [Fact]
+    public async Task AStoreAddressOnThisMachineIsRefusedBeforeAnyBuildStarts()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var refused = await _owner.PostAsJsonAsync(
+            "/api/packs",
+            new { store = "http://127.0.0.1:8080/" },
+            cancellationToken);
+
+        await ExpectAsync(refused, HttpStatusCode.BadRequest, "a store address that points at this machine");
+        var body = await refused.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("error", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RepeatedSignInAttemptsEndInTooManyRequests()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var client = _factory!.CreateClient();
+        client.DefaultRequestHeaders.Add(ClientHeader, ClientValue);
+
+        var statuses = new List<HttpStatusCode>();
+        for (var attempt = 0; attempt < 12; attempt++)
+        {
+            var response = await client.PostAsJsonAsync(
+                "/api/auth/sign-in",
+                new { email = "nobody@example.com", password = "not-the-password" },
+                cancellationToken);
+            statuses.Add(response.StatusCode);
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                Assert.True(response.Headers.Contains("Retry-After"), "a 429 has to say when to come back");
+                break;
+            }
+        }
+
+        Assert.Contains(HttpStatusCode.TooManyRequests, statuses);
+        Assert.All(statuses.Take(statuses.Count - 1), status => Assert.NotEqual(HttpStatusCode.TooManyRequests, status));
+    }
+
+    [Fact]
+    public async Task ASecondAccountIsRefusedEveryAdminRouteItTries()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var allow = await _second.PostAsJsonAsync("/api/accounts", new { email = "third@example.com", role = "User", allowance = 1 }, cancellationToken);
+        await ExpectAsync(allow, HttpStatusCode.Forbidden, "a second account allowing another account");
+
+        var list = await _second.GetAsync("/api/accounts", cancellationToken);
+        await ExpectAsync(list, HttpStatusCode.Forbidden, "a second account reading the account list");
+
+        var settings = await _second.PutAsJsonAsync("/api/settings", new { tableSampleSize = 50 }, cancellationToken);
+        await ExpectAsync(settings, HttpStatusCode.Forbidden, "a second account changing settings");
+    }
+
     private async Task<string> NewSupplierAsync(string title)
     {
         var created = await _owner.PostAsJsonAsync(
