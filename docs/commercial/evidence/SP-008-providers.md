@@ -36,8 +36,9 @@ to the same chain the API builds from the plan, so a provider switched off in co
 ## What this does not do yet
 
 The admin toggle over API and UI, the budget and rate limits, the cost record, and rotating a key without a rebuild are not
-started. There is no test yet that configuration binding fills `Order` and `Disabled` from a settings file: the chain's
-behaviour is tested, the binding is not.
+started. The binding is tested too: `VisionOptionsBindingTests` reads `Vision:Order` and `Vision:Disabled` through the same
+`Configure<VisionOptions>` both hosts use, checks that a settings file saying nothing leaves both empty rather than
+inventing, and that what the binding produces is what decides who runs first in the chain.
 
 ## Open items
 
