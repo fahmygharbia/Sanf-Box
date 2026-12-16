@@ -166,6 +166,10 @@ jobs:
       - name: Database tests
         env:
           NO_COLOR: "1"
+          # The tests' own words, not the SQL they happen to run: the annotation step reads this log, and a tail full of
+          # EF statements hides the failing test that matters.
+          Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
+          Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command: Warning
           # Written here, not in the job env, so both connection strings carry the one password above rather
           # than repeating it. The value is a throwaway for a container in this job only.
           SANF_TEST_SQLSERVER: "Server=127.0.0.1,1433;Database=sanf_ci;User Id=sa;Password=${{ env.MSSQL_SA_PASSWORD }};TrustServerCertificate=True;Encrypt=False"
@@ -191,9 +195,9 @@ jobs:
             exit 1
           fi
 
-      # A failure anyone can read without a token. Two things are emitted whatever the log looks like: one annotation
-      # per failing test when the names can be found, and always one annotation and one step summary carrying the tail
-      # of the output and the exit status, so a format change can never leave the run unexplained again.
+      # A failure anyone can read without a token. Failing tests are extracted by pattern first - the runner prints a
+      # line beginning with "failed" and an indented block under it - and the tail of the log is only the fallback for a
+      # format the pattern does not match. Either way the step fails when the tests failed, so the job stays red.
       - name: Report failing tests as annotations
         if: always()
         shell: python3 {0}
@@ -213,13 +217,7 @@ jobs:
           def escape(value):
               return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
 
-          summary = os.environ.get("GITHUB_STEP_SUMMARY")
-          if summary:
-              with open(summary, "a", encoding="utf-8") as handle:
-                  handle.write("### Database job: test exit status " + status + "\n\n")
-                  handle.write("```\n" + (tail or "(database.log was not written)") + "\n```\n")
-
-          # The console writes one line per failing test and then its message, indented, until the next result line.
+          # One block per failing test: the "failed <name>" line and the indented lines under it, up to the next result.
           failures = []
           current = None
           for line in lines:
@@ -233,14 +231,24 @@ jobs:
               if re.match(r"^\s*(passed|skipped|failed|total:|Test run summary|Test run completed)", line):
                   current = None
                   continue
-              if line.startswith(("  ", "\t")) and len(current[1]) < 6:
+              if line.startswith(("  ", "\t")) and len(current[1]) < 8:
                   current[1].append(line.strip())
 
           for name, message in failures[:10]:
               print("::error title=" + escape(name) + "::" + escape(" / ".join(message) or "no message in the log"))
 
-          # Always: the tail, and the status, whatever could or could not be parsed.
-          print("::error title=Database job: test exit status " + escape(status) + "::" + escape(tail or "database.log was not written"))
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as handle:
+                  handle.write("### Database job: test exit status " + status + ", " + str(len(failures)) + " failing test(s) named\n\n")
+                  if failures:
+                      for name, message in failures[:10]:
+                          handle.write("**" + name + "**\n\n```\n" + "\n".join(message[:6]) + "\n```\n\n")
+                  handle.write("<details><summary>last 60 lines</summary>\n\n```\n" + (tail or "(database.log was not written)") + "\n```\n</details>\n")
+
+          if not failures:
+              # Nothing matched: the tail is all we can offer, and it is better than an exit code alone.
+              print("::error title=Database job: no failing test could be named (exit " + escape(status) + ")::" + escape(tail or "database.log was not written"))
 
           if status not in ("0", "") or failures:
               raise SystemExit(1)
