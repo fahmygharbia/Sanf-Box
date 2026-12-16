@@ -1,6 +1,6 @@
 # SP-004 — Canonical result and freshness model
 
-Status: IN PROGRESS. This file records what is built, what the acceptance list covers, and what is next. Nothing
+Status: PARTIAL. Everything in this file is built and the tests named here ran; what remains is under "Next". Nothing
 here is claimed as acceptance until a test that ran says so.
 
 ## What exists at this point
@@ -167,6 +167,9 @@ shows the restoration rather than a rewrite.
 
 ## Next
 
-- The routes over the catalogue.
-- The pack-ownership half of the two-account isolation matrix from SP-002, which this milestone inherits: a test
-  that refuses one account another account's pack, cache row or progress.
+Both items this file used to list are done: the routes are in "The routes" above, and the pack-ownership half of
+SP-002's isolation matrix is in "Pack ownership" above and runs in the CI database job.
+
+What remains is inherited from SP-003 and is not code: the directory screen's visual check, which needs a live API and
+a SQL Server on one machine and has no acceptable substitute (a mocked screenshot is not evidence). It is carried in
+SP-003-suppliers.md and in the ledger row for SP-003.

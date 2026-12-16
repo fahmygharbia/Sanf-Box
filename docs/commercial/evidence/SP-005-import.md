@@ -1,0 +1,130 @@
+# SP-005 — Direct input and file import
+
+Status: PARTIAL. Everything below is built and the tests named here ran; the open items at the end are not built,
+and the file says so rather than implying otherwise. Tested at 2fda11e: unit 272, documents 32, architecture 11, all
+passing. The database tests for the import store run in the CI database job (they skip without a server).
+
+## What exists
+
+- **One mapping and one set of row rules for every file type.** `src/SanfBox.Domain/Importing/ImportMapping.cs` maps
+  a header to a field with Arabic and English aliases, reports two columns that mean one field as an ambiguity and
+  uses neither, reports an unknown column and ignores it, and keeps every column at its index in the file. Header
+  normalisation removes spacing, a tatweel and the zero-width marks a real Arabic file carries, and the alias table
+  is normalised with the same function, so a multi-word header cannot silently mean nothing.
+  `ImportValidator.cs` reads Arabic-Indic digits and a thousands comma, and reports a missing name, a negative
+  number, a number that is not one, a currency that is not a three-letter code, and a units-per-carton that is not a
+  whole number above zero, each with its row and field. A field the file does not state stays unknown.
+- **Readers** (`src/SanfBox.Infrastructure/Importing/`): CSV with quoted fields, doubled quotes, a byte-order mark,
+  a `sep=` line and the delimiter the file actually uses; XLSX reading the first sheet with gaps kept in place,
+  refusing a cell that holds a formula with no stored value instead of evaluating it, and refusing a workbook that
+  carries a macro part even when its name says xlsx; DOCX reading the first table with a merged cell repeated on
+  every row it spans, refusing a document with no table rather than reading prose as rows; PDF reading its text
+  layer, with the header line deciding the columns.
+- **The PDF parser is contained** (see the section below).
+- **Caps** (`ImportLimits`): bytes, rows, columns, cell length, pages. An oversized file is refused whole, never
+  truncated.
+- **The record** (`src/SanfBox.Domain/Importing/ImportRun.cs`, `Persistence/EfImportStore.cs`, table `ImportRuns`
+  with a unique `(AccountId, Digest)`): whose file it is, its supplier, its kind, its digest, where its bytes are
+  kept, what came of reading it, and how many rows a commit wrote. Bytes are stored under a name made from the
+  account and the digest, never the uploader's file name, and a path read back must sit inside the account's folder.
+- **The service** (`src/SanfBox.Application/Importing/ImportService.cs`): the same bytes twice answer with the
+  existing record and re-read the kept bytes; commit writes offers from the kept bytes, appending a revision to an
+  existing offer and never rewriting one; a run already committed answers with its record and writes nothing; a file
+  with no supplier is not turned into offers; another account's import id is not found.
+- **Routes**: `POST /api/imports` (preview), `POST /api/imports/{id}/commit`, `GET /api/imports`, all account-scoped,
+  with the upload ceiling described below.
+- **Migrations**: `20261216181039_ImportRuns` (SqlServer) and `20261216181111_ImportRuns` (Postgres). Generated, not
+  applied anywhere from this machine.
+
+## Acceptance list, as tests
+
+| Acceptance item | Where it stands |
+|---|---|
+| Supplier with direct XLSX only | `ImportReaderTests.ADirectXlsxWithArabicHeadersReadsIntoRows`, through mapping and validation to two priced rows |
+| PDF, text layer | `PdfWorkerTests.ARealPdfIsReadByTheRealWorkerThroughItsOwnProcess` reads a generated PDF through the child process and gets a sheet with headers and rows |
+| PDF, scan | The scan path is built (page pictures out of the PDF, local tesseract, lines grouped by the line they sat on) and tested for its refusal and its line grouping; reading an actual scanned page end to end is **not** tested here and is listed as open |
+| DOCX and image batch | DOCX table is tested, including a merged cell. An image file is recognised by `ImportFileKind` and then refused as having no reader: the image batch is **not** built |
+| Manual SKU/category/import price tier | **Not built.** Manual product entry is open |
+| Ambiguous header | `ImportMappingTests.TwoColumnsThatMeanOneFieldAreReportedAndNeitherOfThemIsUsed` |
+| Malformed and excess input | `ImportFileKindTests` (unknown kind, no name, macro by name), `ImportReaderTests.AFileWithMoreRowsThanTheCapIsRefusedWholeRatherThanCut`, `ImportUploadLimitTests` (declared oversize refused unread, chunked oversize stopped at the cap, exactly-at-cap accepted) |
+| Formula and macro never executed | `ImportReaderTests.ACellHoldingAFormulaAndNoStoredValueIsReportedAndNeverEvaluated`, `AWorkbookThatCarriesAMacroPartIsRefusedEvenWhenItsNameSaysXlsx` |
+| Repeated file idempotency | `ImportServiceTests.TheSameFileTwiceIsOneImportAndTheSecondAnswerSaysSo`, `ReplayingACommitOfTheSameRunWritesNothingAndKeepsTheRevisionCount`, `ImportDatabaseTests.TheSameDigestCannotBecomeTwoRunsForOneAccount` |
+| Isolation and permission | `ImportDatabaseTests` (two accounts hold the same digest and see only their own; a commit cannot be made from another account), `ImportServiceTests.AnotherAccountsImportIsNotFoundRatherThanRefused`. Route-level isolation over HTTP is **open** |
+| No Telegram link needed | The whole path takes a file; nothing asks for a handle |
+
+## The PDF parser, and why it is contained rather than trusted
+
+PdfPig 0.1.16 carries two published high-severity advisories, both describing uncontrolled recursion that ends the
+process:
+
+- **GHSA-5h2j-f7p2-ffcx / CVE-2026-150677** — uncontrolled recursion via optional-content structures.
+- **GHSA-p7c2-wpq6-7vh2 / CVE-2026-135173** — uncontrolled recursion via AcroForm `/Kids`.
+
+Both say "through 0.1.16". The fix is in 0.1.17, which is alpha only, and an alpha is not going into a tool the owner
+runs himself. So 0.1.16 is used, and the blast radius is made zero instead:
+
+- The API re-invokes its own executable with `--pdf-worker` as the first thing the entry point does, so the parse runs
+  in a child process and never in the process serving requests. `PdfWorker.Run` has exactly one caller, the startup
+  dispatch before the web host exists, and `SanfBox.Tests.Architecture.PdfWorkerBoundaryTests` holds that with Cecil
+  rather than a comment.
+- The child gets a hard wall clock (60 s default) and a managed-heap ceiling (512 MiB via `DOTNET_GCHeapHardLimit`).
+  A trip is killed and answered as a refused file with a sentence; a crash or a missing worker is the same.
+- The reader in the request path (`PdfImportReader`) is in `SanfBox.Infrastructure`, which links no PDF parser at all;
+  its only `IPdfTextSource` implementation is the one that starts the child.
+- Tests: a worker that kills itself, one that never answers, one that is missing, and a real PDF read end to end.
+
+**What is weaker than it could be, in plain words:** PdfPig is compiled into the API assembly, because the worker is
+the same binary re-invoked. Containment is therefore a process with limits, not a separate assembly. A worker assembly
+of its own would be the stronger version and would mean the API process never loads PdfPig at all; that is a
+deployment decision for the owner, not something to do quietly. When a stable release carries the fix, it replaces
+the worker entirely and this section shrinks to a line.
+
+## Review trail
+
+Each of these was found by review or by a test, fixed, and is covered by the test named beside it.
+
+1. **The teardown race (#86).** A build runs past the request that started it, so the port test's 202 left a worker
+   holding `sanf_ci` when the fixture dropped it; the assertion passed and teardown failed. The registry now reports
+   unfinished builds, the fixture cancels each through the route and waits for the registry to say it finished (30 s),
+   then clears pooled connections and drops the database. Commit `d32d394`. The second red had a different cause and
+   the same shape: `ABuildBelongsToTheAccountThatStartedIt` starts an entry by hand with no worker behind it, so
+   nothing ever finished it; the test now closes its own entry. Commit `30f1c40`.
+2. **A structural test that proved nothing.** The first version asserted that "the assembly serving requests" does not
+   link PdfPig, while inspecting Infrastructure - and PdfPig is compiled into the API assembly beside the worker. It
+   claimed something untrue and proved nothing. Replaced by three Cecil tests that hold the property that is actually
+   true (no parser linked in the request-path assembly, the only text source is the one that starts a child, one caller
+   for `PdfWorker.Run`). Commit `ca8eb0f`.
+3. **The alias table normalised headers but not its own keys.** Every multi-word header (`product name`,
+   `سعر الكرتونة`) silently meant nothing, and unknown columns were dropped from the mapping, which shifted every
+   column index after them. Both were caught by the first run of the mapping tests, before the commit. Commit `8604440`.
+4. **The upload cap was enforced after the allocation.** `PreviewAsync` copied the whole upload into memory and then
+   measured it, the route read the form with no early rejection, and nothing configured a framework limit, so an
+   oversized upload was paid for before it was refused. Now three layers: the multipart form limit, the request's body
+   ceiling and a 413 on a declared oversize body without reading it, and a bounded read that stops at the cap for a
+   chunked body. Tests: `ImportUploadLimitTests`, seven of them. Commit `2fda11e`.
+5. **Commit was not idempotent on the run.** Replaying a commit appended the same price as a fresh revision, and the
+   test that looked like it covered this used a changed file, which is legitimately a new revision. A committed run now
+   answers with its record and writes nothing; the replay has its own test. Commit `2fda11e`.
+6. **A row with no SKU cannot be matched to an existing offer.** Committing the same no-SKU file twice makes a second
+   offer rather than a second revision. Matching those needs the product link, which is SP-009's dedup work. Recorded
+   here and asserted in `ImportServiceTests` rather than left as a surprise.
+
+## Open items
+
+- **Image batch**: an image file is recognised and then refused; there is no reader that turns a batch of photos into
+  product rows. Part of this milestone's scope, not built.
+- **Manual product entry** with an optional image: not built.
+- **A scanned PDF read end to end**: the path exists and its pieces are tested; a scanned fixture read through the
+  worker is not.
+- **Route-level isolation over HTTP**: the store-level tests cover the isolation; a test that one account's session
+  cannot commit another account's import over HTTP is not written (it needs the CI database job).
+- **The directory screen's visual check** (inherited from SP-003): still owed, and still blocked on a live API and SQL
+  Server on this machine. A mocked screenshot is not acceptable evidence for it.
+- **Reader-level oversize**: the service refuses before a reader sees an oversized upload, so the readers' own bounded
+  read is not exercised by a test of its own.
+
+## Next
+
+- Manual product entry and the image batch, which are the two parts of this milestone's scope that are not built.
+- The scanned-PDF fixture.
+- Then SP-006 (source acquisition and lifecycle).
