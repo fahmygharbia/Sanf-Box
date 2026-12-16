@@ -43,6 +43,16 @@ export class PackApi {
   }
 
   /** Every provider credential that is stored, masked. The API has no route that returns a secret. */
+  /**
+   * Who answered and how, for the admin screen: the reader and the status, nothing of what the provider said.
+   * Null fields mean the last build read its pictures fine.
+   */
+  providerProblem(): Observable<{ reader: string | null; status: number | null; at: string | null }> {
+    return this.http.get<{ reader: string | null; status: number | null; at: string | null }>(
+      `${API_BASE}/providers/problem`,
+    );
+  }
+
   providers(): Observable<ProviderCredential[]> {
     return this.http.get<ProviderCredential[]>(`${API_BASE}/providers`);
   }

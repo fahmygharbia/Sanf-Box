@@ -261,9 +261,39 @@ internal static class PackBuild
                 registry.Warn(buildId, built.Document.Stats.PictureReadFailures + " صورة مانزلتش، الصفوف بتاعتها ناقصة صورة");
             }
 
-            if (built.ReaderNote is { Length: > 0 } note && built.Mode == SanfBox.Domain.Catalogue.PackMode.Vision)
+            // The provider's own words go to the log, with the model name and the status in them. The screen
+            // gets one short sentence a merchant can act on, or nothing at all.
+            if (built.ReaderDiagnostics is { Length: > 0 } diagnostics)
             {
-                registry.Warn(buildId, "الموديل مردش على بعض البوستات: " + note);
+                logger?.LogWarning(
+                    "Build {BuildId}: the vision reader failed - {Diagnostics}",
+                    buildId ?? "-",
+                    diagnostics);
+
+                // The admin sees this where the provider is configured, because a wrong model name is theirs
+                // to fix. Only the reader, the status and the time are kept; the words stay in this log line.
+                services.GetService<ProviderProblems>()?.Record(built.Reader, diagnostics, DateTimeOffset.UtcNow);
+            }
+            else if (built.Mode == SanfBox.Domain.Catalogue.PackMode.Vision)
+            {
+                // A vision read that came back clean is the proof that the configuration is right now, so the
+                // old line goes without anyone having to re-save a key first.
+                services.GetService<ProviderProblems>()?.Clear();
+            }
+
+            if (built.ReaderNote is { Length: > 0 } note)
+            {
+                var sentence = note switch
+                {
+                    "vision-failed" => "قراءة الصور بالموديل مش شغالة دلوقتي، فالملف ده اتعمل من نص البوستات.",
+                    "vision-some-posts-failed" => "الموديل مردش على بعض البوستات، فالصفوف دي جاية من نص البوست.",
+                    _ => string.Empty,
+                };
+
+                if (sentence.Length > 0)
+                {
+                    registry.Warn(buildId ?? string.Empty, sentence);
+                }
             }
         }
 

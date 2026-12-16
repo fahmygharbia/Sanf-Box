@@ -35,6 +35,24 @@ export class AdminPage implements OnInit {
   protected readonly error = signal('');
   protected readonly modelsOpen = signal(false);
 
+  /** What the provider last answered, as the API keeps it. Null fields mean the last build read fine. */
+  protected readonly problem = signal<{ reader: string | null; status: number | null } | null>(null);
+
+  /**
+   * One line where the provider is configured. A 404 is a wrong model name, which is this screen's job to
+   * fix; anything else says the models did not answer and that the pack was built from the post text.
+   */
+  protected readonly problemLine = computed(() => {
+    const problem = this.problem();
+    if (!problem?.reader) {
+      return '';
+    }
+
+    return problem.status === 404
+      ? 'الموديل المختار مش موجود عند البروفايدر (404). اختار موديل تاني من هنا، والبناء الجاي هيقرا الصور.'
+      : 'آخر بناء جرّب يقرا الصور، الموديل مردش. الملفات بتتعمل من نص البوستات لحد ما المشكلة تتظبط — التفاصيل في اللوج.';
+  });
+
   protected readonly dateOnly = dateOnly;
 
   protected readonly replaceOpen = signal(false);
@@ -65,6 +83,11 @@ export class AdminPage implements OnInit {
   });
 
   ngOnInit(): void {
+    this.api.providerProblem().subscribe({
+      next: (problem) => this.problem.set(problem),
+      error: () => undefined,
+    });
+
     this.api.providers().subscribe({
       next: (rows) => {
         this.providers.set(rows);

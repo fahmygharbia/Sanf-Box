@@ -61,6 +61,7 @@ builder.Services.AddSingleton(sp =>
     return options;
 });
 builder.Services.AddSingleton<SanfBox.Api.BuildProgressRegistry>();
+builder.Services.AddSingleton<SanfBox.Api.ProviderProblems>();
 
 // The build's progress channel: one socket per screen, and the server says what changed instead of being asked.
 builder.Services.AddSignalR();
@@ -1084,6 +1085,19 @@ app.MapGet("/api/providers", async ([FromServices] IProviderCredentialStore? cre
     return Results.Ok(stored.Select(state => new { provider = state.Provider, maskedTail = state.MaskedTail, selectedModel = state.SelectedModel, updatedAt = state.UpdatedAt }));
 }).RequireAuthorization("Admin");
 
+// The last thing a vision provider answered, for the admin screen only. A 404 here means the model that was
+// picked does not exist at that provider: that is a configuration problem, and it is fixed here, not by the
+// merchant whose pack came out from the post text.
+app.MapGet("/api/providers/problem", (SanfBox.Api.ProviderProblems problems) =>
+{
+    // Who answered and how, and nothing else: the provider's own words are in the log, and a response body is
+    // read by people.
+    var problem = problems.Latest();
+    return problem is null
+        ? Results.Ok(new { reader = (string?)null, status = (int?)null, at = (DateTimeOffset?)null })
+        : Results.Ok(new { reader = problem.Reader, status = problem.Status, at = problem.At });
+}).RequireAuthorization("Admin");
+
 // What the provider actually offers, asked with the key that was saved. Each entry says whether it
 // reads pictures, and the answer says whether the list is live or the documented one.
 app.MapGet("/api/providers/{provider}/models", async (
@@ -1110,6 +1124,7 @@ app.MapPut("/api/providers/{provider}", async (
     string provider,
     ProviderSecretModel body,
     [FromServices] IProviderCredentialStore? credentials,
+    SanfBox.Api.ProviderProblems problems,
     CancellationToken cancellationToken) =>
 {
     if (credentials is null)
@@ -1128,6 +1143,7 @@ app.MapPut("/api/providers/{provider}", async (
     }
 
     await credentials.SaveAsync(provider, body.Secret.Trim(), cancellationToken).ConfigureAwait(false);
+    problems.Clear();
     var saved = await credentials.ListAsync(cancellationToken).ConfigureAwait(false);
     var row = saved.First(state => state.Provider == provider.ToLowerInvariant());
     return Results.Ok(new { provider = row.Provider, maskedTail = row.MaskedTail, updatedAt = row.UpdatedAt });

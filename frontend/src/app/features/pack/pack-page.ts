@@ -272,6 +272,13 @@ export class PackPage implements OnInit {
         return 'المفتاح موجود بس مفيش موديل متختار';
       case 'model-not-vision':
         return 'الموديل المختار مش بيقرا صور';
+
+      // The models failed and the local reader built the pack from the post text. One sentence, no status
+      // codes: the provider's own words are in the log, not on a merchant's screen.
+      case 'vision-failed':
+        return 'قراءة الصور بالموديل مش شغالة دلوقتي، فالملف ده اتعمل من نص البوستات';
+      case 'vision-some-posts-failed':
+        return 'الموديل مردش على بعض البوستات، فالصفوف دي جاية من نص البوست';
       default:
         return '';
     }

@@ -72,6 +72,11 @@ public sealed class BuildSanfBoxHandler
         // model wired falls back to OCR, and the pack says OCR.
         var mode = request.Mode == PackMode.Vision && _vision is not null ? PackMode.Vision : PackMode.Ocr;
 
+        // Set when the models read nothing at all, so the local reader takes over below: a pack with no rows is
+        // not a pack, and the person waiting for one does not care whose key ran out.
+        string? visionFailure = null;
+        var visionReader = string.Empty;
+
         if (mode == PackMode.Vision && _vision is not null)
         {
             progress?.Report(new PackProgress(PackStage.ReadingPictures, 0, posts.Count, "Reading the posts as groups"));
@@ -100,14 +105,23 @@ public sealed class BuildSanfBoxHandler
                 Mode = PackMode.Vision,
             };
 
-            progress?.Report(new PackProgress(PackStage.Assembling, vision.Entries.Count, vision.Entries.Count, "Assembling the pack"));
-            return new BuildPackResult(visionDocument, vision.Pictures)
+            if (vision.Entries.Count > 0 || vision.ReaderFailure is null)
             {
-                Posts = posts,
-                Mode = PackMode.Vision,
-                Reader = vision.Reader,
-                ReaderNote = vision.ReaderFailure,
-            };
+                progress?.Report(new PackProgress(PackStage.Assembling, vision.Entries.Count, vision.Entries.Count, "Assembling the pack"));
+                return new BuildPackResult(visionDocument, vision.Pictures)
+                {
+                    Posts = posts,
+                    Mode = PackMode.Vision,
+                    Reader = vision.Reader,
+                    ReaderNote = vision.ReaderFailure is null ? null : "vision-some-posts-failed",
+                    ReaderDiagnostics = vision.ReaderFailure,
+                };
+            }
+
+            // Nothing came back from either model. The post text is still there and the local reader reads it,
+            // so the build continues below as an OCR run instead of handing over an empty file.
+            visionFailure = vision.ReaderFailure;
+            visionReader = vision.Reader;
         }
 
         var candidates = new List<ProductCandidate>(posts.Count);
@@ -199,7 +213,17 @@ public sealed class BuildSanfBoxHandler
         };
 
         progress?.Report(new PackProgress(PackStage.Assembling, entries.Count, entries.Count, "Assembling the pack"));
-        return new BuildPackResult(document, pictures) { Posts = posts, Mode = PackMode.Ocr };
+        return new BuildPackResult(document, pictures)
+        {
+            Posts = posts,
+            Mode = PackMode.Ocr,
+            Reader = "local",
+
+            // One short sentence, or nothing. The provider's own words are in ReaderDiagnostics and go to the
+            // log: a merchant cannot act on a status code and should not have to read one.
+            ReaderNote = visionFailure is null ? null : "vision-failed",
+            ReaderDiagnostics = visionFailure is null ? null : visionReader + ": " + visionFailure,
+        };
     }
 
     private static ProductCandidate Apply(ProductCandidate candidate, ProductImageReading reading)

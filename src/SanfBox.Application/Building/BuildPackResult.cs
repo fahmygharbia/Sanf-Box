@@ -15,6 +15,15 @@ public sealed record BuildPackResult(
     /// <summary>What actually read these rows: the model's name, or "local" for the built-in reader.</summary>
     public string Reader { get; init; } = "local";
 
-    /// <summary>Why it went this way when it is not the obvious answer, in the reader's own words.</summary>
+    /// <summary>
+    /// Why it went this way, as a code or one short Arabic sentence. This is the only one of the two that may
+    /// be shown to a person or written into a file.
+    /// </summary>
     public string? ReaderNote { get; init; }
+
+    /// <summary>
+    /// What the provider actually said - status codes, model names, quota messages. It goes to the log and
+    /// nowhere else: a merchant reading a pack has no use for it and cannot act on it.
+    /// </summary>
+    public string? ReaderDiagnostics { get; init; }
 }

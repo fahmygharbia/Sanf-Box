@@ -5,6 +5,10 @@
     فيه رؤية هو اللي بيقرا صور المنتجات.
   </p>
 
+  @if (problemLine()) {
+    <p class="warn-text provider-problem">{{ problemLine() }}</p>
+  }
+
   <label>
     <span>البروفايدر</span>
     <select [ngModel]="chosen()" (ngModelChange)="pickProvider($event)">
