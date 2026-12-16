@@ -1,6 +1,6 @@
 # Execution ledger — commercial launch
 
-> **V2 update:** This is the original SB ledger, not the active pilot ledger. The authoritative 15 milestone pilot ledger is in [PILOT-EXECUTION.md](PILOT-EXECUTION.md). No original SB task closed by the planning change.
+> **V3 update:** This is the original 83-task SB ledger; the 15 SP pilot milestones are in [PILOT-EXECUTION.md](PILOT-EXECUTION.md) and 24 SF follow-on milestones in [DELIVERY-LEVELS.md](DELIVERY-LEVELS.md). Track actual completion separately; planning does not close any task.
 
 Baseline: 59d1deb47be32b60b4e2d3fc9cfeefed18df0a38. Snapshot: 2026-12-16. This is a planning commit, not implementation, testing or deployment. All 83 IDs start NOT_STARTED. Technically completed 0/83; independently verified 0/83; commercial launch externally unapproved. Existing functionality is not counted as closure until reviewed against task acceptance.
 
