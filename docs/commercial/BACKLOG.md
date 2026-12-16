@@ -1,5 +1,7 @@
 # Dependency-ordered commercial execution backlog
 
+> **V2 scope update:** [START-HERE.md](START-HERE.md) and [PILOT-EXECUTION.md](PILOT-EXECUTION.md) govern current execution. This document retains the original long-term requirements. Apply compatible integrity/security requirements in the pilot; where scope, ordering, review/caching model, release gates or payment defaults conflict, the approved v2 pilot-first plan prevails. Do not treat all 83 SB tasks as mandatory prerequisites to first sale or initiate deferred implementation.
+
 83 tasks (76 P0 and 7 P1). All are within engineering scope; P0 gates pilot, P1 modules remain disabled pending approval. Every task includes mandatory scope and task-specific acceptance. Read ARCHITECTURE.md and PRODUCT.md as normative requirements, START-HERE.md for execution/closure. Dependencies are hard; execute earliest eligible. Each task may be subdivided locally for implementation but its ID is immutable and closes only when all criteria pass. No real provider use, payment movement, publication or marketing without separate owner permission. SQL tasks must run against every affected supported engine. Include targeted regression tests and evidence for each task; avoid redundant full-suite runs on documentation-only revisions. Pilot actual external sign-offs must never be inferred from local tests.
 
 ## A — baseline, safety and access
