@@ -1,0 +1,38 @@
+namespace SanfBox.Application.Jobs;
+
+/// <summary>A job as the queue hands it over.</summary>
+public sealed record JobRecord(
+    string Id,
+    string Kind,
+    string Source,
+    string Status,
+    string? LeaseOwner,
+    DateTimeOffset? LeaseExpiresAt,
+    int Attempts,
+    int Progress,
+    string? LastError);
+
+/// <summary>
+/// The durable queue of work. Two properties matter and both are about restarts: a job that was running when a worker died
+/// must become available again once its lease expires, and two workers must never hold the same job at once.
+/// </summary>
+public interface IJobQueue
+{
+    Task<string> EnqueueAsync(string kind, string source, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Takes the oldest job that is queued, or whose lease has expired, for this worker. Null when there is nothing to do.
+    /// The claim is one statement in the database, so two workers asking at the same moment cannot both get it.
+    /// </summary>
+    Task<JobRecord?> LeaseNextAsync(string worker, DateTimeOffset now, TimeSpan lease, CancellationToken cancellationToken);
+
+    Task RenewAsync(string id, string worker, DateTimeOffset now, TimeSpan lease, CancellationToken cancellationToken);
+
+    Task ReportAsync(string id, string worker, int progress, CancellationToken cancellationToken);
+
+    Task CompleteAsync(string id, string worker, CancellationToken cancellationToken);
+
+    Task FailAsync(string id, string worker, string error, CancellationToken cancellationToken);
+
+    Task<JobRecord?> FindAsync(string id, CancellationToken cancellationToken);
+}

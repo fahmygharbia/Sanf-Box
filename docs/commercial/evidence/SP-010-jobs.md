@@ -79,6 +79,33 @@ a section that failed to bind should look like a number nobody set rather than a
 that says nothing giving the documented defaults, and a mistyped `0` or negative ceiling corrected rather than turning
 refresh off. Tests: `RefreshOptionsBindingTests`, three cases.
 
+## The job record, with a lease that outlives the worker
+
+First table of the milestone, on its own as agreed: `Jobs` (`src/SanfBox.Infrastructure/Persistence/JobRow.cs`, migrations
+`20261216230412_Jobs` for SQL Server and `20261216230434_Jobs` for PostgreSQL). One row is a job's whole state - kind,
+source, status, lease owner, lease expiry, attempts, progress, last error, created and updated - so a process that dies
+leaves nothing that has to be reconstructed from memory.
+
+`EfJobQueue` claims work with one statement per engine: the oldest job that is queued, or whose lease has expired, is marked
+running for this worker and its attempt count goes up. PostgreSQL does it with `UPDATE ... WHERE Id = (SELECT ... ORDER BY
+CreatedAt LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING Id`, SQL Server with `UPDATE TOP(1) ... OUTPUT INSERTED.Id`. Two workers
+asking at the same moment therefore cannot both get the job, and a worker that died without releasing its lease leaves a job
+that comes back when the lease expires rather than one that is stuck for ever.
+
+Renewing, reporting progress and finishing are all scoped to the lease holder: a worker whose lease expired and was taken
+over cannot renew it, close it or fail it, because the worker that holds it now owns the outcome.
+
+Database tests, both engines: `AQueuedJobIsLeasedByOneWorkerOnly` (two workers ask at once, exactly one gets it),
+`AWorkerThatDiesLeavesAJobThatComesBack` (a lease of one second is left to expire and a second worker recovers the job with
+attempt two), `AWorkerThatLostItsLeaseCannotCloseTheJob` (the dead worker wakes late, tries to complete, and the job stays
+running under its new owner), `ProgressAndCompletionAreRecordedAndTheLeaseIsReleased` (including that a finished job is not
+handed out again), and `AFailedJobKeepsItsReason`.
+
+Status of that proof: these five run twice, once per engine, and **skip on a machine with no engine** - there is none here,
+so they are the `Database` job's to prove. The riskiest line in the whole slice is the claim's scalar read, which returns
+the claimed id through an aliased column (`AS "Value"`) because that is what EF's scalar query expects; nothing here can
+confirm the alias survives both providers, so a red `Database` job should be read there first.
+
 ## What is not built yet
 
 Everything durable: the job record with lease, cancel, progress and resume; the structured observation and media cache

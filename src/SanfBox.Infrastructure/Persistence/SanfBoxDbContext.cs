@@ -61,6 +61,8 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<OperatorActionRow> OperatorActions => Set<OperatorActionRow>();
 
+    public DbSet<JobRow> Jobs => Set<JobRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -85,6 +87,19 @@ public abstract class SanfBoxDbContext : DbContext
             call.Property(row => row.Outcome).HasMaxLength(64);
             call.Property(row => row.Model).HasMaxLength(120);
             call.HasIndex(row => new { row.Provider, row.Day });
+        });
+
+        modelBuilder.Entity<JobRow>(job =>
+        {
+            job.ToTable("Jobs");
+            job.HasKey(row => row.Id);
+            job.Property(row => row.Id).HasMaxLength(64);
+            job.Property(row => row.Kind).HasMaxLength(32);
+            job.Property(row => row.Source).HasMaxLength(200);
+            job.Property(row => row.Status).HasMaxLength(32);
+            job.Property(row => row.LeaseOwner).HasMaxLength(120);
+            job.Property(row => row.LastError).HasMaxLength(1000);
+            job.HasIndex(row => new { row.Status, row.CreatedAt });
         });
 
         modelBuilder.Entity<OperatorActionRow>(action =>

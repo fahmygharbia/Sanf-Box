@@ -1,0 +1,158 @@
+using Microsoft.EntityFrameworkCore;
+using SanfBox.Application.Jobs;
+
+namespace SanfBox.Infrastructure.Persistence;
+
+/// <summary>
+/// The durable job queue. Claiming a job is one statement the database applies atomically: it takes the oldest job that is
+/// queued or whose lease has run out, marks it running for this worker and counts the attempt. Two workers asking at the
+/// same moment therefore cannot both get it, and a worker that died without releasing its lease leaves a job that comes
+/// back when the lease expires rather than one that is stuck for ever.
+/// </summary>
+public sealed class EfJobQueue : IJobQueue
+{
+    private readonly Func<SanfBoxDbContext> _contexts;
+
+    public EfJobQueue(Func<SanfBoxDbContext> contexts)
+    {
+        _contexts = contexts;
+    }
+
+    public async Task<string> EnqueueAsync(string kind, string source, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(kind);
+
+        var now = DateTimeOffset.UtcNow;
+        var id = Guid.NewGuid().ToString("N");
+        await using var context = _contexts();
+
+        context.Jobs.Add(new JobRow
+        {
+            Id = id,
+            Kind = kind,
+            Source = source ?? string.Empty,
+            Status = "Queued",
+            CreatedAt = now,
+            UpdatedAt = now,
+        });
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return id;
+    }
+
+    public async Task<JobRecord?> LeaseNextAsync(string worker, DateTimeOffset now, TimeSpan lease, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(worker);
+
+        await using var context = _contexts();
+        var expires = now + lease;
+
+        var claimed = await context.Database
+            .SqlQueryRaw<string>(Claim(context), worker, expires, now, "Queued", "Running")
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (claimed.Count == 0)
+        {
+            return null;
+        }
+
+        return await FindAsync(claimed[0], cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task RenewAsync(string id, string worker, DateTimeOffset now, TimeSpan lease, CancellationToken cancellationToken)
+    {
+        await using var context = _contexts();
+
+        // Only the holder may renew: a worker whose lease expired and was taken over cannot extend somebody else's claim.
+        await context.Jobs
+            .Where(job => job.Id == id && job.LeaseOwner == worker && job.Status == "Running")
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(job => job.LeaseExpiresAt, now + lease)
+                    .SetProperty(job => job.UpdatedAt, now),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task ReportAsync(string id, string worker, int progress, CancellationToken cancellationToken)
+    {
+        var bounded = Math.Clamp(progress, 0, 100);
+        await using var context = _contexts();
+
+        await context.Jobs
+            .Where(job => job.Id == id && job.LeaseOwner == worker && job.Status == "Running")
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(job => job.Progress, bounded)
+                    .SetProperty(job => job.UpdatedAt, DateTimeOffset.UtcNow),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public Task CompleteAsync(string id, string worker, CancellationToken cancellationToken) =>
+        FinishAsync(id, worker, "Done", null, cancellationToken);
+
+    public Task FailAsync(string id, string worker, string error, CancellationToken cancellationToken) =>
+        FinishAsync(id, worker, "Failed", error, cancellationToken);
+
+    public async Task<JobRecord?> FindAsync(string id, CancellationToken cancellationToken)
+    {
+        await using var context = _contexts();
+
+        var row = await context.Jobs.AsNoTracking()
+            .FirstOrDefaultAsync(job => job.Id == id, cancellationToken)
+            .ConfigureAwait(false);
+
+        return row is null ? null : ToRecord(row);
+    }
+
+    private async Task FinishAsync(string id, string worker, string status, string? error, CancellationToken cancellationToken)
+    {
+        await using var context = _contexts();
+
+        // A worker that lost its lease may not close the job: whoever holds it now owns the outcome.
+        await context.Jobs
+            .Where(job => job.Id == id && job.LeaseOwner == worker && job.Status == "Running")
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(job => job.Status, status)
+                    .SetProperty(job => job.LastError, error)
+                    .SetProperty(job => job.LeaseOwner, (string?)null)
+                    .SetProperty(job => job.LeaseExpiresAt, (DateTimeOffset?)null)
+                    .SetProperty(job => job.UpdatedAt, DateTimeOffset.UtcNow),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The claim, per engine: one statement that takes the oldest queued job or the oldest job whose lease has run out.
+    /// </summary>
+    private static string Claim(SanfBoxDbContext context)
+    {
+        var provider = context.Database.ProviderName ?? string.Empty;
+
+        if (provider.Contains("Npgsql", StringComparison.OrdinalIgnoreCase))
+        {
+            return """
+                UPDATE "Jobs" SET "Status" = {4}, "LeaseOwner" = {0}, "LeaseExpiresAt" = {1}, "Attempts" = "Attempts" + 1, "UpdatedAt" = {2}
+                WHERE "Id" = (
+                    SELECT "Id" FROM "Jobs"
+                    WHERE "Status" = {3} OR ("Status" = {4} AND "LeaseExpiresAt" < {2})
+                    ORDER BY "CreatedAt"
+                    LIMIT 1
+                    FOR UPDATE SKIP LOCKED)
+                RETURNING "Id" AS "Value"
+                """;
+        }
+
+        return """
+            UPDATE TOP(1) [Jobs] SET [Status] = {4}, [LeaseOwner] = {0}, [LeaseExpiresAt] = {1}, [Attempts] = [Attempts] + 1, [UpdatedAt] = {2}
+            OUTPUT INSERTED.[Id] AS [Value]
+            WHERE [Status] = {3} OR ([Status] = {4} AND [LeaseExpiresAt] < {2})
+            """;
+    }
+
+    private static JobRecord ToRecord(JobRow row) =>
+        new(row.Id, row.Kind, row.Source, row.Status, row.LeaseOwner, row.LeaseExpiresAt, row.Attempts, row.Progress, row.LastError);
+}

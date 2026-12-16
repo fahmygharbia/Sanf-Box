@@ -1,0 +1,126 @@
+using SanfBox.Application.Jobs;
+using SanfBox.Infrastructure.Persistence;
+
+namespace SanfBox.Tests.Database;
+
+/// <summary>
+/// The durable queue, against a real engine. The property that matters is the restart: a worker that dies holding a lease
+/// must leave a job that comes back, and two workers must never hold the same job at once. Both are claims about the
+/// database, so a test against a dictionary would prove nothing.
+/// </summary>
+public abstract class JobQueueDatabaseTests : LiveDatabaseTests
+{
+    private static readonly TimeSpan Lease = TimeSpan.FromMinutes(1);
+
+    private EfJobQueue Queue() => new(Context);
+
+    [Fact]
+    public async Task AQueuedJobIsLeasedByOneWorkerOnly()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var id = await Queue().EnqueueAsync("build", "jokergomla", cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+
+        // Two workers ask at the same moment.
+        var claims = await Task.WhenAll(
+            Queue().LeaseNextAsync("worker-a", now, Lease, cancellationToken),
+            Queue().LeaseNextAsync("worker-b", now, Lease, cancellationToken));
+
+        var leased = claims.Where(claim => claim is not null).ToList();
+        Assert.Single(leased);
+        Assert.Equal(id, leased[0]!.Id);
+        Assert.Equal(1, leased[0]!.Attempts);
+        Assert.Contains(leased[0]!.LeaseOwner, new[] { "worker-a", "worker-b" });
+    }
+
+    [Fact]
+    public async Task AWorkerThatDiesLeavesAJobThatComesBack()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var id = await Queue().EnqueueAsync("build", "jokergomla", cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+
+        var first = await Queue().LeaseNextAsync("worker-a", now, TimeSpan.FromSeconds(1), cancellationToken);
+        Assert.NotNull(first);
+
+        // Worker-a never completes and never renews: the lease is all that stands between the job and being stuck.
+        var afterExpiry = now.AddSeconds(5);
+        var recovered = await Queue().LeaseNextAsync("worker-b", afterExpiry, Lease, cancellationToken);
+
+        Assert.NotNull(recovered);
+        Assert.Equal(id, recovered!.Id);
+        Assert.Equal("worker-b", recovered.LeaseOwner);
+        Assert.Equal(2, recovered.Attempts);
+    }
+
+    [Fact]
+    public async Task AWorkerThatLostItsLeaseCannotCloseTheJob()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var id = await Queue().EnqueueAsync("build", "jokergomla", cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+
+        await Queue().LeaseNextAsync("worker-a", now, TimeSpan.FromSeconds(1), cancellationToken);
+        var takenOver = await Queue().LeaseNextAsync("worker-b", now.AddSeconds(5), Lease, cancellationToken);
+        Assert.Equal("worker-b", takenOver!.LeaseOwner);
+
+        // The worker that died wakes up late and tries to close a job it no longer holds.
+        await Queue().CompleteAsync(id, "worker-a", cancellationToken);
+
+        var job = await Queue().FindAsync(id, cancellationToken);
+        Assert.Equal("Running", job!.Status);
+        Assert.Equal("worker-b", job.LeaseOwner);
+    }
+
+    [Fact]
+    public async Task ProgressAndCompletionAreRecordedAndTheLeaseIsReleased()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var id = await Queue().EnqueueAsync("build", "jokergomla", cancellationToken);
+
+        await Queue().LeaseNextAsync("worker-a", DateTimeOffset.UtcNow, Lease, cancellationToken);
+        await Queue().ReportAsync(id, "worker-a", 40, cancellationToken);
+        await Queue().CompleteAsync(id, "worker-a", cancellationToken);
+
+        var job = await Queue().FindAsync(id, cancellationToken);
+        Assert.Equal("Done", job!.Status);
+        Assert.Equal(40, job.Progress);
+        Assert.Null(job.LeaseOwner);
+        Assert.Null(job.LeaseExpiresAt);
+
+        // A completed job is not handed out again.
+        Assert.Null(await Queue().LeaseNextAsync("worker-b", DateTimeOffset.UtcNow.AddHours(1), Lease, cancellationToken));
+    }
+
+    [Fact]
+    public async Task AFailedJobKeepsItsReason()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var id = await Queue().EnqueueAsync("refresh", "supplier-1", cancellationToken);
+
+        await Queue().LeaseNextAsync("worker-a", DateTimeOffset.UtcNow, Lease, cancellationToken);
+        await Queue().FailAsync(id, "worker-a", "the source refused the read", cancellationToken);
+
+        var job = await Queue().FindAsync(id, cancellationToken);
+        Assert.Equal("Failed", job!.Status);
+        Assert.Equal("the source refused the read", job.LastError);
+    }
+}
+
+/// <summary>The same checks against SQL Server.</summary>
+[Collection("live-database")]
+public sealed class SqlServerJobQueueTests : JobQueueDatabaseTests
+{
+    protected override string Engine => "SqlServer";
+
+    protected override string ConnectionString => LiveDatabase.SqlServer();
+}
+
+/// <summary>The same checks against PostgreSQL.</summary>
+[Collection("live-database")]
+public sealed class PostgresJobQueueTests : JobQueueDatabaseTests
+{
+    protected override string Engine => "Postgres";
+
+    protected override string ConnectionString => LiveDatabase.Postgres();
+}
