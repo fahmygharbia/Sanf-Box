@@ -22,7 +22,7 @@ public abstract class ContentCacheDatabaseTests : LiveDatabaseTests
         DateTimeOffset? observedAt = null,
         CacheKind kind = CacheKind.Observations) =>
         new(
-            CacheKey.For(source, account, "pack", "v1", "30d", "local"),
+            CacheKey.For(source, account, "pack", "v1", "30d", "local", kind),
             kind,
             source,
             account,
@@ -49,6 +49,29 @@ public abstract class ContentCacheDatabaseTests : LiveDatabaseTests
         Assert.Equal("{\"products\":[1]}", replaced!.Payload);
         await using var context = Context();
         Assert.Equal(1, await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(context.ContentCache, cancellationToken));
+    }
+
+    /// <summary>
+    /// The kind is part of the key, so an observation and a media file for the same source and account are two rows and both
+    /// survive. Without it the second save would replace the first, which is exactly what keeping the kinds apart prevents.
+    /// </summary>
+    [Fact]
+    public async Task AnObservationAndAMediaEntryUnderTheSameSourceFieldsAreTwoRowsThatBothSurvive()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var observations = Entry(payload: "{\"products\":[]}");
+        var media = Entry(kind: CacheKind.Media, payload: string.Empty) with { ArtifactPath = "/files/photo.jpg" };
+
+        Assert.NotEqual(observations.Id, media.Id);
+
+        await Cache().SaveAsync(observations, cancellationToken);
+        await Cache().SaveAsync(media, cancellationToken);
+
+        Assert.Equal("{\"products\":[]}", (await Cache().FindAsync(observations.Id, cancellationToken))!.Payload);
+        Assert.Equal("/files/photo.jpg", (await Cache().FindAsync(media.Id, cancellationToken))!.ArtifactPath);
+
+        await using var context = Context();
+        Assert.Equal(2, await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(context.ContentCache, cancellationToken));
     }
 
     [Fact]

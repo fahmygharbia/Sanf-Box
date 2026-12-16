@@ -55,7 +55,8 @@ counted and never planned, and the sources the ceilings kept out are counted as 
 `CacheKey` builds one identity from the source, account, scope, version, window and configuration, so a key can only match
 when all six match. A missing account or scope is refused rather than keyed as empty: an empty part in a cache key does not
 mean "unknown", it means "everybody", and two accounts would share a reading. The parts are length-prefixed before hashing,
-so a value containing the separator cannot be arranged to look like two parts. Tests: `CacheKeyTests`, five cases.
+so a value containing the separator cannot be arranged to look like two parts, and the kind is one of the parts so an
+observation and a media entry are two keys. Tests: `CacheKeyTests`, six cases.
 
 ## The settings an admin owns, and how long a broken source waits
 
@@ -147,8 +148,10 @@ runs the same test rather than reimplementing the rule, so there is one definiti
 
 Second table, on its own: `ContentCache` (`src/SanfBox.Infrastructure/Persistence/ContentCacheRow.cs`, migrations
 `20261216233117_ContentCache` for SQL Server and `20261216233141_ContentCache` for PostgreSQL - see the parity check, which refuses a pair that exists for one engine only).
-One row per cache key, and the key is the id, so an entry can only be found under the full source/account/scope/version/
-window/config identity it was stored with. The kind is `Observations`, `Media` or `Artifact`: the structured reading, the
+One row per cache key, and the key is the id, so an entry can only be found under the full identity it was stored with:
+source, account, scope, version, window, config and kind - seven parts, because without the kind an observation and a media
+file for the same source and account would be the same key and the second save would replace the first, which is the whole
+reason the kinds are kept apart. The kind is `Observations`, `Media` or `Artifact`: the structured reading, the
 pictures it refers to, and a generated file are kept apart because they age differently and are deleted for different
 reasons - a revoked account loses its readings and media, but an issued pack is a record.
 
@@ -159,14 +162,20 @@ Two facts are stored rather than one. `ObservedAt` is when the source was read a
 because freshness is a question about the source: a row written today from a reading a week old is stale, not fresh, and
 `FreshnessPolicy` decides that at read time so a changed policy applies to what is already stored.
 
-Database tests, both engines: `AnEntryIsFoundByItsKeyAndAReplacementDoesNotAddASecondRow` (a second save replaces rather
+Database tests, both engines: `AnObservationAndAMediaEntryUnderTheSameSourceFieldsAreTwoRowsThatBothSurvive` (the case
+that made the kind part of the key), `AnEntryIsFoundByItsKeyAndAReplacementDoesNotAddASecondRow` (a second save replaces rather
 than adding a row beside it), `OneAccountsEntriesAreNeverFoundUnderAnotherAccountsKey`,
 `CleanupTakesOnlyWhatIsPastTheCutoff`, `RevokingAnAccountRemovesItsEntriesAndNobodyElses`, and
-`FreshnessIsDecidedFromWhenTheSourceWasReadNotWhenTheRowWasWritten`. Five tests, each running twice.
+`FreshnessIsDecidedFromWhenTheSourceWasReadNotWhenTheRowWasWritten`. Six tests, each running twice.
 
-**Nothing calls it yet.** The cache is a store with a port and no caller: the refresh scheduler that reads and writes it is
-the next slice, and until then this table is a place to put things rather than something the product uses. Said here
-rather than implied by the word "cache".
+`ReadingCache` is the caller: it builds the key, applies the account scope, stores a reading and reports how old it is -
+`Fresh`, `Stale` or `Expired` from the observation date - so no caller can build its own key or read an entry without asking
+how old it is. Its tests use a memory store: `WhatIsWrittenIsFoundUnderTheSameKeyAndComesBackFresh`,
+`AnotherAccountNeverReadsThisAccountsReading`, `AnOldReadingComesBackStaleRatherThanCurrent`,
+`ACachedArtifactKeepsItsPathAndIsNotTheFacts`, and `CleanupUsesTheRetentionAndRevocationIsPerAccount`.
+
+**What is still missing is the scheduler.** `ReadingCache` decides what we already have and whether it may be used; nothing
+yet decides what to fetch or calls a source reader, which is the next slice.
 
 ## What is not built yet
 
