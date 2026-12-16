@@ -109,7 +109,7 @@ public static class SourceIdentity
         }
 
         var text = value.Trim();
-        return kind switch
+        var normalised = kind switch
         {
             SourceKind.TelegramChannel => Telegram(text),
             SourceKind.Website => Website(text),
@@ -117,15 +117,46 @@ public static class SourceIdentity
             SourceKind.Manual => text.ToLowerInvariant(),
             _ => text.ToLowerInvariant(),
         };
+
+        // The kind is part of the identity. A channel called "shop" and a typed record called "shop" are two
+        // different sources, and a key without the kind in it would make one answer for the other.
+        return normalised.Length == 0 ? string.Empty : KindPrefix(kind) + normalised;
     }
 
-    /// <summary>The supplier identity of a set of sources: the smallest key, so it does not depend on order.</summary>
+    /// <summary>The supplier identity of a set of sources: the smallest value, so it does not depend on order.</summary>
     public static string SupplierKey(IEnumerable<SupplierSource> sources)
     {
         ArgumentNullException.ThrowIfNull(sources);
-        var keys = sources.Select(source => source.IdentityKey).Where(key => key.Length > 0).Order(StringComparer.Ordinal).ToList();
-        return keys.Count == 0 ? string.Empty : keys[0];
+        var values = sources
+            .Select(source => ValueOf(source.IdentityKey))
+            .Where(value => value.Length > 0)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        return values.Count == 0 ? string.Empty : values[0];
     }
+
+    /// <summary>The kind part of an identity key, which is what keeps two kinds apart.</summary>
+    public static string KindOf(string identityKey)
+    {
+        var colon = identityKey.IndexOf(':', StringComparison.Ordinal);
+        return colon < 0 ? string.Empty : identityKey[..colon];
+    }
+
+    /// <summary>The value part of an identity key.</summary>
+    public static string ValueOf(string identityKey)
+    {
+        var colon = identityKey.IndexOf(':', StringComparison.Ordinal);
+        return colon < 0 ? identityKey : identityKey[(colon + 1)..];
+    }
+
+    private static string KindPrefix(SourceKind kind) => kind switch
+    {
+        SourceKind.TelegramChannel => "telegram:",
+        SourceKind.Website => "website:",
+        SourceKind.DirectFile => "file:",
+        SourceKind.Manual => "manual:",
+        _ => "other:",
+    };
 
     private static string Telegram(string text)
     {

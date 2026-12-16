@@ -15,10 +15,17 @@ only by the account that proposed it. Denied and paused sources are never read.
 **Hiding is a real control.** A hidden supplier has no readable sources at all - the rule lives on the domain
 object, so a build, the API and the screen all get the same answer. Hiding is not deletion.
 
-**One address is one source.** Identity keys collapse the six ways a channel gets typed (`@x`, `x`, `t.me/x`,
-`t.me/s/x`, a link to a post, any capitalisation) and the four ways a website does (`https://www.x.com/p?q`,
-`http://x.com`, `x.com`, `WWW.X.COM`) into one key, and the table has a unique index on it. The directory
-cannot list one shop twice because it was typed twice.
+**One address of one kind is one source.** Identity keys collapse the six ways a channel gets typed (`@x`, `x`,
+`t.me/x`, `t.me/s/x`, a link to a post, any capitalisation) and the four ways a website does
+(`https://www.x.com/p?q`, `http://x.com`, `x.com`, `WWW.X.COM`) into one key, and the table has a unique index
+on it. The key carries the kind, so a channel called "shop" and a typed record called "shop" are two sources
+and never answer for each other - review caught that collision before it shipped, and there is a test for it.
+
+**The trail exists.** `SupplierAudits` is append-only: one row per change with the action, the supplier, the
+source it was about, the actor, the reason and the time. It is written on adding a source, on qualifying,
+denying or pausing one, and on hiding and showing a supplier - the last of which the plan names explicitly. The
+actor is never empty: a change with nobody attached is recorded as `system` rather than left blank.
+`GET /api/directory/{id}/audit` reads the newest two hundred rows for one supplier.
 
 **Storage, added beside what exists.** Two additive tables - `SupplierProfiles` (visibility, category,
 geography, who last changed it) and `SupplierSources` (kind, value, identity key, status, proposer, qualified
@@ -37,16 +44,18 @@ is not that supplier's.
 |---|---|
 | Solution build | 0 errors |
 | Full test suite | 302 tests, 0 failed |
-| Identity rules | six channel spellings and four website spellings each collapse to one key; an empty value has no key |
+| Identity rules | six channel spellings and four website spellings each collapse to one key; the same value under two kinds gives two different keys; an empty value has no key |
 | Read rules | qualified readable by anyone, proposed only by its proposer, denied and paused never, hidden supplier none |
 | Manual vendor | allowed, and a hidden one still takes no part in a build |
-| Migrations | `SupplierDirectory` generated for SQL Server and PostgreSQL |
+| Migrations | `SupplierDirectory` and `SupplierAudit` generated for SQL Server and PostgreSQL |
 
 ## BLOCKED
 
-Everything that needs the database: that the two tables actually create, that the unique identity index holds
-under a real insert, that a duplicate source is answered rather than duplicated, that hiding removes a supplier
-from a list and from a build, and that the four routes answer as described over HTTP. The command is the same
+Everything that needs the database: that the tables actually create, that the unique identity index holds under
+a real insert, that a channel and a typed record with the same value produce two rows rather than one, that a
+duplicate source is answered rather than duplicated, that every audited change writes its row with its actor
+and reason, that hiding removes a supplier from a list and from a build, and that the five routes answer as
+described over HTTP. The command is the same
 one recorded in the SP-001 evidence file:
 
 ```bash

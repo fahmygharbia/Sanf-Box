@@ -1495,6 +1495,7 @@ app.MapPost("/api/directory/{id}/sources", async (
     string id,
     DirectorySourceModel body,
     [FromServices] SanfBox.Application.Suppliers.ISupplierDirectory? directory,
+    HttpContext http,
     CancellationToken cancellationToken) =>
 {
     if (directory is null)
@@ -1513,7 +1514,7 @@ app.MapPost("/api/directory/{id}/sources", async (
     }
 
     var source = await directory
-        .AddSourceAsync(id, kind, body.Value, status, body.ProposedBy, cancellationToken)
+        .AddSourceAsync(id, kind, body.Value, status, body.ProposedBy, Actor(http), body.Reason, cancellationToken)
         .ConfigureAwait(false);
 
     return source is null
@@ -1525,6 +1526,7 @@ app.MapPost("/api/directory/{id}/source-status", async (
     string id,
     DirectorySourceStatusModel body,
     [FromServices] SanfBox.Application.Suppliers.ISupplierDirectory? directory,
+    HttpContext http,
     CancellationToken cancellationToken) =>
 {
     if (directory is null)
@@ -1537,7 +1539,9 @@ app.MapPost("/api/directory/{id}/source-status", async (
         return Results.BadRequest(new { error = "حالة المصدر مش معروفة." });
     }
 
-    var changed = await directory.SetSourceStatusAsync(id, body.IdentityKey, status, cancellationToken).ConfigureAwait(false);
+    var changed = await directory
+        .SetSourceStatusAsync(id, body.IdentityKey, status, Actor(http), body.Reason, cancellationToken)
+        .ConfigureAwait(false);
     return changed ? Results.Ok(new { id, status = status.ToString() }) : Results.NotFound(new { error = "المصدر ده مش موجود على المورد ده." });
 }).RequireAuthorization("Admin");
 
@@ -1559,10 +1563,32 @@ app.MapPost("/api/directory/{id}/visibility", async (
     }
 
     var changed = await directory
-        .SetVisibilityAsync(id, visibility, http.User.FindFirstValue(ClaimTypes.NameIdentifier), cancellationToken)
+        .SetVisibilityAsync(id, visibility, Actor(http), body.Reason, cancellationToken)
         .ConfigureAwait(false);
 
     return changed ? Results.Ok(new { id, visibility = visibility.ToString() }) : Results.NotFound(new { error = "المورد ده مش موجود." });
+}).RequireAuthorization("Admin");
+
+// The trail for one supplier: every change, with who did it and why. Read-only; nothing here is rewritten.
+app.MapGet("/api/directory/{id}/audit", async (
+    string id,
+    [FromServices] SanfBox.Application.Suppliers.ISupplierDirectory? directory,
+    CancellationToken cancellationToken) =>
+{
+    if (directory is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var trail = await directory.AuditAsync(id, cancellationToken).ConfigureAwait(false);
+    return Results.Ok(trail.Select(row => new
+    {
+        action = row.Action,
+        sourceIdentityKey = row.SourceIdentityKey,
+        actor = row.Actor,
+        reason = row.Reason,
+        at = row.At,
+    }));
 }).RequireAuthorization("Admin");
 
 app.MapGet("/api/packs/{id}/pack.docx", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Docx, cache, cancellationToken)).RequireAuthorization();
@@ -1570,6 +1596,9 @@ app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store, [FromService
 
 app.Run();
 return 0;
+
+static string Actor(HttpContext http) =>
+    http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown";
 
 static object DirectoryView(SanfBox.Application.Suppliers.DirectoryEntry entry) => new
 {
@@ -1622,11 +1651,11 @@ static bool TryParseKind(string? kind, out SanfBox.Application.Suppliers.Supplie
     return false;
 }
 
-internal sealed record DirectorySourceModel(string Kind, string Value, string? Status, string? ProposedBy);
+internal sealed record DirectorySourceModel(string Kind, string Value, string? Status, string? ProposedBy, string? Reason);
 
-internal sealed record DirectorySourceStatusModel(string IdentityKey, string Status);
+internal sealed record DirectorySourceStatusModel(string IdentityKey, string Status, string? Reason);
 
-internal sealed record DirectoryVisibilityModel(string Visibility);
+internal sealed record DirectoryVisibilityModel(string Visibility, string? Reason);
 
 internal sealed record BuildPackRequestModel(string? Channel, string? Store, int? Days, int? MaxPosts, bool? ReadPictures, bool? Force, string? BuildId);
 

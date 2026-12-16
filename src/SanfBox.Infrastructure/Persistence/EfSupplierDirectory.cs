@@ -6,8 +6,8 @@ namespace SanfBox.Infrastructure.Persistence;
 
 /// <summary>
 /// The directory on top of the tool's own database. Every rule that decides what may be read lives in
-/// <see cref="Supplier"/> and <see cref="SupplierSource"/>; this store only loads and saves, so the screen, the
-/// API and a build all apply the same rule.
+/// <see cref="Supplier"/> and <see cref="SupplierSource"/>; this store only loads, saves and appends the trail,
+/// so the screen, the API and a build all apply the same rule.
 /// </summary>
 public sealed class EfSupplierDirectory : ISupplierDirectory
 {
@@ -28,7 +28,7 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
         var sources = await context.SupplierSources.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
         var tags = await context.SupplierTags.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
 
-        var entries = suppliers
+        return suppliers
             .Select(supplier =>
             {
                 profiles.TryGetValue(supplier.Id, out var profile);
@@ -43,8 +43,6 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
             })
             .Where(entry => !visibleOnly || entry.Visibility == SupplierVisibility.Visible)
             .ToList();
-
-        return entries;
     }
 
     public async Task<DirectoryEntry?> FindAsync(string supplierId, CancellationToken cancellationToken)
@@ -78,6 +76,8 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
         string value,
         SourceStatus status,
         string? proposedBy,
+        string? actor,
+        string? reason,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(supplierId);
@@ -94,8 +94,8 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
             return null;
         }
 
-        // The identity key is the dedup: a source that already exists is answered, never duplicated - even when
-        // it hangs off another supplier, because one address is one source.
+        // The identity key carries the kind, and is unique across all sources: one address of one kind is one
+        // source. A second attempt is answered with the row that already holds it, never duplicated.
         var existing = await context.SupplierSources
             .AsNoTracking()
             .FirstOrDefaultAsync(row => row.IdentityKey == identity, cancellationToken)
@@ -120,6 +120,7 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
         };
 
         context.SupplierSources.Add(row);
+        AddAudit(context, supplierId, "source-added", identity, actor, reason, now);
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return ToSource(row);
     }
@@ -128,6 +129,8 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
         string supplierId,
         string identityKey,
         SourceStatus status,
+        string? actor,
+        string? reason,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(supplierId);
@@ -141,8 +144,10 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
             return false;
         }
 
+        var now = _clock.GetUtcNow();
         row.Status = status;
-        row.QualifiedAt = status == SourceStatus.Qualified ? _clock.GetUtcNow() : null;
+        row.QualifiedAt = status == SourceStatus.Qualified ? now : null;
+        AddAudit(context, supplierId, ActionFor(status), identityKey, actor, reason, now);
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return true;
     }
@@ -150,7 +155,8 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
     public async Task<bool> SetVisibilityAsync(
         string supplierId,
         SupplierVisibility visibility,
-        string? by,
+        string? actor,
+        string? reason,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(supplierId);
@@ -168,12 +174,60 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
             context.SupplierProfiles.Add(profile);
         }
 
+        var now = _clock.GetUtcNow();
         profile.Visibility = visibility;
-        profile.UpdatedAt = _clock.GetUtcNow();
-        profile.UpdatedBy = by;
+        profile.UpdatedAt = now;
+        profile.UpdatedBy = actor;
+
+        // Hiding and unhiding are the two changes the plan names, so both leave a row with the actor and reason.
+        AddAudit(context, supplierId, visibility == SupplierVisibility.Visible ? "supplier-shown" : "supplier-hidden", null, actor, reason, now);
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return true;
     }
+
+    public async Task<IReadOnlyList<SupplierAudit>> AuditAsync(string supplierId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(supplierId);
+
+        await using var context = _contexts();
+        var rows = await context.SupplierAudits
+            .AsNoTracking()
+            .Where(row => row.SupplierId == supplierId)
+            .OrderByDescending(row => row.At)
+            .Take(200)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return [.. rows.Select(row => new SupplierAudit(row.Action, row.SourceIdentityKey, row.Actor, row.Reason, row.At))];
+    }
+
+    private static string ActionFor(SourceStatus status) => status switch
+    {
+        SourceStatus.Qualified => "source-qualified",
+        SourceStatus.Denied => "source-denied",
+        SourceStatus.Paused => "source-paused",
+        _ => "source-proposed",
+    };
+
+    /// <summary>Appends one row. The actor is never empty: an unattributed change is not a trail.</summary>
+    private static void AddAudit(
+        SanfBoxDbContext context,
+        string supplierId,
+        string action,
+        string? sourceIdentityKey,
+        string? actor,
+        string? reason,
+        DateTimeOffset at) =>
+        context.SupplierAudits.Add(new SupplierAuditRow
+        {
+            Id = Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture),
+            SupplierId = supplierId,
+            Action = action,
+            SourceIdentityKey = sourceIdentityKey,
+            Actor = string.IsNullOrWhiteSpace(actor) ? "system" : actor,
+            Reason = reason,
+            At = at,
+        });
 
     private static SupplierSource ToSource(SupplierSourceRow row) =>
         new(row.Kind, row.Value, row.Status, row.ProposedBy, row.QualifiedAt);

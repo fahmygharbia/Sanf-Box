@@ -49,3 +49,27 @@ public sealed class SupplierSourceRow
 
     public DateTimeOffset CreatedAt { get; set; }
 }
+
+/// <summary>
+/// One change to a supplier or one of its sources, with who did it, why, and when. Append-only: nothing here is
+/// ever updated, because a trail that can be rewritten is not a trail. Hiding and unhiding are the changes the
+/// plan calls out by name, and the same row covers qualifying, denying, pausing and adding a source.
+/// </summary>
+public sealed class SupplierAuditRow
+{
+    public required string Id { get; set; }
+
+    public required string SupplierId { get; set; }
+
+    /// <summary>What changed: source-added, source-qualified, source-denied, source-paused, supplier-hidden, supplier-shown.</summary>
+    public required string Action { get; set; }
+
+    /// <summary>The source this change was about, when it was about one.</summary>
+    public string? SourceIdentityKey { get; set; }
+
+    public required string Actor { get; set; }
+
+    public string? Reason { get; set; }
+
+    public DateTimeOffset At { get; set; }
+}

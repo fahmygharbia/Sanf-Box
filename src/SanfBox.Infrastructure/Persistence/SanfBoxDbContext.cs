@@ -27,6 +27,8 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<SupplierSourceRow> SupplierSources => Set<SupplierSourceRow>();
 
+    public DbSet<SupplierAuditRow> SupplierAudits => Set<SupplierAuditRow>();
+
     public DbSet<EmailProvider> EmailProviders => Set<EmailProvider>();
 
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
@@ -124,6 +126,23 @@ public abstract class SanfBoxDbContext : DbContext
             source.HasIndex(row => row.SupplierId);
             source.HasIndex(row => new { row.Status, row.Kind });
             source.HasOne<Supplier>().WithMany().HasForeignKey(row => row.SupplierId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // The trail: append-only, one row per change, with the actor and the reason the plan asks for.
+        modelBuilder.Entity<SupplierAuditRow>(audit =>
+        {
+            audit.ToTable("SupplierAudits");
+            audit.HasKey(row => row.Id);
+            audit.Property(row => row.Id).HasMaxLength(64);
+            audit.Property(row => row.SupplierId).HasMaxLength(64).IsRequired();
+            audit.Property(row => row.Action).HasMaxLength(64).IsRequired();
+            audit.Property(row => row.SourceIdentityKey).HasMaxLength(400);
+            audit.Property(row => row.Actor).HasMaxLength(64).IsRequired();
+            audit.Property(row => row.Reason).HasMaxLength(400);
+            audit.Property(row => row.At).IsRequired();
+            audit.HasIndex(row => new { row.SupplierId, row.At });
+            audit.HasIndex(row => row.Action);
+            audit.HasOne<Supplier>().WithMany().HasForeignKey(row => row.SupplierId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<PasswordResetToken>(token =>

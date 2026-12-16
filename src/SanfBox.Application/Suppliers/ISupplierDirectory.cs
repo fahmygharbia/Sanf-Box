@@ -2,6 +2,9 @@ using SanfBox.Domain.Suppliers;
 
 namespace SanfBox.Application.Suppliers;
 
+/// <summary>One change to a supplier, with who did it, why, and when.</summary>
+public sealed record SupplierAudit(string Action, string? SourceIdentityKey, string Actor, string? Reason, DateTimeOffset At);
+
 /// <summary>One supplier as the directory sees it: who it is, how visible, and every source it has.</summary>
 public sealed record DirectoryEntry(
     string SupplierId,
@@ -37,6 +40,8 @@ public interface ISupplierDirectory
         string value,
         SourceStatus status,
         string? proposedBy,
+        string? actor,
+        string? reason,
         CancellationToken cancellationToken);
 
     /// <summary>Qualifies, denies or pauses one source. Answers false when that source is not this supplier's.</summary>
@@ -44,12 +49,18 @@ public interface ISupplierDirectory
         string supplierId,
         string identityKey,
         SourceStatus status,
+        string? actor,
+        string? reason,
         CancellationToken cancellationToken);
 
     /// <summary>Hides or shows a supplier. Hiding is not deletion, and it takes effect in the API, not only the screen.</summary>
     Task<bool> SetVisibilityAsync(
         string supplierId,
         SupplierVisibility visibility,
-        string? by,
+        string? actor,
+        string? reason,
         CancellationToken cancellationToken);
+
+    /// <summary>The trail for one supplier, newest first. Append-only: nothing here is ever rewritten.</summary>
+    Task<IReadOnlyList<SupplierAudit>> AuditAsync(string supplierId, CancellationToken cancellationToken);
 }

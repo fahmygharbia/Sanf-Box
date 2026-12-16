@@ -7,22 +7,37 @@ public sealed class SupplierSourceTests
     private static SupplierSource Qualified(SourceKind kind, string value) =>
         new(kind, value, SourceStatus.Qualified, null, DateTimeOffset.Parse("2026-12-16T10:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
 
+    [Fact]
+    public void TwoKindsWithTheSameValueAreTwoDifferentSources()
+    {
+        // The collision review found: a channel called "shop" and a typed record called "shop" must never
+        // share an identity, or adding the second answers with the first - possibly another supplier's.
+        var channel = SourceIdentity.Key(SourceKind.TelegramChannel, "@shop");
+        var manual = SourceIdentity.Key(SourceKind.Manual, "shop");
+
+        Assert.NotEqual(channel, manual);
+        Assert.Equal("telegram", SourceIdentity.KindOf(channel));
+        Assert.Equal("manual", SourceIdentity.KindOf(manual));
+        Assert.Equal("shop", SourceIdentity.ValueOf(channel));
+        Assert.Equal("shop", SourceIdentity.ValueOf(manual));
+    }
+
     [Theory]
-    [InlineData("kidsworldstore", "kidsworldstore")]
-    [InlineData("@KidsWorldStore", "kidsworldstore")]
-    [InlineData("https://t.me/kidsworldstore", "kidsworldstore")]
-    [InlineData("https://t.me/s/kidsworldstore", "kidsworldstore")]
-    [InlineData("t.me/kidsworldstore/1234", "kidsworldstore")]
+    [InlineData("kidsworldstore", "telegram:kidsworldstore")]
+    [InlineData("@KidsWorldStore", "telegram:kidsworldstore")]
+    [InlineData("https://t.me/kidsworldstore", "telegram:kidsworldstore")]
+    [InlineData("https://t.me/s/kidsworldstore", "telegram:kidsworldstore")]
+    [InlineData("t.me/kidsworldstore/1234", "telegram:kidsworldstore")]
     public void OneChannelTypedSixWaysIsOneSource(string typed, string key)
     {
         Assert.Equal(key, SourceIdentity.Key(SourceKind.TelegramChannel, typed));
     }
 
     [Theory]
-    [InlineData("https://www.Example.com/shop?page=2", "example.com")]
-    [InlineData("example.com", "example.com")]
-    [InlineData("http://example.com/", "example.com")]
-    [InlineData("WWW.EXAMPLE.COM", "example.com")]
+    [InlineData("https://www.Example.com/shop?page=2", "website:example.com")]
+    [InlineData("example.com", "website:example.com")]
+    [InlineData("http://example.com/", "website:example.com")]
+    [InlineData("WWW.EXAMPLE.COM", "website:example.com")]
     public void OneWebsiteTypedFourWaysIsOneSource(string typed, string key)
     {
         Assert.Equal(key, SourceIdentity.Key(SourceKind.Website, typed));

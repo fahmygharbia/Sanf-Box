@@ -380,6 +380,47 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                     b.ToTable("Suppliers", (string)null);
                 });
 
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.SupplierAuditRow", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<string>("SourceIdentityKey")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<string>("SupplierId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Action");
+
+                    b.HasIndex("SupplierId", "At");
+
+                    b.ToTable("SupplierAudits", (string)null);
+                });
+
             modelBuilder.Entity("SanfBox.Infrastructure.Persistence.SupplierProfile", b =>
                 {
                     b.Property<string>("SupplierId")
@@ -474,6 +515,15 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                     b.HasIndex("Tag");
 
                     b.ToTable("SupplierTags", (string)null);
+                });
+
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.SupplierAuditRow", b =>
+                {
+                    b.HasOne("SanfBox.Infrastructure.Persistence.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SanfBox.Infrastructure.Persistence.SupplierProfile", b =>
