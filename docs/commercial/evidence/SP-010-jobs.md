@@ -88,18 +88,24 @@ leaves nothing that has to be reconstructed from memory.
 
 `EfJobQueue` claims work with one statement per engine: the oldest job that is queued, or whose lease has expired, is marked
 running for this worker and its attempt count goes up. PostgreSQL does it with `UPDATE ... WHERE Id = (SELECT ... ORDER BY
-CreatedAt LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING Id`, SQL Server with `UPDATE TOP(1) ... OUTPUT INSERTED.Id`. Two workers
-asking at the same moment therefore cannot both get the job, and a worker that died without releasing its lease leaves a job
-that comes back when the lease expires rather than one that is stuck for ever.
+CreatedAt LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING Id`. SQL Server has no `ORDER BY` on `UPDATE`, so the oldest row is
+chosen in a derived table that can order - `SELECT TOP(1) Id FROM Jobs WITH (UPDLOCK, READPAST, ROWLOCK) ... ORDER BY
+CreatedAt` - and the update is applied through it. `UPDATE TOP(1)` without an order was wrong for exactly this reason: it
+hands back whatever the storage engine found first, which is neither the oldest job nor the same job twice, and the two
+engines would then disagree about the queue. Two workers asking at the same moment cannot both get the job, and a worker
+that died without releasing its lease leaves a job that comes back when the lease expires rather than one that is stuck for
+ever.
 
 Renewing, reporting progress and finishing are all scoped to the lease holder: a worker whose lease expired and was taken
 over cannot renew it, close it or fail it, because the worker that holds it now owns the outcome.
 
-Database tests, both engines: `AQueuedJobIsLeasedByOneWorkerOnly` (two workers ask at once, exactly one gets it),
+Database tests, both engines: `JobsAreClaimedInTheOrderTheyWereCreated` (three jobs created middle, newest, oldest so
+creation order and insertion order differ, then claimed one at a time and checked against creation order),
+`AQueuedJobIsLeasedByOneWorkerOnly` (two workers ask at once, exactly one gets it),
 `AWorkerThatDiesLeavesAJobThatComesBack` (a lease of one second is left to expire and a second worker recovers the job with
 attempt two), `AWorkerThatLostItsLeaseCannotCloseTheJob` (the dead worker wakes late, tries to complete, and the job stays
 running under its new owner), `ProgressAndCompletionAreRecordedAndTheLeaseIsReleased` (including that a finished job is not
-handed out again), and `AFailedJobKeepsItsReason`.
+handed out again), and `AFailedJobKeepsItsReason`. Six tests, each running twice, once per engine.
 
 Status of that proof: these five run twice, once per engine, and **skip on a machine with no engine** - there is none here,
 so they are the `Database` job's to prove. The riskiest line in the whole slice is the claim's scalar read, which returns

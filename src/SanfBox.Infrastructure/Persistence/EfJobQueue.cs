@@ -12,17 +12,21 @@ namespace SanfBox.Infrastructure.Persistence;
 public sealed class EfJobQueue : IJobQueue
 {
     private readonly Func<SanfBoxDbContext> _contexts;
+    private readonly TimeProvider _clock;
 
-    public EfJobQueue(Func<SanfBoxDbContext> contexts)
+    public EfJobQueue(Func<SanfBoxDbContext> contexts, TimeProvider clock)
     {
         _contexts = contexts;
+        _clock = clock;
     }
 
     public async Task<string> EnqueueAsync(string kind, string source, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(kind);
 
-        var now = DateTimeOffset.UtcNow;
+        // The same clock the rest of the product reads, so a job's timestamps and a lease's expiry cannot come from two
+        // different notions of now.
+        var now = _clock.GetUtcNow();
         var id = Guid.NewGuid().ToString("N");
         await using var context = _contexts();
 
@@ -85,7 +89,7 @@ public sealed class EfJobQueue : IJobQueue
             .ExecuteUpdateAsync(
                 setters => setters
                     .SetProperty(job => job.Progress, bounded)
-                    .SetProperty(job => job.UpdatedAt, DateTimeOffset.UtcNow),
+                    .SetProperty(job => job.UpdatedAt, _clock.GetUtcNow()),
                 cancellationToken)
             .ConfigureAwait(false);
     }
@@ -120,7 +124,7 @@ public sealed class EfJobQueue : IJobQueue
                     .SetProperty(job => job.LastError, error)
                     .SetProperty(job => job.LeaseOwner, (string?)null)
                     .SetProperty(job => job.LeaseExpiresAt, (DateTimeOffset?)null)
-                    .SetProperty(job => job.UpdatedAt, DateTimeOffset.UtcNow),
+                    .SetProperty(job => job.UpdatedAt, _clock.GetUtcNow()),
                 cancellationToken)
             .ConfigureAwait(false);
     }
@@ -146,10 +150,20 @@ public sealed class EfJobQueue : IJobQueue
                 """;
         }
 
+        // SQL Server has no ORDER BY on UPDATE, so the oldest row is chosen in a derived table that can order, and the
+        // update is applied through it. TOP(1) without ordering would hand back whatever the storage engine found first,
+        // which is not the same job on every engine and not the same job twice.
         return """
-            UPDATE TOP(1) [Jobs] SET [Status] = {4}, [LeaseOwner] = {0}, [LeaseExpiresAt] = {1}, [Attempts] = [Attempts] + 1, [UpdatedAt] = {2}
+            UPDATE [Jobs]
+            SET [Status] = {4}, [LeaseOwner] = {0}, [LeaseExpiresAt] = {1}, [Attempts] = [Attempts] + 1, [UpdatedAt] = {2}
             OUTPUT INSERTED.[Id] AS [Value]
-            WHERE [Status] = {3} OR ([Status] = {4} AND [LeaseExpiresAt] < {2})
+            FROM (
+                SELECT TOP(1) [Id]
+                FROM [Jobs] WITH (UPDLOCK, READPAST, ROWLOCK)
+                WHERE [Status] = {3} OR ([Status] = {4} AND [LeaseExpiresAt] < {2})
+                ORDER BY [CreatedAt]
+            ) AS next
+            WHERE [Jobs].[Id] = next.[Id]
             """;
     }
 

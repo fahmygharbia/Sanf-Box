@@ -12,7 +12,19 @@ public abstract class JobQueueDatabaseTests : LiveDatabaseTests
 {
     private static readonly TimeSpan Lease = TimeSpan.FromMinutes(1);
 
-    private EfJobQueue Queue() => new(Context);
+    private EfJobQueue Queue() => new(Context, TimeProvider.System);
+
+    private EfJobQueue Queue(TimeProvider clock) => new(Context, clock);
+
+    /// <summary>A clock the test moves by hand, so three jobs can be created at three known times.</summary>
+    private sealed class ManualClock(DateTimeOffset start) : TimeProvider
+    {
+        private DateTimeOffset _now = start;
+
+        public override DateTimeOffset GetUtcNow() => _now;
+
+        public void Advance(TimeSpan by) => _now += by;
+    }
 
     [Fact]
     public async Task AQueuedJobIsLeasedByOneWorkerOnly()
@@ -31,6 +43,33 @@ public abstract class JobQueueDatabaseTests : LiveDatabaseTests
         Assert.Equal(id, leased[0]!.Id);
         Assert.Equal(1, leased[0]!.Attempts);
         Assert.Contains(leased[0]!.LeaseOwner, new[] { "worker-a", "worker-b" });
+    }
+
+    /// <summary>
+    /// The oldest job first, on both engines. Three jobs are created in the order middle, newest, oldest so that creation
+    /// order and insertion order differ: an unordered claim would hand them back in whatever order the engine felt like.
+    /// </summary>
+    [Fact]
+    public async Task JobsAreClaimedInTheOrderTheyWereCreated()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var clock = new ManualClock(new DateTimeOffset(2026, 12, 17, 0, 0, 0, TimeSpan.Zero));
+
+        clock.Advance(TimeSpan.FromMinutes(2));
+        var middle = await Queue(clock).EnqueueAsync("build", "middle", cancellationToken);
+        clock.Advance(TimeSpan.FromMinutes(2));
+        var newest = await Queue(clock).EnqueueAsync("build", "newest", cancellationToken);
+        clock.Advance(TimeSpan.FromMinutes(-3));
+        var oldest = await Queue(clock).EnqueueAsync("build", "oldest", cancellationToken);
+
+        var now = new DateTimeOffset(2026, 12, 17, 1, 0, 0, TimeSpan.Zero);
+        var first = await Queue().LeaseNextAsync("worker-a", now, Lease, cancellationToken);
+        var second = await Queue().LeaseNextAsync("worker-a", now, Lease, cancellationToken);
+        var third = await Queue().LeaseNextAsync("worker-a", now, Lease, cancellationToken);
+
+        Assert.Equal(oldest, first!.Id);
+        Assert.Equal(middle, second!.Id);
+        Assert.Equal(newest, third!.Id);
     }
 
     [Fact]
