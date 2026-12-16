@@ -48,14 +48,14 @@ This belongs to the plan's "normalize Arabic/mixed digits" and to the "OCR price
 | Irrelevant versus product/offer/unknown | `PostKindClassifier` exists with its own vocabulary; not yet re-examined against the plan's "unknown" |
 | Arabic and mixed digits | Carried by `ArabicText.Normalize` in the parsers, and now by `DigitsToAscii` on the price/code comparison in both scripts, with tests that fail without it |
 | Album/adjacency/caption grouping | Grouping exists in `VisionPackBuilder`; the plan's evidence-aware cases are not yet fixtures |
-| Multi-item collage, variants | Variants **built** at the extraction layer (one row, many variants, tested); a picture showing several products already produces one row per product, which the builder's image index makes explicit, but there is no fixture for it yet |
+| Multi-item collage, variants | **Built and fixtured**: one picture showing two products becomes two rows both pointing at that picture, and one product in three sizes is one row with three variants |
 | Local OCR preprocessing, price only with explicit evidence | OCR pipeline exists; the price rule above is now evidence-based |
 | Text-only and image-only results kept | Covered by existing builder behaviour; not yet a named fixture |
 | Provider-independent validated schema with per-field uncertainty | **Built**: the schema carries a confidence per field, the parser reads the answer's `fields` object and ignores a value outside 0-1, the prompt asks for it, and the builder drops a field below the floor and sends the row to review |
 | Group-level fallback, distinct SKU/carton/MOQ/price | Fallback exists (`VisionReaderWithFallback`); the distinct-field rules are not yet fixtures |
 | Image price instead of the blanket refusal | **Built** (`PicturePrice`, wired in `VisionPackBuilder`) |
 | OCR price/code confusion | **Built** for the vision path (`PicturePriceTests`, builder tests), including a code written in Arabic-Indic or Persian digits |
-| Missing or corrupt images, conflicting offers, mixed partial success | Partly: picture fetch failures are counted; not yet named fixtures |
+| Missing or corrupt images, mixed partial success | **Fixtured**: a picture that cannot be fetched is counted without taking the others with it, and a group the model refuses keeps a row in review without swallowing the group it answered. Conflicting offers is not fixtured yet |
 
 ## Pictures past the request cap are counted, and the pack says so
 
@@ -102,10 +102,11 @@ anything, and that is a change to what a buyer reads, not a one-line counter. Ne
 
 ## Open items
 
-- A fixture for one picture showing several different products.
+- Conflicting offers: two posts pricing the same product differently, and which one the pack keeps.
+- Before/after caption and repeated images are not fixtured yet either.
 - Fixtures for the plan's named cases: before/after caption, repeated images, more than ten images, corrupt images,
   conflicting offers, a malformed model response mixed with a good one.
 
 ## Next
 
-- The collage/variants case, then fixtures for the plan's named cases.
+- The remaining named fixtures: conflicting offers, before/after caption, repeated images.
