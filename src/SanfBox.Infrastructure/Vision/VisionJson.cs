@@ -49,6 +49,7 @@ public static class VisionJson
                     SkuConfidence = FieldConfidence(item, "sku"),
                     PriceConfidence = FieldConfidence(item, "price"),
                     QuantityConfidence = FieldConfidence(item, "quantity"),
+                    Variants = Variants(item),
                     ImageIndexes = Indexes(item),
                 });
             }
@@ -60,6 +61,31 @@ public static class VisionJson
         {
             return false;
         }
+    }
+
+    /// <summary>The sizes or colours the model listed for one product, each one trimmed and none of them empty.</summary>
+    private static IReadOnlyList<string> Variants(JsonElement item)
+    {
+        if (!item.TryGetProperty("variants", out var variants) || variants.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var read = new List<string>();
+        foreach (var entry in variants.EnumerateArray())
+        {
+            if (entry.ValueKind != JsonValueKind.String)
+            {
+                continue;
+            }
+
+            if (entry.GetString() is { } text && text.Trim() is { Length: > 0 } trimmed)
+            {
+                read.Add(SanfBox.Domain.Extraction.ArabicText.DigitsToAscii(trimmed));
+            }
+        }
+
+        return read;
     }
 
     /// <summary>One field's confidence from the answer's "fields" object, when the model gave one.</summary>

@@ -190,6 +190,7 @@ public sealed class VisionPackBuilder
             NameSource = name is null ? FieldSource.None : FieldSource.Image,
             Sku = sku,
             Quantity = quantity,
+            Variants = product?.Variants ?? [],
             UnitPrice = unitPrice,
             ImageUrl = image,
             Status = status,

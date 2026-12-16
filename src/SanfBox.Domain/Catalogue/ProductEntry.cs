@@ -38,6 +38,9 @@ public sealed record ProductEntry
 
     public IReadOnlyList<long> SourcePostIds { get; init; } = [];
 
+    /// <summary>The sizes or colours this one product comes in, when the post lists them.</summary>
+    public IReadOnlyList<string> Variants { get; init; } = [];
+
     /// <summary>The product's own page on the shop, when the row came from a website.</summary>
     public string? PermalinkOverride { get; init; }
 

@@ -52,6 +52,13 @@ public sealed record VisionProduct
         _ => Confidence,
     };
 
+    /// <summary>
+    /// The sizes, colours or pack sizes this one product comes in, as the model read them. One product with three
+    /// sizes is one row with three variants, not three rows: three rows would be three products the supplier does
+    /// not sell.
+    /// </summary>
+    public IReadOnlyList<string> Variants { get; init; } = [];
+
     /// <summary>Which of the post's pictures the model says this product appears in, by position.</summary>
     public IReadOnlyList<int> ImageIndexes { get; init; } = [];
 }

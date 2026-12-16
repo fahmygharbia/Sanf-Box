@@ -98,11 +98,38 @@ public sealed class VisionFieldConfidenceTests
     }
 
     [Fact]
+    public void TheSizesOneProductComesInAreReadAsVariantsOfThatProduct()
+    {
+        var answer = "{\"products\":[{\"name\":\"تيشيرت\",\"confidence\":0.9,\"variants\":[\"S\",\"M\",\"٤٠\"],\"images\":[1]}]}";
+
+        Assert.True(VisionJson.TryRead(answer, out var products));
+        Assert.Equal(["S", "M", "40"], Assert.Single(products).Variants);
+    }
+
+    [Fact]
+    public async Task OneProductWithThreeSizesIsOneRowCarryingThreeVariants()
+    {
+        var reader = new FixedReader(new VisionReading
+        {
+            Model = "stub",
+            Products = [new VisionProduct { Name = "تيشيرت", Confidence = 0.9, Variants = ["S", "M", "L"] }],
+        });
+
+        var pack = await new VisionPackBuilder(reader, new AnyFetcher(), new VisionOptions())
+            .BuildAsync([Pictures(1, 2), Text(2, "تيشيرت قطن")], "EGP", TestContext.Current.CancellationToken);
+
+        // One row, three variants: three rows would be three products the supplier does not sell.
+        var row = Assert.Single(pack.Entries);
+        Assert.Equal(["S", "M", "L"], row.Variants);
+    }
+
+    [Fact]
     public void ThePromptAsksForAPriceOnlyWhenItIsWrittenAsOneAndForConfidencePerField()
     {
         Assert.Contains("price tag", VisionPrompt.Instructions, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("product's own code is not a price", VisionPrompt.Instructions, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("\"fields\"", VisionPrompt.Instructions, StringComparison.Ordinal);
+        Assert.Contains("\"variants\"", VisionPrompt.Instructions, StringComparison.Ordinal);
     }
 
     private sealed class AnyFetcher : IImageFetcher
