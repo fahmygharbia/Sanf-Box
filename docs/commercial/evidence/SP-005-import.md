@@ -53,7 +53,7 @@ passing. The database tests for the import store run in the CI database job (the
 |---|---|
 | Supplier with direct XLSX only | `ImportReaderTests.ADirectXlsxWithArabicHeadersReadsIntoRows`, through mapping and validation to two priced rows |
 | PDF, text layer | `PdfWorkerTests.ARealPdfIsReadByTheRealWorkerThroughItsOwnProcess` reads a generated PDF through the child process and gets a sheet with headers and rows |
-| PDF, scan | The scan path is built (page pictures out of the PDF, local tesseract, lines grouped by the line they sat on) and tested for its refusal and its line grouping; reading an actual scanned page end to end is **not** tested here and is listed as open |
+| PDF, scan | `ScannedPdfTests.APdfThatIsOnlyAPictureIsReadByTheWorkerThroughOcr` renders three lines onto a JPEG, wraps it in a PDF with no text layer, reads it through the worker and asserts the OCR text carries a word from the picture. It skips with a reason where tesseract is not installed |
 | DOCX and image batch | DOCX table is tested, including a merged cell. A batch of pictures is built and tested: `ImportServiceTests.ABatchOfPicturesBecomesProductsWithInferredTitlesAndTheBadFileIsSkipped` (two pictures in, a text file skipped and reported, one committed run of kind Image, two offers and two evidence rows) |
 | Manual SKU/category/import price tier | `ImportServiceTests.AManualProductGoesThroughTheSameRulesAFileDoes` (SKU, approved category, unit price, carton units and minimum order all land on the offer, and a typed non-number is refused with `bad-number`), `AManualProductWithNoSupplierIsRefusedBecauseAnOfferBelongsToSomeone`, `APictureThatIsNotAPictureIsRefusedWhileTheProductStays`, `ARealPictureIsKeptAndRecordedAsEvidenceOnTheOffer` |
 | Ambiguous header | `ImportMappingTests.TwoColumnsThatMeanOneFieldAreReportedAndNeitherOfThemIsUsed` |
@@ -121,14 +121,22 @@ Each of these was found by review or by a test, fixed, and is covered by the tes
 5. **Commit was not idempotent on the run.** Replaying a commit appended the same price as a fresh revision, and the
    test that looked like it covered this used a changed file, which is legitimately a new revision. A committed run now
    answers with its record and writes nothing; the replay has its own test. Commit `2fda11e`.
-6. **A row with no SKU cannot be matched to an existing offer.** Committing the same no-SKU file twice makes a second
+6. **The picture batch was not idempotent and could leave duplicates.** It computed a stable digest but never looked it
+   up, so replaying a batch wrote the catalogue rows again and then failed on the record's unique `(AccountId, Digest)`
+   key, leaving the duplicates behind. The digest is now checked before any catalogue write and a replay answers with
+   the existing record and writes nothing; the replay test asserts one product, one offer, one write, one record. Commit
+   `fcb03c5`'s follow-up.
+7. **The OCR returned a silent nothing.** Tesseract's TSV output is a config file its tessdata folder must carry, and
+   the shipped folder had only the two language files, so tesseract answered in plain text and the parser returned zero
+   tokens - indistinguishable from a picture with no words on it. The configs folder now ships and is copied beside the
+   program, and `TesseractOcr` throws with a sentence when the answer is not TSV. The worker also reads an embedded JPEG
+   (the usual shape of a scan) instead of skipping it because it decodes to no PNG.
+8. **A row with no SKU cannot be matched to an existing offer.** Committing the same no-SKU file twice makes a second
    offer rather than a second revision. Matching those needs the product link, which is SP-009's dedup work. Recorded
    here and asserted in `ImportServiceTests` rather than left as a surprise.
 
 ## Open items
 
-- **A scanned PDF read end to end**: the path exists and its pieces are tested; a scanned fixture read through the
-  worker is not.
 - **Route-level isolation over HTTP**: the store-level tests cover the isolation; a test that one account's session
   cannot commit another account's import over HTTP is not written (it needs the CI database job).
 - **The directory screen's visual check** (inherited from SP-003): still owed, and still blocked on a live API and SQL

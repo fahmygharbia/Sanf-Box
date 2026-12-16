@@ -705,6 +705,134 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         await ExpectAsync(hidden, HttpStatusCode.BadRequest, "a build of the hidden supplier on its port");
     }
 
+    [Fact]
+    public async Task AnImportPreviewAnswersWithItsColumnsRowsAndFaults()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var supplier = await NewSupplierAsync("imported");
+        var csv = "اسم المنتج,السعر\nشامبو,40\n,55\n";
+
+        using var form = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(csv)), "file", "prices.csv" },
+            { new StringContent(supplier), "supplierId" },
+        };
+
+        var response = await _owner.PostAsync("/api/imports", form, cancellationToken);
+        await ExpectAsync(response, HttpStatusCode.OK, "a CSV preview");
+
+        var preview = await response.Content.ReadFromJsonAsync<ImportPreviewRow>(cancellationToken);
+        Assert.NotNull(preview);
+        Assert.Equal("Csv", preview!.Source);
+        var rowFaults = preview.RowFaults ?? [];
+        var columns = preview.Columns ?? [];
+        Assert.Equal(1, preview.Rows);
+        Assert.Equal("missing-title", Assert.Single(rowFaults).Code);
+        Assert.Contains(columns, column => column.Field == "Title");
+        Assert.Contains(columns, column => column.Field == "UnitPrice");
+
+        // The same bytes again is the same import, said out loud rather than becoming a second one.
+        using var again = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(csv)), "file", "prices.csv" },
+            { new StringContent(supplier), "supplierId" },
+        };
+
+        var second = await _owner.PostAsync("/api/imports", again, cancellationToken);
+        await ExpectAsync(second, HttpStatusCode.OK, "the same file a second time");
+        var repeated = await second.Content.ReadFromJsonAsync<ImportPreviewRow>(cancellationToken);
+        Assert.True(repeated!.AlreadyImported);
+        Assert.Equal(preview.Id, repeated.Id);
+    }
+
+    [Fact]
+    public async Task AnotherAccountCannotCommitAnImportItDoesNotOwn()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var supplier = await NewSupplierAsync("owned-import");
+
+        using var form = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes("name,sku,price\nشامبو,SKU-1,40\n")), "file", "prices.csv" },
+            { new StringContent(supplier), "supplierId" },
+        };
+
+        var preview = await _owner.PostAsync("/api/imports", form, cancellationToken);
+        await ExpectAsync(preview, HttpStatusCode.OK, "the owner's preview");
+        var row = await preview.Content.ReadFromJsonAsync<ImportPreviewRow>(cancellationToken);
+        Assert.NotNull(row?.Id);
+
+        await ExpectAsync(
+            await _second.PostAsync($"/api/imports/{row!.Id}/commit", content: null, cancellationToken),
+            HttpStatusCode.NotFound,
+            "another account committing that import");
+
+        await ExpectAsync(
+            await _owner.PostAsync($"/api/imports/{row.Id}/commit", content: null, cancellationToken),
+            HttpStatusCode.OK,
+            "the owner committing their own import");
+
+        var listed = await _second.GetFromJsonAsync<List<ImportListRow>>("/api/imports", cancellationToken);
+        Assert.NotNull(listed);
+        Assert.DoesNotContain(listed!, entry => entry.Id == row.Id);
+    }
+
+    [Fact]
+    public async Task AManualProductNeedsASupplierAndIsWrittenWithOne()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var supplier = await NewSupplierAsync("manual-entry");
+
+        using var withoutSupplier = new MultipartFormDataContent
+        {
+            { new StringContent("شامبو"), "title" },
+            { new StringContent("40"), "unitPrice" },
+            { new StringContent("EGP"), "currency" },
+        };
+
+        await ExpectAsync(
+            await _owner.PostAsync("/api/imports/products", withoutSupplier, cancellationToken),
+            HttpStatusCode.BadRequest,
+            "manual entry with no supplier");
+
+        using var withSupplier = new MultipartFormDataContent
+        {
+            { new StringContent("شامبو"), "title" },
+            { new StringContent("SKU-9"), "sku" },
+            { new StringContent("عناية"), "category" },
+            { new StringContent("40"), "unitPrice" },
+            { new StringContent("EGP"), "currency" },
+            { new StringContent(supplier), "supplierId" },
+        };
+
+        var created = await _owner.PostAsync("/api/imports/products", withSupplier, cancellationToken);
+        await ExpectAsync(created, HttpStatusCode.OK, "manual entry with a supplier");
+        var body = await created.Content.ReadFromJsonAsync<ManualProductRow>(cancellationToken);
+        Assert.NotNull(body?.OfferId);
+    }
+
+    [Fact]
+    public async Task AnUploadThatDeclaresMoreThanTheCapIsRefusedWithoutBeingRead()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var supplier = await NewSupplierAsync("too-big");
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/imports");
+        using var form = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes("name,price\nشامبو,40\n")), "file", "prices.csv" },
+            { new StringContent(supplier), "supplierId" },
+        };
+
+        request.Content = form;
+        request.Content.Headers.ContentLength = SanfBox.Api.ImportUpload.Cap + 1;
+
+        await ExpectAsync(
+            await _owner.SendAsync(request, cancellationToken),
+            HttpStatusCode.RequestEntityTooLarge,
+            "an upload that declares more than the cap");
+    }
+
     private async Task<string> NewSupplierAsync(string title)
     {
         var created = await _owner.PostAsJsonAsync(
@@ -717,6 +845,26 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         Assert.NotNull(row);
         return row!.Id;
     }
+
+    private sealed record ImportPreviewRow(
+        string? Id,
+        string? Source,
+        string? FileName,
+        bool AlreadyImported,
+        int Rows,
+        List<ImportColumnRow>? Columns,
+        List<ImportFaultRow>? Faults,
+        List<ImportRowFaultRow>? RowFaults);
+
+    private sealed record ImportColumnRow(int Index, string Header, string Field);
+
+    private sealed record ImportFaultRow(string Code, string Detail);
+
+    private sealed record ImportRowFaultRow(int Row, string Field, string Code, string Detail);
+
+    private sealed record ImportListRow(string Id, string Source, string FileName, string State);
+
+    private sealed record ManualProductRow(string? ProductId, string? OfferId);
 
     private sealed record SupplierRow(string Id);
 

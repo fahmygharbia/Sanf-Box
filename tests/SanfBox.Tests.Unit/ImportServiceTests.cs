@@ -288,6 +288,26 @@ public sealed class ImportServiceTests
         Assert.All(batch, item => Assert.Equal("supplier-1", item.Offer.SupplierId));
     }
 
+    [Fact]
+    public async Task ReplayingTheSameBatchAnswersWithTheSameRunAndWritesNothingAgain()
+    {
+        var (service, imports, _, offers) = Build();
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
+        var batch = new[] { new ImportPicture("شامبو.png", png) };
+
+        var first = await service.CreateFromPicturesAsync("account-a", "supplier-1", batch, TestContext.Current.CancellationToken);
+        var replay = await service.CreateFromPicturesAsync("account-a", "supplier-1", batch, TestContext.Current.CancellationToken);
+
+        Assert.False(first.AlreadyImported);
+        Assert.True(replay.AlreadyImported);
+        Assert.Equal(first.Run!.Id, replay.Run!.Id);
+
+        // One product, one offer, one write, one record: the replay changed nothing.
+        Assert.Single(offers.Batches);
+        Assert.Single(offers.Offers);
+        Assert.Single(imports.Runs);
+    }
+
     private sealed class FixedClock : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => Now;

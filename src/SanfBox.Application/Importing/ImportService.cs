@@ -304,14 +304,14 @@ public sealed class ImportService
                 false);
         }
 
-        var now = _clock.GetUtcNow();
         var rowFaults = new List<ImportRowFault>();
         var drafts = new List<ImportDraft>();
-        var batch = new List<ProductWithOffer>();
-        var created = 0;
-        long bytes = 0;
+        var accepted = new List<(ImportPicture Picture, ImportDraft Draft)>();
         var digests = new List<string>();
+        long bytes = 0;
 
+        // The whole batch is read and checked before anything is written, so the digest below describes exactly what
+        // would be stored and a refusal cannot leave half of it behind.
         for (var index = 0; index < pictures.Count; index++)
         {
             var picture = pictures[index];
@@ -336,6 +336,28 @@ public sealed class ImportService
                 1,
                 null);
 
+            drafts.Add(draft);
+            accepted.Add((picture, draft));
+            digests.Add(ImportValidator.DigestOf(picture.Bytes));
+            bytes += picture.Bytes.Length;
+        }
+
+        var digest = ImportValidator.DigestOf(System.Text.Encoding.UTF8.GetBytes(string.Join('|', digests)));
+        var preview = new ImportPreview(digest, ImportSource.Image, "pictures", new ColumnMap([], []), drafts, rowFaults, []);
+
+        // The same batch of pictures again is the same import: answered from the record that exists, with nothing
+        // written. Without this the catalogue rows would be duplicated and the record's unique key would refuse the run
+        // after the duplicates were already stored.
+        if (accepted.Count > 0 && await _imports.FindByDigestAsync(accountId, digest, cancellationToken).ConfigureAwait(false) is { } existing)
+        {
+            return new ImportOutcome(existing, preview, true);
+        }
+
+        var now = _clock.GetUtcNow();
+        var batch = new List<ProductWithOffer>();
+
+        foreach (var (picture, draft) in accepted)
+        {
             var productId = Guid.NewGuid().ToString("N");
             var offerId = Guid.NewGuid().ToString("N");
 
@@ -352,11 +374,6 @@ public sealed class ImportService
 
             var evidence = await KeepPictureAsync(accountId, picture, cancellationToken).ConfigureAwait(false);
             batch.Add(new ProductWithOffer(product, OfferOf(offerId, accountId, supplierId, draft, []), [evidence]));
-
-            drafts.Add(draft);
-            created++;
-            bytes += picture.Bytes.Length;
-            digests.Add(ImportValidator.DigestOf(picture.Bytes));
         }
 
         if (batch.Count > 0)
@@ -365,14 +382,12 @@ public sealed class ImportService
             await _offers.SaveBatchAsync(accountId, batch, cancellationToken).ConfigureAwait(false);
         }
 
-        var digest = ImportValidator.DigestOf(System.Text.Encoding.UTF8.GetBytes(string.Join('|', digests)));
-
         // A picture batch has no single kept file: each picture is kept under its own digest, so the record carries the
         // digest of the batch and the count, and says so by its kind rather than pointing at a file that does not exist.
         var run = new ImportRun(
             Guid.NewGuid().ToString("N"),
             accountId,
-            string.IsNullOrWhiteSpace(supplierId) ? null : supplierId,
+            supplierId,
             ImportSource.Image,
             "pictures",
             digest,
@@ -380,14 +395,12 @@ public sealed class ImportService
             "pictures/" + digest,
             pictures.Count,
             rowFaults.Count,
-            created,
+            batch.Count,
             ImportRunState.Committed,
             now,
             now);
 
         await _imports.AddAsync(run, cancellationToken).ConfigureAwait(false);
-
-        var preview = new ImportPreview(digest, ImportSource.Image, "pictures", new ColumnMap([], []), drafts, rowFaults, []);
         return new ImportOutcome(run, preview, false);
     }
 
