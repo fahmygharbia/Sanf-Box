@@ -14,6 +14,7 @@ public sealed class ZidStoreSource : IStoreSource
 {
     private const int PageSize = 100;
     private const int MaxPages = 400;
+    private const int MaxProducts = 20000;
 
     private readonly IStoreHttp _http;
 
@@ -27,6 +28,8 @@ public sealed class ZidStoreSource : IStoreSource
 
         var products = new List<StoreProduct>();
         var pages = 0;
+        var ranOut = false;
+        var pageFailed = false;
 
         for (var page = 1; page <= MaxPages; page++)
         {
@@ -39,18 +42,21 @@ public sealed class ZidStoreSource : IStoreSource
                     throw new StoreSourceException(Platform, $"المتجر {address.Host} مردّش على قائمة المنتجات.");
                 }
 
+                pageFailed = true;
                 break;
             }
 
             using var document = JsonDocument.Parse(response.Body);
             if (!document.RootElement.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array)
             {
+                ranOut = true;
                 break;
             }
 
             var onThisPage = results.GetArrayLength();
             if (onThisPage == 0)
             {
+                ranOut = true;
                 break;
             }
 
@@ -60,14 +66,21 @@ public sealed class ZidStoreSource : IStoreSource
                 products.Add(Map(address, product));
             }
 
+            if (products.Count >= MaxProducts)
+            {
+                break;
+            }
+
             var pagesCount = Integer(document.RootElement, "pages_count");
             if (pagesCount is { } total && page >= total)
             {
+                ranOut = true;
                 break;
             }
 
             if (onThisPage < PageSize)
             {
+                ranOut = true;
                 break;
             }
         }
@@ -82,6 +95,7 @@ public sealed class ZidStoreSource : IStoreSource
             Title = title,
             Products = products,
             PagesRead = pages,
+            Notice = SourceNotice.For(pages, products.Count, MaxPages, MaxProducts, ranOut, pageFailed, $"صفحة {pages + 1} مش رجعت"),
             AgentDirectedNote = note,
         };
     }

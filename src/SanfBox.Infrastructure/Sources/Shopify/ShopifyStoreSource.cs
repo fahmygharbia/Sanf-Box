@@ -58,9 +58,22 @@ public sealed class ShopifyStoreSource : IStoreSource
                 break;
             }
 
-            var read = ReadPage(address, response.Body, products, currency);
+            var (shapeOk, read) = ReadPage(address, response.Body, products, currency);
+            if (!shapeOk)
+            {
+                // A 200 with no products array is not a shop that ran out: it is a page that did not answer properly.
+                if (page == 1)
+                {
+                    throw new StoreSourceException(Platform, $"المتجر {address.Host} ردّ بشكل مش مفهوم على قائمة المنتجات.");
+                }
+
+                stop = SourceStopReason.PageFailed;
+                break;
+            }
+
             if (read == 0)
             {
+                // An explicit empty array is the shop saying it has no more.
                 ranOut = true;
                 break;
             }
@@ -109,12 +122,16 @@ public sealed class ShopifyStoreSource : IStoreSource
         };
     }
 
-    private int ReadPage(StoreAddress address, string body, List<StoreProduct> into, string? currency)
+    /// <summary>
+    /// One page. <c>ShapeOk</c> is false when the body has no products array at all, which is a different fact from an
+    /// explicit empty array: only the empty array says the shop has no more.
+    /// </summary>
+    private (bool ShapeOk, int Count) ReadPage(StoreAddress address, string body, List<StoreProduct> into, string? currency)
     {
         using var document = JsonDocument.Parse(body);
         if (!document.RootElement.TryGetProperty("products", out var array) || array.ValueKind != JsonValueKind.Array)
         {
-            return 0;
+            return (false, 0);
         }
 
         var count = 0;
@@ -141,7 +158,7 @@ public sealed class ShopifyStoreSource : IStoreSource
             });
         }
 
-        return count;
+        return (true, count);
     }
 
     private static JsonElement? FirstVariant(JsonElement product) =>

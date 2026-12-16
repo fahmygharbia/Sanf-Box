@@ -28,12 +28,18 @@ public sealed partial class CustomStoreSource : IStoreSource
         var urls = await ProductUrlsAsync(address, cancellationToken).ConfigureAwait(false);
         var products = new List<StoreProduct>();
 
+        var pageFailed = false;
+        var capped = urls.Count > MaxProducts;
+
         foreach (var url in urls.Take(MaxProducts))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var response = await _http.GetAsync(url, null, cancellationToken).ConfigureAwait(false);
             if (response is not { IsSuccess: true })
             {
+                // A product page that did not answer is a page that did not answer: what came before it is kept and the
+                // read says it is partial rather than counting itself whole.
+                pageFailed = true;
                 continue;
             }
 
@@ -54,6 +60,7 @@ public sealed partial class CustomStoreSource : IStoreSource
             Title = title,
             Products = products,
             PagesRead = urls.Count,
+            Notice = SourceNotice.For(urls.Count, products.Count, MaxProducts, MaxProducts, ranOut: !capped, pageFailed: pageFailed, detail: "صفحة منتج مش رجعت"),
             AgentDirectedNote = note,
         };
     }

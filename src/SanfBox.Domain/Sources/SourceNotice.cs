@@ -55,6 +55,31 @@ public sealed record SourceNotice(
     public static SourceNotice Partial(SourceStopReason reason, int pages, int products, int pageCap, string? detail = null) =>
         new(SourceCompleteness.Partial, reason, pages, products, pageCap, null, detail);
 
+    /// <summary>
+    /// The notice for a read that has finished, from what its loop saw: a page that failed after the first makes it
+    /// partial whatever else happened, a loop that ran out is complete, and anything else stopped at a ceiling. Every
+    /// adapter uses this so they all answer the same way to the same events.
+    /// </summary>
+    public static SourceNotice For(int pages, int products, int pageCap, int? productCap, bool ranOut, bool pageFailed, string? detail = null)
+    {
+        if (pageFailed)
+        {
+            return Partial(SourceStopReason.PageFailed, pages, products, pageCap, detail);
+        }
+
+        if (ranOut)
+        {
+            return Complete(pages, products, pageCap);
+        }
+
+        if (productCap is { } cap && products >= cap)
+        {
+            return Capped(SourceStopReason.ProductCap, pages, products, pageCap, cap);
+        }
+
+        return Capped(SourceStopReason.PageCap, pages, products, pageCap);
+    }
+
     /// <summary>The line a pack prints under the supplier's name, or nothing at all when the read was whole.</summary>
     public string? Sentence => Completeness switch
     {

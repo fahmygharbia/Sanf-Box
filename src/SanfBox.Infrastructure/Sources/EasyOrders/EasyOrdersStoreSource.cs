@@ -16,6 +16,7 @@ public sealed class EasyOrdersStoreSource : IStoreSource
 {
     private const int PageSize = 200;
     private const int MaxPages = 400;
+    private const int MaxProducts = 20000;
 
     private readonly IStoreHttp _http;
 
@@ -35,6 +36,8 @@ public sealed class EasyOrdersStoreSource : IStoreSource
 
         var products = new List<StoreProduct>();
         var pages = 0;
+        var ranOut = false;
+        var pageFailed = false;
 
         for (var page = 1; page <= MaxPages; page++)
         {
@@ -47,6 +50,7 @@ public sealed class EasyOrdersStoreSource : IStoreSource
                     throw new StoreSourceException(Platform, $"المتجر {address.Host} مردّش على قائمة المنتجات.");
                 }
 
+                pageFailed = true;
                 break;
             }
 
@@ -59,6 +63,7 @@ public sealed class EasyOrdersStoreSource : IStoreSource
 
             if (items.ValueKind != JsonValueKind.Array || items.GetArrayLength() == 0)
             {
+                ranOut = true;
                 break;
             }
 
@@ -78,13 +83,20 @@ public sealed class EasyOrdersStoreSource : IStoreSource
                     ? total.GetInt32()
                     : (int?)null;
 
+            if (products.Count >= MaxProducts)
+            {
+                break;
+            }
+
             if (totalPages is { } last && page >= last)
             {
+                ranOut = true;
                 break;
             }
 
             if (items.GetArrayLength() < PageSize)
             {
+                ranOut = true;
                 break;
             }
         }
@@ -99,6 +111,7 @@ public sealed class EasyOrdersStoreSource : IStoreSource
             Title = title,
             Products = products,
             PagesRead = pages,
+            Notice = SourceNotice.For(pages, products.Count, MaxPages, MaxProducts, ranOut, pageFailed, $"صفحة {pages + 1} مش رجعت"),
             AgentDirectedNote = note,
         };
     }
