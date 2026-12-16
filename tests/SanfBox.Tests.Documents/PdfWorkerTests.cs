@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Reflection;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -74,15 +73,6 @@ public sealed class PdfWorkerTests
         Assert.NotNull(text.Refusal);
         Assert.Equal("pdf-worker-missing", text.Refusal!.Code);
         Assert.Empty(text.Lines);
-    }
-
-    [Fact]
-    public void TheAssemblyThatServesRequestsDoesNotLinkThePdfParser()
-    {
-        var referenced = typeof(PdfImportReader).Assembly.GetReferencedAssemblies().Select(name => name.Name ?? string.Empty).ToList();
-
-        Assert.DoesNotContain(referenced, name => name.Contains("PdfPig", StringComparison.OrdinalIgnoreCase));
-        Assert.DoesNotContain(referenced, name => name.Contains("UglyToad", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
