@@ -463,6 +463,11 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         await ExpectAsync(await _second.GetAsync("/api/packs/progress/build-owned", cancellationToken), HttpStatusCode.NotFound, "another account reading that progress");
         await ExpectAsync(await _second.PostAsync("/api/packs/build-owned/cancel", content: null, cancellationToken), HttpStatusCode.NotFound, "another account cancelling that build");
         await ExpectAsync(await _owner.PostAsync("/api/packs/build-owned/cancel", content: null, cancellationToken), HttpStatusCode.OK, "the owner cancelling their own build");
+
+        // This entry was started by hand, so there is no worker to notice the cancellation and finish it. The test
+        // closes it the way the worker would, otherwise the fixture sees a build that never ends and is right to say so.
+        registry.Finish("build-owned", "البناء اتلغى");
+        Assert.Empty(registry.Unfinished());
     }
 
     [Fact]

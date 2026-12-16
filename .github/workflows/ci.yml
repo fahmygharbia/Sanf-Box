@@ -180,10 +180,52 @@ jobs:
             echo "::error::${skipped:-?} database tests were skipped; this job exists to run them."
             exit 1
           fi
-          if [ "${total:-0}" -lt 59 ]; then
-            echo "::error::Only ${total:-0} database tests ran; the project is expected to run at least 59."
+          if [ "${total:-0}" -lt 67 ]; then
+            echo "::error::Only ${total:-0} database tests ran; the project is expected to run at least 67."
             exit 1
           fi
+
+      # A failure anyone can read without a token. The check run carries one annotation per failing test, so the name
+      # and the first lines of the message are visible from GitHub's public API. The step fails when the tests failed,
+      # so the job stays red.
+      - name: Report failing tests as annotations
+        if: always()
+        shell: python3 {0}
+        run: |
+          import pathlib
+          import re
+
+          log = pathlib.Path("database.log")
+          if not log.exists():
+              print("::error::database.log was not written, so the failing tests cannot be named.")
+              raise SystemExit(1)
+
+          def escape(text):
+              return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+          failures = []
+          current = None
+          for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+              match = re.match(r"^\s*failed\s+(SanfBox\.Tests\.Database\.[^\s]+)", line)
+              if match:
+                  current = (match.group(1), [])
+                  failures.append(current)
+                  continue
+              if current is not None:
+                  if re.match(r"^\s*(passed|skipped|total:|Test run summary)", line) or line.strip() == "":
+                      if line.strip() == "" and current[1]:
+                          current = None
+                      continue
+                  if line.startswith("  "):
+                      current[1].append(line.strip())
+
+          print(f"failing database tests: {len(failures)}")
+          for name, message in failures[:10]:
+              detail = " / ".join(message[:4]) or "no message in the log"
+              print(f"::error title={escape(name)}::{escape(detail)}")
+
+          if failures:
+              raise SystemExit(1)
 
       - name: Upload database log
         if: always()
