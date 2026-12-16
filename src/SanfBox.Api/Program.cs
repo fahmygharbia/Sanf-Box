@@ -78,6 +78,7 @@ builder.Services.AddSingleton<IStoreSource, SanfBox.Infrastructure.Sources.EasyO
 builder.Services.AddSingleton<IStoreSource, SanfBox.Infrastructure.Sources.Custom.CustomStoreSource>();
 builder.Services.AddSingleton<SanfBox.Application.Sources.StoreSourceOrchestrator>();
 builder.Services.AddSingleton<BuildStorePackHandler>();
+builder.Services.AddSingleton<SanfBox.Infrastructure.Storage.PackFileStore>(_ => SanfBox.Infrastructure.Storage.PackFileStore.BesideApp());
 builder.Services.AddSingleton<PackStore>();
 
 // Accounts and the one authorization rule. The owner is named in settings; nobody becomes the owner by
@@ -143,7 +144,8 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
         sp.GetRequiredService<TimeProvider>()));
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.IPackCacheStore>(sp => new SanfBox.Infrastructure.Persistence.EfPackCacheStore(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
-        sp.GetRequiredService<TimeProvider>()));
+        sp.GetRequiredService<TimeProvider>(),
+        sp.GetRequiredService<SanfBox.Infrastructure.Storage.PackFileStore>()));
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierSignalProbe>(sp => new SanfBox.Infrastructure.Telegram.TelegramSignalProbe(
         new HttpClient(),
         sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SanfBox.Infrastructure.Telegram.TelegramOptions>>().Value));
@@ -1434,8 +1436,8 @@ app.MapDelete("/api/suppliers/{id}", async (
     return removed ? Results.Ok(new { id, removed = true }) : Results.NotFound(new { error = "المورد ده مش موجود." });
 }).RequireAuthorization("Admin");
 
-app.MapGet("/api/packs/{id}/pack.docx", (string id, PackStore store) => store.File(id, PackFormat.Docx)).RequireAuthorization();
-app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store) => store.File(id, PackFormat.Pdf)).RequireAuthorization();
+app.MapGet("/api/packs/{id}/pack.docx", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Docx, cache, cancellationToken)).RequireAuthorization();
+app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Pdf, cache, cancellationToken)).RequireAuthorization();
 
 app.Run();
 return 0;

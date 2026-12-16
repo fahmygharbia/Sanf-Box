@@ -48,6 +48,13 @@ internal static class PackFileName
                 continue;
             }
 
+            // A variation selector is what is left of an emoji once its picture is gone: invisible on screen,
+            // a stray mark in a file name.
+            if (rune.Value >= 0xFE00 && rune.Value <= 0xFE0F)
+            {
+                continue;
+            }
+
             var character = (char)rune.Value;
             if (char.IsControl(character) || Forbidden.Contains(character))
             {

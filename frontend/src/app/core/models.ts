@@ -36,6 +36,9 @@ export interface PackSummary {
   products: PackProduct[];
   docx: string;
   pdf: string;
+  /** The name the file arrives with: the source and the day, so a folder of them stays readable. */
+  docxName?: string;
+  pdfName?: string;
 }
 
 /** One entry point, two kinds of input: a Telegram handle or a shop's link. */

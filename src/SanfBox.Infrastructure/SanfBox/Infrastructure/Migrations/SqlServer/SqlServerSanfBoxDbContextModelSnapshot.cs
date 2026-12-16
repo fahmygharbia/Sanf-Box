@@ -206,12 +206,21 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                         .IsRequired()
                         .HasColumnType("varbinary(max)");
 
+                    b.Property<string>("DocxPath")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("Kind")
                         .HasColumnType("int");
+
+                    b.Property<string>("PackId")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<byte[]>("Pdf")
                         .IsRequired()
                         .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("PdfPath")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("ProductCount")
                         .HasColumnType("int");

@@ -18,6 +18,14 @@ public sealed class PackStore
 
     private readonly ConcurrentDictionary<string, BuiltPack> _packs = new(StringComparer.Ordinal);
 
+    private readonly SanfBox.Infrastructure.Storage.PackFileStore? _files;
+
+    public PackStore()
+    {
+    }
+
+    public PackStore(SanfBox.Infrastructure.Storage.PackFileStore files) => _files = files;
+
     public string Save(BuildPackResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
@@ -30,19 +38,8 @@ public sealed class PackStore
             .GetAwaiter()
             .GetResult();
 
-        var name = PackFileName.For(result.Document.Supplier.Title, DateTimeOffset.UtcNow, "docx");
-        _packs[id] = new BuiltPack(docx, pdf, name);
-        return id;
-    }
-
-    /// <summary>Keeps bytes that were already rendered - a cached pack is handed over, not rebuilt.</summary>
-    public string SaveCached(byte[] docx, byte[] pdf, string? source)
-    {
-        ArgumentNullException.ThrowIfNull(docx);
-        ArgumentNullException.ThrowIfNull(pdf);
-
-        var id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
-        var name = PackFileName.For(source, DateTimeOffset.UtcNow, "docx");
+        // The day on the name is the day the pack was built, not the day someone opened the screen.
+        var name = PackFileName.For(result.Document.Supplier.Title, result.Document.GeneratedAt, "docx");
         _packs[id] = new BuiltPack(docx, pdf, name);
         return id;
     }
@@ -81,6 +78,11 @@ public sealed class PackStore
             }),
             docx = $"/api/packs/{id}/pack.docx",
             pdf = $"/api/packs/{id}/pack.pdf",
+
+            // The name the file arrives with. The screen sets it on the download itself, because a file fetched
+            // by the page and saved from a blob has no header the browser reads a name from.
+            docxName = NameFor(id, document.Supplier.Title, document.GeneratedAt, "docx"),
+            pdfName = NameFor(id, document.Supplier.Title, document.GeneratedAt, "pdf"),
         };
     }
 
@@ -91,6 +93,48 @@ public sealed class PackStore
 
         var writer = new PackWriter();
         return writer.WriteAsync(result.Document, result.Pictures, format, CancellationToken.None).GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// The built file, from this session's copy or from the cached pack. A cached pack exists so a person can
+    /// fetch it again without a rebuild, so the bytes come out of the cache when the session has forgotten them.
+    /// </summary>
+    public async Task<IResult> FileAsync(
+        string id,
+        PackFormat format,
+        SanfBox.Application.Suppliers.IPackCacheStore? cache,
+        CancellationToken cancellationToken)
+    {
+        if (_packs.ContainsKey(id))
+        {
+            return File(id, format);
+        }
+
+        var cached = cache is null ? null : await cache.FindByPackIdAsync(id, cancellationToken).ConfigureAwait(false);
+        if (cached is null)
+        {
+            return Results.Json(
+                new { error = "ملفات الباك ده مش موجودة. اضغط «استخرج من جديد» وهتتولد تاني." },
+                statusCode: 404);
+        }
+
+        var (docx, pdf, source, docxPath, pdfPath, builtAt) = cached.Value;
+        var files = _files ?? SanfBox.Infrastructure.Storage.PackFileStore.BesideApp();
+        var bytes = format == PackFormat.Pdf
+            ? files.Read(pdfPath) ?? (pdf.Length > 0 ? pdf : null)
+            : files.Read(docxPath) ?? (docx.Length > 0 ? docx : null);
+
+        if (bytes is null)
+        {
+            return Results.Json(
+                new { error = "ملفات الباك ده مش موجودة. اضغط «استخرج من جديد» وهتتولد تاني." },
+                statusCode: 404);
+        }
+
+        var name = NameFor(id, source, builtAt, format == PackFormat.Pdf ? "pdf" : "docx");
+        return format == PackFormat.Pdf
+            ? Results.File(bytes, "application/pdf", name)
+            : Results.File(bytes, DocxContentType, name);
     }
 
     public IResult File(string id, PackFormat format)
@@ -109,6 +153,31 @@ public sealed class PackStore
         return format == PackFormat.Pdf
             ? Results.File(pack.Pdf, "application/pdf", stem + "pdf")
             : Results.File(pack.Docx, DocxContentType, pack.Name);
+    }
+
+    /// <summary>
+    /// A cached summary is the same shape, with the id the files are addressed by, the cache flag and the two
+    /// names. The names are set here as well as at build time, because a row written by an older build has
+    /// none in it, and a download with no name arrives as "pack".
+    /// </summary>
+    public object CachedSummary(string summaryJson, string id, string? source, DateTimeOffset builtAt)
+    {
+        var node = System.Text.Json.Nodes.JsonNode.Parse(summaryJson)?.AsObject()
+            ?? new System.Text.Json.Nodes.JsonObject();
+        node["id"] = id;
+        node["cached"] = true;
+        node["builtAt"] = builtAt;
+        node["docxName"] = NameFor(id, source, builtAt, "docx");
+        node["pdfName"] = NameFor(id, source, builtAt, "pdf");
+        return node;
+    }
+
+    /// <summary>The name this pack's files arrive with: the source, the day it was built, and the format.</summary>
+    private string NameFor(string id, string? source, DateTimeOffset when, string extension)
+    {
+        var name = _packs.TryGetValue(id, out var pack) ? pack.Name : PackFileName.For(source, when, "docx");
+        // One name for both formats: the same pack, the same source, the same day.
+        return name[..^"docx".Length] + extension;
     }
 
     private sealed record BuiltPack(byte[] Docx, byte[] Pdf, string Name);

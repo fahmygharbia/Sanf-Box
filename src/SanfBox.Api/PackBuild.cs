@@ -170,7 +170,9 @@ internal static class PackBuild
                 && cached.BuiltAt.AddHours(settings.SupplierCacheHours) > DateTimeOffset.UtcNow)
             {
                 var cachedTitle = System.Text.Json.Nodes.JsonNode.Parse(cached.SummaryJson)?["supplier"]?["title"]?.GetValue<string>();
-                var cachedId = store.SaveCached(cached.Docx, cached.Pdf, cachedTitle);
+                // The files are addressed by the pack id the row was written with, so the download route finds
+                // them on disk. Nothing is copied into memory: a cache hit must not read megabytes it may not need.
+                var cachedId = cached.Id;
                 if (account is not null && TrialCounter.ShouldCharge(cached.ProductCount, appSettings.CountEmptySearches))
                 {
                     await Bounded(
@@ -181,7 +183,7 @@ internal static class PackBuild
                         cancellationToken).ConfigureAwait(false);
                 }
 
-                return new PackBuildOutcome(CachedSummary(cached.SummaryJson, cachedId, cached.BuiltAt), null, StatusCodes.Status200OK);
+                return new PackBuildOutcome(store.CachedSummary(cached.SummaryJson, cachedId, cachedTitle, cached.BuiltAt), null, StatusCodes.Status200OK);
             }
         }
 
@@ -274,28 +276,52 @@ internal static class PackBuild
 
         try
         {
+            // The pack is stored first, so its id exists for the cached copy: a download can then be answered
+            // by that id even after the process that built it has restarted.
+            stage = BuildStage.Writing;
+            var packId = store.Save(built);
+
             if (cache is not null && probe is not null && built.Document.Products.Count > 0)
             {
                 var signal = await probe.ForChannelAsync(handle, cancellationToken).ConfigureAwait(false);
                 signal = signal is null ? null : signal + "#" + recipe;
                 stage = BuildStage.Caching;
-                await Bounded(
-                    logger,
-                    buildId,
-                    "cache-write",
-                    token => cache.SaveAsync(
-                        new PackCacheEntry(
-                            string.Empty,
-                            SupplierKind.TelegramChannel,
-                            handle.Value,
-                            signal,
-                            built.Document.Products.Count,
-                            System.Text.Json.JsonSerializer.Serialize(store.Summary(string.Empty, built)),
-                            store.Bytes(built, SanfBox.Application.Ports.PackFormat.Docx),
-                            store.Bytes(built, SanfBox.Application.Ports.PackFormat.Pdf),
-                            DateTimeOffset.UtcNow),
-                        token),
-                    cancellationToken).ConfigureAwait(false);
+
+                // The files go to disk first, because they are what the person downloads; the row is then a small
+                // piece of metadata pointing at them. A row write that fails leaves the files where they are, so a
+                // build that took minutes still hands over what it made.
+                var files = services.GetService<SanfBox.Infrastructure.Storage.PackFileStore>();
+                var docxPath = files?.Save(store.Bytes(built, SanfBox.Application.Ports.PackFormat.Docx), "docx");
+                var pdfPath = files?.Save(store.Bytes(built, SanfBox.Application.Ports.PackFormat.Pdf), "pdf");
+
+                try
+                {
+                    await Bounded(
+                        logger,
+                        buildId,
+                        "cache-write",
+                        token => cache.SaveAsync(
+                            new PackCacheEntry(
+                                packId,
+                                SupplierKind.TelegramChannel,
+                                handle.Value,
+                                signal,
+                                built.Document.Products.Count,
+                                System.Text.Json.JsonSerializer.Serialize(store.Summary(packId, built)),
+                                [],
+                                [],
+                                DateTimeOffset.UtcNow,
+                                docxPath,
+                                pdfPath),
+                            token),
+                        cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception error) when (error is not OperationCanceledException)
+                {
+                    // The cache is a convenience. Losing it must not lose the pack the person waited for.
+                    logger?.LogError(error, "Build {BuildId}: the cache row was not written; the files are on disk at {Docx} and {Pdf}", buildId ?? "-", docxPath, pdfPath);
+                    registry?.Warn(buildId ?? string.Empty, "الكاش ماتحفظش، بس الملفين اتعملوا وجاهزين للتحميل");
+                }
             }
 
             if (account is not null && TrialCounter.ShouldCharge(built.Document.Products.Count, appSettings.CountEmptySearches))
@@ -308,10 +334,9 @@ internal static class PackBuild
                     cancellationToken).ConfigureAwait(false);
             }
 
-            stage = BuildStage.Writing;
-            var id = store.Save(built);
-            Finish(buildId, registry, null);
-            return new PackBuildOutcome(store.Summary(id, built), null, StatusCodes.Status200OK);
+            // The entry is closed by whoever stores the summary (the job), not here: a poll that lands between
+            // "finished" and "summary stored" would otherwise read a finished build with no pack in it.
+            return new PackBuildOutcome(store.Summary(packId, built), null, StatusCodes.Status200OK);
         }
         catch (OperationCanceledException)
         {
@@ -399,15 +424,5 @@ internal static class PackBuild
         Reading,
         Caching,
         Writing,
-    }
-
-    /// <summary>A cached summary is the same shape, with the id of this session's copy and the cache flag.</summary>
-    private static System.Text.Json.Nodes.JsonNode CachedSummary(string summaryJson, string id, DateTimeOffset builtAt)
-    {
-        var node = System.Text.Json.Nodes.JsonNode.Parse(summaryJson)!.AsObject();
-        node["id"] = id;
-        node["cached"] = true;
-        node["builtAt"] = builtAt;
-        return node;
     }
 }

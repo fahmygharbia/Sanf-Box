@@ -8,11 +8,16 @@ public sealed class EfPackCacheStore : IPackCacheStore
 {
     private readonly Func<SanfBoxDbContext> _contexts;
     private readonly TimeProvider _clock;
+    private readonly SanfBox.Infrastructure.Storage.PackFileStore _files;
 
-    public EfPackCacheStore(Func<SanfBoxDbContext> contexts, TimeProvider clock)
+    public EfPackCacheStore(
+        Func<SanfBoxDbContext> contexts,
+        TimeProvider clock,
+        SanfBox.Infrastructure.Storage.PackFileStore files)
     {
         _contexts = contexts;
         _clock = clock;
+        _files = files;
     }
 
     public async Task<PackCacheEntry?> FindAsync(SupplierKind kind, string value, CancellationToken cancellationToken)
@@ -43,8 +48,11 @@ public sealed class EfPackCacheStore : IPackCacheStore
                 Kind = entry.Kind,
                 Value = entry.Value,
                 SummaryJson = entry.SummaryJson,
-                Docx = entry.Docx,
-                Pdf = entry.Pdf,
+                Docx = [],
+                Pdf = [],
+                DocxPath = entry.DocxPath,
+                PdfPath = entry.PdfPath,
+                PackId = entry.Id,
             };
             context.PackCache.Add(row);
         }
@@ -53,9 +61,15 @@ public sealed class EfPackCacheStore : IPackCacheStore
         row.Signal = entry.Signal;
         row.ProductCount = entry.ProductCount;
         row.SummaryJson = entry.SummaryJson;
-        row.Docx = entry.Docx;
-        row.Pdf = entry.Pdf;
+
+        // The bytes are on disk; the row carries the paths. A row that claims files it does not have is the
+        // bug that made a download say "expired" for a pack the cache was holding.
+        row.DocxPath = entry.DocxPath;
+        row.PdfPath = entry.PdfPath;
+        row.Docx = [];
+        row.Pdf = [];
         row.BuiltAt = _clock.GetUtcNow();
+        row.PackId = entry.Id;
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -71,8 +85,23 @@ public sealed class EfPackCacheStore : IPackCacheStore
             return;
         }
 
+        _files.Delete(row.DocxPath);
+        _files.Delete(row.PdfPath);
         context.PackCache.Remove(row);
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<(byte[] Docx, byte[] Pdf, string? Source, string? DocxPath, string? PdfPath, DateTimeOffset BuiltAt)?> FindByPackIdAsync(string packId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packId);
+
+        await using var context = _contexts();
+        var row = await context.PackCache
+            .AsNoTracking()
+            .FirstOrDefaultAsync(cached => cached.PackId == packId, cancellationToken)
+            .ConfigureAwait(false);
+
+        return row is null ? null : (row.Docx, row.Pdf, row.Value, row.DocxPath, row.PdfPath, row.BuiltAt);
     }
 
     public async Task<IReadOnlyList<PackCacheSummary>> ListAsync(CancellationToken cancellationToken)
@@ -91,6 +120,8 @@ public sealed class EfPackCacheStore : IPackCacheStore
                 cached.SummaryJson,
                 DocxBytes = cached.Docx.Length,
                 PdfBytes = cached.Pdf.Length,
+                DocxPath = cached.DocxPath,
+                PdfPath = cached.PdfPath,
             })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -138,5 +169,5 @@ public sealed class EfPackCacheStore : IPackCacheStore
     }
 
     private static PackCacheEntry ToRecord(PackCache row) =>
-        new(row.Id, row.Kind, row.Value, row.Signal, row.ProductCount, row.SummaryJson, row.Docx, row.Pdf, row.BuiltAt);
+        new(row.Id, row.Kind, row.Value, row.Signal, row.ProductCount, row.SummaryJson, row.Docx, row.Pdf, row.BuiltAt, row.DocxPath, row.PdfPath);
 }

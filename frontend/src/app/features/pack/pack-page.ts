@@ -328,14 +328,15 @@ export class PackPage implements OnInit {
    * Downloads through a fetch, not a bare link, so a link that has expired says so on the screen
    * instead of failing silently in the browser.
    */
-  protected download(path: string, filename: string): void {
+  protected download(path: string, filename?: string): void {
     this.expired.set(false);
     this.http.get(path, { responseType: 'blob' }).subscribe({
       next: (blob) => {
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement('a');
         anchor.href = url;
-        anchor.download = filename;
+        // The name the API sent: the source and the day. A file saved from a blob has no other name to take.
+        anchor.download = filename || path.split('/').pop() || 'ملف المنتجات';
         anchor.click();
         URL.revokeObjectURL(url);
       },

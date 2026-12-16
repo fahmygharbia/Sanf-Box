@@ -115,14 +115,18 @@ export class SuppliersPage implements OnInit {
 
   /** Both files leave the browser the same way the results card's two links do. */
   private save(summary: PackSummary): void {
-    for (const href of [summary.docx, summary.pdf]) {
-      if (!href) {
+    const files = [
+      { href: summary.docx, name: summary.docxName },
+      { href: summary.pdf, name: summary.pdfName },
+    ];
+    for (const file of files) {
+      if (!file.href) {
         continue;
       }
 
       const link = document.createElement('a');
-      link.href = href;
-      link.download = '';
+      link.href = file.href;
+      link.download = file.name || '';
       document.body.appendChild(link);
       link.click();
       link.remove();

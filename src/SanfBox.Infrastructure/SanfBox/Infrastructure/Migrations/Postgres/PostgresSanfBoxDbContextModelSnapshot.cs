@@ -206,12 +206,21 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                         .IsRequired()
                         .HasColumnType("bytea");
 
+                    b.Property<string>("DocxPath")
+                        .HasColumnType("text");
+
                     b.Property<int>("Kind")
                         .HasColumnType("integer");
+
+                    b.Property<string>("PackId")
+                        .HasColumnType("text");
 
                     b.Property<byte[]>("Pdf")
                         .IsRequired()
                         .HasColumnType("bytea");
+
+                    b.Property<string>("PdfPath")
+                        .HasColumnType("text");
 
                     b.Property<int>("ProductCount")
                         .HasColumnType("integer");

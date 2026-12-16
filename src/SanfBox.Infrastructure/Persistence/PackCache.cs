@@ -24,4 +24,13 @@ public sealed class PackCache
     public required byte[] Pdf { get; set; }
 
     public DateTimeOffset BuiltAt { get; set; }
+
+    /// <summary>The id the session served this pack under, so a download still works after a restart.</summary>
+    public string? PackId { get; set; }
+
+    /// <summary>Where the finished Word file is on disk. The bytes are not kept in this row.</summary>
+    public string? DocxPath { get; set; }
+
+    /// <summary>Where the finished PDF is on disk.</summary>
+    public string? PdfPath { get; set; }
 }
