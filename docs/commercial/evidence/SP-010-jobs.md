@@ -36,6 +36,16 @@ in the future is expired, because its age cannot be established and an unestabli
 current. A stale window shorter than the fresh one is raised to it, which can leave a policy with no stale band at all -
 asserted rather than papered over. Tests: `FreshnessTests`, five cases.
 
+## Which sources one pass actually reads
+
+`RefreshPlan` turns the candidates into the work of a single pass. A pass that cannot afford every due source chooses
+deliberately rather than taking the order the database returned: the sources read longest ago go first, and a source never
+read goes before any of them because it is the one with no coverage at all. A source read at a time in the future sorts
+with the oldest, since its age cannot be established and it is no more trustworthy than one never read. Paused sources are
+counted and never planned, and the sources the ceilings kept out are counted as over budget rather than dropped silently.
+`Considered` adds the four counts back up, so a caller can check that every candidate was accounted for. Tests:
+`RefreshPlanTests`, five cases.
+
 ## What a cached reading is keyed by
 
 `CacheKey` builds one identity from the source, account, scope, version, window and configuration, so a key can only match
