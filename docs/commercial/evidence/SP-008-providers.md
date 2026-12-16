@@ -125,3 +125,27 @@ The plan's ceiling is per provider per day. `MaxCallsPerDay` is a single number 
 calls can all be spent on one provider and none left for the other. Whether the ceiling should be one number for the
 installation or one per provider is the owner's call; the code today is the single number, and the count is kept per
 provider so either reading can be read off the same rows.
+
+## Reviewed by hand before any engine ran it
+
+The atomic increment and both migrations are still waiting for the `Database` job, so what follows is what was checked by
+reading the code rather than by running it. It is written down so the job's result can be compared against it, and so a
+failure has somewhere to start.
+
+- The engine is chosen from `Database.ProviderName`: `Npgsql...` takes the `INSERT ... ON CONFLICT` statement, everything
+  else takes the `UPDATE`-then-guarded-`INSERT`. A third engine added later would silently get the SQL Server syntax, which
+  is the one thing to fix if one is ever added.
+- The raw statement runs on the same context that opened the transaction, so it is inside it, and the call record commits
+  with it. Neither statement touches a tracked entity, so there is no stale row in the change tracker to overwrite the
+  increment.
+- The values are passed as parameters, never concatenated: the provider name comes from settings and a hand-built string
+  would be an injection point.
+- The retry covers deadlocks, duplicate keys and serialization failures, all of which happen before the commit. The one
+  residual risk is a failure that arrives after a commit has actually landed, which would count a call twice; nothing in
+  the code can distinguish that from a commit that did not land, and over-counting refuses a paid call rather than allowing
+  one, which is the safe direction.
+- The SQL Server branch catches duplicate-key errors by number inside the statement, so the expected collision of two
+  first-calls-of-the-day becomes the increment rather than an error the caller sees.
+- `OperatorActions.RowKey` is `nvarchar(200)` and the index is `(RowKey, At)`: 200 characters plus a `datetimeoffset` is
+  about 410 bytes, well inside the 900-byte key limit, so the index creates on both engines.
+
