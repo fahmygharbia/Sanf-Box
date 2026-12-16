@@ -134,18 +134,34 @@ public sealed class VisionPackBuilder
             ? group.Photos[product.ImageIndexes[0] - 1].Url
             : group.Photos.FirstOrDefault()?.Url;
 
+        // Each field stands or falls on its own confidence: a model that reads a name plainly and guesses at a price
+        // says so per field, and a single number for the entry cannot carry that. A field below the floor is left out
+        // and the row goes to a person, rather than being trusted with the rest or thrown away with it.
+        var nameDropped = product?.Name is not null && product.ConfidenceOf(SanfBox.Application.Ports.VisionField.Name) < reviewFloor;
+        var skuDropped = product?.Sku is not null && product.ConfidenceOf(SanfBox.Application.Ports.VisionField.Sku) < reviewFloor;
+        var quantityDropped = product?.Quantity is not null && product.ConfidenceOf(SanfBox.Application.Ports.VisionField.Quantity) < reviewFloor;
+        var picturePrice = product?.Price is { } rawPrice
+            && product.ConfidenceOf(SanfBox.Application.Ports.VisionField.Price) >= reviewFloor
+                ? rawPrice
+                : (decimal?)null;
+        var priceDropped = product?.Price is not null && picturePrice is null;
+
+        var name = nameDropped ? null : product?.Name;
+        var sku = skuDropped ? null : product?.Sku;
+        var quantity = quantityDropped ? null : product?.Quantity;
+
         // A price printed on the picture is evidence, not a guess: the caption wins, a model that says it is unsure
         // is not believed, and digits that are the product's own code are the code. When the price was refused the
         // row goes to a person rather than carrying no price as if there were none to find.
         var caption = SanfBox.Domain.Extraction.PostTextParser.Parse(group.Text);
         var price = SanfBox.Domain.Extraction.PicturePrice.Decide(
-            product?.Price,
-            product?.Confidence ?? 0d,
+            picturePrice,
+            product?.ConfidenceOf(SanfBox.Application.Ports.VisionField.Price) ?? 0d,
             reviewFloor,
             caption.UnitPrice?.Amount.Amount,
-            product?.Sku);
+            sku);
 
-        if (price.NeedsReview)
+        if (price.NeedsReview || nameDropped || skuDropped || quantityDropped || priceDropped)
         {
             status = DataStatus.NeedsReview;
         }
@@ -161,10 +177,10 @@ public sealed class VisionPackBuilder
         {
             Position = position,
             Post = anchor,
-            Name = product?.Name,
-            NameSource = product?.Name is null ? FieldSource.None : FieldSource.Image,
-            Sku = product?.Sku,
-            Quantity = product?.Quantity,
+            Name = name,
+            NameSource = name is null ? FieldSource.None : FieldSource.Image,
+            Sku = sku,
+            Quantity = quantity,
             UnitPrice = unitPrice,
             ImageUrl = image,
             Status = status,

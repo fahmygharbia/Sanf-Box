@@ -6,6 +6,15 @@ public sealed record VisionImage(byte[] Bytes, string MimeType)
     public static VisionImage Jpeg(byte[] bytes) => new(bytes, "image/jpeg");
 }
 
+/// <summary>A field a model reports its own confidence for.</summary>
+public enum VisionField
+{
+    Name,
+    Sku,
+    Price,
+    Quantity,
+}
+
 /// <summary>One product a model read out of a post, with how sure it says it is.</summary>
 public sealed record VisionProduct
 {
@@ -19,6 +28,29 @@ public sealed record VisionProduct
 
     /// <summary>0 to 1, as the model reports it. Below the review floor the row is not trusted.</summary>
     public double Confidence { get; init; }
+
+    /// <summary>How sure the model is of each field, when it says so. Absent means the entry's own confidence.</summary>
+    public double? NameConfidence { get; init; }
+
+    public double? SkuConfidence { get; init; }
+
+    public double? PriceConfidence { get; init; }
+
+    public double? QuantityConfidence { get; init; }
+
+    /// <summary>
+    /// One field's own confidence. A model that reads a name plainly and guesses at a price says so per field, and a
+    /// single number for the whole entry cannot carry that: a sure name next to a guessed price would either be
+    /// thrown away with it or trust the guess.
+    /// </summary>
+    public double ConfidenceOf(VisionField field) => field switch
+    {
+        VisionField.Name => NameConfidence ?? Confidence,
+        VisionField.Sku => SkuConfidence ?? Confidence,
+        VisionField.Price => PriceConfidence ?? Confidence,
+        VisionField.Quantity => QuantityConfidence ?? Confidence,
+        _ => Confidence,
+    };
 
     /// <summary>Which of the post's pictures the model says this product appears in, by position.</summary>
     public IReadOnlyList<int> ImageIndexes { get; init; } = [];
