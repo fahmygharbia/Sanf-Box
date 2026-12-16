@@ -1,26 +1,25 @@
-# Sanf Box — commercial engineering execution
-Version 1.0 | 2026-12-16 | Baseline main: `59d1deb47be32b60b4e2d3fc9cfeefed18df0a38`
+# Sanf Box — pilot-first engineering execution
+Version 2.0 | 2026-12-16 | Original main baseline: `59d1deb47be32b60b4e2d3fc9cfeefed18df0a38`
 
-## Objective
-Turn the existing experimental Egyptian wholesale catalogue tool into a standalone, maintainable, commercially usable product. Preserve the working .NET 10/C# and Angular stack; repair and extend it rather than restarting. Deliver a compliant shared supplier catalogue, private authorized catalogue conversion, administration, subscription entitlements, manual-payment reconciliation and future provider portability. **The entire backlog is the implementation scope**; release gates govern what can be exposed, not permission to abandon later tasks.
+## Current owner-aligned scope
+Preserve the existing extraction-first .NET/C# and Angular tool and database-backed cache. Deliver image-rich, dated Word/PDF/Excel supplier files (one consolidated plus individual) and a small controlled one-off file sale pilot before building full subscriptions. Source entry, supplier directory, automatic evidence-based extraction, configurable field freshness and bounded selected comparisons/exports are core. Do not replace this with a manually curated permanent product catalogue or make routine human review mandatory.
 
-Read in this order:
-1. [Product, commercial model and operating policy](PRODUCT.md).
-2. [Baseline findings and evidence](BASELINE-AUDIT.md).
-3. [Architecture and mandatory contracts](ARCHITECTURE.md).
-4. [Dependency-ordered tasks](BACKLOG.md).
-5. [Execution ledger](LEDGER.md).
+**Read [PILOT-EXECUTION.md](PILOT-EXECUTION.md) first. It is the authoritative v2 decision, mandatory pilot contract, ordered SP-001..SP-015 execution backlog and pilot ledger.** The original 83-task SB register remains recorded for later reconciliation; it is not the gate for the first sale. In case of contradiction v2 takes precedence on scope, ordering, automatic quality, caching, and primary electronic payment for the later commercial portal.
 
-## Execution instructions (handoff)
-- Work on `execution/commercial-launch` from this branch's latest published revision. Do not touch main or unrelated repositories. Recheck HEAD and any existing instructions/checkpoints at each session.
-- Implement the earliest eligible incomplete task, in order within each wave. Dependencies are hard; if blocked, document exact cause, evidence and next action, then continue on the next eligible task. No artificial 10-task batching.
-- Before any code edits, establish build/test baseline and inspect current code (it may have changed since the review). Reuse existing working pieces. Verify current behavior before asserting known defects still exist.
-- For each task: read its requirements, implement the complete path (domain/application/infrastructure/API/UI as relevant), test normal/negative/boundary cases, verify migrations and actual DB behavior if touched, run relevant regression tests, update ledger with task ID, test names/results, exact source/commit and residual limitations, commit and publish one logically complete task. If a test cannot run, mark blocked/partial and never claim PASS.
-- Keep local, fake and contract tests deterministic; do not use unlicensed external content or live provider calls to produce fixtures. Never start paid usage, acquire data, send external messages, activate production payments, or deploy without owner's explicit operational approval. Test offline and in isolated disposable DB. Production secrets and sample supplier/customer data must never be committed.
-- Stop only at genuine external dependency or an explicit owner stop; when eligible tasks remain, continue. Leave a recovery checkpoint before session end. Do not declare commercial readiness from build alone.
-- If a task proves already satisfied, record exact tests and evidence rather than duplicate implementation. New findings get stable IDs after existing IDs; do not silently change the approved scope, remove acceptance criteria or set status to complete without evidence.
-- Only release when all P0 release criteria and applicable owner/legal/provider gates pass. P1 tasks are required engineering deliverables but may remain feature-disabled pending operational approval, capacity and validated demand.
-- On completion report total tasks, technical completions, independent verification, blockers, test results, last published commit, migration/deployment instructions and outstanding external gates. Do not pretend the source audit is runtime proof.
+Recommended reading:
+1. [Pilot-first plan and milestones](PILOT-EXECUTION.md).
+2. [Source baseline findings](BASELINE-AUDIT.md) — recheck current code.
+3. [Original architecture contracts](ARCHITECTURE.md) — apply security, integrity, portability and quality rules relevant to current scope, subject to v2 overrides.
+4. [Original commercial model](PRODUCT.md), [83-task requirements register](BACKLOG.md) and [old SB ledger](LEDGER.md) — deferred expansion inputs; do not execute their former all-P0 release order or mark any SB closed on partial pilot evidence.
 
-## Privacy of this planning branch
-The repository was public when these documents were prepared. These documents deliberately contain no raw supplier lists, private files, personal payment details, actual contact data, secrets, private financial targets or other product codenames. Use synthetic or explicitly licensed sanitized fixtures. A private branch does not make a public repository private; owner must control repository visibility before storing sensitive implementation artifacts.
+## Engineering handoff
+- Work on `execution/commercial-launch` latest published revision. Do not touch main or unrelated repositories. Read AGENTS/repo instructions; recheck HEAD and existing progress on each session.
+- Implement SP-001 first, then earliest eligible incomplete SP milestone by dependencies. Preserve existing working pieces; no rewrite. Where blocked, record exact evidence, blocker and safe next independent milestone.
+- Before code, establish reproducible baseline build/test + actual API/Angular + SQL Server smoke. For each milestone implement complete scoped path and tests normal/negative/boundary; actual SQL migration/runtime verification if touched; relevant regression; record evidence and limitations in pilot ledger; commit and publish a logically complete milestone or narrower coherent checkpoints. Close only after all acceptance passes. Do not pretend build alone proves runtime; unavailable SQL/provider/live test is explicit partial/blocked.
+- Use synthetic or explicitly authorized sanitized fixtures; no live platform requests, paid model use, publication, outreach, real payment/deployment or unsafe production data without owner approval. No production secrets/actual supplier/customer details in Git. External go-live checks separate from technical readiness.
+- Keep provider adapters selectable, local first where reliable; no mandatory infrastructure rewrite; maintain Arabic RTL, current PDF/DOCX with pictures and source links. Pilot security/access/quality requirements cannot be deferred. Do not silently change scope or acceptance.
+- When session ends, checkpoint. Continue eligible pilot work only when explicitly authorized to execute; stop at SP-015 handoff. Do not automatically start future-stage subscription, full directory search, ratings, gateway activation or other product integrations. Request owner approval for next phase and actual commercial activation after pilot evidence.
+- Report SP milestones completed/partial/blocked, original SB closure counts separately, latest commit SHA, test results, runtime/migration/deploy steps, open blockers and owner gates. Current docs are planning only, not implementation authorization or closure evidence.
+
+## Public repository safety
+As the original planning noted, a private branch in a public repository is not private. Do not commit original supplier sheets, actual contact lists, customer/payment evidence, personal details, business secrets or private financial targets. Owner controls repository visibility before storing sensitive artifacts.
