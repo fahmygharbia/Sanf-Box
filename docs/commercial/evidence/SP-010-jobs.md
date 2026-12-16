@@ -129,8 +129,10 @@ confirm the alias survives both providers, so a red `Database` job should be rea
 `MigrationParityTests` (architecture suite) reads the two engines' migration folders and fails when a migration exists for one
 engine only, or when a migration has no designer file. Both engines keep their own migrations here, so a table added with
 the wrong `--context` compiles, passes every unit test and then fails on the deployment that uses the other engine. Proven
-by probe rather than by inspection: a throwaway SQL Server migration was added and the check failed with "SQL Server only:
-ParityProbe" on both assertions, then passed once it was removed.
+by probe rather than by inspection: a throwaway SQL Server migration was added and the pair assertion failed with "SQL
+Server only: ParityProbe", while the designer assertion failed for its own reason and named the probe in its "migrations
+without their designer file" list - the two assertions check different things and report differently. Both passed once the
+probe was removed.
 
 ## The counts in these files are checked by the build
 
