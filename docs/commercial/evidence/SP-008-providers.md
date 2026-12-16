@@ -43,7 +43,28 @@ the key the second call uses - and a key that is removed stops the call instead 
 Tests: `ProviderKeyRotationTests`, two cases - the second request carries the newly saved key with no restart and no new
 reader, and a removed key means no request at all.
 
+## The ceiling on spending is checked before the call, not after
+
+`ProviderBudget` holds a daily count per provider and a cap on calls in flight at once, and the chain asks it for
+permission before each provider call. A refused call is a call that is never made, so nothing is paid for and the failure
+names which limit was hit rather than pretending the provider broke:
+
+- the daily limit is per provider, so one provider running out does not stop the other;
+- the concurrency cap is on calls in flight, and releasing a call lets the next one through - it is not a lock;
+- every allowed call is recorded with its provider, time, outcome and model, and a refused call is not recorded as a spent
+  one;
+- limits that make no sense are corrected to 1 rather than taken literally, because a zero limit is a configuration
+  mistake and a silent zero would look like a broken provider.
+
+Both hosts build one budget from `Vision:MaxCallsPerDay` and `Vision:MaxConcurrentCalls` (finite defaults: 200 a day, two
+at once) and hand it to the chain. It is a singleton on purpose: a budget rebuilt per request would count every request as
+the first one and no limit would ever be reached. Tests: `ProviderBudgetTests`, seven cases, and a chain case proving a
+refused call is never made.
+
+The record lives in memory for now. Writing it where an operator can read it after a restart is the next step, and this
+file does not claim the plan's cost record until it is.
+
 ## What is still open
 
-- Per-call and total budget, rate and concurrency limits, with the cost record the plan asks for.
 - The admin toggle over API and UI.
+- A durable cost record: the counters and the record are in memory, so a restart forgets the day's usage.

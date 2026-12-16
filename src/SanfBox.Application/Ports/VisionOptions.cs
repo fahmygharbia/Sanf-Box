@@ -29,4 +29,10 @@ public sealed class VisionOptions
 
     /// <summary>Providers the operator switched off. A provider named here is never called, not even as a fallback.</summary>
     public string[] Disabled { get; set; } = [];
+
+    /// <summary>Paid calls allowed per provider per day. Finite by default, because a limit that is not set is not one.</summary>
+    public int MaxCallsPerDay { get; set; } = 200;
+
+    /// <summary>Paid calls allowed in flight at once, per provider.</summary>
+    public int MaxConcurrentCalls { get; set; } = 2;
 }

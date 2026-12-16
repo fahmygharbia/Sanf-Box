@@ -164,7 +164,15 @@ services.AddSingleton<IProductVisionReader>(sp =>
             new CloudflareVisionReader(sp.GetRequiredService<IStoreHttp>(), options),
         ],
         order: options.Order,
-        disabled: options.Disabled);
+        disabled: options.Disabled,
+        budget: sp.GetService<SanfBox.Application.Building.ProviderBudget>());
+});
+services.AddSingleton<SanfBox.Application.Building.ProviderBudget>(sp =>
+{
+    var vision = sp.GetRequiredService<VisionOptions>();
+    return new SanfBox.Application.Building.ProviderBudget(
+        new SanfBox.Application.Building.ProviderLimits(vision.MaxCallsPerDay, vision.MaxConcurrentCalls),
+        sp.GetRequiredService<TimeProvider>());
 });
 services.AddSingleton<VisionPackBuilder>();
 

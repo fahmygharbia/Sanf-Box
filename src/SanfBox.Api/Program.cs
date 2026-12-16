@@ -134,6 +134,16 @@ builder.Services.AddAuthorization(options => options.AddPolicy("Admin", policy =
         SanfBox.Application.Accounts.AccountRole.Admin.ToString())));
 builder.Services.AddSingleton<SanfBox.Application.Ports.VisionOptions>(sp =>
     sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SanfBox.Application.Ports.VisionOptions>>().Value);
+
+// One budget for the whole process: rebuilt per request, every request would count as the first one and no limit would
+// ever be reached.
+builder.Services.AddSingleton(sp =>
+{
+    var vision = sp.GetRequiredService<SanfBox.Application.Ports.VisionOptions>();
+    return new SanfBox.Application.Building.ProviderBudget(
+        new SanfBox.Application.Building.ProviderLimits(vision.MaxCallsPerDay, vision.MaxConcurrentCalls),
+        sp.GetRequiredService<TimeProvider>());
+});
 builder.Services.AddSingleton<SanfBox.Application.Ports.IModelCatalogue>(sp => new SanfBox.Infrastructure.Vision.ProviderModelCatalogue(
     sp.GetRequiredService<SanfBox.Application.Ports.IStoreHttp>(),
     sp.GetRequiredService<SanfBox.Application.Ports.VisionOptions>(),

@@ -148,7 +148,8 @@ public static class PackPlan
                 new CloudflareVisionReader(http, options, credentials),
             ],
             order: plan.Provider is { } chosen ? [chosen, Other(chosen)] : null,
-            disabled: plan.Disabled);
+            disabled: plan.Disabled,
+            budget: services.GetService<SanfBox.Application.Building.ProviderBudget>());
 
         return new BuildSanfBoxHandler(
             services.GetRequiredService<IChannelSource>(),

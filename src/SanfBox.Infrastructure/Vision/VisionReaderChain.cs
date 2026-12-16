@@ -11,10 +11,17 @@ namespace SanfBox.Infrastructure.Vision;
 public sealed class VisionReaderChain : IProductVisionReader
 {
     private readonly IReadOnlyList<IProductVisionReader> _readers;
+    private readonly SanfBox.Application.Building.ProviderBudget? _budget;
 
-    public VisionReaderChain(IEnumerable<IProductVisionReader> readers, IEnumerable<string>? order = null, IEnumerable<string>? disabled = null)
+    public VisionReaderChain(
+        IEnumerable<IProductVisionReader> readers,
+        IEnumerable<string>? order = null,
+        IEnumerable<string>? disabled = null,
+        SanfBox.Application.Building.ProviderBudget? budget = null)
     {
         ArgumentNullException.ThrowIfNull(readers);
+
+        _budget = budget;
 
         var off = new HashSet<string>(disabled ?? [], StringComparer.OrdinalIgnoreCase);
         var enabled = readers.Where(reader => !off.Contains(reader.Name)).ToList();
@@ -60,7 +67,36 @@ public sealed class VisionReaderChain : IProductVisionReader
 
         foreach (var reader in _readers)
         {
-            var reading = await reader.ReadAsync(images, postText, cancellationToken).ConfigureAwait(false);
+            // The ceiling is checked before the call, not after: a call that is not allowed is a call that is not paid
+            // for, and a reader cannot forget the rule because it is not the reader's to remember.
+            var lease = _budget?.Begin(reader.Name);
+            if (lease is { Allowed: false })
+            {
+                failures.Add(reader.Name + ": " + lease.Sentence);
+                exhausted = false;
+                continue;
+            }
+
+            VisionReading reading;
+            try
+            {
+                reading = await reader.ReadAsync(images, postText, cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+                if (lease is not null)
+                {
+                    _budget!.Release(lease, "threw");
+                }
+
+                throw;
+            }
+
+            if (lease is not null)
+            {
+                _budget!.Release(lease, reading.Failure is null ? "answered" : "failed", reading.Model);
+            }
+
             if (reading.Failure is null)
             {
                 return reading;

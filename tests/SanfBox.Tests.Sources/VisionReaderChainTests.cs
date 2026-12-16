@@ -98,6 +98,29 @@ public sealed class VisionReaderChainTests
         Assert.Equal(1, alpha.Calls);
     }
 
+    [Fact]
+    public async Task ACallTheBudgetRefusesIsNeverMade()
+    {
+        // The ceiling is checked before the call, so a provider that is over its limit is not called at all: no request,
+        // no spend, and the failure names the limit rather than pretending the provider broke.
+        var budget = new SanfBox.Application.Building.ProviderBudget(
+            new SanfBox.Application.Building.ProviderLimits(MaxCallsPerDay: 1, MaxConcurrentCalls: 5),
+            TimeProvider.System);
+        var alpha = new Fake("alpha", VisionReading.Failed("alpha", "down"));
+        var beta = new Fake("beta", Answered("beta"));
+        var chain = new VisionReaderChain([alpha, beta], budget: budget);
+
+        // One call is allowed and fails; the next one for the same provider is refused by the budget.
+        await chain.ReadAsync(One, null, TestContext.Current.CancellationToken);
+        var second = await chain.ReadAsync(One, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, alpha.Calls);
+        Assert.Equal(1, beta.Calls);
+        Assert.NotNull(second.Failure);
+        Assert.Contains("alpha", second.Failure!, StringComparison.Ordinal);
+        Assert.Equal(2, budget.Record.Count);
+    }
+
     private static VisionReading Answered(string model) =>
         new() { Model = model, Products = [new VisionProduct { Name = "شامبو", Confidence = 0.9 }] };
 
