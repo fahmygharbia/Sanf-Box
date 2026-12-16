@@ -1,6 +1,6 @@
 # Product definition and commercial operating model
 
-> **V2 scope update:** [START-HERE.md](START-HERE.md) and [PILOT-EXECUTION.md](PILOT-EXECUTION.md) govern current execution. This document retains the original long-term requirements. Apply compatible integrity/security requirements in the pilot; where scope, ordering, review/caching model, release gates or payment defaults conflict, the approved v2 pilot-first plan prevails. Do not treat all 83 SB tasks as mandatory prerequisites to first sale or initiate deferred implementation.
+> **V3 execution precedence:** [START-HERE.md](START-HERE.md), [DELIVERY-LEVELS.md](DELIVERY-LEVELS.md), [UX-EXPERIENCE.md](UX-EXPERIENCE.md) and [PILOT-EXECUTION.md](PILOT-EXECUTION.md) define the complete staged implementation. Preserve compatible original requirements and their acceptance; original all-at-once order, routine review gate, payment default or stop-at-pilot conflicts are superseded. After MVP, continue eligible engineering with new features disabled until verified/approved. Owner operational activation remains separate.
 
 ## Positioning
 Sanf Box is an independent Egyptian sourcing and catalogue intelligence product, **not a dropshipping fulfilment company, broker, marketplace holding buyer funds, or guarantee of a winning product**. Save the time spent finding, normalizing, comparing and re-checking supplier offers. Connect merchants directly to consenting suppliers. A product record is not proof of availability, supplier trustworthiness, demand or profitability.
