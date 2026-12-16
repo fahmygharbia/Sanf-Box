@@ -158,9 +158,13 @@ services.AddSingleton(sp => sp.GetRequiredService<Microsoft.Extensions.Options.I
 services.AddSingleton<IProductVisionReader>(sp =>
 {
     var options = sp.GetRequiredService<VisionOptions>();
-    return new VisionReaderWithFallback(
-        new GeminiVisionReader(sp.GetRequiredService<IStoreHttp>(), options),
-        new CloudflareVisionReader(sp.GetRequiredService<IStoreHttp>(), options));
+    return new VisionReaderChain(
+        [
+            new GeminiVisionReader(sp.GetRequiredService<IStoreHttp>(), options),
+            new CloudflareVisionReader(sp.GetRequiredService<IStoreHttp>(), options),
+        ],
+        order: options.Order,
+        disabled: options.Disabled);
 });
 services.AddSingleton<VisionPackBuilder>();
 

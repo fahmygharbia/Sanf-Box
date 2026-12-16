@@ -30,11 +30,14 @@ first cannot answer, and any provider the operator switched off is not in the ch
 the disabled list, so the chain that runs and the decision that chose it cannot disagree. Tests: the disabled provider is
 absent from the chain's list while the enabled one is present, and both are absent when the operator switched both off.
 
+**Both hosts now build the chain.** The CLI reads `Vision:Order` and `Vision:Disabled` from configuration and passes them
+to the same chain the API builds from the plan, so a provider switched off in configuration is not called by either host.
+
 ## What this does not do yet
 
-The CLI still builds the old two-reader fallback, so `Vision:Order` and `Vision:Disabled` are wired in one host and not the
-other. The admin toggle over API and UI, the budget and rate limits, the cost record, and rotating a key without a rebuild
-are not started.
+The admin toggle over API and UI, the budget and rate limits, the cost record, and rotating a key without a rebuild are not
+started. There is no test yet that configuration binding fills `Order` and `Disabled` from a settings file: the chain's
+behaviour is tested, the binding is not.
 
 ## Open items
 

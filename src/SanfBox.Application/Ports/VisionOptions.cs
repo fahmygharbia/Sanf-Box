@@ -23,4 +23,10 @@ public sealed class VisionOptions
 
     /// <summary>How many pictures of one post go into the single request.</summary>
     public int MaxPicturesPerRequest { get; set; } = 10;
+
+    /// <summary>The providers in the order they should be tried, by name. Empty means the built-in order.</summary>
+    public string[] Order { get; set; } = [];
+
+    /// <summary>Providers the operator switched off. A provider named here is never called, not even as a fallback.</summary>
+    public string[] Disabled { get; set; } = [];
 }
