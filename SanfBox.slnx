@@ -12,6 +12,7 @@
     <Project Path="tests/SanfBox.Tests.Images/SanfBox.Tests.Images.csproj" />
     <Project Path="tests/SanfBox.Tests.Documents/SanfBox.Tests.Documents.csproj" />
     <Project Path="tests/SanfBox.Tests.Integration/SanfBox.Tests.Integration.csproj" />
+    <Project Path="tests/SanfBox.Tests.Database/SanfBox.Tests.Database.csproj" />
     <Project Path="tests/SanfBox.Tests.Architecture/SanfBox.Tests.Architecture.csproj" />
   </Folder>
 </Solution>

@@ -1,0 +1,180 @@
+using Microsoft.EntityFrameworkCore;
+using SanfBox.Application.Suppliers;
+using SanfBox.Domain.Suppliers;
+using SanfBox.Infrastructure.Persistence;
+
+namespace SanfBox.Tests.Database;
+
+/// <summary>
+/// The checks that were BLOCKED while there was no database: that the tables create from empty, that the identity
+/// index really refuses a second row, that a duplicate source is answered rather than duplicated, that hiding
+/// removes a supplier from the list a build reads, that every change writes its row with its actor and reason, and
+/// that a supplier with history cannot be deleted. Each one runs against a real engine; CI supplies both.
+/// </summary>
+public abstract class SupplierDirectoryDatabaseTests : LiveDatabaseTests
+{
+    private EfSupplierDirectory Directory() => new(Context, TimeProvider.System);
+
+    private EfSupplierStore Store() => new(Context, TimeProvider.System);
+
+    private async Task<string> NewSupplierAsync(string title)
+    {
+        var created = await Store().CreateAsync(
+            SupplierKind.TelegramChannel,
+            "@" + title,
+            title,
+            [],
+            "owner@example.com",
+            TestContext.Current.CancellationToken);
+
+        return created.Id;
+    }
+
+    [Fact]
+    public async Task EveryMigrationAppliesToAnEmptyDatabase()
+    {
+        await using var context = Context();
+
+        var applied = await context.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken);
+        var expected = context.Database.GetMigrations().Count();
+
+        Assert.Equal(expected, applied.Count());
+        Assert.True(await context.SupplierSources.AnyAsync(TestContext.Current.CancellationToken) == false);
+        Assert.True(await context.SupplierAudits.AnyAsync(TestContext.Current.CancellationToken) == false);
+    }
+
+    [Fact]
+    public async Task ADuplicateSourceIsAnsweredRatherThanDuplicated()
+    {
+        var id = await NewSupplierAsync("duplicate-shop");
+        var directory = Directory();
+
+        var first = await directory.AddSourceAsync(id, SourceKind.TelegramChannel, "@duplicate-shop", SourceStatus.Qualified, null, "owner@example.com", "found it", TestContext.Current.CancellationToken);
+        var second = await directory.AddSourceAsync(id, SourceKind.TelegramChannel, "t.me/duplicate-shop", SourceStatus.Qualified, null, "owner@example.com", "found it again", TestContext.Current.CancellationToken);
+
+        Assert.NotNull(first);
+        Assert.NotNull(second);
+        Assert.Equal(first!.IdentityKey, second!.IdentityKey);
+
+        await using var context = Context();
+        var rows = await context.SupplierSources.CountAsync(row => row.SupplierId == id, TestContext.Current.CancellationToken);
+        Assert.Equal(1, rows);
+    }
+
+    [Fact]
+    public async Task TheIdentityIndexRefusesASecondRowWithTheSameKey()
+    {
+        var id = await NewSupplierAsync("indexed-shop");
+        var directory = Directory();
+        var source = await directory.AddSourceAsync(id, SourceKind.Website, "https://indexed-shop.example", SourceStatus.Qualified, null, "owner@example.com", "found it", TestContext.Current.CancellationToken);
+
+        await using var context = Context();
+        context.SupplierSources.Add(new SupplierSourceRow
+        {
+            Id = Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture),
+            SupplierId = id,
+            Kind = SourceKind.Website,
+            Value = "indexed-shop.example",
+            IdentityKey = source!.IdentityKey,
+            Status = SourceStatus.Qualified,
+            CreatedAt = DateTimeOffset.UtcNow,
+        });
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task AHiddenSupplierIsGoneFromTheVisibleList()
+    {
+        var id = await NewSupplierAsync("hidden-shop");
+        var directory = Directory();
+        await directory.SetVisibilityAsync(id, SupplierVisibility.Visible, "owner@example.com", "goes live", TestContext.Current.CancellationToken);
+
+        Assert.Contains(await directory.ListAsync(visibleOnly: true, TestContext.Current.CancellationToken), entry => entry.SupplierId == id);
+
+        await directory.SetVisibilityAsync(id, SupplierVisibility.Hidden, "owner@example.com", "pulled", TestContext.Current.CancellationToken);
+
+        Assert.DoesNotContain(await directory.ListAsync(visibleOnly: true, TestContext.Current.CancellationToken), entry => entry.SupplierId == id);
+        Assert.Contains(await directory.ListAsync(visibleOnly: false, TestContext.Current.CancellationToken), entry => entry.SupplierId == id);
+    }
+
+    [Fact]
+    public async Task EveryChangeWritesItsRowWithItsActorAndReason()
+    {
+        var id = await NewSupplierAsync("audited-shop");
+        var directory = Directory();
+
+        var source = await directory.AddSourceAsync(id, SourceKind.TelegramChannel, "@audited-shop", SourceStatus.Proposed, "someone@example.com", "admin@example.com", "proposed by the merchant", TestContext.Current.CancellationToken);
+        await directory.SetSourceStatusAsync(id, source!.IdentityKey, SourceStatus.Qualified, "admin@example.com", "checked the channel", TestContext.Current.CancellationToken);
+        await directory.SetVisibilityAsync(id, SupplierVisibility.Hidden, "admin@example.com", "not for now", TestContext.Current.CancellationToken);
+
+        var trail = await directory.AuditAsync(id, TestContext.Current.CancellationToken);
+
+        Assert.Equal(3, trail.Count);
+        Assert.All(trail, row => Assert.False(string.IsNullOrWhiteSpace(row.Actor)));
+        Assert.All(trail, row => Assert.False(string.IsNullOrWhiteSpace(row.Reason)));
+        Assert.Contains(trail, row => row.Action.Contains("visibility", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task ASupplierWithHistoryCannotBeDeleted()
+    {
+        var id = await NewSupplierAsync("kept-shop");
+        var directory = Directory();
+        await directory.SetVisibilityAsync(id, SupplierVisibility.Visible, "owner@example.com", "goes live", TestContext.Current.CancellationToken);
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => Store().DeleteAsync(id, TestContext.Current.CancellationToken));
+
+        await using var context = Context();
+        Assert.Equal(1, await context.Suppliers.CountAsync(row => row.Id == id, TestContext.Current.CancellationToken));
+        Assert.NotEmpty(await directory.AuditAsync(id, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ASupplierWithNoHistoryDeletes()
+    {
+        var id = await NewSupplierAsync("fresh-shop");
+
+        Assert.True(await Store().DeleteAsync(id, TestContext.Current.CancellationToken));
+    }
+}
+
+/// <summary>
+/// The same checks against SQL Server. Both engines share one collection, so the two never reset the schema
+/// at the same moment.
+/// </summary>
+[Collection("live-database")]
+public sealed class SqlServerSupplierDirectoryTests : SupplierDirectoryDatabaseTests
+{
+    protected override string Engine => "SqlServer";
+
+    protected override string ConnectionString => LiveDatabase.SqlServer();
+}
+
+/// <summary>The same checks against PostgreSQL.</summary>
+[Collection("live-database")]
+public sealed class PostgresSupplierDirectoryTests : SupplierDirectoryDatabaseTests
+{
+    protected override string Engine => "Postgres";
+
+    protected override string ConnectionString => LiveDatabase.Postgres();
+}
+
+/// <summary>
+/// The guard: a CI run is supposed to have both databases, so a missing one fails here instead of quietly
+/// skipping the project and reporting green.
+/// </summary>
+public sealed class LiveDatabaseIsAvailableTests
+{
+    [Fact]
+    public void BothDatabasesAreConfiguredWhenThisRunRequiresThem()
+    {
+        if (!LiveDatabase.Required)
+        {
+            Assert.Skip("SANF_REQUIRE_LIVE_DB is not set, so a machine without a database is allowed to skip.");
+        }
+
+        Assert.False(string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(LiveDatabase.SqlServerVariable)));
+        Assert.False(string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(LiveDatabase.PostgresVariable)));
+    }
+}

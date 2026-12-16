@@ -87,6 +87,90 @@ jobs:
           path: test.log
           if-no-files-found: warn
 
+  database:
+    name: Database
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # GATE. This is the layer the unit tests could not reach: the schema really created, the identity index
+    # really holding, the audit trail really surviving a delete, and the routes answering over HTTP against a
+    # database that exists. Both engines run, because both carry migrations.
+    #
+    # The password below is a throwaway for a container that lives for one job on a runner nobody else can
+    # reach. It is not a secret and there is nothing here to steal; a repository secret would only make the
+    # run depend on one.
+    env:
+      DOTNET_NOLOGO: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+      SANF_REQUIRE_LIVE_DB: "1"
+      MSSQL_SA_PASSWORD: "ci-only-sanf-box"
+      SANF_TEST_SQLSERVER: "Server=127.0.0.1,1433;Database=sanf_ci;User Id=sa;Password=ci-only-sanf-box;TrustServerCertificate=True;Encrypt=False"
+      SANF_TEST_POSTGRES: "Host=127.0.0.1;Port=5432;Database=sanf_ci;Username=postgres;Password=ci-only-sanf-box"
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: "ci-only-sanf-box"
+        ports:
+          - 1433:1433
+        # The server accepts connections well before it can answer a query, so the check asks a question.
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P $MSSQL_SA_PASSWORD -C -Q 'SELECT 1' -b"
+          --health-interval 10s --health-timeout 5s --health-retries 30 --health-start-period 30s
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: "ci-only-sanf-box"
+          POSTGRES_DB: sanf_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.405"
+
+      - name: Restore
+        run: dotnet restore SanfBox.slnx
+
+      - name: Build
+        run: dotnet build SanfBox.slnx --no-restore --configuration Release
+
+      # GATE. Every test in the project skips when no database is configured, and CI is not allowed to skip:
+      # SANF_REQUIRE_LIVE_DB=1 turns a missing connection into a failure, and the count check below catches a
+      # run where the tests were skipped anyway.
+      - name: Database tests
+        env:
+          NO_COLOR: "1"
+        run: |
+          set -o pipefail
+          dotnet test tests/SanfBox.Tests.Database --no-build --configuration Release -- --ignore-exit-code 8 2>&1 | tee database.log
+          total=$(grep -oE 'total: *[0-9]+' database.log | tail -1 | grep -oE '[0-9]+' || true)
+          skipped=$(grep -oE 'skipped: *[0-9]+' database.log | tail -1 | grep -oE '[0-9]+' || true)
+          echo "tests that ran: ${total:-0}, skipped: ${skipped:-0}"
+          if [ "${skipped:-1}" -ne 0 ]; then
+            echo "::error::${skipped:-?} database tests were skipped; this job exists to run them."
+            exit 1
+          fi
+          if [ "${total:-0}" -lt 15 ]; then
+            echo "::error::Only ${total:-0} database tests ran; the project is expected to run at least 15."
+            exit 1
+          fi
+
+      - name: Upload database log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: database-log
+          path: database.log
+          if-no-files-found: warn
+
   frontend:
     name: Build the screen
     runs-on: ubuntu-latest
