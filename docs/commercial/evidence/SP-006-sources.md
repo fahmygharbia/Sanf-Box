@@ -107,8 +107,8 @@ shops) not declined, because a substring match would turn a real store away.
 
 ## Open items
 
-- The Facebook refusal is answered at the route for a shop's link; the same address pasted as a channel is refused by
-  the handle rule with a different sentence, which is honest but says less.
+- Nothing in this milestone's acceptance list is outstanding. What remains is confirmation, not work: the database job
+  has not run the last three slices yet.
 
 ## Closed since this file was first written
 

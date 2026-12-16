@@ -38,6 +38,26 @@ public static class UnsupportedPlatform
         return null;
     }
 
+    /// <summary>
+    /// The same answer for a link pasted into the channel field. A Facebook link there is not a channel name and
+    /// would be refused as a bad handle, which says less than the platform's own sentence does.
+    /// </summary>
+    public static string? ForInput(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+        {
+            return null;
+        }
+
+        var text = input.Trim();
+        if (!text.Contains('.', StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return StoreAddress.TryCreate(text, out var address, out _) ? For(address) : null;
+    }
+
     /// <summary>The sentence a person reads instead of a failure, naming what to do instead.</summary>
     public static string Sentence(string platform) =>
         platform + " مش من المصادر اللي بنقراها: الصفحات والجروبات هناك محتاجة تسجيل دخول وحدود قراءة. "

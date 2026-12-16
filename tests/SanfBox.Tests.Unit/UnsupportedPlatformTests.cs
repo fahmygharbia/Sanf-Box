@@ -36,6 +36,25 @@ public sealed class UnsupportedPlatformTests
         Assert.Null(UnsupportedPlatform.For(parsed));
     }
 
+    [Theory]
+    [InlineData("https://www.facebook.com/groups/123456", "فيسبوك")]
+    [InlineData("facebook.com/some-shop", "فيسبوك")]
+    public void AFacebookLinkPastedAsAChannelIsDeclinedTheSameWay(string input, string platform)
+    {
+        Assert.Equal(platform, UnsupportedPlatform.ForInput(input));
+    }
+
+    [Theory]
+    [InlineData("@getpalma")]
+    [InlineData("getpalma")]
+    [InlineData("https://t.me/getpalma")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void AChannelNameIsNotTreatedAsAPlatform(string? input)
+    {
+        Assert.Null(UnsupportedPlatform.ForInput(input));
+    }
+
     [Fact]
     public void TheSentenceSaysWhatToDoInsteadOfOnlyWhatIsRefused()
     {

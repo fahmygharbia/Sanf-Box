@@ -115,6 +115,17 @@ internal static class PackBuild
             }
         }
 
+        // A platform this milestone declines, pasted into the channel field: the same answer as on the store path,
+        // rather than the handle rule's shorter sentence about a name that looks wrong.
+        if (SanfBox.Domain.Sources.UnsupportedPlatform.ForInput(channel) is { } declinedChannel)
+        {
+            return new PackBuildOutcome(
+                null,
+                SanfBox.Domain.Sources.UnsupportedPlatform.Sentence(declinedChannel),
+                StatusCodes.Status400BadRequest,
+                "source-unsupported");
+        }
+
         if (!ChannelHandle.TryCreate(channel, out var handle, out var reason))
         {
             return new PackBuildOutcome(null, reason, StatusCodes.Status400BadRequest);
