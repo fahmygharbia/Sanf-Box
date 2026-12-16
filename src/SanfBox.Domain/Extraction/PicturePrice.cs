@@ -82,13 +82,15 @@ public static class PicturePrice
             return false;
         }
 
-        var digits = Normalise(Digits(price.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)));
+        var digits = Normalise(Digits(ArabicText.DigitsToAscii(price.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))));
         if (digits.Length == 0)
         {
             return false;
         }
 
-        return Runs(sku).Select(Normalise).Any(run => run == digits);
+        // A supplier writes a code in Arabic-Indic or Persian digits as often as in ASCII, and a model copies what it
+        // sees. Both sides are compared as ASCII digits, so "SKU-٤٠" is the code 40 and not a different code.
+        return Runs(ArabicText.DigitsToAscii(sku)).Select(Normalise).Any(run => run == digits);
     }
 
     private static IEnumerable<string> Runs(string text)

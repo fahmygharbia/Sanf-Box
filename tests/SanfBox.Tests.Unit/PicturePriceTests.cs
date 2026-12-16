@@ -49,6 +49,32 @@ public sealed class PicturePriceTests
         Assert.Equal(PicturePriceVerdict.LooksLikeTheCode, decision.Verdict);
     }
 
+    [Theory]
+    [InlineData("SKU-٤٠")]
+    [InlineData("SKU-۴۰")]
+    [InlineData("٤٠")]
+    public void ACodeWrittenInArabicOrPersianDigitsIsStillTheCode(string sku)
+    {
+        // The model copies what it sees, and suppliers write codes in Arabic-Indic or Persian digits. Compared as
+        // ASCII on both sides, this is the code 40 and not a different number that happens to look like a price.
+        var decision = PicturePrice.Decide(fromPicture: 40m, confidence: 0.95, Floor, fromCaption: null, sku);
+
+        Assert.Equal(PicturePriceVerdict.LooksLikeTheCode, decision.Verdict);
+        Assert.Null(decision.Amount);
+    }
+
+    [Theory]
+    [InlineData("SKU-٤١")]
+    [InlineData("SKU-۴۱")]
+    public void ACodeInAnotherScriptThatIsNotThePriceDoesNotRefuseIt(string sku)
+    {
+        // 41 is not 40: normalising the digits must not turn every Arabic-Indic code into a refusal.
+        var decision = PicturePrice.Decide(fromPicture: 40m, confidence: 0.95, Floor, fromCaption: null, sku);
+
+        Assert.Equal(PicturePriceVerdict.Use, decision.Verdict);
+        Assert.Equal(40m, decision.Amount);
+    }
+
     [Fact]
     public void APriceThatOnlyContainsTheCodeIsStillAPrice()
     {

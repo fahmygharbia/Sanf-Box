@@ -45,6 +45,10 @@ public static class VisionJson
                     Price = Number(item, "price"),
                     Quantity = Integer(item, "quantity"),
                     Confidence = Confidence(item),
+                    NameConfidence = FieldConfidence(item, "name"),
+                    SkuConfidence = FieldConfidence(item, "sku"),
+                    PriceConfidence = FieldConfidence(item, "price"),
+                    QuantityConfidence = FieldConfidence(item, "quantity"),
                     ImageIndexes = Indexes(item),
                 });
             }
@@ -58,9 +62,28 @@ public static class VisionJson
         }
     }
 
+    /// <summary>One field's confidence from the answer's "fields" object, when the model gave one.</summary>
+    private static double? FieldConfidence(JsonElement item, string field)
+    {
+        if (!item.TryGetProperty("fields", out var fields) || fields.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        if (!fields.TryGetProperty(field, out var value) || value.ValueKind != JsonValueKind.Number)
+        {
+            return null;
+        }
+
+        var number = value.GetDouble();
+        return number is >= 0d and <= 1d ? number : null;
+    }
+
     private static string? Text(JsonElement item, string name) =>
         item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString() is { Length: > 0 } text ? text.Trim() : null
+            ? value.GetString() is { Length: > 0 } text
+                ? SanfBox.Domain.Extraction.ArabicText.DigitsToAscii(text.Trim())
+                : null
             : null;
 
     private static decimal? Number(JsonElement item, string name)

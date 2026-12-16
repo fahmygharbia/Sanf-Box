@@ -42,6 +42,32 @@ public static class ArabicText
         return builder.ToString().Replace("\u0640", string.Empty, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Arabic-Indic and Persian digits written as ASCII, and nothing else touched. A product code is compared as a
+    /// code, so it must not be run through the letter folding above: "SKU-٤٠" and "SKU-40" are one code, but the
+    /// letters around it are the supplier's and stay as written.
+    /// </summary>
+    public static string DigitsToAscii(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return string.Empty;
+        }
+
+        var builder = new StringBuilder(text.Length);
+        foreach (var character in text)
+        {
+            builder.Append(character switch
+            {
+                >= '\u0660' and <= '\u0669' => (char)('0' + (character - '\u0660')),
+                >= '\u06F0' and <= '\u06F9' => (char)('0' + (character - '\u06F0')),
+                _ => character,
+            });
+        }
+
+        return builder.ToString();
+    }
+
     /// <summary>True when the text carries at least one letter, so a row of digits is not a name.</summary>
     public static bool HasLetters(string? text)
     {

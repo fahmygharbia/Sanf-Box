@@ -23,29 +23,46 @@ returned. Tests: `PicturePriceTests` (seven cases, both directions) and three bu
 price refused with the row in review, a picture price used when nothing else priced the product, and the caption
 beating the model.
 
+## A code written in Arabic-Indic or Persian digits is still the code
+
+Review found a hole in the rule above, and it was a real one. The comparison took digit runs with `char.IsDigit`, which
+accepts Arabic-Indic (٠-٩) and Persian (۴-۰) digits, but compared them unchanged against the ASCII digits of the price.
+A supplier writing `SKU-٤٠` and a model copying what it saw would therefore not match the price 40, and the code would
+be accepted as a price - exactly the failure the rule exists to prevent. `VisionJson` also kept the model's SKU as
+given, so the digits reached the comparison in the script they were written in.
+
+The fix normalises digits on both sides of the comparison, through one function (`ArabicText.DigitsToAscii`) that
+touches digits only: a product code is not run through the letter folding that `Normalize` does, because the letters
+around a code are the supplier's. The model's own text is normalised where it is parsed, so a stored SKU is ASCII
+whatever the model copied. Tests: `ACodeWrittenInArabicOrPersianDigitsIsStillTheCode` (three spellings of 40) and
+`ACodeInAnotherScriptThatIsNotThePriceDoesNotRefuseIt` (٤١ and ۴۱ are 41, not 40, so the price stands). The three
+matching cases were run against the old comparison with the fix removed and they failed, so they are tests of the fix
+and not tests that happen to pass.
+
+This belongs to the plan's "normalize Arabic/mixed digits" and to the "OCR price/code confusion" acceptance line.
+
 ## Acceptance list, as tests
 
 | Acceptance item | Where it stands |
 |---|---|
 | Irrelevant versus product/offer/unknown | `PostKindClassifier` exists with its own vocabulary; not yet re-examined against the plan's "unknown" |
-| Arabic and mixed digits | `ArabicText.Normalize` and the parsers carry it; not re-checked here |
+| Arabic and mixed digits | Carried by `ArabicText.Normalize` in the parsers, and now by `DigitsToAscii` on the price/code comparison in both scripts, with tests that fail without it |
 | Album/adjacency/caption grouping | Grouping exists in `VisionPackBuilder`; the plan's evidence-aware cases are not yet fixtures |
 | Multi-item collage, variants | **Not built** |
 | Local OCR preprocessing, price only with explicit evidence | OCR pipeline exists; the price rule above is now evidence-based |
 | Text-only and image-only results kept | Covered by existing builder behaviour; not yet a named fixture |
-| Provider-independent validated schema with per-field uncertainty | `VisionProduct` carries confidence; per-field uncertainty is **not** there yet |
+| Provider-independent validated schema with per-field uncertainty | **Built**: the schema carries a confidence per field, the parser reads the answer's `fields` object and ignores a value outside 0-1, the prompt asks for it, and the builder drops a field below the floor and sends the row to review |
 | Group-level fallback, distinct SKU/carton/MOQ/price | Fallback exists (`VisionReaderWithFallback`); the distinct-field rules are not yet fixtures |
 | Image price instead of the blanket refusal | **Built** (`PicturePrice`, wired in `VisionPackBuilder`) |
-| OCR price/code confusion | **Built** for the vision path (`PicturePriceTests`, builder tests) |
+| OCR price/code confusion | **Built** for the vision path (`PicturePriceTests`, builder tests), including a code written in Arabic-Indic or Persian digits |
 | Missing or corrupt images, conflicting offers, mixed partial success | Partly: picture fetch failures are counted; not yet named fixtures |
 
 ## Open items
 
-- Per-field uncertainty: the schema carries one confidence for the whole product, and the plan asks for each field.
 - Multi-item collage and variants.
 - Fixtures for the plan's named cases: before/after caption, repeated images, more than ten images, corrupt images,
   conflicting offers, a malformed model response mixed with a good one.
 
 ## Next
 
-- Per-field uncertainty in the vision schema, then the collage/variants case.
+- The collage/variants case, then fixtures for the plan's named cases.
