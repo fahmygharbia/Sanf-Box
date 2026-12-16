@@ -6,8 +6,17 @@ namespace SanfBox.Application.Catalogue;
 /// The catalogue store. Every method takes the account asking, and no method reaches a row without it: a revision or
 /// a tier is owned by its parent, so a read of a child goes through the root that owns it.
 /// </summary>
+/// <summary>A product with the offer that prices it and the evidence that says where its fields came from.</summary>
+public sealed record ProductWithOffer(CatalogueProduct Product, SupplierOffer Offer, IReadOnlyList<FieldEvidence> Evidence);
+
 public interface IOfferStore
 {
+    /// <summary>
+    /// Saves a whole batch as one unit of work: either every product with its offer and evidence is stored, or none of
+    /// them is. A batch that fails half way through must not leave products nobody can price.
+    /// </summary>
+    Task SaveBatchAsync(string accountId, IReadOnlyList<ProductWithOffer> batch, CancellationToken cancellationToken);
+
     Task SaveProductAsync(CatalogueProduct product, CancellationToken cancellationToken);
 
     Task<CatalogueProduct?> FindProductAsync(string accountId, string productId, CancellationToken cancellationToken);

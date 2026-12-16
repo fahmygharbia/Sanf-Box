@@ -186,7 +186,7 @@ public sealed class ImportServiceTests
     }
 
     [Fact]
-    public async Task APictureThatIsNotAPictureIsRefusedWhileTheProductStays()
+    public async Task APictureThatIsNotAPictureIsRefusedAndNothingIsWritten()
     {
         var (service, _, _, offers) = Build();
 
@@ -196,9 +196,11 @@ public sealed class ImportServiceTests
             new ImportPicture("photo.jpg", "definitely not a picture"u8.ToArray()),
             TestContext.Current.CancellationToken);
 
-        Assert.True(result.Created);
+        Assert.False(result.Created);
         Assert.Contains(result.Faults, fault => fault.Code == "refused-file");
         Assert.Empty(offers.Evidence);
+        Assert.Empty(offers.Offers);
+        Assert.Empty(offers.Batches);
     }
 
     [Fact]
@@ -247,6 +249,43 @@ public sealed class ImportServiceTests
         Assert.Equal(2, offers.Offers.Count);
         Assert.Equal(2, offers.Evidence.Count);
         Assert.Single(imports.Runs);
+    }
+
+    [Fact]
+    public async Task ABatchWithNoSupplierIsRefusedBeforeAnythingIsWritten()
+    {
+        var (service, imports, _, offers) = Build();
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
+
+        var outcome = await service.CreateFromPicturesAsync(
+            "account-a",
+            supplierId: null,
+            [new ImportPicture("شامبو.png", png)],
+            TestContext.Current.CancellationToken);
+
+        Assert.Null(outcome.Run);
+        Assert.Contains(outcome.FileFaults, fault => fault.Code == "refused-file");
+        Assert.Empty(offers.Offers);
+        Assert.Empty(offers.Batches);
+        Assert.Empty(imports.Runs);
+    }
+
+    [Fact]
+    public async Task ABatchIsWrittenInOneCallSoAFailureInsideItLeavesNothing()
+    {
+        var (service, _, _, offers) = Build();
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
+        byte[] jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 4, 5, 6];
+
+        await service.CreateFromPicturesAsync(
+            "account-a",
+            "supplier-1",
+            [new ImportPicture("شامبو.png", png), new ImportPicture("بلسم.jpg", jpeg)],
+            TestContext.Current.CancellationToken);
+
+        var batch = Assert.Single(offers.Batches);
+        Assert.Equal(2, batch.Count);
+        Assert.All(batch, item => Assert.Equal("supplier-1", item.Offer.SupplierId));
     }
 
     private sealed class FixedClock : TimeProvider
@@ -304,6 +343,22 @@ public sealed class ImportServiceTests
         public List<SupplierOffer> Offers { get; } = [];
 
         public List<FieldEvidence> Evidence { get; } = [];
+
+        public List<IReadOnlyList<ProductWithOffer>> Batches { get; } = [];
+
+        public Task SaveBatchAsync(string accountId, IReadOnlyList<ProductWithOffer> batch, CancellationToken cancellationToken)
+        {
+            // Recorded as one call, because that is the point: a batch is written once or not at all.
+            Batches.Add(batch);
+
+            foreach (var item in batch)
+            {
+                Offers.Add(item.Offer);
+                Evidence.AddRange(item.Evidence);
+            }
+
+            return Task.CompletedTask;
+        }
 
         public Task SaveProductAsync(CatalogueProduct product, CancellationToken cancellationToken) => Task.CompletedTask;
 

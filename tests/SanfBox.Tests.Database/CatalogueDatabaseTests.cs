@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SanfBox.Application.Catalogue;
 using SanfBox.Domain.Catalogue;
 using SanfBox.Infrastructure.Persistence;
 
@@ -46,6 +47,32 @@ public abstract class CatalogueDatabaseTests : LiveDatabaseTests
             Now,
             FieldSource.Text,
             "https://shop.example/post/1");
+
+    [Fact]
+    public async Task ABatchThatFailsHalfWayLeavesNoProductsBehind()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var store = Store();
+
+        // The second item belongs to another account, which the store refuses. The first one must not survive it: a
+        // batch that fails half way through would otherwise leave products nobody can price.
+        var batch = new List<ProductWithOffer>
+        {
+            new(
+                new CatalogueProduct("product-1", Account, "manual:sku-1", "شامبو", false, null, "عناية", [], Now),
+                Offer(Revision()),
+                []),
+            new(
+                new CatalogueProduct("product-2", Other, "manual:sku-2", "بلسم", false, null, "عناية", [], Now),
+                new SupplierOffer("offer-2", Other, "supplier-1", "SKU-2", null, "piece", null, 1, StockState.Unknown, null, []),
+                []),
+        };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.SaveBatchAsync(Account, batch, cancellationToken));
+
+        Assert.Empty(await store.ListProductsAsync(Account, cancellationToken));
+        Assert.Empty(await store.ListOffersAsync(Account, cancellationToken));
+    }
 
     [Fact]
     public async Task AnOfferRoundTripsWithItsRevisionsAndTiers()

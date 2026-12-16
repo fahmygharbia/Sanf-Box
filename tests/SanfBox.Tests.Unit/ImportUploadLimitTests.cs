@@ -199,6 +199,8 @@ public sealed class ImportUploadLimitTests
 
     private sealed class NoOffers : SanfBox.Application.Catalogue.IOfferStore
     {
+        public Task SaveBatchAsync(string accountId, IReadOnlyList<SanfBox.Application.Catalogue.ProductWithOffer> batch, CancellationToken cancellationToken) => throw new InvalidOperationException("nothing should be written");
+
         public Task SaveProductAsync(SanfBox.Domain.Catalogue.CatalogueProduct product, CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task<SanfBox.Domain.Catalogue.CatalogueProduct?> FindProductAsync(string accountId, string productId, CancellationToken cancellationToken) => Task.FromResult<SanfBox.Domain.Catalogue.CatalogueProduct?>(null);

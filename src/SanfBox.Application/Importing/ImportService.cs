@@ -245,6 +245,13 @@ public sealed class ImportService
             return new ManualProductResult(null, null, faults, rowFaults);
         }
 
+        // The picture is checked before anything is written, so a refusal cannot leave a product behind.
+        if (picture is not null && ImportImage.Refuse(picture.Bytes, picture.FileName) is { } refusal)
+        {
+            faults.Add(refusal);
+            return new ManualProductResult(null, null, faults, rowFaults);
+        }
+
         var draft = drafts[0];
         var now = _clock.GetUtcNow();
         var productId = Guid.NewGuid().ToString("N");
@@ -261,20 +268,14 @@ public sealed class ImportService
             [],
             now);
 
-        await _offers.SaveProductAsync(product, cancellationToken).ConfigureAwait(false);
-        await _offers.SaveOfferAsync(OfferOf(offerId, accountId, input.SupplierId!, draft, RevisionOf(draft, now, "manual:" + offerId)), cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<FieldEvidence> evidence = picture is null
+            ? []
+            : [await KeepPictureAsync(accountId, picture, cancellationToken).ConfigureAwait(false)];
 
-        if (picture is not null && ImportImage.Refuse(picture.Bytes, picture.FileName) is { } refusal)
-        {
-            // The product exists; the picture did not go in, and the caller is told exactly why.
-            faults.Add(refusal);
-            return new ManualProductResult(productId, offerId, faults, rowFaults);
-        }
-
-        if (picture is not null)
-        {
-            await AttachPictureAsync(accountId, offerId, productId, picture, cancellationToken).ConfigureAwait(false);
-        }
+        await _offers.SaveBatchAsync(
+            accountId,
+            [new ProductWithOffer(product, OfferOf(offerId, accountId, input.SupplierId!, draft, RevisionOf(draft, now, "manual:" + offerId)), evidence)],
+            cancellationToken).ConfigureAwait(false);
 
         return new ManualProductResult(productId, offerId, faults, rowFaults);
     }
@@ -293,9 +294,20 @@ public sealed class ImportService
         ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
         ArgumentNullException.ThrowIfNull(pictures);
 
+        if (string.IsNullOrWhiteSpace(supplierId))
+        {
+            // Refused before anything is written: every offer needs a supplier, and a half-written batch is worse than
+            // a refused one.
+            return new ImportOutcome(
+                null,
+                new ImportPreview(string.Empty, ImportSource.Image, "pictures", new ColumnMap([], []), [], [], [ImportFault.RefusedFile("اختار المورد الأول: العروض من غير مورد مش بتخص حد.")]),
+                false);
+        }
+
         var now = _clock.GetUtcNow();
         var rowFaults = new List<ImportRowFault>();
         var drafts = new List<ImportDraft>();
+        var batch = new List<ProductWithOffer>();
         var created = 0;
         long bytes = 0;
         var digests = new List<string>();
@@ -338,14 +350,19 @@ public sealed class ImportService
                 [],
                 now);
 
-            await _offers.SaveProductAsync(product, cancellationToken).ConfigureAwait(false);
-            await _offers.SaveOfferAsync(OfferOf(offerId, accountId, supplierId ?? string.Empty, draft, []), cancellationToken).ConfigureAwait(false);
-            await AttachPictureAsync(accountId, offerId, productId, picture, cancellationToken).ConfigureAwait(false);
+            var evidence = await KeepPictureAsync(accountId, picture, cancellationToken).ConfigureAwait(false);
+            batch.Add(new ProductWithOffer(product, OfferOf(offerId, accountId, supplierId, draft, []), [evidence]));
 
             drafts.Add(draft);
             created++;
             bytes += picture.Bytes.Length;
             digests.Add(ImportValidator.DigestOf(picture.Bytes));
+        }
+
+        if (batch.Count > 0)
+        {
+            // One unit of work for the whole batch: a failure anywhere in it stores nothing at all.
+            await _offers.SaveBatchAsync(accountId, batch, cancellationToken).ConfigureAwait(false);
         }
 
         var digest = ImportValidator.DigestOf(System.Text.Encoding.UTF8.GetBytes(string.Join('|', digests)));
@@ -374,23 +391,18 @@ public sealed class ImportService
         return new ImportOutcome(run, preview, false);
     }
 
-    /// <summary>Stores one picture and records it as evidence on the offer, with the source that says a person chose it.</summary>
-    private async Task AttachPictureAsync(string accountId, string offerId, string productId, ImportPicture picture, CancellationToken cancellationToken)
+    /// <summary>Stores one picture's bytes and returns the evidence row that says where the picture came from.</summary>
+    private async Task<FieldEvidence> KeepPictureAsync(string accountId, ImportPicture picture, CancellationToken cancellationToken)
     {
         var digest = ImportValidator.DigestOf(picture.Bytes);
         var storedPath = await _files.SaveAsync(accountId, digest, picture.Bytes, cancellationToken).ConfigureAwait(false);
 
-        await _offers.AddEvidenceAsync(
-            accountId,
-            offerId,
-            productId,
-            new FieldEvidence(
-                "image",
-                storedPath,
-                FieldSource.Manual,
-                excerpt: "صورة رفعها المشغّل بنفسه",
-                observedAt: _clock.GetUtcNow()),
-            cancellationToken).ConfigureAwait(false);
+        return new FieldEvidence(
+            "image",
+            storedPath,
+            FieldSource.Manual,
+            excerpt: "صورة رفعها المشغّل بنفسه",
+            observedAt: _clock.GetUtcNow());
     }
 
     private static readonly string[] ManualHeaders =

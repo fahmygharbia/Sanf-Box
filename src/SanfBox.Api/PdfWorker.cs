@@ -105,13 +105,24 @@ public static class PdfWorker
                 var page = document.GetPage(number);
                 foreach (var image in page.GetImages())
                 {
-                    if (!image.TryGetPng(out var png))
+                    // A PNG the decoder can produce is used as it is; a JPEG the PDF embeds (which is what a scan
+                    // usually is) is written out unchanged, because re-encoding it would only lose detail the OCR needs.
+                    string file;
+                    if (image.TryGetPng(out var png))
+                    {
+                        file = Path.Combine(folder, $"page-{number}-{index++}.png");
+                        File.WriteAllBytes(file, png);
+                    }
+                    else if (image.RawBytes is { Length: > 3 } raw
+                        && raw[0] == 0xFF && raw[1] == 0xD8 && raw[2] == 0xFF)
+                    {
+                        file = Path.Combine(folder, $"page-{number}-{index++}.jpg");
+                        File.WriteAllBytes(file, raw.ToArray());
+                    }
+                    else
                     {
                         continue;
                     }
-
-                    var file = Path.Combine(folder, $"page-{number}-{index++}.png");
-                    File.WriteAllBytes(file, png);
 
                     IReadOnlyList<OcrToken> tokens;
                     try

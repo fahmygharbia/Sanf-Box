@@ -64,6 +64,14 @@ public sealed class TesseractOcr
             return tokens;
         }
 
+        // The tsv output is a config file tesseract has to find in its tessdata folder. When it cannot, it prints plain
+        // text and exits cleanly, which used to come back as "no words found" - a silent nothing that looks like an
+        // empty picture. A first line that is not the tsv header is that failure, said out loud.
+        if (!lines[0].StartsWith("level\t", StringComparison.Ordinal))
+        {
+            throw new OcrUnavailableException("tesseract did not answer in tsv; its tessdata folder is probably missing the tsv config.");
+        }
+
         var header = lines[0].Split('\t');
         var index = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var i = 0; i < header.Length; i++)

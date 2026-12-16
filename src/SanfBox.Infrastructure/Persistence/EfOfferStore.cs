@@ -20,6 +20,119 @@ public sealed class EfOfferStore : IOfferStore
         _contexts = contexts;
     }
 
+    public async Task SaveBatchAsync(string accountId, IReadOnlyList<ProductWithOffer> batch, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+        ArgumentNullException.ThrowIfNull(batch);
+
+        await using var context = _contexts();
+
+        // The InMemory provider has no transactions; everywhere else the batch is one.
+        var transactional = context.Database.IsRelational();
+        await using var transaction = transactional ? await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false) : null;
+
+        try
+        {
+            foreach (var item in batch)
+            {
+                if (!string.Equals(item.Product.AccountId, accountId, StringComparison.Ordinal)
+                    || !string.Equals(item.Offer.AccountId, accountId, StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException("this batch carries a row that belongs to another account");
+                }
+
+                context.CatalogueProducts.Add(new CatalogueProductRow
+                {
+                    Id = item.Product.ProductId,
+                    AccountId = item.Product.AccountId,
+                    IdentityKey = item.Product.IdentityKey,
+                    Title = item.Product.Title,
+                    TitleInferred = item.Product.TitleInferred,
+                    SourceCategory = item.Product.SourceCategory,
+                    ApprovedCategory = item.Product.ApprovedCategory,
+                    FirstObservedAt = item.Product.FirstObservedAt,
+                });
+
+                foreach (var name in item.Product.VariantNames)
+                {
+                    context.CatalogueVariants.Add(new CatalogueVariantRow { ProductId = item.Product.ProductId, Name = name });
+                }
+
+                context.Offers.Add(new OfferRow
+                {
+                    Id = item.Offer.OfferId,
+                    AccountId = item.Offer.AccountId,
+                    SupplierId = item.Offer.SupplierId,
+                    ProductId = item.Product.ProductId,
+                    SourceSku = item.Offer.SourceSku,
+                    VariantName = item.Offer.VariantName,
+                    SaleUnit = item.Offer.SaleUnit,
+                    UnitsPerCarton = item.Offer.UnitsPerCarton,
+                    MinimumOrderQuantity = item.Offer.MinimumOrderQuantity,
+                    StockState = item.Offer.StockState,
+                    StockQuantity = item.Offer.StockQuantity,
+                    SourceUpdatedAt = item.Offer.SourceUpdatedAt,
+                });
+
+                foreach (var revision in item.Offer.Prices)
+                {
+                    context.OfferPriceRevisions.Add(new OfferPriceRevisionRow
+                    {
+                        Id = revision.RevisionId,
+                        OfferId = item.Offer.OfferId,
+                        EffectiveAt = revision.EffectiveAt,
+                        ObservedAt = revision.ObservedAt,
+                        Source = revision.Source,
+                        SourceReference = revision.SourceReference,
+                    });
+
+                    foreach (var tier in revision.Tiers)
+                    {
+                        context.OfferPriceTiers.Add(new OfferPriceTierRow
+                        {
+                            Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                            RevisionId = revision.RevisionId,
+                            Kind = tier.Kind,
+                            Amount = tier.Price.Amount,
+                            Currency = tier.Price.Currency,
+                            MinimumQuantity = tier.MinimumQuantity,
+                            MaximumQuantity = tier.MaximumQuantity,
+                            Audience = tier.Audience,
+                            SaleUnit = tier.SaleUnit,
+                            Calculated = tier.Calculated,
+                        });
+                    }
+                }
+
+                foreach (var evidence in item.Evidence)
+                {
+                    context.FieldEvidence.Add(FieldEvidenceRow.From(
+                        Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                        accountId,
+                        item.Offer.OfferId,
+                        item.Product.ProductId,
+                        evidence));
+                }
+            }
+
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch
+        {
+            if (transaction is not null)
+            {
+                await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+
+            throw;
+        }
+    }
+
     public async Task SaveProductAsync(CatalogueProduct product, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(product);
