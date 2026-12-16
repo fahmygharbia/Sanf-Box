@@ -1002,7 +1002,7 @@ app.Use(async (context, next) =>
 
 // A build is started, not performed: the answer is the build's id, and the work runs behind it. A client
 // timeout, a proxy or a closed tab can no longer end a build that was still reading.
-app.MapPost("/api/packs", (
+app.MapPost("/api/packs", async (
     BuildPackRequestModel request,
     SanfBox.Api.BuildJobs jobs,
     IServiceProvider services,
@@ -1033,6 +1033,30 @@ app.MapPost("/api/packs", (
     }
 
     var accountId = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+    // The directory decides, not only the screen: a supplier an admin hid, or a source they denied, stops the build
+    // here with a sentence the person can act on. A supplier the directory does not know is not refused - the tool
+    // worked before the directory existed and still does.
+    if (!string.IsNullOrWhiteSpace(request.Channel)
+        && services.GetService<SanfBox.Application.Suppliers.ISupplierDirectory>() is { } directory)
+    {
+        var key = SanfBox.Domain.Suppliers.SourceIdentity.Key(SanfBox.Domain.Suppliers.SourceKind.TelegramChannel, request.Channel);
+        var entry = await directory.FindBySourceAsync(key, cancellationToken).ConfigureAwait(false);
+
+        if (entry is not null)
+        {
+            var source = entry.Sources.FirstOrDefault(candidate => string.Equals(candidate.IdentityKey, key, StringComparison.Ordinal));
+            if (entry.Visibility != SanfBox.Domain.Suppliers.SupplierVisibility.Visible)
+            {
+                return Results.Json(new { error = "المورد ده مقفول في الدليل، فمش هينفع نبني منه. رجّع ظهوره الأول." }, statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            if (source is not null && !source.ReadableBy(accountId))
+            {
+                return Results.Json(new { error = "المصدر ده موقوف أو مرفوض، فمش هنقراه. راجع حالته في الدليل الأول." }, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }
+    }
 
     try
     {

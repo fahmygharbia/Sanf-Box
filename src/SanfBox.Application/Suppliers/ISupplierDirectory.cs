@@ -31,6 +31,12 @@ public interface ISupplierDirectory
     Task<DirectoryEntry?> FindAsync(string supplierId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// The supplier that owns a source with this identity key, or null when the directory does not know that source.
+    /// A build asks this before it reads anything: a hidden supplier or a denied source stops it there.
+    /// </summary>
+    Task<DirectoryEntry?> FindBySourceAsync(string identityKey, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Adds a source, or answers the one that already holds this identity. A channel typed six ways, or a
     /// website typed four ways, cannot become six or four sources.
     /// </summary>

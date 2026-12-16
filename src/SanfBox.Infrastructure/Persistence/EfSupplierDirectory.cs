@@ -45,6 +45,24 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
             .ToList();
     }
 
+    public async Task<DirectoryEntry?> FindBySourceAsync(string identityKey, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(identityKey))
+        {
+            return null;
+        }
+
+        await using var context = _contexts();
+        var owner = await context.SupplierSources
+            .AsNoTracking()
+            .Where(source => source.IdentityKey == identityKey)
+            .Select(source => source.SupplierId)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return owner is null ? null : await FindAsync(owner, cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<DirectoryEntry?> FindAsync(string supplierId, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(supplierId);

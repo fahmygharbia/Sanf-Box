@@ -477,6 +477,50 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         return (owner.Id, second.Id);
     }
 
+    [Fact]
+    public async Task AHiddenSupplierStopsABuildAndADeniedSourceStopsItToo()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        const string channel = "@blocked-shop";
+
+        var supplier = await NewSupplierAsync("blocked-shop");
+        var added = await _owner.PostAsJsonAsync(
+            $"/api/directory/{supplier}/sources",
+            new { kind = "TelegramChannel", value = channel, status = "Qualified", reason = "from the shop" },
+            cancellationToken);
+        await ExpectAsync(added, HttpStatusCode.OK, "adding a source to the directory");
+        var source = await added.Content.ReadFromJsonAsync<DirectorySourceRow>(cancellationToken);
+
+        await ExpectAsync(
+            await _owner.PostAsJsonAsync($"/api/directory/{supplier}/visibility", new { visibility = "Visible", reason = "goes live" }, cancellationToken),
+            HttpStatusCode.OK,
+            "showing the supplier");
+
+        await ExpectAsync(
+            await _owner.PostAsJsonAsync($"/api/directory/{supplier}/visibility", new { visibility = "Hidden", reason = "pulled" }, cancellationToken),
+            HttpStatusCode.OK,
+            "hiding the supplier");
+
+        var hidden = await _owner.PostAsJsonAsync("/api/packs", new { channel }, cancellationToken);
+        await ExpectAsync(hidden, HttpStatusCode.BadRequest, "a build of a hidden supplier");
+
+        await ExpectAsync(
+            await _owner.PostAsJsonAsync($"/api/directory/{supplier}/visibility", new { visibility = "Visible", reason = "back" }, cancellationToken),
+            HttpStatusCode.OK,
+            "showing it again");
+
+        await ExpectAsync(
+            await _owner.PostAsJsonAsync(
+                $"/api/directory/{supplier}/source-status",
+                new { identityKey = source!.IdentityKey, status = "Denied", reason = "not ours to read" },
+                cancellationToken),
+            HttpStatusCode.OK,
+            "denying the source");
+
+        var denied = await _owner.PostAsJsonAsync("/api/packs", new { channel }, cancellationToken);
+        await ExpectAsync(denied, HttpStatusCode.BadRequest, "a build of a denied source");
+    }
+
     private async Task<string> NewSupplierAsync(string title)
     {
         var created = await _owner.PostAsJsonAsync(
@@ -491,6 +535,8 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     }
 
     private sealed record SupplierRow(string Id);
+
+    private sealed record DirectorySourceRow(string Kind, string Value, string Status, string IdentityKey);
 
     private sealed record CatalogueOfferRow(
         string Id,

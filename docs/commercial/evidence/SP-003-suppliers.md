@@ -115,6 +115,16 @@ What is still not covered anywhere, and why:
 - The pack flow still reads suppliers through `ISupplierStore`, so a hidden supplier or a denied source does not
   yet stop a build. The switch to the directory is the next step.
 
+## The pack flow now asks the directory
+
+A hidden supplier or a denied source stops a build, not only a screen. `POST /api/packs` looks the channel up in the
+directory before any job exists: if the supplier is not `Visible` it answers 400 and says the supplier is closed; if the
+source is not readable by that account - denied or paused - it answers 400 and says so. A supplier the directory does
+not know is not refused, because the tool worked before the directory existed and still does.
+
+`AHiddenSupplierStopsABuildAndADeniedSourceStopsItToo` in the database project drives it end to end over HTTP: add a
+source, hide the supplier, expect 400 from a build of that channel, show it again, deny the source, expect 400 again.
+
 ## Not done in this milestone
 
 - The admin screen for sources and visibility. The API and the rules are in place; the surface is not.
