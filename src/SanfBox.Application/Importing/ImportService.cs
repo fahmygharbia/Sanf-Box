@@ -55,11 +55,9 @@ public sealed class ImportService
         ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
         ArgumentNullException.ThrowIfNull(content);
 
-        using var buffer = new MemoryStream();
-        await content.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
-        var bytes = buffer.ToArray();
-
-        if (bytes.Length > limits.MaxBytes)
+        // The cap is enforced while reading, so an upload that declares nothing still cannot allocate past it.
+        var bytes = await BoundedRead.ReadAsync(content, limits.MaxBytes, cancellationToken).ConfigureAwait(false);
+        if (bytes is null)
         {
             var refusal = ImportFault.RefusedFile($"الملف أكبر من الحد المسموح ({limits.MaxBytes / (1024 * 1024)} ميجابايت).");
             return new ImportOutcome(null, Refused(ImportSource.Csv, fileName, string.Empty, refusal), false);
@@ -114,6 +112,14 @@ public sealed class ImportService
         if (run is null)
         {
             return null;
+        }
+
+        // Committing a run that is already committed writes nothing: replaying a commit must not append the same price
+        // as a fresh revision. The answer is the record as it stands, read back rather than rebuilt from memory.
+        if (run.State == ImportRunState.Committed)
+        {
+            var settled = await ReadStoredAsync(accountId, run, limits, cancellationToken).ConfigureAwait(false);
+            return new ImportOutcome(run, settled, false);
         }
 
         var preview = await ReadStoredAsync(accountId, run, limits, cancellationToken).ConfigureAwait(false);

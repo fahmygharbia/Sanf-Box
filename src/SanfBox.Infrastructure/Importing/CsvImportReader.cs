@@ -19,15 +19,13 @@ public sealed class CsvImportReader : IImportSheetReader
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(limits);
 
-        using var buffer = new MemoryStream();
-        await content.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
-
-        if (buffer.Length > limits.MaxBytes)
+        var bytes = await BoundedRead.ReadAsync(content, limits.MaxBytes, cancellationToken).ConfigureAwait(false);
+        if (bytes is null)
         {
             return ImportSheet.Refused(Source, ImportFault.RefusedFile($"الملف أكبر من الحد المسموح ({limits.MaxBytes / (1024 * 1024)} ميجابايت)."));
         }
 
-        var text = Decode(buffer.ToArray());
+        var text = Decode(bytes);
         var rows = Parse(text, limits, out var faults);
         if (rows.Count == 0)
         {

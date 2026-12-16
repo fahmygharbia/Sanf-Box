@@ -20,16 +20,13 @@ public sealed class XlsxImportReader : IImportSheetReader
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(limits);
 
-        using var buffer = new MemoryStream();
-        content.CopyTo(buffer);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        if (buffer.Length > limits.MaxBytes)
+        var bytes = BoundedRead.ReadAsync(content, limits.MaxBytes, cancellationToken).GetAwaiter().GetResult();
+        if (bytes is null)
         {
             return Task.FromResult(ImportSheet.Refused(Source, ImportFault.RefusedFile($"الملف أكبر من الحد المسموح ({limits.MaxBytes / (1024 * 1024)} ميجابايت).")));
         }
 
-        buffer.Position = 0;
+        using var buffer = new MemoryStream(bytes);
 
         try
         {

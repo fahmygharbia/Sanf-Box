@@ -86,6 +86,25 @@ public sealed class ImportServiceTests
     }
 
     [Fact]
+    public async Task ReplayingACommitOfTheSameRunWritesNothingAndKeepsTheRevisionCount()
+    {
+        var (service, _, _, offers) = Build();
+        var preview = await service.PreviewAsync("account-a", "supplier-1", "prices.csv", Csv("name,sku,price\nشامبو,SKU-1,40\n"), Limits, TestContext.Current.CancellationToken);
+
+        var first = await service.CommitAsync("account-a", preview.Run!.Id, Limits, TestContext.Current.CancellationToken);
+        var replay = await service.CommitAsync("account-a", preview.Run!.Id, Limits, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(first);
+        Assert.NotNull(replay);
+        Assert.Equal(ImportRunState.Committed, replay!.Run!.State);
+
+        // The replay answers with the record that exists and appends nothing: one offer, one revision, one price.
+        var offer = Assert.Single(offers.Offers);
+        Assert.Single(offer.Prices);
+        Assert.Equal(40m, offer.Prices[0].Tiers[0].Price.Amount);
+    }
+
+    [Fact]
     public async Task AFileOfAKindWeDoNotReadStoresNothingAndSaysWhy()
     {
         var (service, imports, files, _) = Build();

@@ -22,6 +22,10 @@ if (SanfBox.Api.PdfWorker.IsInvocation(args))
 
 var builder = WebApplication.CreateBuilder(args);
 
+// The upload ceiling for imports, at the layer the framework owns: a multipart body past it is refused before the
+// endpoint runs. The route adds the declared-length check and the body ceiling, and the read itself stops at the cap.
+SanfBox.Api.ImportUpload.Configure(builder.Services);
+
 // The document the API publishes for itself, in development only. It is how a person reads every route
 // without opening the source, and the filter beside it writes down the two parts that are not obvious from
 // the endpoints: the refusal every /api route answers until the settings exist, and the cookie that says who
@@ -1965,6 +1969,14 @@ app.MapPost("/api/imports", async (
     if (accountId is null)
     {
         return Results.Unauthorized();
+    }
+
+    SanfBox.Api.ImportUpload.CapBody(http);
+
+    // A body that says up front it is too big is answered without reading it.
+    if (SanfBox.Api.ImportUpload.DeclaresTooMuch(http.Request))
+    {
+        return Results.Json(new { error = SanfBox.Api.ImportUpload.TooLargeSentence }, statusCode: StatusCodes.Status413PayloadTooLarge);
     }
 
     var form = await http.Request.ReadFormAsync(cancellationToken).ConfigureAwait(false);
