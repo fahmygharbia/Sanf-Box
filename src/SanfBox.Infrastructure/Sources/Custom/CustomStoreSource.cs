@@ -26,6 +26,12 @@ public sealed partial class CustomStoreSource : IStoreSource
         ArgumentNullException.ThrowIfNull(address);
 
         var urls = await ProductUrlsAsync(address, cancellationToken).ConfigureAwait(false);
+        if (urls.Count == 0)
+        {
+            // No product page anywhere in the shop's sitemaps is a shop we could not read, not an empty catalogue.
+            throw new StoreSourceException(Platform, $"مفيش صفحات منتجات في خرائط موقع {address.Host}، فمش قادرين نقرا المتجر.");
+        }
+
         var products = new List<StoreProduct>();
 
         var pageFailed = false;
@@ -43,7 +49,13 @@ public sealed partial class CustomStoreSource : IStoreSource
                 continue;
             }
 
-            var product = ReadJsonLd(address, url, response.Body);
+            var (product, malformed) = ReadJsonLd(address, url, response.Body);
+            if (malformed)
+            {
+                // The page answered but its own description of itself did not parse: a page that did not answer.
+                pageFailed = true;
+            }
+
             if (product is not null)
             {
                 products.Add(product);
@@ -96,8 +108,10 @@ public sealed partial class CustomStoreSource : IStoreSource
         || url.Contains("/products/", StringComparison.OrdinalIgnoreCase)
         || url.Contains("/item/", StringComparison.OrdinalIgnoreCase);
 
-    private static StoreProduct? ReadJsonLd(StoreAddress address, string url, string html)
+    private static (StoreProduct? Product, bool Malformed) ReadJsonLd(StoreAddress address, string url, string html)
     {
+        var malformed = false;
+
         foreach (Match match in JsonLd().Matches(html))
         {
             JsonDocument document;
@@ -107,6 +121,7 @@ public sealed partial class CustomStoreSource : IStoreSource
             }
             catch (JsonException)
             {
+                malformed = true;
                 continue;
             }
 
@@ -124,7 +139,7 @@ public sealed partial class CustomStoreSource : IStoreSource
                     var currency = offers.ValueKind == JsonValueKind.Object ? Text(offers, "currency") ?? Text(offers, "priceCurrency") : null;
                     var availability = offers.ValueKind == JsonValueKind.Object ? Text(offers, "availability") : null;
 
-                    return new StoreProduct
+                    return (new StoreProduct
                     {
                         ExternalId = Text(node, "sku") ?? Text(node, "productID") ?? Text(node, "@id") ?? url,
                         Url = Text(node, "url") ?? url,
@@ -135,12 +150,12 @@ public sealed partial class CustomStoreSource : IStoreSource
                         ImageUrl = Image(node),
                         Category = Text(node, "category"),
                         Availability = availability is null ? null : availability.Contains("InStock", StringComparison.OrdinalIgnoreCase) ? "متوفر" : "غير متوفر",
-                    };
+                    }, false);
                 }
             }
         }
 
-        return null;
+        return (null, malformed);
     }
 
     private static IEnumerable<JsonElement> Nodes(JsonElement root)

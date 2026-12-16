@@ -128,8 +128,8 @@ public sealed class ShopifyStoreSource : IStoreSource
     /// </summary>
     private (bool ShapeOk, int Count) ReadPage(StoreAddress address, string body, List<StoreProduct> into, string? currency)
     {
-        using var document = JsonDocument.Parse(body);
-        if (!document.RootElement.TryGetProperty("products", out var array) || array.ValueKind != JsonValueKind.Array)
+        using var document = SourceJson.TryParse(body);
+        if (document is null || !document.RootElement.TryGetProperty("products", out var array) || array.ValueKind != JsonValueKind.Array)
         {
             return (false, 0);
         }

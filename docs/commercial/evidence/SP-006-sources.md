@@ -32,20 +32,30 @@ the old constants as defaults, so a test can reach them without 400 pages of fix
 | No claim of full history | `ClaimsFullHistory` asserted false in both capped and partial tests |
 | Private or unavailable source, no successful-use charge | **Not built in this milestone yet** |
 | Facebook page or group import path | **Not built**; direct files work (SP-005) |
-| The rest of the adapters (Zid, WooCommerce, EasyOrders, custom) | Wired. Zid has a partial-page test; WooCommerce, EasyOrders and the custom adapter share the same rule through `SourceNotice.For` but have no test of their own yet |
+| The rest of the adapters (Zid, WooCommerce, EasyOrders, custom) | Wired and tested: each has a malformed-first-page refusal and a malformed-later-page partial test, and the custom adapter also has no-product-pages refusal and unparseable-JSON-LD partial |
 
 ## A page that answers nothing properly is not a shop that ran out
 
 `ReadPage` returned zero for an explicit `products: []` and for a body with no products array at all, and the loop read
-any zero as "the shop has no more" - so a malformed 200 claimed the whole catalogue had been read. The two are now
-different facts: an explicit empty array is the shop running out, a missing or non-array `products` is a failed page
-(partial when earlier pages succeeded, refused when it is the first page). Tests cover all three shapes: `products: []`,
-no `products` key, and `products` as an object.
+any zero as "the shop has no more" - so a malformed 200 claimed the whole catalogue had been read. The same shape of bug
+was in all five adapters, in four different disguises: a missing or wrong-shaped expected array counted as running out, a
+body that is not JSON at all threw raw and aborted a read that already had products, and the custom adapter treated "no
+product pages in the sitemaps" as a complete empty catalogue and skipped JSON-LD that did not parse.
+
+One rule now, applied in every adapter and written in `SourceNotice.For`: a page whose body cannot be parsed, or whose
+expected array is absent or the wrong shape, is a **failed page** - refused on page one, partial after it. Only an
+explicit empty array is "ran out". The custom adapter refuses a shop with no product pages at all and marks a product
+page whose JSON-LD does not parse as failed. `SourceJson.TryParse` is the one place a shop's body is parsed, so a
+`JsonException` cannot escape an adapter again.
+
+Tests, one per adapter: Shopify's three shapes (`products: []`, no key, `products` as an object) plus a malformed first
+page refused; Zid, WooCommerce and EasyOrders each with a malformed first page refused and a malformed later page partial;
+the custom adapter with no product pages refused and an unparseable product page partial.
 
 ## Open items
 
-- WooCommerce, EasyOrders and the custom adapter have no test of their own for the notice; they share the rule with
-  Zid and Shopify, which is weaker evidence than a fixture per adapter.
+- The Telegram channel source still ends its reads silently and has no notice: a private or empty channel is refused
+  today, but a channel read that stops early is not reported.
 - The Telegram channel source has no notice either; a private or empty channel is a refusal today, but a channel read
   that stops early is not reported.
 - Nothing yet refuses an ineligible source (private, unavailable) with a typed result at the boundary the plan describes.

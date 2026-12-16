@@ -47,10 +47,26 @@ public sealed class WooCommerceStoreSource : IStoreSource
                 break;
             }
 
-            using var document = JsonDocument.Parse(response.Body);
+            using var document = SourceJson.TryParse(response.Body);
+            if (document is null)
+            {
+                if (page == 1)
+                {
+                    throw new StoreSourceException(Platform, $"المتجر {address.Host} ردّ بشكل مش مفهوم على قائمة المنتجات.");
+                }
+
+                pageFailed = true;
+                break;
+            }
+
             if (document.RootElement.ValueKind != JsonValueKind.Array)
             {
-                ranOut = true;
+                if (page == 1)
+                {
+                    throw new StoreSourceException(Platform, $"المتجر {address.Host} ردّ بشكل مش مفهوم على قائمة المنتجات.");
+                }
+
+                pageFailed = true;
                 break;
             }
 

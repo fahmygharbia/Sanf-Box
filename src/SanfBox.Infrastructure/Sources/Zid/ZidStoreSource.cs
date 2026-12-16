@@ -46,10 +46,28 @@ public sealed class ZidStoreSource : IStoreSource
                 break;
             }
 
-            using var document = JsonDocument.Parse(response.Body);
+            using var document = SourceJson.TryParse(response.Body);
+            if (document is null)
+            {
+                // Not JSON at all: a page that did not answer, not a shop with nothing left.
+                if (page == 1)
+                {
+                    throw new StoreSourceException(Platform, $"المتجر {address.Host} ردّ بشكل مش مفهوم على قائمة المنتجات.");
+                }
+
+                pageFailed = true;
+                break;
+            }
+
             if (!document.RootElement.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array)
             {
-                ranOut = true;
+                // No results array at all: the page did not answer properly. Only an empty array means the shop is done.
+                if (page == 1)
+                {
+                    throw new StoreSourceException(Platform, $"المتجر {address.Host} ردّ بشكل مش مفهوم على قائمة المنتجات.");
+                }
+
+                pageFailed = true;
                 break;
             }
 

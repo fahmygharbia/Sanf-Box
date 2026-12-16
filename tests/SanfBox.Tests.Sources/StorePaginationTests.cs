@@ -1,6 +1,9 @@
 using SanfBox.Application.Ports;
 using SanfBox.Domain.Sources;
 using SanfBox.Infrastructure.Sources.Shopify;
+using SanfBox.Infrastructure.Sources.Custom;
+using SanfBox.Infrastructure.Sources.EasyOrders;
+using SanfBox.Infrastructure.Sources.WooCommerce;
 using SanfBox.Infrastructure.Sources.Zid;
 
 namespace SanfBox.Tests.Sources;
@@ -172,6 +175,110 @@ public sealed class StorePaginationTests
         Assert.Equal(SourceCompleteness.Partial, catalogue.Notice.Completeness);
         Assert.Equal(SourceStopReason.PageFailed, catalogue.Notice.StoppedBecause);
         Assert.Equal(100, catalogue.Notice.ProductsRead);
+    }
+
+    [Fact]
+    public async Task ZidRefusesAMalformedFirstPageAndKeepsWhatItHadFromAMalformedLaterOne()
+    {
+        static string ZidPage(int from, int count) =>
+            "{\"results\":[" + string.Join(',', Enumerable.Range(from, count).Select(i =>
+                $"{{\"id\":\"{i}\",\"name\":\"حذاء {i}\",\"sku\":\"Z{i}\",\"price\":200,\"currency\":\"SAR\",\"html_url\":\"https://shoetypes.co/products/z{i}\"}}"))
+            + "],\"page_size\":100,\"pages_count\":3}";
+
+        var first = new FakeStoreHttp()
+            .Answers("https://getpalma.com/api/v1/products?page=1&page_size=100", "{\"count\":250}")
+            .Answers("https://getpalma.com/", "<html><title>Shoe Types</title></html>");
+
+        await Assert.ThrowsAsync<StoreSourceException>(() =>
+            new ZidStoreSource(first).ReadAsync(Address(), TestContext.Current.CancellationToken));
+
+        var later = new FakeStoreHttp()
+            .Answers("https://getpalma.com/api/v1/products?page=1&page_size=100", ZidPage(1, 100))
+            .Answers("https://getpalma.com/api/v1/products?page=2&page_size=100", "not json at all")
+            .Answers("https://getpalma.com/", "<html><title>Shoe Types</title></html>");
+
+        var catalogue = await new ZidStoreSource(later).ReadAsync(Address(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(100, catalogue.Products.Count);
+        Assert.Equal(SourceCompleteness.Partial, catalogue.Notice.Completeness);
+        Assert.Equal(SourceStopReason.PageFailed, catalogue.Notice.StoppedBecause);
+    }
+
+    [Fact]
+    public async Task WooCommerceRefusesAMalformedFirstPageAndKeepsWhatItHadFromALaterOne()
+    {
+        static string WooPage(int from, int count) =>
+            "[" + string.Join(',', Enumerable.Range(from, count).Select(i =>
+                $"{{\"id\":{i},\"name\":\"Product {i}\",\"permalink\":\"https://getpalma.com/p/{i}\",\"prices\":{{\"price\":\"12000\",\"currency_code\":\"EGP\"}}}}")) + "]";
+
+        var first = new FakeStoreHttp()
+            .Answers("https://getpalma.com/wp-json/wc/store/v1/products?per_page=100&page=1", "{\"error\":\"no\"}")
+            .Answers("https://getpalma.com/", "<html><title>Palma</title></html>");
+
+        await Assert.ThrowsAsync<StoreSourceException>(() =>
+            new WooCommerceStoreSource(first).ReadAsync(Address(), TestContext.Current.CancellationToken));
+
+        var later = new FakeStoreHttp()
+            .Answers("https://getpalma.com/wp-json/wc/store/v1/products?per_page=100&page=1", WooPage(1, 100))
+            .Answers("https://getpalma.com/wp-json/wc/store/v1/products?per_page=100&page=2", "<html>not json</html>")
+            .Answers("https://getpalma.com/", "<html><title>Palma</title></html>");
+
+        var catalogue = await new WooCommerceStoreSource(later).ReadAsync(Address(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(100, catalogue.Products.Count);
+        Assert.Equal(SourceCompleteness.Partial, catalogue.Notice.Completeness);
+        Assert.Equal(SourceStopReason.PageFailed, catalogue.Notice.StoppedBecause);
+    }
+
+    [Fact]
+    public async Task EasyOrdersRefusesAMalformedFirstPageAndKeepsWhatItHadFromALaterOne()
+    {
+        static string EasyPage(int from, int count) =>
+            "{\"data\":[" + string.Join(',', Enumerable.Range(from, count).Select(i =>
+                $"{{\"id\":\"{i}\",\"name\":\"Product {i}\",\"price\":100,\"sku\":\"E{i}\"}}")) + "],\"totalPages\":3}";
+
+        var later = new FakeStoreHttp()
+            .Answers("https://api.easy-orders.net/api/v1/products?limit=200&page=1", EasyPage(1, 200))
+            .Answers("https://api.easy-orders.net/api/v1/products?limit=200&page=2", "{\"unexpected\":true}")
+            .Answers("https://getpalma.com/", "<html><title>Palma</title></html>");
+
+        var catalogue = await new EasyOrdersStoreSource(later).ReadAsync(Address(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(200, catalogue.Products.Count);
+        Assert.Equal(SourceCompleteness.Partial, catalogue.Notice.Completeness);
+        Assert.Equal(SourceStopReason.PageFailed, catalogue.Notice.StoppedBecause);
+
+        var first = new FakeStoreHttp()
+            .Answers("https://api.easy-orders.net/api/v1/products?limit=200&page=1", "{\"unexpected\":true}")
+            .Answers("https://getpalma.com/", "<html><title>Palma</title></html>");
+
+        await Assert.ThrowsAsync<StoreSourceException>(() =>
+            new EasyOrdersStoreSource(first).ReadAsync(Address(), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ACustomShopWithNoProductPagesIsRefusedAndAnUnparseableProductPageIsPartial()
+    {
+        var empty = new FakeStoreHttp()
+            .Answers("https://getpalma.com/sitemap.xml", "<urlset><url><loc>https://getpalma.com/about</loc></url></urlset>")
+            .Answers("https://getpalma.com/sitemap_index.xml", "<sitemapindex></sitemapindex>")
+            .Answers("https://getpalma.com/sitemap-products.xml", "<urlset></urlset>")
+            .Answers("https://getpalma.com/", "<html><title>Palma</title></html>");
+
+        await Assert.ThrowsAsync<StoreSourceException>(() =>
+            new CustomStoreSource(empty).ReadAsync(Address(), TestContext.Current.CancellationToken));
+
+        var broken = new FakeStoreHttp()
+            .Answers("https://getpalma.com/sitemap.xml", "<urlset><url><loc>https://getpalma.com/product/one</loc></url><url><loc>https://getpalma.com/product/two</loc></url></urlset>")
+            .Answers("https://getpalma.com/product/one", "<html><script type=\"application/ld+json\">{\"@type\":\"Product\",\"name\":\"One\",\"sku\":\"C1\",\"offers\":{\"price\":\"10\",\"priceCurrency\":\"EGP\"}}</script></html>")
+            .Answers("https://getpalma.com/product/two", "<html><script type=\"application/ld+json\">{not json</script></html>")
+            .Answers("https://getpalma.com/", "<html><title>Palma</title></html>");
+
+        var catalogue = await new CustomStoreSource(broken).ReadAsync(Address(), TestContext.Current.CancellationToken);
+
+        Assert.Single(catalogue.Products);
+        Assert.Equal(SourceCompleteness.Partial, catalogue.Notice.Completeness);
+        Assert.Equal(SourceStopReason.PageFailed, catalogue.Notice.StoppedBecause);
     }
 
     [Fact]

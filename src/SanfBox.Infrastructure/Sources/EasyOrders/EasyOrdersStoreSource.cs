@@ -54,14 +54,36 @@ public sealed class EasyOrdersStoreSource : IStoreSource
                 break;
             }
 
-            using var document = JsonDocument.Parse(response.Body);
+            using var document = SourceJson.TryParse(response.Body);
+            if (document is null)
+            {
+                if (page == 1)
+                {
+                    throw new StoreSourceException(Platform, $"المتجر {address.Host} ردّ بشكل مش مفهوم على قائمة المنتجات.");
+                }
+
+                pageFailed = true;
+                break;
+            }
+
             var items = document.RootElement.ValueKind == JsonValueKind.Array
                 ? document.RootElement
                 : document.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array
                     ? data
                     : default;
 
-            if (items.ValueKind != JsonValueKind.Array || items.GetArrayLength() == 0)
+            if (items.ValueKind != JsonValueKind.Array)
+            {
+                if (page == 1)
+                {
+                    throw new StoreSourceException(Platform, $"المتجر {address.Host} ردّ بشكل مش مفهوم على قائمة المنتجات.");
+                }
+
+                pageFailed = true;
+                break;
+            }
+
+            if (items.GetArrayLength() == 0)
             {
                 ranOut = true;
                 break;
