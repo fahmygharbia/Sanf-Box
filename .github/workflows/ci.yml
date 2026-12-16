@@ -9,7 +9,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # main is what ships. The execution branch is here because the database job is the only place the
+    # persistence and route checks run, and a milestone that lands there without a run has no evidence.
+    branches: [main, execution/commercial-launch]
   pull_request:
   workflow_dispatch:
 
@@ -158,8 +160,8 @@ jobs:
             echo "::error::${skipped:-?} database tests were skipped; this job exists to run them."
             exit 1
           fi
-          if [ "${total:-0}" -lt 15 ]; then
-            echo "::error::Only ${total:-0} database tests ran; the project is expected to run at least 15."
+          if [ "${total:-0}" -lt 21 ]; then
+            echo "::error::Only ${total:-0} database tests ran; the project is expected to run at least 21."
             exit 1
           fi
 

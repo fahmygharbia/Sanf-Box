@@ -1,0 +1,188 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using SanfBox.Infrastructure.Persistence;
+
+namespace SanfBox.Tests.Database;
+
+/// <summary>
+/// The routes over HTTP, against a real SQL Server: sign-in sets the cookie, an undefined value is refused at the
+/// door, a supplier with history will not delete, hiding removes a supplier from the visible list, and a second
+/// account that is not an admin is refused the admin surface. The API is the one the app runs, with only the
+/// connection string, the key and the owner email pointed at the test database.
+/// </summary>
+[Collection("live-database")]
+public sealed class AuthenticatedRouteTests : IAsyncLifetime
+{
+    private const string OwnerEmail = "owner@example.com";
+    private const string OwnerPassword = "owner-password-1";
+    private const string SecondEmail = "second@example.com";
+    private const string SecondPassword = "second-password-1";
+
+    private WebApplicationFactory<Program>? _factory;
+    private string _connection = string.Empty;
+    private HttpClient _owner = null!;
+    private HttpClient _second = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        _connection = LiveDatabase.SqlServer();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        // A schema of its own, created before the app starts so the app is not the thing under test for that.
+        var options = new DbContextOptionsBuilder<SqlServerSanfBoxDbContext>().UseSqlServer(_connection).Options;
+        await using (var context = new SqlServerSanfBoxDbContext(options))
+        {
+            await context.Database.EnsureDeletedAsync(cancellationToken);
+            await context.Database.MigrateAsync(cancellationToken);
+        }
+
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ConnectionStrings:SanfBox", _connection);
+            builder.UseSetting("Security:MasterKey", Convert.ToBase64String(new byte[32]));
+            builder.UseSetting("Accounts:OwnerEmail", OwnerEmail);
+            builder.UseSetting("Database:AutoMigrate", "false");
+        });
+
+        _owner = _factory.CreateClient();
+        var signIn = await _owner.PostAsJsonAsync("/api/auth/sign-in", new { email = OwnerEmail, password = OwnerPassword }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
+
+        // A second account, allowed by the owner and not an admin. Its first sign-in sets its password.
+        var allowed = await _owner.PostAsJsonAsync("/api/accounts", new { email = SecondEmail, role = "User", allowance = 5 }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+
+        _second = _factory.CreateClient();
+        var secondSignIn = await _second.PostAsJsonAsync("/api/auth/sign-in", new { email = SecondEmail, password = SecondPassword }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, secondSignIn.StatusCode);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_factory is not null)
+        {
+            _factory.Dispose();
+        }
+
+        if (!string.IsNullOrWhiteSpace(_connection))
+        {
+            var options = new DbContextOptionsBuilder<SqlServerSanfBoxDbContext>().UseSqlServer(_connection).Options;
+            await using var context = new SqlServerSanfBoxDbContext(options);
+            await context.Database.EnsureDeletedAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task AnUndefinedVisibilityIsRefusedOverHttp()
+    {
+        var id = await NewSupplierAsync("undefined-visibility");
+
+        var refused = await _owner.PostAsJsonAsync(
+            $"/api/directory/{id}/visibility",
+            new { visibility = "2", reason = "hand-written body" },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+    }
+
+    [Fact]
+    public async Task APostedNumberThatNamesNothingIsRefusedForASourceToo()
+    {
+        var id = await NewSupplierAsync("undefined-kind");
+
+        var refused = await _owner.PostAsJsonAsync(
+            $"/api/directory/{id}/sources",
+            new { kind = "9", value = "@somewhere", status = "Proposed" },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+    }
+
+    [Fact]
+    public async Task AHiddenSupplierIsNotInTheVisibleListAndAChangePutsItThere()
+    {
+        var id = await NewSupplierAsync("hiding-over-http");
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var before = await _owner.GetFromJsonAsync<List<DirectoryRow>>("/api/directory?visible=true", cancellationToken);
+        Assert.DoesNotContain(before!, row => row.Id == id);
+
+        var shown = await _owner.PostAsJsonAsync($"/api/directory/{id}/visibility", new { visibility = "Visible", reason = "goes live" }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, shown.StatusCode);
+
+        var after = await _owner.GetFromJsonAsync<List<DirectoryRow>>("/api/directory?visible=true", cancellationToken);
+        Assert.Contains(after!, row => row.Id == id);
+    }
+
+    [Fact]
+    public async Task DeletingASupplierWithHistoryIsRefusedAndOneWithoutHistoryGoes()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var withHistory = await NewSupplierAsync("kept-over-http");
+        var shown = await _owner.PostAsJsonAsync($"/api/directory/{withHistory}/visibility", new { visibility = "Visible", reason = "goes live" }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, shown.StatusCode);
+
+        var refused = await _owner.DeleteAsync($"/api/suppliers/{withHistory}", cancellationToken);
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+
+        var trail = await _owner.GetFromJsonAsync<List<AuditRow>>($"/api/directory/{withHistory}/audit", cancellationToken);
+        Assert.NotEmpty(trail!);
+        Assert.All(trail!, row => Assert.False(string.IsNullOrWhiteSpace(row.Actor)));
+
+        var withoutHistory = await NewSupplierAsync("gone-over-http");
+        var removed = await _owner.DeleteAsync($"/api/suppliers/{withoutHistory}", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, removed.StatusCode);
+    }
+
+    [Fact]
+    public async Task ASecondAccountIsRefusedTheAdminSurfaceAndKeptOutOfTheDirectory()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var refused = await _second.GetAsync("/api/directory", cancellationToken);
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+
+        var refusedDelete = await _second.DeleteAsync("/api/suppliers/anything", cancellationToken);
+        Assert.Equal(HttpStatusCode.Forbidden, refusedDelete.StatusCode);
+
+        // The same route the owner holds, so the refusal is about who is asking and not about the route.
+        var allowedForOwner = await _owner.GetAsync("/api/directory", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, allowedForOwner.StatusCode);
+    }
+
+    [Fact]
+    public async Task SigningOutEndsTheSession()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var client = _factory!.CreateClient();
+        var signIn = await client.PostAsJsonAsync("/api/auth/sign-in", new { email = OwnerEmail, password = OwnerPassword }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
+
+        var signOut = await client.PostAsync("/api/auth/sign-out", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, signOut.StatusCode);
+
+        var after = await client.GetAsync("/api/directory", cancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, after.StatusCode);
+    }
+
+    private async Task<string> NewSupplierAsync(string title)
+    {
+        var created = await _owner.PostAsJsonAsync(
+            "/api/suppliers",
+            new { kind = "telegram", value = "@" + title, title, tags = Array.Empty<string>() },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        var row = await created.Content.ReadFromJsonAsync<SupplierRow>(TestContext.Current.CancellationToken);
+        Assert.NotNull(row);
+        return row!.Id;
+    }
+
+    private sealed record SupplierRow(string Id);
+
+    private sealed record DirectoryRow(string Id);
+
+    private sealed record AuditRow(string Actor, string? Reason);
+}

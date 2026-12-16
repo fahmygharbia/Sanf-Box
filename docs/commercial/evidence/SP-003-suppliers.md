@@ -64,23 +64,38 @@ nothing. A posted `"2"` is refused at the door, and a row already holding it sti
 | Undefined values | `"2"` and `"-1"` are refused for visibility, source kind, source status and account role; the known names and numbers still parse; an undefined visibility already in a row reads nothing and is not in the directory |
 | Audit survives delete | the model's audit foreign key is `Restrict`, and the generated schema for both engines creates it with `NO ACTION` / `RESTRICT` and no `CASCADE` |
 
+## The review trail
+
+Every finding a review raised, who raised it, what changed, the test that now covers it, and the commit that
+fixed it. Nothing here was fixed silently and nothing was dropped.
+
+| Finding | Raised by | What changed | Covered by | Commit |
+|---|---|---|---|---|
+| A channel and a typed record with the same value shared one identity key, so one answered for the other | Main, SP-003 review | The kind is part of the key, and a composite index carries it | `SupplierSourceTests`: both kinds inserted, two keys, two rows | e43d775 |
+| The milestone required an audit trail and none existed | Main, SP-003 review | `SupplierAudits`, written on every change with actor and reason | `SupplierSourceTests`: the trail rows for add, status change, hide | e43d775 |
+| The audit row cascaded on delete, so deleting a supplier erased who hid or denied what | Main, SP-003 review #2 | Restrictive key; `DELETE` refuses with 409 while history exists | `TheSupplierAuditForeignKeyRefusesToTakeTheTrailWithIt`, `BothEnginesGenerateAnAuditForeignKeyThatDoesNotCascade`, `ASupplierWithHistoryCannotBeDeleted`, `DeletingASupplierWithHistoryIsRefusedAndOneWithoutHistoryGoes` | 13eeec0 |
+| The visibility rule failed open on an undefined enum: `Enum.TryParse` accepts "2", which names nothing | Main, SP-003 review #2 | `RequestEnums.TryParseDefined` at every route that reads a name from a body; the domain reads sources only for `Visible` | `RequestEnumTests` (four), `AVisibilityThatIsNotTheKnownVisibleValueIsNotReadable`, `AnUndefinedVisibilityIsRefusedOverHttp` | 13eeec0 |
+| The same undefined-value hole on the two account-role routes, found while fixing the above | Me, same commit | Both role parses go through the same guard | `RequestEnumTests.TheSourceEnumsAreGuardedTheSameWay` and the route guard | 13eeec0 |
+
+## Decisions that changed scope
+
+| Decision | Who | What it changed | Commit |
+|---|---|---|---|
+| The tests that were BLOCKED for want of a database run in CI against a real one, so the evidence is a run rather than a comment. Fahmy, 16 December: «اعمل تيست ع ci وحط اختبارات وال ci هجربها ويشوف لحد ما يبقى ف تجربة حقيقة فعلا» | Fahmy, relayed by Main | A new `SanfBox.Tests.Database` project and a gating CI job with SQL Server and PostgreSQL service containers | 3af5a1b |
+| Every review finding, deferral and scope decision is recorded in this file and the ledger row, not only fixed | Main, 16 December | This section and the ledger row | 3af5a1b |
+| CI must run on the branch the work lands on, or the database job never fires: the push trigger now includes `execution/commercial-launch` beside `main` | Me, 16 December | `.github/workflows/ci.yml` trigger | 2e3b7d6 |
+
 ## BLOCKED
 
-Everything that needs the database: that the tables actually create, that the unique identity index holds under
-a real insert, that a channel and a typed record with the same value produce two rows rather than one, that a
-duplicate source is answered rather than duplicated, that every audited change writes its row with its actor
-and reason, that hiding removes a supplier from a list and from a build, that the five routes answer as
-described over HTTP, and that `DELETE /api/suppliers/{id}` answers `409` for a supplier with history and
-`200` for one without. The command is the same
-one recorded in the SP-001 evidence file:
+Nothing in this milestone is blocked for want of a database any more: the database job in CI creates both
+schemas from empty and runs the persistence and route checks there. What that job proves is a CI run, and the
+link to the first green run belongs here once it exists.
 
-```bash
-docker run --rm -d --name sanf-sql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD='<local-password>' \
-  -p 1433:1433 mcr.microsoft.com/mssql/server:2022-latest
-export SANF_DB_CONNECTION='Server=localhost,1433;Database=SanfBox;User Id=sa;Password=<local-password>;TrustServerCertificate=True'
-dotnet ef database update --project src/SanfBox.Infrastructure --context SqlServerSanfBoxDbContext
-dotnet run --project src/SanfBox.Api
-```
+What is still not covered anywhere, and why:
+
+- The admin screen for sources and visibility. The rules and the API exist; the screen does not.
+- The pack flow still reads suppliers through `ISupplierStore`, so a hidden supplier or a denied source does not
+  yet stop a build. The switch to the directory is the next step.
 
 ## Not done in this milestone
 
