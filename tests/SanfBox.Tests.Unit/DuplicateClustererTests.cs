@@ -38,6 +38,50 @@ public sealed class DuplicateClustererTests
     }
 
     [Fact]
+    public void TheSamePhotoFromTwoSuppliersIsTwoOffersAndNeverOneProduct()
+    {
+        // SP-009's line read as the plan's author reads it: two sellers offering the same stock photo are two offers.
+        // A merge across them would put one seller's price under another seller's product.
+        var images = new List<ImageIdentity>
+        {
+            new(1, "abc", null) { Supplier = "shop-a" },
+            new(2, "abc", null) { Supplier = "shop-b" },
+        };
+
+        var groups = DuplicateClusterer.Cluster(images);
+
+        Assert.Equal(2, groups.Count);
+    }
+
+    [Fact]
+    public void TheSamePhotoFromOneSupplierStillCollapses()
+    {
+        var images = new List<ImageIdentity>
+        {
+            new(1, "abc", null) { Supplier = "shop-a" },
+            new(2, "abc", null) { Supplier = "shop-a" },
+        };
+
+        var groups = DuplicateClusterer.Cluster(images);
+
+        Assert.Single(groups);
+    }
+
+    [Fact]
+    public void ANearIdenticalPhotoFromTwoSuppliersIsAlsoTwoOffers()
+    {
+        var images = new List<ImageIdentity>
+        {
+            new(10, null, new PerceptualHash(0b1111_0000UL)) { Supplier = "shop-a" },
+            new(11, null, new PerceptualHash(0b1111_0001UL)) { Supplier = "shop-b" },
+        };
+
+        var groups = DuplicateClusterer.Cluster(images, maxDistance: 4);
+
+        Assert.Equal(2, groups.Count);
+    }
+
+    [Fact]
     public void DifferentProductsStayApart()
     {
         var images = new List<ImageIdentity>

@@ -47,7 +47,8 @@ public static class DuplicateClusterer
             }
         }
 
-        // Byte-identical pictures: an exact dictionary hit, no comparisons needed.
+        // Byte-identical pictures: an exact dictionary hit, no comparisons needed. The key carries the supplier, so a
+        // photo shared by two suppliers is two offers and never one product.
         var byContent = new Dictionary<string, long>(StringComparer.Ordinal);
         foreach (var image in images)
         {
@@ -56,13 +57,14 @@ public static class DuplicateClusterer
                 continue;
             }
 
-            if (byContent.TryGetValue(image.ContentHash, out var earlier))
+            var key = (image.Supplier ?? string.Empty).ToUpperInvariant() + "|" + image.ContentHash;
+            if (byContent.TryGetValue(key, out var earlier))
             {
                 Union(earlier, image.PostId);
             }
             else
             {
-                byContent[image.ContentHash] = image.PostId;
+                byContent[key] = image.PostId;
             }
         }
 
@@ -109,7 +111,9 @@ public static class DuplicateClusterer
                         continue;
                     }
 
-                    if (leftHash.DistanceTo(rightHash) <= maxDistance)
+                    // Close enough to be the same picture, but two suppliers offering the same photo are two offers:
+                    // a merge across them would put one seller's price under another seller's product.
+                    if (left.SameOfferAs(right) && leftHash.DistanceTo(rightHash) <= maxDistance)
                     {
                         Union(left.PostId, right.PostId);
                     }

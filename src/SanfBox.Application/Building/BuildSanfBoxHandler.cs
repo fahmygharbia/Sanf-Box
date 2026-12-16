@@ -200,7 +200,7 @@ public sealed class BuildSanfBoxHandler
 
         progress?.Report(new PackProgress(PackStage.CollapsingDuplicates, 0, candidates.Count, "Collapsing duplicates"));
 
-        var entries = Collapse(candidates, request.ReadPictures);
+        var entries = Collapse(candidates, request.ReadPictures, lookup.Identity.Handle.Value);
         var stats = new PackStats
         {
             PostsRead = posts.Count,
@@ -281,7 +281,7 @@ public sealed class BuildSanfBoxHandler
         };
     }
 
-    private static IReadOnlyList<ProductEntry> Collapse(IReadOnlyList<ProductCandidate> candidates, bool picturesRead)
+    private static IReadOnlyList<ProductEntry> Collapse(IReadOnlyList<ProductCandidate> candidates, bool picturesRead, string supplier)
     {
         var byPost = candidates.ToDictionary(candidate => candidate.PostId);
         var images = candidates
@@ -289,7 +289,10 @@ public sealed class BuildSanfBoxHandler
             .Select(candidate => new ImageIdentity(
                 candidate.PostId,
                 candidate.ImageContentHash,
-                candidate.PerceptualHash is { } hash ? new PerceptualHash(hash) : null))
+                candidate.PerceptualHash is { } hash ? new PerceptualHash(hash) : null)
+            {
+                Supplier = supplier,
+            })
             .ToList();
 
         var groups = picturesRead && images.Count > 0
