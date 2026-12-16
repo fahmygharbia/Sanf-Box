@@ -119,7 +119,7 @@ attempt two), `AWorkerThatLostItsLeaseCannotCloseTheJob` (the dead worker wakes 
 running under its new owner), `ProgressAndCompletionAreRecordedAndTheLeaseIsReleased` (including that a finished job is not
 handed out again), and `AFailedJobKeepsItsReason`. Nine tests, each running twice, once per engine.
 
-Status of that proof: these five run twice, once per engine, and **skip on a machine with no engine** - there is none here,
+Status of that proof: these nine run twice, once per engine, and **skip on a machine with no engine** - there is none here,
 so they are the `Database` job's to prove. The riskiest line in the whole slice is the claim's scalar read, which returns
 the claimed id through an aliased column (`AS "Value"`) because that is what EF's scalar query expects; nothing here can
 confirm the alias survives both providers, so a red `Database` job should be read there first.
