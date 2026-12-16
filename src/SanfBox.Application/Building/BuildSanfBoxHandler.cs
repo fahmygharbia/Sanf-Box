@@ -142,12 +142,7 @@ public sealed class BuildSanfBoxHandler
         var pictureAttempts = 0;
         var pictureFailures = 0;
 
-        // The local reader looks at one picture per post, and the rest were offered and not looked at. The count is
-        // taken from what the posts offered rather than from what this loop happened to touch, so it means the same
-        // thing whichever reader produced the pack - including the fallback that lands here when the models fail.
-        var picturesNotRead = request.ReadPictures
-            ? posts.Sum(post => Math.Max(0, post.Photos.Count - 1))
-            : 0;
+
         var skipped = 0;
 
         foreach (var post in posts)
@@ -231,7 +226,13 @@ public sealed class BuildSanfBoxHandler
         {
             Coverage = readState.Notice,
             Mode = PackMode.Ocr,
-            PicturesNotRead = picturesNotRead,
+
+            // Offered minus read, both as distinct pictures. The read side is the pictures this path actually fetched
+            // and handed to the reader, not an assumption that every post gave up exactly one: a skipped post reads
+            // none, and a reader that reads three reads three.
+            PicturesNotRead = request.ReadPictures
+                ? Math.Max(0, posts.SelectMany(post => post.Photos).Select(photo => photo.Url).Distinct(StringComparer.Ordinal).Count() - pictures.Count)
+                : 0,
         };
 
         progress?.Report(new PackProgress(PackStage.Assembling, entries.Count, entries.Count, "Assembling the pack"));

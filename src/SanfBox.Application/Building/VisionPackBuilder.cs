@@ -60,13 +60,11 @@ public sealed class VisionPackBuilder
         var pictureFailures = 0;
         var modelFailures = 0;
         var skipped = 0;
-        var picturesNotRead = 0;
         var position = 0;
 
         foreach (var group in groups)
         {
             var photos = group.Photos.Take(_options.MaxPicturesPerRequest).ToList();
-            picturesNotRead += group.Photos.Count - photos.Count;
             var images = new List<VisionImage>(photos.Count);
 
             foreach (var photo in photos)
@@ -126,9 +124,20 @@ public sealed class VisionPackBuilder
         {
             Reader = _vision.Name,
             ReaderFailure = firstFailure,
-            PicturesNotRead = picturesNotRead,
+
+            // Offered minus read, both counted as distinct pictures: a picture posted twice is one picture, and a
+            // picture nobody looked at is one nobody looked at. Anything else would be arithmetic on the posts
+            // rather than on what actually happened.
+            PicturesNotRead = Math.Max(0, Offered(posts) - pictures.Count),
         };
     }
+
+    /// <summary>The distinct pictures the posts offered.</summary>
+    private static int Offered(IReadOnlyList<ChannelPost> posts) =>
+        posts.SelectMany(post => post.Photos)
+            .Select(photo => photo.Url)
+            .Distinct(StringComparer.Ordinal)
+            .Count();
 
     private static ProductEntry Row(
         PostGroup group,

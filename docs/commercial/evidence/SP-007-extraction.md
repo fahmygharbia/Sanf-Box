@@ -77,11 +77,23 @@ the build falls back to the local reader, that document is never returned, and t
 coverage line but not the picture count - so on the fallback path the pictures the cap excluded still vanished from the
 delivered pack.
 
-The count is now taken from what the posts offered rather than from what one reader happened to touch: the local reader
-looks at one picture per post, so the rest were offered and not looked at, and the number means the same thing whichever
-reader produced the pack. `FallbackPackCoverageTests` goes through the fallback on purpose - a greeting post with twelve
-pictures and a model that refuses - and asserts the delivered document carries eleven and that the pack's own text says
-"11 صورة".
+The count is now offered minus read, on both paths, with both sides counted as distinct pictures: a picture posted twice
+is one picture, and the read side is the number of pictures the reader actually fetched and handed on, not arithmetic on
+the post. The first version of this got the arithmetic wrong in a way review caught: it assumed every post gives up
+exactly one picture, which is false for a skipped post and for any reader that reads a different number. `FallbackPackCoverageTests`
+goes through the fallback on purpose - a greeting post with twelve pictures and a model that refuses - and asserts the
+delivered document carries twelve (none were read) and that the pack's own text says "12 صورة". A second case puts a
+product post with three pictures beside a greeting with two: one picture read, four offered and not read, so the
+difference between a post that was read and one that was skipped is visible in the number.
+
+## Findings this milestone has not fixed
+
+- **A caption written before the pictures does not group with them.** A caption after the pictures groups; a caption
+  before them does not, so the model is shown the pictures with no text. The plan asks for before/after caption as one
+  case, so this is a gap, found by writing the fixture. The fixture is not committed while it fails; the grouping rule
+  is `PostRunGrouper` and it is the next thing to change.
+- **The same picture posted twice is fetched and shown twice.** Not a wrong answer in the pack, but it spends a picture
+  slot in a request that carries ten, which is money.
 
 ## Variants: one product with three sizes is one row
 
@@ -102,8 +114,10 @@ anything, and that is a change to what a buyer reads, not a one-line counter. Ne
 
 ## Open items
 
-- Conflicting offers: two posts pricing the same product differently, and which one the pack keeps.
-- Before/after caption and repeated images are not fixtured yet either.
+- Before-caption grouping (above) and repeated pictures (above).
+- Conflicting offers is fixtured as far as the builder goes: two posts pricing one product become two rows carrying
+  their own prices, because collapsing them is the catalogue's job. Which one the catalogue keeps is SP-004's rule and
+  is not asserted here.
 - Fixtures for the plan's named cases: before/after caption, repeated images, more than ten images, corrupt images,
   conflicting offers, a malformed model response mixed with a good one.
 

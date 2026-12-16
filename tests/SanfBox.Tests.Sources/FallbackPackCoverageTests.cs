@@ -40,9 +40,38 @@ public sealed class FallbackPackCoverageTests
             TestContext.Current.CancellationToken);
 
         Assert.Equal(PackMode.Ocr, result.Mode);
-        Assert.Equal(11, result.Document.PicturesNotRead);
-        Assert.Contains("11 صورة", PackText.Coverage(result.Document), StringComparison.Ordinal);
+        // Twelve offered, none read: the post is a greeting, so the local reader never fetched a picture from it.
+        Assert.Equal(12, result.Document.PicturesNotRead);
+        Assert.Equal(0, result.Document.Stats.PicturesRead);
+        Assert.Contains("12 صورة", PackText.Coverage(result.Document), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task ASkippedPostCountsItsPicturesAsOfferedAndNotRead()
+    {
+        // A product post with three pictures (one is read) beside a greeting with two (none is read): four pictures
+        // were offered and not looked at, and the difference between the two posts is the point of the test.
+        var handler = new BuildSanfBoxHandler(
+            new OneChannelSource([Pictures(1, 3), Greeting(2, 2)]),
+            new AnyFetcher(),
+            new EmptyImageReader(),
+            TimeProvider.System,
+            new VisionPackBuilder(new FailingVisionReader(), new AnyFetcher(), new VisionOptions()));
+
+        var result = await handler.HandleAsync(
+            new BuildPackRequest(Handle(), ChannelPostWindow.LastYear(DateTimeOffset.UnixEpoch), ReadPictures: true) { Mode = PackMode.Ocr },
+            progress: null,
+            TestContext.Current.CancellationToken);
+
+        // The read side comes from what the reader actually fetched, so a skipped post contributes nothing read and
+        // all of its pictures to the count.
+        Assert.Equal(1, result.Document.Stats.PicturesRead);
+        Assert.Equal(4, result.Document.PicturesNotRead);
+    }
+
+    private static ChannelPost Pictures(long id, int photos) =>
+        new(Handle(), id, DateTimeOffset.UnixEpoch.AddMinutes(id), "شامبو بزيت الارجان",
+            [.. Enumerable.Range(0, photos).Select(index => new PostMedia(MediaKind.Photo, $"https://cdn/{id}/{index}.jpg", index))]);
 
     private sealed class OneChannelSource(IReadOnlyList<ChannelPost> posts) : IChannelSource
     {
