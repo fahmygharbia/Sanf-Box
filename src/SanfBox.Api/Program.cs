@@ -166,6 +166,9 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierStore>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierStore(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
         sp.GetRequiredService<TimeProvider>()));
+    builder.Services.AddSingleton<SanfBox.Application.Catalogue.IOfferStore>(sp => new SanfBox.Infrastructure.Persistence.EfOfferStore(
+        () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
+        sp.GetRequiredService<TimeProvider>()));
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierDirectory>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierDirectory(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
         sp.GetRequiredService<TimeProvider>()));
@@ -1615,11 +1618,273 @@ app.MapGet("/api/directory/{id}/audit", async (
     }));
 }).RequireAuthorization("Admin");
 
+// The catalogue: the offers one account holds, with their price revisions. Every route answers for the account that
+// is signed in and nothing else. A row belonging to somebody else answers 404 rather than 403, so a wrong id does not
+// confirm that an offer exists.
+app.MapGet("/api/catalogue/offers", async (
+    [FromServices] SanfBox.Application.Catalogue.IOfferStore? offers,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (offers is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var stored = await offers.ListOffersAsync(account, cancellationToken).ConfigureAwait(false);
+    return Results.Ok(stored.Select(OfferView));
+}).RequireAuthorization();
+
+app.MapGet("/api/catalogue/offers/{id}", async (
+    string id,
+    [FromServices] SanfBox.Application.Catalogue.IOfferStore? offers,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (offers is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var offer = await offers.FindOfferAsync(account, id, cancellationToken).ConfigureAwait(false);
+    return offer is null ? Results.NotFound(new { error = "العرض ده مش موجود." }) : Results.Ok(OfferView(offer));
+}).RequireAuthorization();
+
+app.MapPost("/api/catalogue/offers", async (
+    CatalogueOfferModel body,
+    [FromServices] SanfBox.Application.Catalogue.IOfferStore? offers,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (offers is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    if (string.IsNullOrWhiteSpace(body.SupplierId))
+    {
+        return Results.BadRequest(new { error = "اكتب المورد الأول." });
+    }
+
+    if (!SanfBox.Api.RequestEnums.TryParseDefined<SanfBox.Domain.Catalogue.StockState>(body.Stock ?? "Unknown", out var stock))
+    {
+        return Results.BadRequest(new { error = "حالة المخزون مش معروفة." });
+    }
+
+    try
+    {
+        var offer = new SanfBox.Domain.Catalogue.SupplierOffer(
+            string.IsNullOrWhiteSpace(body.OfferId) ? Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture) : body.OfferId!,
+            account,
+            body.SupplierId!,
+            body.Sku,
+            body.Variant,
+            body.SaleUnit,
+            body.UnitsPerCarton,
+            body.MinimumOrder ?? 1,
+            stock,
+            body.StockQuantity,
+            []);
+
+        await offers.SaveOfferAsync(offer, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(OfferView(offer));
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+    catch (InvalidOperationException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+}).RequireAuthorization();
+
+// A price arrives as a revision: appended, never overwriting the one before it, with its own effective time.
+app.MapPost("/api/catalogue/offers/{id}/prices", async (
+    string id,
+    CataloguePriceModel body,
+    [FromServices] SanfBox.Application.Catalogue.IOfferStore? offers,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (offers is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var stored = await offers.FindOfferAsync(account, id, cancellationToken).ConfigureAwait(false);
+    if (stored is null)
+    {
+        return Results.NotFound(new { error = "العرض ده مش موجود." });
+    }
+
+    if (body.Tiers is null || body.Tiers.Length == 0)
+    {
+        return Results.BadRequest(new { error = "اكتب سعر واحد على الأقل." });
+    }
+
+    try
+    {
+        var tiers = new List<SanfBox.Domain.Catalogue.PriceTier>();
+        foreach (var tier in body.Tiers)
+        {
+            if (!SanfBox.Api.RequestEnums.TryParseDefined<SanfBox.Domain.Catalogue.PriceKind>(tier.Kind ?? "Unit", out var kind))
+            {
+                throw new ArgumentException("نوع السعر مش معروف.");
+            }
+
+            if (tier.Amount is null)
+            {
+                throw new ArgumentException("اكتب المبلغ.");
+            }
+
+            tiers.Add(new SanfBox.Domain.Catalogue.PriceTier(
+                kind,
+                new SanfBox.Domain.Catalogue.Money(tier.Amount.Value, string.IsNullOrWhiteSpace(tier.Currency) ? null : tier.Currency),
+                tier.MinimumQuantity ?? 1,
+                tier.MaximumQuantity,
+                tier.Audience,
+                tier.SaleUnit,
+                tier.Calculated ?? false));
+        }
+
+        var effective = body.EffectiveAt is { } text
+            && DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal, out var parsed)
+                ? parsed
+                : DateTimeOffset.UtcNow;
+
+        var revision = new SanfBox.Domain.Catalogue.OfferPriceRevision(
+            Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture),
+            tiers,
+            effective,
+            DateTimeOffset.UtcNow,
+            SanfBox.Domain.Catalogue.FieldSource.Manual,
+            body.SourceReference);
+
+        var withRevision = new SanfBox.Domain.Catalogue.SupplierOffer(
+            stored.OfferId,
+            stored.AccountId,
+            stored.SupplierId,
+            stored.SourceSku,
+            stored.VariantName,
+            stored.SaleUnit,
+            stored.UnitsPerCarton,
+            stored.MinimumOrderQuantity,
+            stored.StockState,
+            stored.StockQuantity,
+            [.. stored.Prices, revision],
+            stored.SourceUpdatedAt);
+
+        await offers.SaveOfferAsync(withRevision, cancellationToken).ConfigureAwait(false);
+        var current = withRevision.CurrentPrice(DateTimeOffset.UtcNow);
+        return Results.Ok(new
+        {
+            revisionId = revision.RevisionId,
+            effectiveAt = revision.EffectiveAt,
+            freshness = current.State.ToString(),
+            tiers = current.Tiers.Select(TierView),
+        });
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+}).RequireAuthorization();
+
+app.MapGet("/api/catalogue/products", async (
+    [FromServices] SanfBox.Application.Catalogue.IOfferStore? offers,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (offers is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var products = await offers.ListProductsAsync(account, cancellationToken).ConfigureAwait(false);
+    return Results.Ok(products.Select(product => new
+    {
+        id = product.ProductId,
+        title = product.Title,
+        titleInferred = product.TitleInferred,
+        sourceCategory = product.SourceCategory,
+        approvedCategory = product.ApprovedCategory,
+        category = product.CategoryForDisplay,
+        variants = product.VariantNames,
+    }));
+}).RequireAuthorization();
+
 app.MapGet("/api/packs/{id}/pack.docx", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Docx, cache, cancellationToken)).RequireAuthorization();
 app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Pdf, cache, cancellationToken)).RequireAuthorization();
 
 app.Run();
 return 0;
+
+static string? AccountOf(HttpContext http) => http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+static object OfferView(SanfBox.Domain.Catalogue.SupplierOffer offer) => new
+{
+    id = offer.OfferId,
+    supplierId = offer.SupplierId,
+    sku = offer.SourceSku,
+    variant = offer.VariantName,
+    saleUnit = offer.SaleUnit,
+    unitsPerCarton = offer.UnitsPerCarton,
+    minimumOrder = offer.MinimumOrderQuantity,
+    stock = offer.StockState.ToString(),
+    stockQuantity = offer.StockQuantity,
+    revisions = offer.Prices.Select(revision => new
+    {
+        id = revision.RevisionId,
+        effectiveAt = revision.EffectiveAt,
+        observedAt = revision.ObservedAt,
+        source = revision.Source.ToString(),
+        tiers = revision.Tiers.Select(TierView),
+    }),
+};
+
+static object TierView(SanfBox.Domain.Catalogue.PriceTier tier) => new
+{
+    kind = tier.Kind.ToString(),
+    amount = tier.Price.Amount,
+    currency = tier.Price.Currency,
+    known = tier.Price.IsKnown,
+    minimumQuantity = tier.MinimumQuantity,
+    maximumQuantity = tier.MaximumQuantity,
+    audience = tier.Audience,
+    saleUnit = tier.SaleUnit,
+    calculated = tier.Calculated,
+};
 
 static string Actor(HttpContext http) =>
     http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown";
@@ -1698,6 +1963,32 @@ internal sealed record BulkAccountsModel(string? Action, string[]? Ids, int? All
 internal sealed record RoleModel(string? Role);
 
 internal sealed record SupplierModel(string? Kind, string? Value, string? Title, string[]? Tags);
+
+internal sealed record CatalogueOfferModel(
+    string? OfferId,
+    string? SupplierId,
+    string? Sku,
+    string? Variant,
+    string? SaleUnit,
+    int? UnitsPerCarton,
+    int? MinimumOrder,
+    string? Stock,
+    int? StockQuantity);
+
+internal sealed record CatalogueTierModel(
+    string? Kind,
+    decimal? Amount,
+    string? Currency,
+    int? MinimumQuantity,
+    int? MaximumQuantity,
+    string? Audience,
+    string? SaleUnit,
+    bool? Calculated);
+
+internal sealed record CataloguePriceModel(
+    string? EffectiveAt,
+    string? SourceReference,
+    CatalogueTierModel[]? Tiers);
 
 internal sealed record ForgotModel(string? Email);
 

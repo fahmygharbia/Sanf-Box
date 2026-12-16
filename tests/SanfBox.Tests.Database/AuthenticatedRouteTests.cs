@@ -280,6 +280,91 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         await ExpectAsync(settings, HttpStatusCode.Forbidden, "a second account changing settings");
     }
 
+    [Fact]
+    public async Task AnOfferSavedThroughTheApiComesBackForItsOwner()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var created = await _owner.PostAsJsonAsync(
+            "/api/catalogue/offers",
+            new { supplierId = "supplier-1", sku = "SKU-1", variant = "red", saleUnit = "piece", unitsPerCarton = 12, minimumOrder = 6, stock = "Known", stockQuantity = 4 },
+            cancellationToken);
+        await ExpectAsync(created, HttpStatusCode.OK, "saving an offer");
+        var offer = await created.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
+        Assert.NotNull(offer);
+
+        var fetched = await _owner.GetFromJsonAsync<CatalogueOfferRow>($"/api/catalogue/offers/{offer!.Id}", cancellationToken);
+        Assert.Equal("SKU-1", fetched!.Sku);
+        Assert.Equal("Known", fetched.Stock);
+        Assert.Equal(4, fetched.StockQuantity);
+
+        var listed = await _owner.GetFromJsonAsync<List<CatalogueOfferRow>>("/api/catalogue/offers", cancellationToken);
+        Assert.Contains(listed!, row => row.Id == offer.Id);
+    }
+
+    [Fact]
+    public async Task AnOfferIsNotVisibleToAnotherAccount()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var created = await _owner.PostAsJsonAsync("/api/catalogue/offers", new { supplierId = "supplier-1", sku = "SKU-SECRET" }, cancellationToken);
+        await ExpectAsync(created, HttpStatusCode.OK, "saving an offer");
+        var offer = await created.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
+
+        // 404 rather than 403: a wrong id must not confirm that the offer exists.
+        var fetched = await _second.GetAsync($"/api/catalogue/offers/{offer!.Id}", cancellationToken);
+        await ExpectAsync(fetched, HttpStatusCode.NotFound, "another account reading that offer");
+
+        var listed = await _second.GetFromJsonAsync<List<CatalogueOfferRow>>("/api/catalogue/offers", cancellationToken);
+        Assert.DoesNotContain(listed!, row => row.Id == offer.Id);
+    }
+
+    [Fact]
+    public async Task APriceRevisionIsAppendedAndTheNewestIsCurrent()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var created = await _owner.PostAsJsonAsync("/api/catalogue/offers", new { supplierId = "supplier-1", sku = "SKU-PRICE" }, cancellationToken);
+        await ExpectAsync(created, HttpStatusCode.OK, "saving an offer");
+        var offer = await created.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
+
+        var older = await _owner.PostAsJsonAsync(
+            $"/api/catalogue/offers/{offer!.Id}/prices",
+            new { effectiveAt = "2026-12-01T00:00:00Z", tiers = new[] { new { kind = "Unit", amount = 40m, currency = "EGP" } } },
+            cancellationToken);
+        await ExpectAsync(older, HttpStatusCode.OK, "saving the older price");
+
+        var newer = await _owner.PostAsJsonAsync(
+            $"/api/catalogue/offers/{offer.Id}/prices",
+            new { effectiveAt = "2026-12-10T00:00:00Z", tiers = new[] { new { kind = "Unit", amount = 45m, currency = "EGP" } } },
+            cancellationToken);
+        await ExpectAsync(newer, HttpStatusCode.OK, "saving the newer price");
+
+        var fetched = await _owner.GetFromJsonAsync<CatalogueOfferRow>($"/api/catalogue/offers/{offer.Id}", cancellationToken);
+        Assert.Equal(2, fetched!.Revisions!.Count);
+        // The newest by effective time is the current one, and the older revision is still there to read.
+        var current = fetched.Revisions.OrderByDescending(revision => revision.EffectiveAt).First();
+        Assert.Equal(45m, current.Tiers![0].Amount);
+        Assert.Contains(fetched.Revisions, revision => revision.Tiers![0].Amount == 40m);
+    }
+
+    [Fact]
+    public async Task APriceInACurrencyThatIsNotACodeIsRefused()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var created = await _owner.PostAsJsonAsync("/api/catalogue/offers", new { supplierId = "supplier-1", sku = "SKU-BAD" }, cancellationToken);
+        await ExpectAsync(created, HttpStatusCode.OK, "saving an offer");
+        var offer = await created.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
+
+        var refused = await _owner.PostAsJsonAsync(
+            $"/api/catalogue/offers/{offer!.Id}/prices",
+            new { tiers = new[] { new { kind = "Unit", amount = 40m, currency = "egp" } } },
+            cancellationToken);
+
+        await ExpectAsync(refused, HttpStatusCode.BadRequest, "a price in a currency that is not a code");
+    }
+
     private async Task<string> NewSupplierAsync(string title)
     {
         var created = await _owner.PostAsJsonAsync(
@@ -294,6 +379,17 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     }
 
     private sealed record SupplierRow(string Id);
+
+    private sealed record CatalogueOfferRow(
+        string Id,
+        string? Sku,
+        string? Stock,
+        int? StockQuantity,
+        List<CatalogueRevisionRow>? Revisions);
+
+    private sealed record CatalogueRevisionRow(DateTimeOffset EffectiveAt, List<CatalogueTierRow>? Tiers);
+
+    private sealed record CatalogueTierRow(string Kind, decimal Amount, string? Currency);
 
     private sealed record DirectoryRow(string Id);
 

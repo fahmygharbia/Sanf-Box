@@ -53,6 +53,24 @@ Six tables, additive beside what exists, with migrations for both engines (`Cata
 
 Every row a person reads carries the account that owns it, so a scoped read is a filter rather than a convention.
 
+## The routes
+
+Four routes, all requiring a session, each answering for the signed-in account and nothing else:
+
+- `GET /api/catalogue/offers` and `GET /api/catalogue/offers/{id}`, with the revisions and tiers included;
+- `POST /api/catalogue/offers`, which takes the supplier, the source's SKU, the variant, the sale unit, the carton
+  count, the minimum order and the stock as a state with an optional count;
+- `POST /api/catalogue/offers/{id}/prices`, which appends a revision with its own effective time and returns the
+  current price with its freshness;
+- `GET /api/catalogue/products`, with the source category and the approved one kept apart.
+
+A row belonging to another account answers 404, not 403: a wrong id must not confirm that an offer exists. A price in
+a currency that is not a three-letter code is refused with 400 by the domain, not silently stored.
+
+Four HTTP tests in the database project: an offer saved through the API comes back for its owner by id and in the
+list; another account gets 404 by id and does not see it in the list; two price revisions append and the newest by
+effective time is the current one while the older stays readable; a price in `egp` is refused.
+
 ## The store and its database tests
 
 `EfOfferStore` takes the account asking on every method and has no method that reaches a row without it: the offer
