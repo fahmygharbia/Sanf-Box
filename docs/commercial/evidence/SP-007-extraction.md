@@ -57,9 +57,19 @@ This belongs to the plan's "normalize Arabic/mixed digits" and to the "OCR price
 | OCR price/code confusion | **Built** for the vision path (`PicturePriceTests`, builder tests), including a code written in Arabic-Indic or Persian digits |
 | Missing or corrupt images, conflicting offers, mixed partial success | Partly: picture fetch failures are counted; not yet named fixtures |
 
+## A finding, not yet fixed: pictures past the request cap are dropped without a word
+
+`VisionPackBuilderTests.OneRequestCarriesAWholeRunOfPicturePostsAndItsDetails` sends two ten-picture posts plus a caption
+and asserts one request carrying ten pictures. Twenty pictures were offered and ten were read. The cap is there for a
+reason - a request costs money, so a group is one request - but the other ten currently leave no trace on the pack, and
+the plan's acceptance line for "more than ten images" says no silent loss. This is recorded here rather than fixed in
+the same slice because the fix has to reach the pack's own text (`SanfBoxDocument` and `PackText.Coverage`) to be worth
+anything, and that is a change to what a buyer reads, not a one-line counter. Next slice.
+
 ## Open items
 
 - Multi-item collage and variants.
+- Pictures past the request cap are dropped without a word (above).
 - Fixtures for the plan's named cases: before/after caption, repeated images, more than ten images, corrupt images,
   conflicting offers, a malformed model response mixed with a good one.
 
