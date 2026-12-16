@@ -69,6 +69,17 @@ Tests over a stubbed t.me serving the captured preview page: complete when the c
 ceiling of two, and partial when the second page fails. The existing callers are unchanged; the interface keeps the
 old signature as a default that passes a throwaway state, so a caller that does not care about the notice still compiles.
 
+## A partial read finishes the build
+
+Wiring the state in was not enough on its own: the Telegram source sets a partial notice and then throws, and the builder's
+`await foreach` had no catch, so the exception left the handler before any document existed - the notice could never reach
+a pack. A read that already has posts is now kept: the build finishes from those posts and the pack prints the partial
+notice naming the page. A read that fails before it has anything is still the refusal it was, because there is nothing to
+build from.
+
+Tests: a two-page read whose second page fails produces a document with the first page's posts and a partial coverage
+line; a read whose first page fails still throws.
+
 ## The notice reaches the pack
 
 `SanfBoxDocument` carries a `Coverage` notice, the builder fills it from the channel read's state, and `PackText.Coverage`

@@ -51,13 +51,22 @@ public sealed class BuildSanfBoxHandler
 
         var readState = new SanfBox.Domain.Sources.ChannelReadState();
 
-        await foreach (var post in _source.ReadPostsAsync(request.Channel, request.Window, readState, cancellationToken).ConfigureAwait(false))
+        try
         {
-            posts.Add(post);
-            if (posts.Count % 50 == 0)
+            await foreach (var post in _source.ReadPostsAsync(request.Channel, request.Window, readState, cancellationToken).ConfigureAwait(false))
             {
-                progress?.Report(new PackProgress(PackStage.ReadingPosts, posts.Count, 0, "Reading posts"));
+                posts.Add(post);
+                if (posts.Count % 50 == 0)
+                {
+                    progress?.Report(new PackProgress(PackStage.ReadingPosts, posts.Count, 0, "Reading posts"));
+                }
             }
+        }
+        catch (ChannelSourceException) when (posts.Count > 0
+            && readState.Notice is { Completeness: SanfBox.Domain.Sources.SourceCompleteness.Partial })
+        {
+            // Pages already read are kept: the pack is built from them and prints that the read was partial, naming the
+            // page that failed. A read that got nothing at all is a refusal, and it is rethrown below.
         }
 
         if (posts.Count == 0)
