@@ -12,9 +12,21 @@ namespace SanfBox.Infrastructure.Sources;
 public sealed class StoreHttp : IStoreHttp, IDisposable
 {
     private readonly HttpClient _client;
+    private readonly Func<Uri, CancellationToken, Task<string?>> _validate;
 
     public StoreHttp(HttpClient? client = null)
+        : this(client, null)
     {
+    }
+
+    /// <summary>
+    /// The production constructor above always validates with <see cref="EgressGuard"/>. This overload exists so
+    /// a test can drive the redirect and credential rules against a server on this machine, which the guard
+    /// refuses by design; it never changes what the running tool does.
+    /// </summary>
+    public StoreHttp(HttpClient? client, Func<Uri, CancellationToken, Task<string?>>? validate)
+    {
+        _validate = validate ?? EgressGuard.RefuseAsync;
         // The socket is opened by the guard, not by the handler: the address that was validated is the address
         // that gets connected to, and a name that answers differently on a second lookup never gets a second
         // lookup. The request keeps its own host, so the Host header and TLS SNI are still the shop's.
@@ -22,6 +34,10 @@ public sealed class StoreHttp : IStoreHttp, IDisposable
         {
             AllowAutoRedirect = false,
             UseCookies = false,
+
+            // A proxy would resolve the destination itself, which walks around the address this guard pinned.
+            // This fetcher reads shop pages directly or not at all.
+            UseProxy = false,
             ConnectCallback = new GuardedConnection().ConnectAsync,
         });
         _client.Timeout = TimeSpan.FromSeconds(30);
@@ -68,9 +84,23 @@ public sealed class StoreHttp : IStoreHttp, IDisposable
             return null;
         }
 
+        // The origin the caller meant to talk to. A credential belongs to that origin and to nothing else.
+        var origin = Origin(address);
+        var carriesCredentials = headers is not null && headers.Keys.Any(IsSensitive);
+
         for (var hop = 0; hop <= EgressGuard.MaxRedirects; hop++)
         {
-            if (await EgressGuard.RefuseAsync(address, cancellationToken).ConfigureAwait(false) is not null)
+            if (await _validate(address, cancellationToken).ConfigureAwait(false) is not null)
+            {
+                return null;
+            }
+
+            var sameOrigin = string.Equals(Origin(address), origin, StringComparison.OrdinalIgnoreCase);
+
+            // A hop that would send a token anywhere but the origin it was issued for is refused outright. The
+            // origin includes the scheme, so a downgrade from https to http is a different origin too, and a
+            // token is never sent in clear text by a redirect.
+            if (carriesCredentials && !sameOrigin)
             {
                 return null;
             }
@@ -85,6 +115,11 @@ public sealed class StoreHttp : IStoreHttp, IDisposable
             {
                 foreach (var (name, value) in headers)
                 {
+                    if (carriesCredentials && !sameOrigin && IsSensitive(name))
+                    {
+                        continue;
+                    }
+
                     request.Headers.TryAddWithoutValidation(name, value);
                 }
             }
@@ -153,6 +188,20 @@ public sealed class StoreHttp : IStoreHttp, IDisposable
 
         return System.Text.Encoding.UTF8.GetString(buffer.ToArray());
     }
+
+    /// <summary>Scheme, host and port: what a credential is bound to.</summary>
+    private static string Origin(Uri address) =>
+        address.Scheme + "://" + address.Host.ToLowerInvariant() + ":" + address.Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Headers that carry a credential. None of them may leave the origin they were issued for.</summary>
+    private static bool IsSensitive(string name) =>
+        name.Equals("Authorization", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("Proxy-Authorization", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("Cookie", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("X-Api-Key", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("Api-Key", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("Ocp-Apim-Subscription-Key", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("X-Auth-Token", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsRedirect(HttpStatusCode status) =>
         status is HttpStatusCode.MovedPermanently

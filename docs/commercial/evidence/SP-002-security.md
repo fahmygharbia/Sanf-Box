@@ -40,6 +40,17 @@ the acceptance cannot run on this machine and is recorded as BLOCKED with the re
    failed name lookup as "not private", which reads as allowed. A name nobody could look up was never checked,
    so it is refused, and the only fetch that proceeds is one whose validated address was connected to.
 
+8. **A credential never follows a redirect.** The vision readers send `Authorization: Bearer` through the same
+   fetcher, which re-added every header on every hop, so a redirect to another host would have handed the
+   provider token to whoever answered. A hop that crosses origin - and the origin includes the scheme, so an
+   https to http downgrade crosses it too - is now refused outright for a request that carries a credential,
+   and the sensitive headers (Authorization, Proxy-Authorization, Cookie, X-Api-Key, Api-Key,
+   Ocp-Apim-Subscription-Key, X-Auth-Token) are never copied to a different origin.
+
+9. **No proxy.** `SocketsHttpHandler.UseProxy` was unset, so a configured system proxy could resolve the
+   destination itself and walk around the pinned address. It is off: this fetcher reads shop pages directly
+   or not at all.
+
 ## Verified by running
 
 | Check | Result |
@@ -49,6 +60,7 @@ the acceptance cannot run on this machine and is recorded as BLOCKED with the re
 | Guard unit tests | 33 cases: loopback, private, link-local, metadata, single-label, non-http schemes, allowed public addresses, range boundaries |
 | Switch unit tests | every feature off by default, unknown names shut, only state-changing methods guarded, header must match exactly |
 | Limiter unit tests | ten attempts then refused, a second address unaffected, window reopens after a minute, `Retry-After` positive |
+| Credential redirect tests | a listener redirecting to another origin: the call is refused, the token reached the first hop and the second server was never contacted; a same-origin redirect keeps the token and returns 200 |
 | Connection unit tests | a resolver that answers public then private is called exactly once and the public address is the one kept; a private answer, a mixed answer, an empty answer and a throwing resolver are all refused; and against a real listener on this machine, a refused name opens no socket at all |
 | API with no configuration | starts; `/api/health` 200; data routes 503 with the application's own message |
 
