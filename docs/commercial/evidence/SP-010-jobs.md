@@ -177,8 +177,16 @@ how old it is. Its tests use a memory store: `WhatIsWrittenIsFoundUnderTheSameKe
 `AnotherAccountNeverReadsThisAccountsReading`, `AnOldReadingComesBackStaleRatherThanCurrent`,
 `ACachedArtifactKeepsItsPathAndIsNotTheFacts`, and `CleanupUsesTheRetentionAndRevocationIsPerAccount`.
 
-**What is still missing is the scheduler.** `ReadingCache` decides what we already have and whether it may be used; nothing
-yet decides what to fetch or calls a source reader, which is the next slice.
+`RefreshWork` decides one pass: which sources to fetch, which to leave and why, and for every source - fetched or not -
+what the cache already holds and how much that reading can be trusted. It decides and does not fetch, so the rules can be
+tested without a network and the caller keeps ownership of the reading. The order is the plan's: paused, then the failure
+backoff, then the age rule, then the pass's ceiling. Tests: `RefreshWorkTests`, five cases - a never-read source fetched
+and an hour-old one not, the cached reading reported for a source that is not being fetched, a source inside its backoff
+waiting with the moment it may be retried, a paused source never fetched, and the run ceiling stopping the fetching while
+every source still appears in the answer.
+
+**What is still missing is the fetching itself.** `RefreshWork` says what to read; nothing yet calls a source reader with
+that decision and writes the result back through `ReadingCache`, and that is the next slice.
 
 ## What is not built yet
 
