@@ -18,6 +18,7 @@ string? output = null;
 string? dumpPosts = null;
 var checkSecrets = false;
 string? benchmarkDirectory = null;
+var benchmarkWithVision = false;
 var useVision = false;
 var days = 30;
 
@@ -58,6 +59,9 @@ for (var i = 0; i < args.Length; i++)
             break;
         case "--ocr-bench" when i + 1 < args.Length:
             benchmarkDirectory = args[++i];
+            break;
+        case "--ocr-bench-vision":
+            benchmarkWithVision = true;
             break;
         case "--check-secrets":
             checkSecrets = true;
@@ -164,8 +168,11 @@ using var provider = services.BuildServiceProvider();
 
 if (benchmarkDirectory is not null)
 {
+    // The vision reader is resolved only when the flag asked for it: a benchmark run without the flag touches no key
+    // and no network.
+    var benchVision = benchmarkWithVision ? provider.GetRequiredService<IProductVisionReader>() : null;
     return await SanfBox.Cli.OcrBenchCommand
-        .RunAsync(benchmarkDirectory, provider.GetRequiredService<IProductImageReader>(), Console.Out, CancellationToken.None)
+        .RunAsync(benchmarkDirectory, provider.GetRequiredService<IProductImageReader>(), Console.Out, CancellationToken.None, benchVision)
         .ConfigureAwait(false);
 }
 

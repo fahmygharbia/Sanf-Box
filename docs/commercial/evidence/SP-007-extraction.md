@@ -62,7 +62,7 @@ This belongs to the plan's "normalize Arabic/mixed digits" and to the "OCR price
 | Missing or corrupt images | **Fixtured**: a picture that cannot be fetched is counted and does not take the others with it |
 | Repeated images | **Fixtured at two layers**: identical bytes cluster as one (`DuplicateClustererTests`), and a picture posted twice is downloaded once (`TheSamePicturePostedTwiceIsFetchedOnce`) |
 | Conflicting offers | Fixtured where the rule lives, in the catalogue: `TheNewestPriceWinsAndTheOldOneStaysReadable` and `AnObservationThatArrivesLateWithAnOlderDateDoesNotBecomeCurrent` |
-| Reproducible local versus alternative OCR benchmark, no mandatory remote spend | **Local half built**: `sanfbox --ocr-bench <dir>`, a manifest, one table, tested scoring, and a real run against Tesseract on this machine. The alternative engine is not wired yet - the only one available spends per request, so it needs an explicit opt-in rather than being part of a run that must not spend |
+| Reproducible local versus alternative OCR benchmark, no mandatory remote spend | **Built**: `sanfbox --ocr-bench <dir>` scores the local engine with no key and no network; `--ocr-bench-vision` adds the vision reader behind an explicit flag that says on its first line that it spends, and nothing else runs it. The paid comparison is available and was not run. The scoring is corrected to the standard character error rate and a manifest typo fails loudly |
 
 ## Pictures past the request cap are counted, and the pack says so
 
@@ -152,14 +152,25 @@ about quality: `TesseractProductImageReader`, 1 image, name 0/1, SKU 0/1, price 
 image. The arithmetic is tested on its own in `OcrBenchmarkTests` (a perfect reading, an unstated field not counted, a
 nearly-right name, Arabic-Indic price digits, the manifest shape, the table, the error rate's ends).
 
-**What is not there yet:** the "versus alternative" half. The only alternative reader in the product is the vision model,
-which spends money per request, so it is deliberately not wired into a benchmark that must not require remote spend. A
-second local engine, or the vision reader behind an explicit opt-in flag, is the next piece.
+**The alternative half, and the rule it obeys.** The vision reader can be scored on the same set, but only when the run
+explicitly asks for it: `--ocr-bench-vision`. Without the flag the command touches no key and no network. With it, the
+first line printed says that this run spends money per request, and nothing else in the suite or in CI passes that flag.
+That keeps the owner's rule - nothing paid, no spend without his word - while leaving the comparison ready for the day he
+decides to spend. **It has not been run**: the paid comparison is available, not measured, and no quality number in this
+file comes from it.
+
+**Scoring corrected after review, twice.** The character error rate now divides by the reference length, as the standard
+rate does, and can exceed 1: dividing by the longer of the two let a reader that emits garbage score well (three extra
+characters on a five-character name is 60 % wrong, not 37 %). And a manifest field present with the wrong type now fails
+the manifest instead of being read as "not stated": a numeric price of 40 is a typo, and treating it as absent would drop
+that field from the denominator and quietly make the benchmark easier. Both have tests that fail on the previous code -
+checked by reverting each fix and watching five tests fail.
 
 ## Open items
 
-- The alternative engine for the benchmark (see above).
 - A committed benchmark set of real supplier images: the harness is proven, the set is not yet in the repository.
+- A second local engine for a free local-versus-local comparison. Tesseract is the only local engine wired today, and its
+  legacy and LSTM modes are the same binary, so adding one means a real dependency decision rather than a flag.
 - MOQ is not extracted.
 
 - Before-caption grouping (above) and repeated pictures (above).

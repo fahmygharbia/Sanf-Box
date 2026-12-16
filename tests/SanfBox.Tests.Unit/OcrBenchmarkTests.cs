@@ -78,6 +78,32 @@ public sealed class OcrBenchmarkTests
     }
 
     [Fact]
+    public void AnOverlongWrongNameCostsMoreThanItsExtraCharacters()
+    {
+        // Five expected characters against eight emitted ones: three wrong, which is 60 % of the reference. Dividing by
+        // the longer string would have said 37 % and let a reader that emits garbage look better than it is.
+        Assert.Equal(0.6, OcrBenchmark.ErrorRate("شامبو", "شامبوووو"), 3);
+    }
+
+    [Fact]
+    public void AReaderThatInventsTextScoresAboveOne()
+    {
+        Assert.True(OcrBenchmark.ErrorRate("اب", "ابجد هوز") > 1d, "a rate above 1 is the honest answer for invented text");
+    }
+
+    [Theory]
+    [InlineData("{\"images\":[{\"file\":\"a.jpg\",\"price\":40}]}", "price")]
+    [InlineData("{\"images\":[{\"file\":\"a.jpg\",\"name\":true}]}", "name")]
+    [InlineData("{\"images\":[{\"file\":\"a.jpg\",\"sku\":[\"S-40\"]}]}", "sku")]
+    public void AFieldPresentWithTheWrongTypeFailsTheManifestInsteadOfShrinkingIt(string json, string field)
+    {
+        // A numeric price is a typo, and reading it as "not stated" would drop the field from the denominator: the
+        // benchmark would quietly measure less and look better.
+        var error = Assert.Throws<System.Text.Json.JsonException>(() => OcrBenchmark.Manifest(json));
+        Assert.Contains(field, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheManifestIsTheShapeTheCommandDocuments()
     {
         var cases = OcrBenchmark.Manifest("{\"images\":[{\"file\":\"a.jpg\",\"name\":\"شامبو\",\"sku\":\"S-40\",\"price\":\"40\"}]}");

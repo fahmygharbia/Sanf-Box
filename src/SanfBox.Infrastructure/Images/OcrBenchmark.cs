@@ -55,8 +55,12 @@ public static class OcrBenchmark
         var cases = new List<BenchmarkCase>();
         foreach (var item in list.EnumerateArray())
         {
-            var file = Text(item, "file") ?? throw new JsonException("an image entry has no file");
-            cases.Add(new BenchmarkCase(file, Text(item, "name"), Text(item, "sku"), Text(item, "price")));
+            var file = Required(item, "file", "an image entry has no file");
+            cases.Add(new BenchmarkCase(
+                file,
+                Optional(item, "name", file),
+                Optional(item, "sku", file),
+                Optional(item, "price", file)));
         }
 
         return cases;
@@ -185,16 +189,37 @@ public static class OcrBenchmark
             (previous, current) = (current, previous);
         }
 
-        return (double)previous[read.Length] / Math.Max(wanted.Length, read.Length);
+        // The reference length is the denominator, which is the standard character error rate. Dividing by the longer
+        // of the two would let a reader that emits garbage score well: three extra characters on a five-character name
+        // is 60 % wrong, not 37 %, and a rate above 1 is the honest answer when a reader invents text.
+        return (double)previous[read.Length] / wanted.Length;
     }
 
     private static string Percent(BenchmarkField field) =>
         field.Stated == 0 ? "—" : field.Exact.ToString(CultureInfo.InvariantCulture) + "/" + field.Stated.ToString(CultureInfo.InvariantCulture);
 
-    private static string? Text(JsonElement item, string name) =>
-        item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString() is { Length: > 0 } text ? text.Trim() : null
-            : null;
+    private static string Required(JsonElement item, string name, string complaint) =>
+        Optional(item, name, "an image entry") ?? throw new JsonException(complaint);
+
+    /// <summary>
+    /// A field the manifest states, or null when it says nothing about it. A field present with the wrong type is an
+    /// error, not an absent field: a numeric price would otherwise drop that field from the denominator and quietly
+    /// make the benchmark easier, which is a benchmark that can be made to flatter.
+    /// </summary>
+    private static string? Optional(JsonElement item, string name, string file)
+    {
+        if (!item.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        if (value.ValueKind != JsonValueKind.String)
+        {
+            throw new JsonException("image " + file + ": \"" + name + "\" must be a string, not " + value.ValueKind.ToString().ToLowerInvariant());
+        }
+
+        return value.GetString() is { Length: > 0 } text ? text.Trim() : null;
+    }
 
     private static string Digits(string? text) => text is null ? string.Empty : new string([.. ArabicText.DigitsToAscii(text).Where(char.IsDigit)]);
 }
