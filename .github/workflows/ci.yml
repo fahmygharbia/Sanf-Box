@@ -87,6 +87,40 @@ jobs:
           path: test.log
           if-no-files-found: warn
 
+  frontend:
+    name: Build the screen
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          # The screen is built on the version the repo is developed on, so a package that needs a
+          # newer runtime fails here rather than on somebody's laptop.
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # GATE. The documented install, from the lockfile only. This job did not exist when an import
+      # of @microsoft/signalr reached main with the package absent from the lockfile: the C# build
+      # was green and the screen could not compile at all.
+      - name: Install from the lockfile
+        working-directory: frontend
+        run: npm ci
+
+      # GATE. A bare import that package.json does not declare fails here even when it happens to be
+      # installed as somebody else's dependency, which is the version of the same mistake that a clean
+      # install alone cannot catch.
+      - name: Declared dependencies
+        run: node tools/check-frontend-imports.mjs
+
+      # GATE. The build the person actually runs.
+      - name: Build
+        working-directory: frontend
+        run: npm run build
+
   security:
     name: Secrets and dependency scan
     runs-on: ubuntu-latest
