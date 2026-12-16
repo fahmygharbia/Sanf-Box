@@ -14,6 +14,12 @@ public sealed record PackPlanDecision(PackMode Mode, string? Provider, string? M
 {
     /// <summary>Why the local reader was chosen, when it was: the screen says this instead of guessing.</summary>
     public string? Reason { get; init; }
+
+    /// <summary>
+    /// The providers the operator switched off, carried from the decision to the reader so the chain that runs and the
+    /// chain that was decided cannot disagree about who may be called.
+    /// </summary>
+    public IReadOnlyList<string> Disabled { get; init; } = [];
 }
 
 /// <summary>
@@ -37,9 +43,13 @@ public static class PackPlan
         var settings = services.GetService<IAppSettingsStore>() is { } store
             ? await store.ReadAsync(cancellationToken).ConfigureAwait(false)
             : AppSettings.Default;
+        var disabled = SecretCatalog.ProviderNames
+            .Where(provider => !settings.ProviderEnabled(provider))
+            .ToList();
+
         if (settings.LocalOnly)
         {
-            return new PackPlanDecision(PackMode.Ocr, null, null) { Reason = "local-only" };
+            return new PackPlanDecision(PackMode.Ocr, null, null) { Reason = "local-only", Disabled = disabled };
         }
 
         // A key may be in the database or in configuration; either one is enough to take the vision path.
@@ -72,19 +82,20 @@ public static class PackPlan
             {
                 // A key with no pick still reads pictures: the model configured for that provider is the
                 // one it uses, so a key on its own is never dead weight.
-                return new PackPlanDecision(PackMode.Vision, provider, ConfiguredModel(configured, provider));
+                return new PackPlanDecision(PackMode.Vision, provider, ConfiguredModel(configured, provider)) { Disabled = disabled };
             }
 
             var models = await catalogue.ListAsync(provider, cancellationToken).ConfigureAwait(false);
             var choice = models.FirstOrDefault(model => string.Equals(model.Id, selected, StringComparison.OrdinalIgnoreCase));
             return choice is { SupportsVision: true }
                 ? new PackPlanDecision(PackMode.Vision, provider, choice.Id)
-                : new PackPlanDecision(PackMode.Ocr, provider, choice?.Id ?? selected) { Reason = "model-not-vision" };
+                : new PackPlanDecision(PackMode.Ocr, provider, choice?.Id ?? selected) { Reason = "model-not-vision", Disabled = disabled };
         }
 
         return new PackPlanDecision(PackMode.Ocr, null, null)
         {
             Reason = anyEnabled ? (anyKey ? "model-not-picked" : "no-key") : "provider-off",
+            Disabled = disabled,
         };
     }
 
@@ -100,6 +111,10 @@ public static class PackPlan
         string.Equals(provider, "cloudflare", StringComparison.OrdinalIgnoreCase)
             ? configured.CloudflareModel
             : configured.GeminiModel;
+
+    /// <summary>The provider that is not the chosen one, so the chain still has an explicit second reader.</summary>
+    private static string Other(string provider) =>
+        string.Equals(provider, "gemini", StringComparison.OrdinalIgnoreCase) ? "cloudflare" : "gemini";
 
     /// <summary>The channel handler for a vision build: the same OCR reader, plus the model that was picked.</summary>
     public static BuildSanfBoxHandler VisionHandler(IServiceProvider services, PackPlanDecision plan)
@@ -125,9 +140,15 @@ public static class PackPlan
 
         var http = services.GetRequiredService<IStoreHttp>();
         var credentials = services.GetService<IProviderCredentialStore>();
-        var reader = new VisionReaderWithFallback(
-            new GeminiVisionReader(http, options, credentials),
-            new CloudflareVisionReader(http, options, credentials));
+        // The provider the plan chose runs first, the other one follows only if the first cannot answer, and any
+        // provider the operator switched off is not in the chain at all. One reader, one order, decided in one place.
+        var reader = new VisionReaderChain(
+            [
+                new GeminiVisionReader(http, options, credentials),
+                new CloudflareVisionReader(http, options, credentials),
+            ],
+            order: plan.Provider is { } chosen ? [chosen, Other(chosen)] : null,
+            disabled: plan.Disabled);
 
         return new BuildSanfBoxHandler(
             services.GetRequiredService<IChannelSource>(),

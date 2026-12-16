@@ -25,11 +25,16 @@ valid. Both had no test; they have three now (`PackPlanProviderTests`) - local-o
 locally, a disabled Gemini with both keys present picks Cloudflare, and nothing enabled means no provider at all. These
 run against fakes, so no call is made and nothing is spent.
 
+**The API builds the chain from the decision.** The provider the plan chose runs first, the other follows only if the
+first cannot answer, and any provider the operator switched off is not in the chain at all: `PackPlanDecision` now carries
+the disabled list, so the chain that runs and the decision that chose it cannot disagree. Tests: the disabled provider is
+absent from the chain's list while the enabled one is present, and both are absent when the operator switched both off.
+
 ## What this does not do yet
 
-The chain is built and tested, but nothing constructs it from configuration: the hosts still build the old two-reader
-fallback. Wiring `Vision:Order` and `Vision:Disabled` into the API and the CLI, and the admin toggle the plan asks for,
-are the next slices. The budget and rate limits, the cost record, and rotating a key without a rebuild are not started.
+The CLI still builds the old two-reader fallback, so `Vision:Order` and `Vision:Disabled` are wired in one host and not the
+other. The admin toggle over API and UI, the budget and rate limits, the cost record, and rotating a key without a rebuild
+are not started.
 
 ## Open items
 

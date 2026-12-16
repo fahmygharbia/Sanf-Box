@@ -37,6 +37,10 @@ public sealed class PackPlanProviderTests
         var plan = await PackPlan.ResolveAsync(services, TestContext.Current.CancellationToken);
 
         Assert.Equal("cloudflare", plan.Provider);
+        // The disabled provider is carried to the reader as well, so the chain that runs and the decision that chose it
+        // cannot disagree about who may be called.
+        Assert.Contains("gemini", plan.Disabled);
+        Assert.DoesNotContain("cloudflare", plan.Disabled);
     }
 
     [Fact]
@@ -51,6 +55,7 @@ public sealed class PackPlanProviderTests
 
         Assert.Equal(PackMode.Ocr, plan.Mode);
         Assert.Null(plan.Provider);
+        Assert.Equal(2, plan.Disabled.Count);
     }
 
     private static IServiceProvider Provider(AppSettings settings, string? geminiKey, string? cloudflareKey)
