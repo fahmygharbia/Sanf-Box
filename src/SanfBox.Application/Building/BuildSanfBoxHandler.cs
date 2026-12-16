@@ -200,7 +200,15 @@ public sealed class BuildSanfBoxHandler
 
         progress?.Report(new PackProgress(PackStage.CollapsingDuplicates, 0, candidates.Count, "Collapsing duplicates"));
 
-        var entries = Collapse(candidates, request.ReadPictures, lookup.Identity.Handle.Value);
+        // A source with no handle has no identity to attribute a picture to, and an empty one would become a shared key
+        // that merges every supplier into one. The rest of this handler refuses a source it cannot name, and so does this.
+        var supplierKey = lookup.Identity.Handle.Value;
+        if (string.IsNullOrWhiteSpace(supplierKey))
+        {
+            throw new PackBuildException(lookup.Status, "المصدر ده مفيهوش هوية، فمش ممكن ننسب له منتجات. جرّب تبعت اللينك تاني.");
+        }
+
+        var entries = Collapse(candidates, request.ReadPictures, supplierKey);
         var stats = new PackStats
         {
             PostsRead = posts.Count,

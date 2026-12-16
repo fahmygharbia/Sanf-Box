@@ -10,7 +10,16 @@ public sealed record ImageIdentity(long PostId, string? ContentHash, PerceptualH
     /// <summary>The supplier this picture came from. Null only where there is no supplier to speak of.</summary>
     public string? Supplier { get; init; }
 
-    /// <summary>True when these two pictures may be the same product: same supplier, and nothing else rules it out.</summary>
-    public bool SameOfferAs(ImageIdentity other) =>
-        string.Equals(Supplier ?? string.Empty, other.Supplier ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// True when these two pictures may be the same product: the same supplier, and that supplier named at all. Two
+    /// pictures with no supplier are never the same offer - an empty value is a missing identity, and treating it as a
+    /// shared key would quietly merge every supplier into one.
+    /// </summary>
+    public bool SameOfferAs(ImageIdentity other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+
+        return !string.IsNullOrWhiteSpace(Supplier)
+            && string.Equals(Supplier, other.Supplier, StringComparison.OrdinalIgnoreCase);
+    }
 }

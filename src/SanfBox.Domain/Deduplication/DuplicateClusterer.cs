@@ -57,7 +57,13 @@ public static class DuplicateClusterer
                 continue;
             }
 
-            var key = (image.Supplier ?? string.Empty).ToUpperInvariant() + "|" + image.ContentHash;
+            if (string.IsNullOrWhiteSpace(image.Supplier))
+            {
+                // No supplier means no identity to compare against: the picture cannot join anything.
+                continue;
+            }
+
+            var key = image.Supplier.ToUpperInvariant() + "|" + image.ContentHash;
             if (byContent.TryGetValue(key, out var earlier))
             {
                 Union(earlier, image.PostId);

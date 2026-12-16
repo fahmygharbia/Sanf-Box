@@ -31,6 +31,15 @@ stamps the supplier on every picture it hands over, so the rule is enforced with
 Tests: `DuplicateClustererTests` - the same photo from two suppliers stays two offers, the same photo from one supplier
 still collapses, and a near-identical photo across two suppliers is also two offers.
 
+**A picture with no supplier never merges with another.** The supplier is stamped from the channel handle, which is a
+struct: a caller that skips the front-end check hands over `default(ChannelHandle)` and an empty value. An empty value is
+a missing identity, not a shared key - treating it as one would merge every supplier into one, which is exactly the rule
+this milestone keeps. The choice made here is the stricter of the two the review offered: **a picture with no supplier is
+its own offer and can never merge**, and the byte-identical path skips it entirely rather than keying on an empty supplier.
+The build itself also refuses a source with no identity, with a named sentence, before any clustering happens - the same
+way the rest of the handler refuses a source it cannot name. Tests: three spellings of an empty supplier (null, empty,
+whitespace) each keep two pictures apart.
+
 ## What is not built yet
 
 Everything else in the milestone: the automated validation statuses, the operator exception/correction/suppress workflow
