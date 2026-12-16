@@ -168,7 +168,10 @@ than adding a row beside it), `OneAccountsEntriesAreNeverFoundUnderAnotherAccoun
 `CleanupTakesOnlyWhatIsPastTheCutoff`, `RevokingAnAccountRemovesItsEntriesAndNobodyElses`, and
 `FreshnessIsDecidedFromWhenTheSourceWasReadNotWhenTheRowWasWritten`. Six tests, each running twice.
 
-`ReadingCache` is the caller: it builds the key, applies the account scope, stores a reading and reports how old it is -
+`ReadingCache` is the only public way in. `CacheKey` and the id-taking port are `internal`, with `InternalsVisibleTo` for the
+storage implementation, the composition root and the test projects, so a caller cannot build its own key or read an entry by
+id without the account scope and the freshness rule being applied. It builds the key, applies the account scope, stores a
+reading and reports how old it is -
 `Fresh`, `Stale` or `Expired` from the observation date - so no caller can build its own key or read an entry without asking
 how old it is. Its tests use a memory store: `WhatIsWrittenIsFoundUnderTheSameKeyAndComesBackFresh`,
 `AnotherAccountNeverReadsThisAccountsReading`, `AnOldReadingComesBackStaleRatherThanCurrent`,

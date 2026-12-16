@@ -20,7 +20,8 @@ public sealed class ReadingCache
     private readonly FreshnessPolicy _freshness;
     private readonly TimeProvider _clock;
 
-    public ReadingCache(IContentCache cache, FreshnessPolicy freshness, TimeProvider clock)
+    /// <summary>The constructor is internal for the same reason the port is: the composition root builds it, callers use it.</summary>
+    internal ReadingCache(IContentCache cache, FreshnessPolicy freshness, TimeProvider clock)
     {
         _cache = cache;
         _freshness = freshness;

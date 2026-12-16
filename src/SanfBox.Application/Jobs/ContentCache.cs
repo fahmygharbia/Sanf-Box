@@ -34,11 +34,12 @@ public sealed record CachedEntry(
     string? Digest = null);
 
 /// <summary>
-/// The structured cache. Three properties matter: an entry is only ever found under the full key it was stored with (so
+/// The structured cache, internal on purpose: `ReadingCache` is the public way in, so a caller cannot take an id and read
+/// an entry without the freshness and account rules being applied. Three properties matter: an entry is only ever found under the full key it was stored with (so
 /// one account cannot be served another's reading), a revoked account's entries can be removed without touching anyone
 /// else's, and entries older than a cutoff can be cleaned up so the table does not grow for ever.
 /// </summary>
-public interface IContentCache
+internal interface IContentCache
 {
     Task<CachedEntry?> FindAsync(string id, CancellationToken cancellationToken);
 

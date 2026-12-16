@@ -7,7 +7,7 @@ namespace SanfBox.Infrastructure.Persistence;
 /// The structured cache in the product's own database. The payload is text: a reading is structured facts, and keeping the
 /// bytes of a picture in the same table as the facts about it would make every lookup read them.
 /// </summary>
-public sealed class EfContentCache : IContentCache
+internal sealed class EfContentCache : IContentCache
 {
     private readonly Func<SanfBoxDbContext> _contexts;
 

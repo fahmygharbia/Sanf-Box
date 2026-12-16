@@ -17,7 +17,7 @@ namespace SanfBox.Application.Refresh;
 /// for the same source and account would be the same key, and the second save would quietly replace the first - defeating
 /// the reason the kinds are kept apart at all, which is that they age and are deleted differently.
 /// </summary>
-public static class CacheKey
+internal static class CacheKey
 {
     /// <summary>One cached reading's identity, as the parts that produced it.</summary>
     public static string For(string source, string account, string scope, string version, string window, string config, CacheKind kind)

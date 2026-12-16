@@ -5,4 +5,13 @@
   <ItemGroup>
     <ProjectReference Include="..\SanfBox.Domain\SanfBox.Domain.csproj" />
   </ItemGroup>
+  <!-- The cache's raw port and its key are internal on purpose: ReadingCache is the only public way in, so no caller can
+       build its own key or read an entry without the freshness and account rules. The storage implementation and the
+       tests reach them from here. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="SanfBox.Infrastructure" />
+    <InternalsVisibleTo Include="SanfBox.Api" />
+    <InternalsVisibleTo Include="SanfBox.Tests.Unit" />
+    <InternalsVisibleTo Include="SanfBox.Tests.Database" />
+  </ItemGroup>
 </Project>
