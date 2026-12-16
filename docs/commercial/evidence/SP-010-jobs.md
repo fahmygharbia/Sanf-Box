@@ -124,6 +124,15 @@ so they are the `Database` job's to prove. The riskiest line in the whole slice 
 the claimed id through an aliased column (`AS "Value"`) because that is what EF's scalar query expects; nothing here can
 confirm the alias survives both providers, so a red `Database` job should be read there first.
 
+## The counts in these files are checked by the build
+
+`EvidenceCountTests` (in the architecture suite) reads every "`SomeTests`, N cases" claim out of `docs/commercial/evidence`
+and counts the `[Fact]`s in the file it names. A stale number fails the build instead of costing a round trip - this file
+had three wrong counts in two days, all from the same habit of updating the sentence from memory after adding a test. It
+also fails on a claim that names a test file which does not exist, because a number about something nobody can run is no
+better than a wrong one. Run it on its own with `./tools/check-evidence-counts.sh` from the repository root; the wrapper
+runs the same test rather than reimplementing the rule, so there is one definition of it.
+
 ## What is not built yet
 
 Everything durable: the job record with lease, cancel, progress and resume; the structured observation and media cache
