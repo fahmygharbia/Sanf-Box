@@ -621,12 +621,14 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         var cancellationToken = TestContext.Current.CancellationToken;
         var supplier = await NewSupplierAsync("portedstore");
 
+        // Denied from the start: the refusal below has to come from the source rule reached through the ported key,
+        // not from a supplier that happens to be hidden. A qualified source is readable, so the first version of this
+        // test expected a 400 that could not happen.
         var added = await _owner.PostAsJsonAsync(
             $"/api/directory/{supplier}/sources",
-            new { kind = "Website", value = "https://ported-store.example:8443/", status = "Qualified", reason = "the shop" },
+            new { kind = "Website", value = "https://ported-store.example:8443/", status = "Denied", reason = "not ours to read" },
             cancellationToken);
-        await ExpectAsync(added, HttpStatusCode.OK, "adding the ported website");
-        var source = await added.Content.ReadFromJsonAsync<DirectorySourceRow>(cancellationToken);
+        await ExpectAsync(added, HttpStatusCode.OK, "adding the denied ported website");
 
         await ExpectAsync(
             await _owner.PostAsJsonAsync($"/api/directory/{supplier}/visibility", new { visibility = "Visible", reason = "goes live" }, cancellationToken),
@@ -640,19 +642,11 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
             await ExpectAsync(refused, HttpStatusCode.BadRequest, $"a build of the denied source as '{address}'");
         }
 
-        // The bare host is a different address, so it is not refused by this row.
+        // The bare host is a different address, so this row does not refuse it.
         var bare = await _owner.PostAsJsonAsync("/api/packs", new { store = "https://ported-store.example/" }, cancellationToken);
         await ExpectAsync(bare, HttpStatusCode.Accepted, "a build of the bare host, which is a different address");
 
-        // And the same holds when the supplier is hidden rather than the source denied.
-        await ExpectAsync(
-            await _owner.PostAsJsonAsync(
-                $"/api/directory/{supplier}/source-status",
-                new { identityKey = source!.IdentityKey, status = "Denied", reason = "not ours" },
-                cancellationToken),
-            HttpStatusCode.OK,
-            "denying the ported source");
-
+        // And the ported key still finds the row when the supplier is the thing that is closed.
         await ExpectAsync(
             await _owner.PostAsJsonAsync($"/api/directory/{supplier}/visibility", new { visibility = "Hidden", reason = "pulled" }, cancellationToken),
             HttpStatusCode.OK,

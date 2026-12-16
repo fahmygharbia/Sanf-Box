@@ -136,6 +136,14 @@ each answering 400, while a website the directory does not know still starts a b
 The first version of the channel test used a handle with a hyphen in it, which the parser refuses - so it passed for the
 wrong reason, on the parse rather than on the rule. It uses a handle the build would accept now.
 
+## A test that could not have failed for the right reason
+
+`AWebsiteOnANonDefaultPortIsMatchedByTheSamePortAndNotByTheBareHost` first added the ported source as *Qualified* and then
+expected the ported address to be refused. A qualified source is readable, so the first request could only ever have been
+accepted - the test was asserting the opposite of what the rule says. Review caught it before the run. The source is
+added as *Denied* now, so the refusal comes from the source rule reached through the ported key, and the bare host still
+builds because it is a different address.
+
 ## The admin screen
 
 `admin/directory` is the screen the milestone owed: every supplier with its visibility, every source with its state, and
