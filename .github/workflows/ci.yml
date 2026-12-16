@@ -100,20 +100,23 @@ jobs:
     # The password below is a throwaway for a container that lives for one job on a runner nobody else can
     # reach. It is not a secret and there is nothing here to steal; a repository secret would only make the
     # run depend on one.
+    #
+    # SQL Server on Linux refuses to start unless the SA password has at least eight characters and three of
+    # uppercase, lowercase, digits and symbols, so this one does. The same value is used by the service, the
+    # health check and the connection string: a health check with a different password would wait forever on a
+    # server that is running fine.
     env:
       DOTNET_NOLOGO: "true"
       DOTNET_CLI_TELEMETRY_OPTOUT: "true"
       SANF_REQUIRE_LIVE_DB: "1"
-      MSSQL_SA_PASSWORD: "ci-only-sanf-box"
-      SANF_TEST_SQLSERVER: "Server=127.0.0.1,1433;Database=sanf_ci;User Id=sa;Password=ci-only-sanf-box;TrustServerCertificate=True;Encrypt=False"
-      SANF_TEST_POSTGRES: "Host=127.0.0.1;Port=5432;Database=sanf_ci;Username=postgres;Password=ci-only-sanf-box"
+      MSSQL_SA_PASSWORD: "Sanf!Ci2026Pass"
     services:
       sqlserver:
         image: mcr.microsoft.com/mssql/server:2022-latest
         env:
           ACCEPT_EULA: "Y"
           MSSQL_PID: Developer
-          MSSQL_SA_PASSWORD: "ci-only-sanf-box"
+          MSSQL_SA_PASSWORD: "Sanf!Ci2026Pass"
         ports:
           - 1433:1433
         # The server accepts connections well before it can answer a query, so the check asks a question.
@@ -123,7 +126,7 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_PASSWORD: "ci-only-sanf-box"
+          POSTGRES_PASSWORD: "Sanf!Ci2026Pass"
           POSTGRES_DB: sanf_ci
         ports:
           - 5432:5432
@@ -150,6 +153,10 @@ jobs:
       - name: Database tests
         env:
           NO_COLOR: "1"
+          # Written here, not in the job env, so both connection strings carry the one password above rather
+          # than repeating it. The value is a throwaway for a container in this job only.
+          SANF_TEST_SQLSERVER: "Server=127.0.0.1,1433;Database=sanf_ci;User Id=sa;Password=${{ env.MSSQL_SA_PASSWORD }};TrustServerCertificate=True;Encrypt=False"
+          SANF_TEST_POSTGRES: "Host=127.0.0.1;Port=5432;Database=sanf_ci;Username=postgres;Password=${{ env.MSSQL_SA_PASSWORD }}"
         run: |
           set -o pipefail
           dotnet test tests/SanfBox.Tests.Database --no-build --configuration Release -- --ignore-exit-code 8 2>&1 | tee database.log

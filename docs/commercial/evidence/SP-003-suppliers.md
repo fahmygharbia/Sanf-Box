@@ -84,6 +84,7 @@ fixed it. Nothing here was fixed silently and nothing was dropped.
 | The tests that were BLOCKED for want of a database run in CI against a real one, so the evidence is a run rather than a comment. Fahmy, 16 December: «اعمل تيست ع ci وحط اختبارات وال ci هجربها ويشوف لحد ما يبقى ف تجربة حقيقة فعلا» | Fahmy, relayed by Main | A new `SanfBox.Tests.Database` project and a gating CI job with SQL Server and PostgreSQL service containers | 3af5a1b |
 | Every review finding, deferral and scope decision is recorded in this file and the ledger row, not only fixed | Main, 16 December | This section and the ledger row | 3af5a1b |
 | CI must run on the branch the work lands on, or the database job never fires: the push trigger now includes `execution/commercial-launch` beside `main` | Me, 16 December | `.github/workflows/ci.yml` trigger | 2e3b7d6 |
+| The CI SQL Server password was lowercase letters and hyphens only, and SQL Server on Linux refuses to start unless the SA password has at least eight characters and three of uppercase, lowercase, digits and symbols - so the container would never have become healthy and the first database run would have told us nothing | Main, before the push | A compliant throwaway value (`Sanf!Ci2026Pass`) used identically by the service, the health check and the connection string, with the connection strings written at the step so the value appears once | The job itself: the container never becomes healthy, so the run fails rather than passing on nothing | f0b5086 |
 
 ## BLOCKED
 
