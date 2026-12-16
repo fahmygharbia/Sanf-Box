@@ -1,0 +1,37 @@
+# SP-010 — Durable jobs, structured cache and freshness
+
+Status: IN PROGRESS. The non-schema half is started while the two migrations already on the branch wait for a live engine;
+no table and no migration is added until the `Database` job has run them green.
+
+## When a source is due again
+
+`RefreshPolicy` answers one question before anything is fetched: is this source due? It carries a minimum age between
+reads of the same source, a ceiling per run and a ceiling per day, and it returns one of four answers rather than a bool,
+because the four call for different things:
+
+- `Due` - read it now. A source never read is due once, which is the only case where the minimum age does not apply.
+- `NotDue` - read too recently. A clock that went backwards lands here too: an age that cannot be trusted is not a reason
+  to fetch.
+- `Paused` - somebody switched this source off, and that outranks every other rule, including an ancient last read.
+- `OverBudget` - the run's or the day's ceiling is reached. It stops the refresh rather than deferring it, so a crawl
+  cannot quietly queue up work it will do later.
+
+Limits that make no sense are corrected to 1 rather than taken literally, for the same reason the spend ceiling corrects
+them: a zero ceiling would look exactly like a broken source. Tests: `RefreshPolicyTests`, eight cases.
+
+## One refresh per source at a time
+
+`SingleFlight` keys running work by source. The first caller does the pull, everybody who asks while it runs waits for the
+same answer, and a failure is that answer too - repeating a failed read immediately would only spend again. The key is
+freed when the work settles and before the waiters are woken, which is the ordering the tests caught: the other order
+leaves a window where a waiter resumes, asks again, and is handed the answer it has just finished with instead of starting
+the work it asked for. Tests: `SingleFlightTests`, four cases - two callers share one run, different sources do not wait
+for each other, a finished run lets the next one start, and a failure is shared without poisoning the key.
+
+## What is not built yet
+
+Everything durable: the job record with lease, cancel, progress and resume; the structured observation and media cache
+separate from artifacts; the admin TTL and schedule configuration; the source probe scheduling that uses the policy above;
+per-field freshness on stored offers; and the cleanup of stale entries. None of it exists, and nothing calls either object
+here yet - they are the rules the scheduler will use, written and tested first because they decide how often money is
+spent on reads.

@@ -107,8 +107,7 @@ internal static class PackBuild
                 }
 
                 var storeId = store.Save(fromStore, accountId);
-                var storeHistory = await HistoryAsync(services, logger, buildId, cancellationToken).ConfigureAwait(false);
-                return new PackBuildOutcome(store.Summary(storeId, fromStore, storeHistory), null, StatusCodes.Status200OK);
+                return new PackBuildOutcome(store.Summary(storeId, fromStore), null, StatusCodes.Status200OK);
             }
             catch (StoreSourceException error)
             {
@@ -335,10 +334,6 @@ internal static class PackBuild
             stage = BuildStage.Writing;
             var packId = store.Save(built, accountId);
 
-            // The summary carries what people already decided about these rows, so it is read here, once. A history that
-            // cannot be read is passed on as unknown rather than as empty: a queue that says "nothing was decided"
-            // because the read failed tells a person the opposite of the truth.
-            var history = await HistoryAsync(services, logger, buildId, cancellationToken).ConfigureAwait(false);
 
             if (cache is not null && probe is not null && built.Document.Products.Count > 0)
             {
@@ -367,7 +362,7 @@ internal static class PackBuild
                                 handle.Value,
                                 signal,
                                 built.Document.Products.Count,
-                                System.Text.Json.JsonSerializer.Serialize(store.Summary(packId, built, history)),
+                                System.Text.Json.JsonSerializer.Serialize(store.Summary(packId, built)),
                                 [],
                                 [],
                                 DateTimeOffset.UtcNow,
@@ -396,7 +391,7 @@ internal static class PackBuild
 
             // The entry is closed by whoever stores the summary (the job), not here: a poll that lands between
             // "finished" and "summary stored" would otherwise read a finished build with no pack in it.
-            return new PackBuildOutcome(store.Summary(packId, built, history), null, StatusCodes.Status200OK);
+            return new PackBuildOutcome(store.Summary(packId, built), null, StatusCodes.Status200OK);
         }
         catch (OperationCanceledException)
         {
@@ -446,31 +441,6 @@ internal static class PackBuild
             logger?.LogError(error, "Build {BuildId}: the {Step} database step did not finish within {Seconds}s", buildId ?? "-", step, DatabaseBudget.TotalSeconds);
             throw new TimeoutException("خطوة «" + step + "» في قاعدة البيانات خدت أكتر من " + DatabaseBudget.TotalSeconds + " ثانية. شوف لو في استعلام قافل الجدول.", error);
         }
-    }
-
-    /// <summary>
-    /// The operator history for the summary, or the explicit fact that it could not be read. The rule itself lives in
-    /// <see cref="SanfBox.Application.Building.OperatorHistory"/> so the build and the queue route cannot answer it
-    /// differently.
-    /// </summary>
-    private static async Task<SanfBox.Application.Building.OperatorLookup> HistoryAsync(
-        IServiceProvider services,
-        ILogger? logger,
-        string? buildId,
-        CancellationToken cancellationToken)
-    {
-        var lookup = await SanfBox.Application.Building.OperatorHistory
-            .ReadAsync(services.GetService<SanfBox.Application.Building.IOperatorLedgerStore>(), cancellationToken)
-            .ConfigureAwait(false);
-
-        if (!lookup.Known)
-        {
-            logger?.LogWarning(
-                "Build {BuildId}: the operator history could not be read; the summary will say the decisions are unknown",
-                buildId ?? "-");
-        }
-
-        return lookup;
     }
 
     private static async Task Bounded(

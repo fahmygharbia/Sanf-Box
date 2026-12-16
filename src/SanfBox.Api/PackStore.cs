@@ -44,11 +44,11 @@ public sealed class PackStore
         return id;
     }
 
-    public object Summary(string id, BuildPackResult result, SanfBox.Application.Building.OperatorLookup? history = null)
+    public object Summary(string id, BuildPackResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
         var document = result.Document;
-        var quality = SanfBox.Application.Building.QualitySummary.Of(document, history);
+        var quality = SanfBox.Application.Building.QualitySummary.Of(document);
         return new
         {
             id,
@@ -77,7 +77,7 @@ public sealed class PackStore
                 image = product.ImageUrl,
                 link = product.Permalink,
             }),
-            // SP-009: the rows that need a person, and whether the decisions about them were actually read.
+            // SP-009: the facts about every row, so the queue can be derived later against the decisions of that moment.
             quality,
             docx = $"/api/packs/{id}/pack.docx",
             pdf = $"/api/packs/{id}/pack.pdf",

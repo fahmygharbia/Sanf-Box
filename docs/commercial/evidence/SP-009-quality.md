@@ -118,31 +118,35 @@ order, latest wins, a second row's decision not mixed in) and `AnActionThatWould
 both in `SanfBox.Tests.Database` so they run against the real engine. They skip on a machine with no engine and are
 proved by the `Database` CI job, which is also the first run of this migration.
 
-### The rows that need a person travel with the pack
+### The rows that need a person travel with the pack, and the queue is derived when it is asked for
 
-`QualityQueue` turns a built pack and the operator history into the list a person works from: every row whose automated
-checks did not pass, in pack order, with its status, its reasons and whatever was already decided about it. It is derived
-every time rather than stored, so it cannot disagree with the pack or with the history. A row's key is the product's own
-link, so a decision made about a row is still about that row the next time the same source is built. A suppressed row is
-listed as rejected rather than dropped: hiding it would make the queue look as if the row never existed.
+`QualitySummary` carries the facts about every row a pack produced - its key, its position, its name, the problems found
+and the status the automated checks gave it - clean rows included. It carries no decision. Decisions are applied at read
+time, because a decision made an hour after the build still has to show up: the cache stores what was built, and the queue
+is derived from those facts plus the history of the moment somebody asks.
 
-Every built pack's summary now carries that list, its counts, and the per-row reasons, so the queue can be read from a pack
-that was built earlier instead of paying for the pull again. The summary reads the operator history when it is written and
-carries what people decided, and it carries the fact that it could not read it when the read fails: `historyKnown` false,
-with each row's decision fields null rather than false. An unread decision must never be presented as no decision, which is
-the same fail-closed rule as the spend ceiling. `OperatorHistory.ReadAsync` is the one place that rule is applied, because
-the build and the queue route both need it and a second reading of the same rule is how one of them ends up reporting an
-empty history.
+That order was a correction. The first version stored only the rows that already needed a person, which meant a clean row
+suppressed after the build could never appear in the queue - the exact rule the queue exists to keep, broken by the shape
+of what was cached. The cost of the fix is a larger summary per pack: every row's facts are now stored, not only the
+problem rows. That is the trade, and it is the right way round, because the alternative loses decisions silently.
 
-`GET /api/quality/queue` serves the queue across cached packs, admin-only, assembled from those summaries and the recorded
-decisions with nothing rebuilt. Tests: `QualityQueueTests` - only rows with something wrong are listed, a row's key
-survives a rebuild, a suppressed row comes back as rejected with the decision attached, the summary carries an approval,
-and a history that cannot be read comes back as unknown rather than as none.
+`QualityQueuePage.Of` derives the page and reports three things beside the rows, because a page that cannot see part of
+the queue has to say so rather than look complete:
+
+- `historyKnown` - false when the history could not be read. Every row is then still listed with its decision unknown:
+  dropping rows because we do not know whether they were suppressed would hide exactly the rows a decision was made about.
+- `unreadablePacks` - how many cached packs could not be read into the queue at all: blank summary, unparseable summary,
+  or a summary written before the row facts were carried. A pack that cannot be read is part of the cache this page cannot
+  see, so it is counted instead of skipped.
+- `truncated` - true when the list stopped at the limit, because there is more queue than the page shows.
+
+`GET /api/quality/queue` returns those three with the rows, admin-only. Tests: `QualityQueueTests` - only rows with
+something wrong are listed, a row's key survives a rebuild, a clean row suppressed after the build comes back as rejected
+(the case that forced the redesign), a history that cannot be read is unknown and hides nothing, a pack that cannot be read
+is counted, a list at the limit says it is truncated, and the stored summary carries every row's facts.
 
 **Still open, and not claimed done:** there is no screen over the queue. The data is in every built pack and the route
-serves it, but nothing shows it to a person yet. The held-out benchmark over authorised real groups is outstanding for the same reason
-SP-007's real-image set is: there is no committed set of real supplier posts in the repository, and inventing one would be
-the exact kind of plausible-but-wrong evidence this program is meant to avoid.
+serves it with its completeness stated, but nothing shows it to a person yet.
 
 ## The acceptance list, clause by clause
 

@@ -790,14 +790,19 @@ app.MapGet("/api/quality/queue", async (
     // Unknown rather than empty when it cannot be read: the queue says it could not read the decisions.
     var history = await SanfBox.Application.Building.OperatorHistory.ReadAsync(ledger, cancellationToken).ConfigureAwait(false);
 
-    var rows = SanfBox.Application.Building.QualityQueuePage.Of(
+    var page = SanfBox.Application.Building.QualityQueuePage.Of(
         entries.Select(entry => (entry.Id, (string?)entry.Value, entry.BuiltAt, entry.SummaryJson)),
         history);
 
     return Results.Ok(new
     {
-        count = rows.Count,
-        rows = rows.Select(row => new
+        // What this answer is worth: whether the decisions were read, how many cached packs it could not read into the
+        // queue, and whether the list stopped at the limit. Without these three, a partial page looks complete.
+        historyKnown = page.HistoryKnown,
+        count = page.Rows.Count,
+        unreadablePacks = page.UnreadablePacks,
+        truncated = page.Truncated,
+        rows = page.Rows.Select(row => new
         {
             packId = row.PackId,
             source = row.Source,
