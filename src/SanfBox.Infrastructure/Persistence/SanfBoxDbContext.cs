@@ -23,6 +23,10 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<SupplierTag> SupplierTags => Set<SupplierTag>();
 
+    public DbSet<SupplierProfile> SupplierProfiles => Set<SupplierProfile>();
+
+    public DbSet<SupplierSourceRow> SupplierSources => Set<SupplierSourceRow>();
+
     public DbSet<EmailProvider> EmailProviders => Set<EmailProvider>();
 
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
@@ -86,6 +90,40 @@ public abstract class SanfBoxDbContext : DbContext
             tag.HasKey(row => new { row.SupplierId, row.Tag });
             tag.Property(row => row.Tag).HasMaxLength(64).IsRequired();
             tag.HasIndex(row => row.Tag);
+        });
+
+        // The directory half of a supplier: visibility and filing, one row beside the supplier row.
+        modelBuilder.Entity<SupplierProfile>(profile =>
+        {
+            profile.ToTable("SupplierProfiles");
+            profile.HasKey(row => row.SupplierId);
+            profile.Property(row => row.SupplierId).HasMaxLength(64);
+            profile.Property(row => row.Visibility).IsRequired();
+            profile.Property(row => row.Category).HasMaxLength(120);
+            profile.Property(row => row.Geography).HasMaxLength(120);
+            profile.Property(row => row.UpdatedAt).IsRequired();
+            profile.Property(row => row.UpdatedBy).HasMaxLength(64);
+            profile.HasIndex(row => row.Visibility);
+            profile.HasOne<Supplier>().WithOne().HasForeignKey<SupplierProfile>(row => row.SupplierId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Every source of every supplier. The identity key is unique: the same channel typed six ways is one row.
+        modelBuilder.Entity<SupplierSourceRow>(source =>
+        {
+            source.ToTable("SupplierSources");
+            source.HasKey(row => row.Id);
+            source.Property(row => row.Id).HasMaxLength(64);
+            source.Property(row => row.SupplierId).HasMaxLength(64).IsRequired();
+            source.Property(row => row.Kind).IsRequired();
+            source.Property(row => row.Value).HasMaxLength(400).IsRequired();
+            source.Property(row => row.IdentityKey).HasMaxLength(400).IsRequired();
+            source.Property(row => row.Status).IsRequired();
+            source.Property(row => row.ProposedBy).HasMaxLength(64);
+            source.Property(row => row.CreatedAt).IsRequired();
+            source.HasIndex(row => row.IdentityKey).IsUnique();
+            source.HasIndex(row => row.SupplierId);
+            source.HasIndex(row => new { row.Status, row.Kind });
+            source.HasOne<Supplier>().WithMany().HasForeignKey(row => row.SupplierId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<PasswordResetToken>(token =>
