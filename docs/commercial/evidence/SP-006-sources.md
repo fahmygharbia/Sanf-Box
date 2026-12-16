@@ -52,10 +52,22 @@ Tests, one per adapter: Shopify's three shapes (`products: []`, no key, `product
 page refused; Zid, WooCommerce and EasyOrders each with a malformed first page refused and a malformed later page partial;
 the custom adapter with no product pages refused and an unparseable product page partial.
 
+## The channel source reports too
+
+A channel is read as a stream of posts, so the reason the stream ended is only known once it has ended. `ChannelReadState`
+is what the caller creates and reads afterwards: the Telegram source fills it when the channel runs out (complete), when
+the post ceiling stops it (capped, with the ceiling named in the sentence), when the page ceiling is reached (capped), and
+when a page fails after earlier ones (partial, naming the page; the exception still goes to the caller because a failed
+page is a fault, but the posts already handed over stay and the notice says the read was partial).
+
+Tests over a stubbed t.me serving the captured preview page: complete when the channel runs out, capped at a post
+ceiling of two, and partial when the second page fails. The existing callers are unchanged; the interface keeps the
+old signature as a default that passes a throwaway state, so a caller that does not care about the notice still compiles.
+
 ## Open items
 
-- The Telegram channel source still ends its reads silently and has no notice: a private or empty channel is refused
-  today, but a channel read that stops early is not reported.
+- The notice is not yet carried into the pack or the build result: the sources now report, but nothing prints it. That is
+  the next slice, and it is what makes the notice worth having.
 - The Telegram channel source has no notice either; a private or empty channel is a refusal today, but a channel read
   that stops early is not reported.
 - Nothing yet refuses an ineligible source (private, unavailable) with a typed result at the boundary the plan describes.

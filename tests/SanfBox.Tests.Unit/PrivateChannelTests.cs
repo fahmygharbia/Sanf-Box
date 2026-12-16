@@ -61,7 +61,7 @@ public sealed class PrivateChannelTests
         public Task<ChannelLookup> ResolveAsync(ChannelHandle handle, CancellationToken cancellationToken) =>
             Task.FromResult(ChannelLookup.Private("القناة دي خاصة، ومفيش عندنا وصول ليها."));
 
-        public IAsyncEnumerable<ChannelPost> ReadPostsAsync(ChannelHandle handle, ChannelPostWindow window, CancellationToken cancellationToken)
+        public IAsyncEnumerable<ChannelPost> ReadPostsAsync(ChannelHandle handle, ChannelPostWindow window, SanfBox.Domain.Sources.ChannelReadState state, CancellationToken cancellationToken)
         {
             ReadAttempted = true;
             return Empty();

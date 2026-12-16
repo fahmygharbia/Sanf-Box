@@ -25,6 +25,9 @@ public enum SourceStopReason
     /// <summary>The product ceiling was reached.</summary>
     ProductCap,
 
+    /// <summary>The post ceiling was reached, which is what bounds a channel read.</summary>
+    PostCap,
+
     /// <summary>A later page failed. What came before it is kept, and the failure is not hidden.</summary>
     PageFailed,
 }
@@ -54,6 +57,9 @@ public sealed record SourceNotice(
 
     public static SourceNotice Partial(SourceStopReason reason, int pages, int products, int pageCap, string? detail = null) =>
         new(SourceCompleteness.Partial, reason, pages, products, pageCap, null, detail);
+
+    public static SourceNotice CappedPosts(int pages, int posts, int pageCap, int postCap) =>
+        new(SourceCompleteness.Capped, SourceStopReason.PostCap, pages, posts, pageCap, postCap);
 
     /// <summary>
     /// The notice for a read that has finished, from what its loop saw: a page that failed after the first makes it
@@ -86,6 +92,8 @@ public sealed record SourceNotice(
         SourceCompleteness.Complete => null,
         SourceCompleteness.Capped when StoppedBecause == SourceStopReason.PageCap =>
             $"اتقرأ {ProductsRead} منتج من {PagesRead} صفحة، ووقفنا عند حد الصفحات ({PageCap}). فيه باقي متقراش.",
+        SourceCompleteness.Capped when StoppedBecause == SourceStopReason.PostCap =>
+            $"اتقرأ {ProductsRead} بوست، ووقفنا عند حد البوستات ({ProductCap}). فيه باقي متقراش.",
         SourceCompleteness.Capped when StoppedBecause == SourceStopReason.ProductCap =>
             $"اتقرأ {ProductsRead} منتج، ووقفنا عند حد المنتجات ({ProductCap}). فيه باقي متقراش.",
         SourceCompleteness.Capped =>

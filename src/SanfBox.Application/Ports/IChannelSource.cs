@@ -13,5 +13,16 @@ public interface IChannelSource
     IAsyncEnumerable<ChannelPost> ReadPostsAsync(
         ChannelHandle handle,
         ChannelPostWindow window,
+        CancellationToken cancellationToken) =>
+        ReadPostsAsync(handle, window, new SanfBox.Domain.Sources.ChannelReadState(), cancellationToken);
+
+    /// <summary>
+    /// The same read, leaving in <paramref name="state"/> how much of the channel was actually covered: complete only
+    /// when the channel ran out, capped when a ceiling stopped it, partial when a page failed after earlier ones.
+    /// </summary>
+    IAsyncEnumerable<ChannelPost> ReadPostsAsync(
+        ChannelHandle handle,
+        ChannelPostWindow window,
+        SanfBox.Domain.Sources.ChannelReadState state,
         CancellationToken cancellationToken);
 }

@@ -52,11 +52,21 @@ public sealed partial class TelegramPublicPreviewSource : IChannelSource
         return ChannelLookup.Unavailable("تلجرام رد بصفحة القارئ ده مش فاهمها.");
     }
 
+    /// <summary>The read without asking how much of the channel it covered.</summary>
+    public IAsyncEnumerable<ChannelPost> ReadPostsAsync(
+        ChannelHandle handle,
+        ChannelPostWindow window,
+        CancellationToken cancellationToken) =>
+        ReadPostsAsync(handle, window, new SanfBox.Domain.Sources.ChannelReadState(), cancellationToken);
+
     public async IAsyncEnumerable<ChannelPost> ReadPostsAsync(
         ChannelHandle handle,
         ChannelPostWindow window,
+        SanfBox.Domain.Sources.ChannelReadState state,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(state);
+
         long? before = null;
         var pages = 0;
         var delivered = 0;
@@ -70,12 +80,22 @@ public sealed partial class TelegramPublicPreviewSource : IChannelSource
             var (status, html) = await GetAsync(url, cancellationToken).ConfigureAwait(false);
             if (status != HttpStatusCode.OK)
             {
+                // The posts already handed over stay; the read says it is partial and names the page that failed.
+                state.Notice = SanfBox.Domain.Sources.SourceNotice.Partial(
+                    SanfBox.Domain.Sources.SourceStopReason.PageFailed,
+                    pages,
+                    delivered,
+                    _options.MaxPages,
+                    $"صفحة {pages + 1} مش رجعت من تلجرام");
+
                 throw new ChannelSourceException(ChannelSourceFault.Unavailable, $"Telegram answered {(int)status} while reading page {pages + 1}.");
             }
 
             var posts = TelegramPreviewParser.ParsePosts(html, handle);
             if (posts.Count == 0)
             {
+                // The channel itself ran out: this is all of it.
+                state.Notice = SanfBox.Domain.Sources.SourceNotice.Complete(pages, delivered, _options.MaxPages);
                 yield break;
             }
 
@@ -102,18 +122,28 @@ public sealed partial class TelegramPublicPreviewSource : IChannelSource
 
                 if (delivered >= window.MaxPosts)
                 {
+                    state.Notice = SanfBox.Domain.Sources.SourceNotice.CappedPosts(pages, delivered, _options.MaxPages, window.MaxPosts);
                     yield break;
                 }
             }
 
             if (!anyInWindow && oldestDate < window.From)
             {
+                // The channel's posts are older than the window asked for: the range is covered.
+                state.Notice = SanfBox.Domain.Sources.SourceNotice.Complete(pages, delivered, _options.MaxPages);
                 yield break;
             }
 
             before = oldest;
             await Task.Delay(_options.PageDelayMilliseconds, cancellationToken).ConfigureAwait(false);
         }
+
+        // The loop ended on its own conditions: the page ceiling was reached with the channel still going.
+        state.Notice = SanfBox.Domain.Sources.SourceNotice.Capped(
+            SanfBox.Domain.Sources.SourceStopReason.PageCap,
+            pages,
+            delivered,
+            _options.MaxPages);
     }
 
     private async Task<(HttpStatusCode Status, string Html)> GetAsync(string url, CancellationToken cancellationToken)
