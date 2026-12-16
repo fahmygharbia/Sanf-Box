@@ -53,6 +53,8 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<FieldEvidenceRow> FieldEvidence => Set<FieldEvidenceRow>();
 
+    public DbSet<ImportRunRow> ImportRuns => Set<ImportRunRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -336,6 +338,23 @@ public abstract class SanfBoxDbContext : DbContext
             evidence.Property(row => row.Region).HasMaxLength(120);
             evidence.HasIndex(row => new { row.AccountId, row.OfferId });
             evidence.HasIndex(row => new { row.AccountId, row.ProductId });
+        });
+
+        modelBuilder.Entity<ImportRunRow>(import =>
+        {
+            import.ToTable("ImportRuns");
+            import.HasKey(row => row.Id);
+            import.Property(row => row.Id).HasMaxLength(64);
+            import.Property(row => row.AccountId).HasMaxLength(64).IsRequired();
+            import.Property(row => row.SupplierId).HasMaxLength(64);
+            import.Property(row => row.FileName).HasMaxLength(400).IsRequired();
+            import.Property(row => row.Digest).HasMaxLength(64).IsRequired();
+            import.Property(row => row.StoredPath).HasMaxLength(400).IsRequired();
+
+            // The digest is unique per account: the same file uploaded twice is one import, and two accounts that
+            // happen to send the same file keep two records.
+            import.HasIndex(row => new { row.AccountId, row.Digest }).IsUnique();
+            import.HasIndex(row => new { row.AccountId, row.CreatedAt });
         });
     }
 }

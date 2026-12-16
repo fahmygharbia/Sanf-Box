@@ -176,6 +176,33 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
     builder.Services.AddSingleton<SanfBox.Application.Catalogue.IOfferStore>(sp => new SanfBox.Infrastructure.Persistence.EfOfferStore(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
         sp.GetRequiredService<TimeProvider>()));
+    // Importing: one reader per kind of file, the bytes kept between preview and commit, and the PDF read by a child
+    // process rather than in this one.
+    builder.Services.AddSingleton(sp => new SanfBox.Infrastructure.Importing.PdfWorkerOptions
+    {
+        Timeout = TimeSpan.FromSeconds(builder.Configuration.GetValue("Importing:PdfWorker:TimeoutSeconds", 60)),
+        WorkerAssemblyPath = builder.Configuration["Importing:PdfWorker:AssemblyPath"],
+    });
+    builder.Services.AddSingleton(sp => new SanfBox.Infrastructure.Importing.ImportFileStoreOptions
+    {
+        Root = builder.Configuration["Importing:Files:Root"],
+    });
+    builder.Services.AddSingleton<SanfBox.Application.Importing.IPdfTextSource, SanfBox.Infrastructure.Importing.PdfWorkerTextSource>();
+    builder.Services.AddSingleton<SanfBox.Application.Importing.IImportSheetReader, SanfBox.Infrastructure.Importing.CsvImportReader>();
+    builder.Services.AddSingleton<SanfBox.Application.Importing.IImportSheetReader, SanfBox.Infrastructure.Importing.XlsxImportReader>();
+    builder.Services.AddSingleton<SanfBox.Application.Importing.IImportSheetReader, SanfBox.Infrastructure.Importing.DocxImportReader>();
+    builder.Services.AddSingleton<SanfBox.Application.Importing.IImportSheetReader>(sp => new SanfBox.Infrastructure.Importing.PdfImportReader(
+        sp.GetRequiredService<SanfBox.Application.Importing.IPdfTextSource>()));
+    builder.Services.AddSingleton<SanfBox.Application.Importing.IImportFileStore, SanfBox.Infrastructure.Importing.ImportFileStore>();
+    builder.Services.AddSingleton<SanfBox.Application.Importing.IImportStore>(sp => new SanfBox.Infrastructure.Persistence.EfImportStore(
+        () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
+    builder.Services.AddSingleton<SanfBox.Application.Importing.ImportService>(sp => new SanfBox.Application.Importing.ImportService(
+        sp.GetRequiredService<SanfBox.Application.Importing.IImportStore>(),
+        sp.GetRequiredService<SanfBox.Application.Importing.IImportFileStore>(),
+        sp.GetServices<SanfBox.Application.Importing.IImportSheetReader>(),
+        sp.GetRequiredService<SanfBox.Application.Catalogue.IOfferStore>(),
+        sp.GetRequiredService<TimeProvider>()));
+
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierDirectory>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierDirectory(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
         sp.GetRequiredService<TimeProvider>()));
@@ -1924,8 +1951,127 @@ app.MapGet("/api/catalogue/products", async (
 app.MapGet("/api/packs/{id}/pack.docx", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, HttpContext http, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Docx, cache, AccountOf(http), cancellationToken)).RequireAuthorization();
 app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, HttpContext http, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Pdf, cache, AccountOf(http), cancellationToken)).RequireAuthorization();
 
+app.MapPost("/api/imports", async (
+    HttpContext http,
+    [FromServices] SanfBox.Application.Importing.ImportService? importing,
+    CancellationToken cancellationToken) =>
+{
+    if (importing is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var accountId = AccountOf(http);
+    if (accountId is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var form = await http.Request.ReadFormAsync(cancellationToken).ConfigureAwait(false);
+    var file = form.Files["file"] ?? form.Files.FirstOrDefault();
+    if (file is null || file.Length == 0)
+    {
+        return Results.BadRequest(new { error = "مفيش ملف في الطلب." });
+    }
+
+    var supplierId = form["supplierId"].FirstOrDefault();
+    await using var content = file.OpenReadStream();
+    var outcome = await importing
+        .PreviewAsync(accountId, supplierId, file.FileName, content, SanfBox.Domain.Importing.ImportLimits.Default, cancellationToken)
+        .ConfigureAwait(false);
+
+    return Results.Ok(ImportView(outcome));
+}).RequireAuthorization().DisableAntiforgery();
+
+app.MapPost("/api/imports/{id}/commit", async (
+    string id,
+    HttpContext http,
+    [FromServices] SanfBox.Application.Importing.ImportService? importing,
+    CancellationToken cancellationToken) =>
+{
+    if (importing is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var accountId = AccountOf(http);
+    if (accountId is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var outcome = await importing
+        .CommitAsync(accountId, id, SanfBox.Domain.Importing.ImportLimits.Default, cancellationToken)
+        .ConfigureAwait(false);
+
+    // An import id that belongs to another account is not found here, because the store never reaches it.
+    return outcome is null ? Results.NotFound(new { error = "الاستيراد ده مش موجود." }) : Results.Ok(ImportView(outcome));
+}).RequireAuthorization();
+
+app.MapGet("/api/imports", async (
+    HttpContext http,
+    [FromServices] SanfBox.Application.Importing.IImportStore? imports,
+    CancellationToken cancellationToken) =>
+{
+    if (imports is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var accountId = AccountOf(http);
+    if (accountId is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var runs = await imports.ListAsync(accountId, cancellationToken).ConfigureAwait(false);
+    return Results.Ok(runs.Select(run => new
+    {
+        id = run.Id,
+        source = run.Source.ToString(),
+        fileName = run.FileName,
+        state = run.State.ToString(),
+        rows = run.RowCount,
+        faults = run.FaultCount,
+        committed = run.CommittedCount,
+        createdAt = run.CreatedAt,
+        committedAt = run.CommittedAt,
+    }));
+}).RequireAuthorization();
+
+/// <summary>What the screen gets for a preview or a commit: the record, the mapping, the rows and every fault.</summary>
+static object ImportView(SanfBox.Application.Importing.ImportOutcome outcome) => new
+{
+    id = outcome.Run?.Id,
+    source = outcome.Preview.Source.ToString(),
+    fileName = outcome.Preview.FileName,
+    digest = outcome.Preview.Digest,
+    alreadyImported = outcome.AlreadyImported,
+    state = outcome.Run?.State.ToString(),
+    rows = outcome.Preview.Rows.Count,
+    committed = outcome.Run?.CommittedCount ?? 0,
+    columns = outcome.Preview.Map.Columns.Select(column => new { index = column.Index, header = column.Header, field = column.Field.ToString() }),
+    faults = outcome.FileFaults.Select(fault => new { code = fault.Code, detail = fault.Detail }),
+    rowFaults = outcome.RowFaults.Select(fault => new { row = fault.Row, field = fault.Field, code = fault.Code, detail = fault.Detail }),
+    preview = outcome.Preview.Rows.Take(200).Select(row => new
+    {
+        row = row.Row,
+        title = row.Title,
+        sku = row.Sku,
+        category = row.Category,
+        unitPrice = row.UnitPrice,
+        cartonPrice = row.CartonPrice,
+        currency = row.Currency,
+        unit = row.Unit,
+        unitsPerCarton = row.UnitsPerCarton,
+        minimumOrder = row.MinimumOrder,
+    }),
+};
+
+
 app.Run();
 return 0;
+
 
 static string? AccountOf(HttpContext http) => http.User.FindFirstValue(ClaimTypes.NameIdentifier);
 

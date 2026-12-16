@@ -9,10 +9,11 @@ using SanfBox.Infrastructure.Importing;
 namespace SanfBox.Tests.Documents;
 
 /// <summary>
-/// The PDF worker's contract, which is what makes an untrusted PDF safe to accept: the parser runs in a child process
-/// with a wall clock and a heap ceiling over it, a worker that crashes or will not answer becomes a refused file with a
-/// sentence, and the API process is still there afterwards. The last test is the structural half: the assembly that
-/// serves requests does not link the parser at all.
+/// The PDF worker's behaviour, which is what makes an untrusted PDF safe to accept: the parser runs in a child process
+/// with a wall clock and a heap ceiling over it, and a worker that crashes, never answers or is missing becomes a
+/// refused file with a sentence while the process that asked is still running. PdfPig is compiled into the API assembly
+/// beside this code by design (one binary to deploy), so the containment here is a separate process, not a separate
+/// assembly; the structural half of that argument lives in SanfBox.Tests.Architecture.PdfWorkerBoundaryTests.
 /// </summary>
 public sealed class PdfWorkerTests
 {
