@@ -60,6 +60,46 @@ public sealed class ProviderBudgetRestartTests
         Assert.True(budget.Begin("gemini").Allowed);
     }
 
+    [Fact]
+    public async Task AStoreThatCannotBeReadClosesThePaidPathInsteadOfOpeningIt()
+    {
+        var budget = new ProviderBudget(
+            new ProviderLimits(MaxCallsPerDay: 10, MaxConcurrentCalls: 5),
+            TimeProvider.System,
+            new BrokenStore());
+
+        var hydrate = await Record.ExceptionAsync(() => budget.HydrateAsync(TestContext.Current.CancellationToken));
+        Assert.NotNull(hydrate);
+
+        // The allowance could not be established, so nothing paid may run: the refusal is its own reason, not a limit.
+        var lease = budget.Begin("gemini");
+        Assert.False(lease.Allowed);
+        Assert.Equal(ProviderRefusal.AllowanceUnknown, lease.Refusal);
+        Assert.False(budget.Established);
+    }
+
+    [Fact]
+    public void ABudgetWithNoStoreIsUnestablishedAndRefusesPaidCalls()
+    {
+        // This is the CLI's position: no storage of its own, so no way to know what was spent before this run.
+        var budget = new ProviderBudget(new ProviderLimits(MaxCallsPerDay: 10, MaxConcurrentCalls: 5), TimeProvider.System);
+
+        var lease = budget.Begin("gemini");
+
+        Assert.False(lease.Allowed);
+        Assert.Equal(ProviderRefusal.AllowanceUnknown, lease.Refusal);
+        Assert.Contains("محليًا", lease.Sentence, StringComparison.Ordinal);
+    }
+
+    private sealed class BrokenStore : IProviderUsageStore
+    {
+        public Task<IReadOnlyDictionary<string, int>> CountsAsync(DateOnly day, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("the usage table is not there");
+
+        public Task RecordAsync(ProviderCall call, DateOnly day, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("the usage table is not there");
+    }
+
     private sealed class MemoryStore : IProviderUsageStore
     {
         public Dictionary<string, int> Counts { get; } = new(StringComparer.OrdinalIgnoreCase);

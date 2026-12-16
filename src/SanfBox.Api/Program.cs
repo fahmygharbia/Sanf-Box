@@ -251,22 +251,6 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
 
 var app = builder.Build();
 
-// What was spent today is read before the first call can be made. A store that cannot be read is logged and the
-// counters start empty: a database problem must not stop the app from answering, and the next call still checks the
-// in-memory ceiling.
-{
-    var budget = app.Services.GetRequiredService<SanfBox.Application.Building.ProviderBudget>();
-    try
-    {
-        await budget.HydrateAsync(CancellationToken.None);
-    }
-    catch (Exception error) when (error is not OperationCanceledException)
-    {
-        app.Services.GetRequiredService<ILoggerFactory>()
-            .CreateLogger("SanfBox.ProviderBudget")
-            .LogWarning(error, "today's provider usage could not be read; the counters start from zero");
-    }
-}
 
 // Every change to a running build goes out on its own channel. The poll stays as the fallback for a screen
 // whose socket dropped: a push that fails is the fallback's problem, never the build's.
@@ -329,6 +313,23 @@ else
         // database it could not bring up to date.
         app.Logger.LogCritical(migrationFailure, "The database migration failed, so the API is not starting. Nothing has been served.");
         throw;
+    }
+}
+
+// What was spent today is read once the schema is known to be current, and before any request can be served. A store
+// that cannot be read leaves the allowance unestablished, which closes the paid path until it can: a ceiling nobody can
+// check is not a ceiling, so this fails closed and the posts are read locally instead.
+{
+    var budget = app.Services.GetRequiredService<SanfBox.Application.Building.ProviderBudget>();
+    try
+    {
+        await budget.HydrateAsync(CancellationToken.None);
+    }
+    catch (Exception error) when (error is not OperationCanceledException)
+    {
+        app.Services.GetRequiredService<ILoggerFactory>()
+            .CreateLogger("SanfBox.ProviderBudget")
+            .LogWarning(error, "today's provider usage could not be read; paid providers stay switched off until it can");
     }
 }
 

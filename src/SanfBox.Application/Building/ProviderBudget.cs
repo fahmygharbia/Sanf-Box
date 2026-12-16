@@ -25,6 +25,9 @@ public enum ProviderRefusal
     None,
     DailyLimit,
     TooManyAtOnce,
+
+    /// <summary>The allowance cannot be established, so nothing paid may run. A ceiling that fails open is not one.</summary>
+    AllowanceUnknown,
 }
 
 /// <summary>Permission to make one call, or the reason it was refused.</summary>
@@ -36,6 +39,7 @@ public sealed record ProviderLease(ProviderRefusal Refusal, string Provider)
     {
         ProviderRefusal.DailyLimit => "وصلنا للحد اليومي لنداءات المزوّد (" + Provider + "). جرّب بكرة أو اقرا محليًا.",
         ProviderRefusal.TooManyAtOnce => "في نداءات كتير شغالة على المزوّد (" + Provider + ") دلوقتي. استنى شوية وجرّب تاني.",
+        ProviderRefusal.AllowanceUnknown => "مش قادرين نتأكد من استهلاك المزوّد (" + Provider + ") دلوقتي، فمش هنستخدمه. القراءة هتتم محليًا.",
         _ => string.Empty,
     };
 }
@@ -58,6 +62,7 @@ public sealed class ProviderBudget
     private DateOnly _day;
 
     private readonly IProviderUsageStore? _store;
+    private bool _established;
 
     public ProviderBudget(ProviderLimits limits, TimeProvider clock, IProviderUsageStore? store = null)
     {
@@ -78,6 +83,8 @@ public sealed class ProviderBudget
     {
         if (_store is null)
         {
+            // No store means no way to know what was spent before this process: the allowance stays unestablished and
+            // paid calls are refused until a host gives this budget somewhere to read from.
             return;
         }
 
@@ -91,10 +98,33 @@ public sealed class ProviderBudget
             {
                 _callsToday[pair.Key] = pair.Value;
             }
+
+            // Only now is the allowance known. A store that threw leaves this false, and a false here closes the paid
+            // path rather than opening it: a ceiling nobody can check is not a ceiling.
+            _established = true;
         }
     }
 
     public ProviderLimits Limits => _limits;
+
+    /// <summary>True once the day's allowance is known. Until then nothing paid may run.</summary>
+    public bool Established
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _established;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A budget for a host that has no storage of its own and says so: the counters are per run, and the allowance is
+    /// known to be exactly what this run has spent. Only a caller that has accepted that trade may use it.
+    /// </summary>
+    public static ProviderBudget InMemory(ProviderLimits limits, TimeProvider clock) =>
+        new(limits, clock) { _established = true };
 
     /// <summary>What was allowed, newest last. The plan's cost record, before it is written anywhere durable.</summary>
     public IReadOnlyList<ProviderCall> Record
@@ -115,6 +145,11 @@ public sealed class ProviderBudget
 
         lock (_gate)
         {
+            if (!_established)
+            {
+                return new ProviderLease(ProviderRefusal.AllowanceUnknown, provider);
+            }
+
             RollIfNewDay();
 
             var used = _callsToday.GetValueOrDefault(provider);

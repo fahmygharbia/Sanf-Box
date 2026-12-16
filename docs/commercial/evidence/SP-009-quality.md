@@ -38,7 +38,10 @@ this milestone keeps. The choice made here is the stricter of the two the review
 its own offer and can never merge**, and the byte-identical path skips it entirely rather than keying on an empty supplier.
 The build itself also refuses a source with no identity, with a named sentence, before any clustering happens - the same
 way the rest of the handler refuses a source it cannot name. Tests: three spellings of an empty supplier (null, empty,
-whitespace) each keep two pictures apart.
+whitespace) each keep two pictures apart, and the same hole is tested where it was: `EmptyIdentityBuildTests` runs a build
+whose lookup says Found but carries a default handle and asserts the build is refused by name before any clustering
+happens. That handler-level test asserts the refusal rather than "two offers stay apart" because refusing is the choice
+made here - with the build refused there are no rows to merge.
 
 ## What is not built yet
 

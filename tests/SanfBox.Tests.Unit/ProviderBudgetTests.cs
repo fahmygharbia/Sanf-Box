@@ -9,7 +9,7 @@ namespace SanfBox.Tests.Unit;
 public sealed class ProviderBudgetTests
 {
     private static ProviderBudget Budget(int perDay = 2, int concurrent = 1) =>
-        new(new ProviderLimits(perDay, concurrent), TimeProvider.System);
+        ProviderBudget.InMemory(new ProviderLimits(perDay, concurrent), TimeProvider.System);
 
     [Fact]
     public async Task TheDailyLimitStopsTheThirdCallAndSaysWhichLimitItWas()
@@ -101,7 +101,7 @@ public sealed class ProviderBudgetTests
     [Fact]
     public async Task LimitsThatMakeNoSenseAreCorrectedRatherThanTakenLiterally()
     {
-        var budget = new ProviderBudget(new ProviderLimits(0, 0), TimeProvider.System);
+        var budget = ProviderBudget.InMemory(new ProviderLimits(0, 0), TimeProvider.System);
 
         Assert.Equal(1, budget.Limits.MaxCallsPerDay);
         Assert.Equal(1, budget.Limits.MaxConcurrentCalls);

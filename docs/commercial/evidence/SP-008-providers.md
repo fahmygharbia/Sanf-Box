@@ -61,6 +61,13 @@ at once) and hand it to the chain. It is a singleton on purpose: a budget rebuil
 the first one and no limit would ever be reached. Tests: `ProviderBudgetTests`, seven cases, and a chain case proving a
 refused call is never made.
 
+**The ceiling fails closed.** A budget starts with its allowance *unestablished* rather than at zero spent. `HydrateAsync`
+is what establishes it, and only after the schema is known to be current; a store that throws leaves it unestablished, and
+an unestablished budget refuses every paid provider with its own reason (`AllowanceUnknown`) and a sentence that says the
+reading will be local. The same rule covers the CLI, which has no database of its own: its budget is never established, so
+the paid path stays shut there instead of resetting its allowance on every invocation. Tests: a store that throws means
+the provider is never called and the chain fails with the reason, and a budget with no store refuses paid calls.
+
 **The count and the record survive a restart.** Both are kept in the product's own database: `ProviderUsage` holds one row
 per provider per UTC day, `ProviderCalls` holds one row per allowed call with its outcome and model, and the two are
 written in one unit of work so they cannot disagree after a crash. The budget reads the day's counts when the host starts,
