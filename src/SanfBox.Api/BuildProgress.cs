@@ -240,6 +240,14 @@ public sealed class BuildProgressRegistry
         _ => "بيبدأ",
     };
 
+    /// <summary>
+    /// The builds that have not finished yet. A build runs past the request that started it, so anything that is about
+    /// to take the database away - a shutdown, or a test fixture that drops the schema - has to know what is still
+    /// running before it does. A finished build is not in this list.
+    /// </summary>
+    public IReadOnlyList<string> Unfinished() =>
+        _entries.Where(pair => !pair.Value.Finished).Select(pair => pair.Key).ToList();
+
     /// <summary>Old entries go, so a long-running server does not collect one row per build for ever.</summary>
     private void Sweep()
     {

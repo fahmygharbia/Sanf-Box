@@ -77,6 +77,11 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
 
     public async ValueTask DisposeAsync()
     {
+        // A build started through /api/packs runs past the request that started it, so it can still be holding the
+        // database when the fixture drops it. Dropping it under a running worker fails intermittently, and it fails on
+        // whichever test happened to start a build, which is why the fix belongs here and not in one test.
+        await StopBuildsAsync();
+
         if (_factory is not null)
         {
             _factory.Dispose();
@@ -84,10 +89,49 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
 
         if (!string.IsNullOrWhiteSpace(_connection))
         {
+            // Every pooled connection is closed before the database is taken away; a pool is not the app's to keep.
+            Microsoft.Data.SqlClient.SqlConnection.ClearAllPools();
+
             var options = new DbContextOptionsBuilder<SqlServerSanfBoxDbContext>().UseSqlServer(_connection).Options;
             await using var context = new SqlServerSanfBoxDbContext(options);
             await context.Database.EnsureDeletedAsync(CancellationToken.None);
         }
+    }
+
+    /// <summary>
+    /// Cancels every build this fixture left running and waits for the registry to say each one finished. A build that
+    /// will not stop is a failure with its id, not something to discover later as a database that will not drop.
+    /// </summary>
+    private async Task StopBuildsAsync()
+    {
+        var registry = _factory?.Services.GetService<SanfBox.Api.BuildProgressRegistry>();
+        if (registry is null)
+        {
+            return;
+        }
+
+        foreach (var id in registry.Unfinished())
+        {
+            try
+            {
+                await _owner.PostAsync($"/api/packs/{id}/cancel", content: null, CancellationToken.None);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or ObjectDisposedException or InvalidOperationException)
+            {
+                // The host may already be on its way down; the wait below is what decides whether the build stopped.
+            }
+        }
+
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (DateTime.UtcNow < deadline && registry.Unfinished().Count > 0)
+        {
+            await Task.Delay(100, CancellationToken.None);
+        }
+
+        var stubborn = registry.Unfinished();
+        Assert.True(
+            stubborn.Count == 0,
+            $"a build was still running after the fixture cancelled it and waited 30 seconds: {string.Join(", ", stubborn)}");
     }
 
     [Fact]
