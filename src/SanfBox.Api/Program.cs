@@ -1034,23 +1034,48 @@ app.MapPost("/api/packs", async (
 
     var accountId = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-    // The directory decides, not only the screen: a supplier an admin hid, or a source they denied, stops the build
-    // here with a sentence the person can act on. A supplier the directory does not know is not refused - the tool
-    // worked before the directory existed and still does.
-    if (!string.IsNullOrWhiteSpace(request.Channel)
-        && services.GetService<SanfBox.Application.Suppliers.ISupplierDirectory>() is { } directory)
+    // The directory decides, not only the screen: a supplier an admin hid, or a source they denied or paused, stops the
+    // build here with a sentence the person can act on. Both ways a build can name a source are checked, and each key
+    // comes from the same parser the build itself uses, so a spelling the build accepts cannot look up nothing here.
+    if (services.GetService<SanfBox.Application.Suppliers.ISupplierDirectory>() is { } directory)
     {
-        var key = SanfBox.Domain.Suppliers.SourceIdentity.Key(SanfBox.Domain.Suppliers.SourceKind.TelegramChannel, request.Channel);
-        var entry = await directory.FindBySourceAsync(key, cancellationToken).ConfigureAwait(false);
+        var keys = new List<string>();
 
-        if (entry is not null)
+        if (!string.IsNullOrWhiteSpace(request.Channel))
         {
-            var source = entry.Sources.FirstOrDefault(candidate => string.Equals(candidate.IdentityKey, key, StringComparison.Ordinal));
+            if (!SanfBox.Domain.Suppliers.SourceIdentity.TryChannelKey(request.Channel, out var channelKey, out var channelReason))
+            {
+                // Not a channel at all: the build could not read it either, and "unknown source" would be a lie.
+                return Results.Json(new { error = channelReason }, statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            keys.Add(channelKey);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Store))
+        {
+            if (!SanfBox.Domain.Suppliers.SourceIdentity.TryWebsiteKey(request.Store, out var websiteKey, out var websiteReason))
+            {
+                return Results.Json(new { error = websiteReason }, statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            keys.Add(websiteKey);
+        }
+
+        foreach (var key in keys)
+        {
+            var entry = await directory.FindBySourceAsync(key, cancellationToken).ConfigureAwait(false);
+            if (entry is null)
+            {
+                continue;
+            }
+
             if (entry.Visibility != SanfBox.Domain.Suppliers.SupplierVisibility.Visible)
             {
                 return Results.Json(new { error = "المورد ده مقفول في الدليل، فمش هينفع نبني منه. رجّع ظهوره الأول." }, statusCode: StatusCodes.Status400BadRequest);
             }
 
+            var source = entry.Sources.FirstOrDefault(candidate => string.Equals(candidate.IdentityKey, key, StringComparison.Ordinal));
             if (source is not null && !source.ReadableBy(accountId))
             {
                 return Results.Json(new { error = "المصدر ده موقوف أو مرفوض، فمش هنقراه. راجع حالته في الدليل الأول." }, statusCode: StatusCodes.Status400BadRequest);

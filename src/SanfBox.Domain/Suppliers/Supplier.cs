@@ -127,6 +127,39 @@ public static class SourceIdentity
         return normalised.Length == 0 ? string.Empty : KindPrefix(kind) + normalised;
     }
 
+    /// <summary>
+    /// The identity key of a channel somebody typed, parsed by the same parser the build uses to read that channel.
+    /// Answers false when the input is not a channel at all, so a caller cannot mistake "this is not a channel" for
+    /// "the directory does not know this channel" - which is the difference between refusing and starting a build.
+    /// </summary>
+    public static bool TryChannelKey(string? raw, out string key, out string? reason)
+    {
+        key = string.Empty;
+        if (!Channels.ChannelHandle.TryCreate(raw, out var handle, out reason))
+        {
+            return false;
+        }
+
+        key = Key(SourceKind.TelegramChannel, handle.Value);
+        return true;
+    }
+
+    /// <summary>
+    /// The identity key of a store address somebody typed, parsed by the same parser the store adapters use.
+    /// Answers false when the input is not an address, for the same reason as <see cref="TryChannelKey"/>.
+    /// </summary>
+    public static bool TryWebsiteKey(string? raw, out string key, out string? reason)
+    {
+        key = string.Empty;
+        if (!Sources.StoreAddress.TryCreate(raw, out var address, out reason))
+        {
+            return false;
+        }
+
+        key = Key(SourceKind.Website, address.Host);
+        return true;
+    }
+
     /// <summary>The supplier identity of a set of sources: the smallest value, so it does not depend on order.</summary>
     public static string SupplierKey(IEnumerable<SupplierSource> sources)
     {

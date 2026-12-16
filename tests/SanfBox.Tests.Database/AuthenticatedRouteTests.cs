@@ -429,6 +429,12 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         var cache = _factory!.Services.GetRequiredService<SanfBox.Application.Suppliers.IPackCacheStore>();
 
         // A cached pack is what a restart leaves behind: the in-memory copy is gone and the download reads this row.
+        // The bytes go to disk and the row carries the paths, exactly as a real build writes them - a row with empty
+        // byte columns and no paths has nothing to serve, which is what the first version of this test got wrong.
+        var files = SanfBox.Infrastructure.Storage.PackFileStore.BesideApp();
+        var docxPath = files.Save([1, 2, 3], "docx");
+        var pdfPath = files.Save([4, 5, 6], "pdf");
+
         await cache.SaveAsync(
             new SanfBox.Application.Suppliers.PackCacheEntry(
                 "pack-of-the-owner",
@@ -438,9 +444,11 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
                 null,
                 1,
                 "{}",
-                [1, 2, 3],
-                [4, 5, 6],
-                DateTimeOffset.UtcNow),
+                [],
+                [],
+                DateTimeOffset.UtcNow,
+                docxPath,
+                pdfPath),
             cancellationToken);
 
         await ExpectAsync(await _owner.GetAsync("/api/packs/pack-of-the-owner/pack.docx", cancellationToken), HttpStatusCode.OK, "the owner downloading their own cached pack");
@@ -457,9 +465,11 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
                 null,
                 1,
                 "{}",
-                [7, 8, 9],
-                [10, 11, 12],
-                DateTimeOffset.UtcNow),
+                [],
+                [],
+                DateTimeOffset.UtcNow,
+                files.Save([7, 8, 9], "docx"),
+                files.Save([10, 11, 12], "pdf")),
             cancellationToken);
 
         await ExpectAsync(await _owner.GetAsync("/api/packs/pack-with-no-owner/pack.docx", cancellationToken), HttpStatusCode.NotFound, "the owner downloading a pack with no owner");
@@ -481,9 +491,9 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     public async Task AHiddenSupplierStopsABuildAndADeniedSourceStopsItToo()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        const string channel = "@blocked-shop";
+        const string channel = "@blockedshop";
 
-        var supplier = await NewSupplierAsync("blocked-shop");
+        var supplier = await NewSupplierAsync("blockedshop");
         var added = await _owner.PostAsJsonAsync(
             $"/api/directory/{supplier}/sources",
             new { kind = "TelegramChannel", value = channel, status = "Qualified", reason = "from the shop" },
@@ -519,6 +529,90 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
 
         var denied = await _owner.PostAsJsonAsync("/api/packs", new { channel }, cancellationToken);
         await ExpectAsync(denied, HttpStatusCode.BadRequest, "a build of a denied source");
+    }
+
+    [Fact]
+    public async Task EveryChannelSpellingTheBuildAcceptsIsRefusedWhenTheSupplierIsHidden()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var supplier = await NewSupplierAsync("spelledshop");
+
+        await ExpectAsync(
+            await _owner.PostAsJsonAsync(
+                $"/api/directory/{supplier}/sources",
+                new { kind = "TelegramChannel", value = "@spelledshop", status = "Qualified", reason = "from the shop" },
+                cancellationToken),
+            HttpStatusCode.OK,
+            "adding the channel");
+
+        await ExpectAsync(
+            await _owner.PostAsJsonAsync($"/api/directory/{supplier}/visibility", new { visibility = "Hidden", reason = "pulled" }, cancellationToken),
+            HttpStatusCode.OK,
+            "hiding the supplier");
+
+        // Each of these is a spelling the build itself would read as the same channel, so each has to be refused.
+        foreach (var spelling in new[] { "spelledshop", "@spelledshop", "t.me/spelledshop", "https://t.me/s/spelledshop", "WWW.T.ME/spelledshop" })
+        {
+            var refused = await _owner.PostAsJsonAsync("/api/packs", new { channel = spelling }, cancellationToken);
+            await ExpectAsync(refused, HttpStatusCode.BadRequest, $"a build of the hidden channel as '{spelling}'");
+        }
+    }
+
+    [Fact]
+    public async Task AHiddenDeniedOrPausedWebsiteStopsABuildAndAnUnknownOneStillRuns()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var supplier = await NewSupplierAsync("blockedstore");
+
+        var added = await _owner.PostAsJsonAsync(
+            $"/api/directory/{supplier}/sources",
+            new { kind = "Website", value = "https://www.blocked-store.example/", status = "Qualified", reason = "the shop" },
+            cancellationToken);
+        await ExpectAsync(added, HttpStatusCode.OK, "adding the website");
+        var source = await added.Content.ReadFromJsonAsync<DirectorySourceRow>(cancellationToken);
+
+        await ExpectAsync(
+            await _owner.PostAsJsonAsync($"/api/directory/{supplier}/visibility", new { visibility = "Hidden", reason = "pulled" }, cancellationToken),
+            HttpStatusCode.OK,
+            "hiding the supplier");
+
+        // A different spelling of the same address has to reach the same row.
+        foreach (var address in new[] { "http://blocked-store.example/products", "https://www.blocked-store.example" })
+        {
+            var refused = await _owner.PostAsJsonAsync("/api/packs", new { store = address }, cancellationToken);
+            await ExpectAsync(refused, HttpStatusCode.BadRequest, $"a build of the hidden website as '{address}'");
+        }
+
+        await ExpectAsync(
+            await _owner.PostAsJsonAsync($"/api/directory/{supplier}/visibility", new { visibility = "Visible", reason = "back" }, cancellationToken),
+            HttpStatusCode.OK,
+            "showing it again");
+
+        await ExpectAsync(
+            await _owner.PostAsJsonAsync(
+                $"/api/directory/{supplier}/source-status",
+                new { identityKey = source!.IdentityKey, status = "Denied", reason = "not ours" },
+                cancellationToken),
+            HttpStatusCode.OK,
+            "denying the website");
+
+        var denied = await _owner.PostAsJsonAsync("/api/packs", new { store = "https://blocked-store.example/" }, cancellationToken);
+        await ExpectAsync(denied, HttpStatusCode.BadRequest, "a build of the denied website");
+
+        await ExpectAsync(
+            await _owner.PostAsJsonAsync(
+                $"/api/directory/{supplier}/source-status",
+                new { identityKey = source.IdentityKey, status = "Paused", reason = "later" },
+                cancellationToken),
+            HttpStatusCode.OK,
+            "pausing the website");
+
+        var paused = await _owner.PostAsJsonAsync("/api/packs", new { store = "https://blocked-store.example/" }, cancellationToken);
+        await ExpectAsync(paused, HttpStatusCode.BadRequest, "a build of the paused website");
+
+        // A website the directory does not know is not refused: the tool worked before the directory existed.
+        var unknown = await _owner.PostAsJsonAsync("/api/packs", new { store = "https://unknown-shop.invalid/" }, cancellationToken);
+        await ExpectAsync(unknown, HttpStatusCode.Accepted, "a build of a website the directory does not know");
     }
 
     private async Task<string> NewSupplierAsync(string title)

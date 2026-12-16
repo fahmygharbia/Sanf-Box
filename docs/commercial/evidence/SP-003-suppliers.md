@@ -122,8 +122,19 @@ directory before any job exists: if the supplier is not `Visible` it answers 400
 source is not readable by that account - denied or paused - it answers 400 and says so. A supplier the directory does
 not know is not refused, because the tool worked before the directory existed and still does.
 
-`AHiddenSupplierStopsABuildAndADeniedSourceStopsItToo` in the database project drives it end to end over HTTP: add a
-source, hide the supplier, expect 400 from a build of that channel, show it again, deny the source, expect 400 again.
+Both ways a build can name a source are guarded - the channel and the store address - because a rule that covers one of
+them is a rule with a way around it. Each key comes from the same parser the build itself uses: `TryChannelKey` parses
+through `ChannelHandle.TryCreate`, `TryWebsiteKey` through `StoreAddress.TryCreate`, so a spelling the build accepts
+cannot look up nothing here. When parsing produces nothing the route answers 400 with the parser's own reason instead of
+falling through to "the directory does not know it", which would have started the build.
+
+Three HTTP tests in the database project drive it: a hidden supplier refusing a channel build and a denied source
+refusing it too; five spellings of one hidden channel (`spelledshop`, `@spelledshop`, `t.me/spelledshop`,
+`https://t.me/s/spelledshop`, `WWW.T.ME/spelledshop`) all refused; and a website that is hidden, denied and then paused,
+each answering 400, while a website the directory does not know still starts a build with 202.
+
+The first version of the channel test used a handle with a hyphen in it, which the parser refuses - so it passed for the
+wrong reason, on the parse rather than on the rule. It uses a handle the build would accept now.
 
 ## Not done in this milestone
 
