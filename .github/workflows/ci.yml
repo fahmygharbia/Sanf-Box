@@ -267,7 +267,9 @@ jobs:
                       handle.write("**" + name + "**\n\n```\n" + "\n".join(block[:6]) + "\n```\n\n")
                   handle.write("<details><summary>runner output</summary>\n\n```\n" + (tail or "(database.log was not written)") + "\n```\n</details>\n")
 
-          if not failures:
+          # A green run says nothing here: this fallback is for a red run whose failure lines the pattern
+          # did not recognise, not an announcement that a passing run had nothing to report.
+          if not failures and status not in ("0", ""):
               print("::error title=Database job: no failing test could be named (exit " + escape(status) + ")::" + escape(tail or "database.log was not written"))
 
           if status not in ("0", "") or failures:
