@@ -1,0 +1,356 @@
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using SanfBox.Application.Catalogue;
+using SanfBox.Domain.Catalogue;
+
+namespace SanfBox.Infrastructure.Persistence;
+
+/// <summary>
+/// The catalogue on the tool's own database. Every read starts from the account asking: the offer carries it, the
+/// revision reaches it through its offer, and the tier reaches it through the revision and its offer. Nothing here
+/// takes a child id on its own, because a child id is not a permission.
+/// </summary>
+public sealed class EfOfferStore : IOfferStore
+{
+    private readonly Func<SanfBoxDbContext> _contexts;
+
+    public EfOfferStore(Func<SanfBoxDbContext> contexts, TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        _contexts = contexts;
+    }
+
+    public async Task SaveProductAsync(CatalogueProduct product, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(product);
+
+        await using var context = _contexts();
+        var row = await context.CatalogueProducts
+            .FirstOrDefaultAsync(existing => existing.Id == product.ProductId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (row is null)
+        {
+            row = new CatalogueProductRow { Id = product.ProductId, AccountId = product.AccountId, IdentityKey = product.IdentityKey };
+            context.CatalogueProducts.Add(row);
+        }
+        else if (!string.Equals(row.AccountId, product.AccountId, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("this product belongs to another account");
+        }
+
+        row.IdentityKey = product.IdentityKey;
+        row.Title = product.Title;
+        row.TitleInferred = product.TitleInferred;
+        row.SourceCategory = product.SourceCategory;
+        row.ApprovedCategory = product.ApprovedCategory;
+        row.FirstObservedAt = product.FirstObservedAt;
+
+        var stored = await context.CatalogueVariants
+            .Where(variant => variant.ProductId == product.ProductId)
+            .Select(variant => variant.Name)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        foreach (var name in product.VariantNames.Where(name => !stored.Contains(name)))
+        {
+            context.CatalogueVariants.Add(new CatalogueVariantRow { ProductId = product.ProductId, Name = name });
+        }
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<CatalogueProduct?> FindProductAsync(string accountId, string productId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+
+        await using var context = _contexts();
+        var row = await context.CatalogueProducts
+            .AsNoTracking()
+            .FirstOrDefaultAsync(product => product.Id == productId && product.AccountId == accountId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (row is null)
+        {
+            return null;
+        }
+
+        var variants = await context.CatalogueVariants
+            .AsNoTracking()
+            .Where(variant => variant.ProductId == row.Id)
+            .Select(variant => variant.Name)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return ToProduct(row, variants);
+    }
+
+    public async Task<IReadOnlyList<CatalogueProduct>> ListProductsAsync(string accountId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+
+        await using var context = _contexts();
+        var rows = await context.CatalogueProducts
+            .AsNoTracking()
+            .Where(product => product.AccountId == accountId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var ids = rows.Select(row => row.Id).ToList();
+        var variants = await context.CatalogueVariants
+            .AsNoTracking()
+            .Where(variant => ids.Contains(variant.ProductId))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return [.. rows.Select(row => ToProduct(row, [.. variants.Where(variant => variant.ProductId == row.Id).Select(variant => variant.Name)]))];
+    }
+
+    public async Task SaveOfferAsync(SupplierOffer offer, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(offer);
+
+        await using var context = _contexts();
+        var row = await context.Offers
+            .FirstOrDefaultAsync(existing => existing.Id == offer.OfferId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (row is null)
+        {
+            row = new OfferRow { Id = offer.OfferId, AccountId = offer.AccountId, SupplierId = offer.SupplierId };
+            context.Offers.Add(row);
+        }
+        else if (!string.Equals(row.AccountId, offer.AccountId, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("this offer belongs to another account");
+        }
+
+        row.SupplierId = offer.SupplierId;
+        row.SourceSku = offer.SourceSku;
+        row.VariantName = offer.VariantName;
+        row.SaleUnit = offer.SaleUnit;
+        row.UnitsPerCarton = offer.UnitsPerCarton;
+        row.MinimumOrderQuantity = offer.MinimumOrderQuantity;
+        row.StockState = offer.StockState;
+        row.StockQuantity = offer.StockQuantity;
+        row.SourceUpdatedAt = offer.SourceUpdatedAt;
+
+        var stored = await context.OfferPriceRevisions
+            .Where(revision => revision.OfferId == offer.OfferId)
+            .Select(revision => revision.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        foreach (var revision in offer.Prices.Where(revision => !stored.Contains(revision.RevisionId)))
+        {
+            context.OfferPriceRevisions.Add(new OfferPriceRevisionRow
+            {
+                Id = revision.RevisionId,
+                OfferId = offer.OfferId,
+                EffectiveAt = revision.EffectiveAt,
+                ObservedAt = revision.ObservedAt,
+                Source = revision.Source,
+                SourceReference = revision.SourceReference,
+            });
+
+            foreach (var tier in revision.Tiers)
+            {
+                context.OfferPriceTiers.Add(new OfferPriceTierRow
+                {
+                    Id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                    RevisionId = revision.RevisionId,
+                    Kind = tier.Kind,
+                    Amount = tier.Price.Amount,
+                    Currency = tier.Price.Currency,
+                    MinimumQuantity = tier.MinimumQuantity,
+                    MaximumQuantity = tier.MaximumQuantity,
+                    Audience = tier.Audience,
+                    SaleUnit = tier.SaleUnit,
+                    Calculated = tier.Calculated,
+                });
+            }
+        }
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<SupplierOffer?> FindOfferAsync(string accountId, string offerId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+
+        await using var context = _contexts();
+        var row = await context.Offers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(offer => offer.Id == offerId && offer.AccountId == accountId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (row is null)
+        {
+            return null;
+        }
+
+        var revisions = await RevisionsAsync(context, [row.Id], cancellationToken).ConfigureAwait(false);
+        return ToOffer(row, [.. revisions.Select(revision => revision.Revision)]);
+    }
+
+    public async Task<IReadOnlyList<SupplierOffer>> ListOffersAsync(string accountId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+
+        await using var context = _contexts();
+        var rows = await context.Offers
+            .AsNoTracking()
+            .Where(offer => offer.AccountId == accountId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var revisions = await RevisionsAsync(context, [.. rows.Select(row => row.Id)], cancellationToken).ConfigureAwait(false);
+        return [.. rows.Select(row => ToOffer(row, [.. revisions.Where(revision => revision.OfferId == row.Id).Select(revision => revision.Revision)]))];
+    }
+
+    public async Task<IReadOnlyList<OfferPriceRevision>> RevisionsAsync(string accountId, string offerId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+
+        await using var context = _contexts();
+        // The offer has to belong to the account before its revisions are even asked for.
+        var owned = await context.Offers
+            .AnyAsync(offer => offer.Id == offerId && offer.AccountId == accountId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!owned)
+        {
+            return [];
+        }
+
+        var revisions = await RevisionsAsync(context, [offerId], cancellationToken).ConfigureAwait(false);
+        return [.. revisions.Select(revision => revision.Revision)];
+    }
+
+    public async Task<IReadOnlyList<PriceTier>> TiersAsync(string accountId, string revisionId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+
+        await using var context = _contexts();
+        // The revision is reached through its offer, and the offer has to belong to the account asking.
+        var owned = await context.OfferPriceRevisions
+            .Where(revision => revision.Id == revisionId)
+            .Join(
+                context.Offers.Where(offer => offer.AccountId == accountId),
+                revision => revision.OfferId,
+                offer => offer.Id,
+                (revision, offer) => revision.Id)
+            .AnyAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!owned)
+        {
+            return [];
+        }
+
+        var tiers = await context.OfferPriceTiers
+            .AsNoTracking()
+            .Where(tier => tier.RevisionId == revisionId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return [.. tiers.Select(ToTier)];
+    }
+
+    public async Task AddEvidenceAsync(string accountId, string? offerId, string? productId, FieldEvidence evidence, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+        ArgumentNullException.ThrowIfNull(evidence);
+
+        await using var context = _contexts();
+        context.FieldEvidence.Add(FieldEvidenceRow.From(
+            Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+            accountId,
+            offerId,
+            productId,
+            evidence));
+
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<FieldEvidence>> EvidenceAsync(string accountId, string? offerId, string? productId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+
+        await using var context = _contexts();
+        var rows = await context.FieldEvidence
+            .AsNoTracking()
+            .Where(row => row.AccountId == accountId
+                && (offerId == null || row.OfferId == offerId)
+                && (productId == null || row.ProductId == productId))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return [.. rows.Select(row => row.ToEvidence())];
+    }
+
+    private static async Task<List<(string OfferId, OfferPriceRevision Revision)>> RevisionsAsync(
+        SanfBoxDbContext context,
+        IReadOnlyCollection<string> offerIds,
+        CancellationToken cancellationToken)
+    {
+        if (offerIds.Count == 0)
+        {
+            return [];
+        }
+
+        var revisions = await context.OfferPriceRevisions
+            .AsNoTracking()
+            .Where(revision => offerIds.Contains(revision.OfferId))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var revisionIds = revisions.Select(revision => revision.Id).ToList();
+        var tiers = await context.OfferPriceTiers
+            .AsNoTracking()
+            .Where(tier => revisionIds.Contains(tier.RevisionId))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return
+        [
+            .. revisions.Select(revision => (revision.OfferId, new OfferPriceRevision(
+                revision.Id,
+                [.. tiers.Where(tier => tier.RevisionId == revision.Id).Select(ToTier)],
+                revision.EffectiveAt,
+                revision.ObservedAt,
+                revision.Source,
+                revision.SourceReference)))
+        ];
+    }
+
+    private static PriceTier ToTier(OfferPriceTierRow row) =>
+        new(row.Kind, row.ToMoney(), row.MinimumQuantity, row.MaximumQuantity, row.Audience, row.SaleUnit, row.Calculated);
+
+    private static SupplierOffer ToOffer(OfferRow row, IReadOnlyList<OfferPriceRevision> revisions) =>
+        new(
+            row.Id,
+            row.AccountId,
+            row.SupplierId,
+            row.SourceSku,
+            row.VariantName,
+            row.SaleUnit,
+            row.UnitsPerCarton,
+            row.MinimumOrderQuantity,
+            row.StockState,
+            row.StockQuantity,
+            revisions,
+            row.SourceUpdatedAt);
+
+    private static CatalogueProduct ToProduct(CatalogueProductRow row, IReadOnlyList<string> variants) =>
+        new(
+            row.Id,
+            row.AccountId,
+            row.IdentityKey,
+            row.Title,
+            row.TitleInferred,
+            row.SourceCategory,
+            row.ApprovedCategory,
+            variants,
+            row.FirstObservedAt);
+}

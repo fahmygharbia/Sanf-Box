@@ -53,6 +53,27 @@ Six tables, additive beside what exists, with migrations for both engines (`Cata
 
 Every row a person reads carries the account that owns it, so a scoped read is a filter rather than a convention.
 
+## The store and its database tests
+
+`EfOfferStore` takes the account asking on every method and has no method that reaches a row without it: the offer
+carries the account, a revision is read through its offer, and a tier is read through the revision and its offer.
+Saving an offer appends revisions it does not already hold, so a re-import adds a price rather than rewriting one.
+
+`tests/SanfBox.Tests.Database/CatalogueDatabaseTests.cs` runs the same eight checks on SQL Server and PostgreSQL:
+
+- an offer round-trips with its revisions and tiers, including a price the source printed without a currency, which
+  comes back with none rather than a guess;
+- saving the same offer twice does not duplicate its revisions or its tiers;
+- a product identity is unique inside its account, and a second row with the same identity is refused by the database;
+- another account cannot read an offer through its id, by find or by list;
+- **a revision is unreadable through a foreign root**: the offer id is real and known, and the other account gets
+  nothing;
+- **a tier is unreadable through a foreign revision**: the revision id is real and known, and the other account gets
+  nothing. This is the case worth naming, because ownership of a tier is by its parent and this is what proves no
+  read path reaches it without going through the root;
+- evidence is scoped to its account and comes back with its excerpt;
+- an offer cannot be moved to another account by saving it again with a different owner.
+
 ## An existing expectation that had to change, and why
 
 `StoreFieldRuleTests.ShopifyTakesItsCurrencyFromTheShopAndPrintsNoneWhenTheShopSaysNothing` asserted that a shop which
@@ -73,10 +94,6 @@ shows the restoration rather than a rewrite.
 
 ## Next
 
-- The storage: tables for offers, price revisions, tiers and field evidence, with both engines' migrations, and a
-  store whose reads are scoped by account.
-- The database tests: the same acceptance rows against real SQL Server and PostgreSQL, plus the scoped-query check
-  that one account's rows never appear in another's read.
+- The routes over the catalogue.
 - The pack-ownership half of the two-account isolation matrix from SP-002, which this milestone inherits: a test
   that refuses one account another account's pack, cache row or progress.
-- The routes.

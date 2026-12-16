@@ -1,0 +1,210 @@
+using Microsoft.EntityFrameworkCore;
+using SanfBox.Domain.Catalogue;
+using SanfBox.Infrastructure.Persistence;
+
+namespace SanfBox.Tests.Database;
+
+/// <summary>
+/// The catalogue against a real engine: an offer with its revisions and tiers survives a round trip, a product's
+/// identity is unique inside its account, and - the part that matters most - a child row is unreadable from another
+/// account when it is reached through its root. A revision and a tier are owned by their parent, so the test is what
+/// proves no read path skips the root.
+/// </summary>
+public abstract class CatalogueDatabaseTests : LiveDatabaseTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 16, 12, 0, 0, TimeSpan.Zero);
+
+    private const string Account = "account-a";
+    private const string Other = "account-b";
+
+    private EfOfferStore Store() => new(Context, TimeProvider.System);
+
+    private static SupplierOffer Offer(params OfferPriceRevision[] revisions) =>
+        new(
+            "offer-1",
+            Account,
+            "supplier-1",
+            "SKU-77",
+            "red",
+            "carton of 12",
+            12,
+            12,
+            StockState.Known,
+            5,
+            revisions,
+            Now.AddDays(-1));
+
+    private static OfferPriceRevision Revision() =>
+        new(
+            "revision-1",
+            [
+                new PriceTier(PriceKind.Unit, new Money(12m, "EGP"), saleUnit: "piece"),
+                new PriceTier(PriceKind.Volume, new Money(10m, "EGP"), minimumQuantity: 12, maximumQuantity: 47),
+                new PriceTier(PriceKind.Unknown, new Money(9m, null)),
+            ],
+            Now,
+            Now,
+            FieldSource.Text,
+            "https://shop.example/post/1");
+
+    [Fact]
+    public async Task AnOfferRoundTripsWithItsRevisionsAndTiers()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var store = Store();
+        await store.SaveOfferAsync(Offer(Revision()), cancellationToken);
+
+        var found = await store.FindOfferAsync(Account, "offer-1", cancellationToken);
+
+        Assert.NotNull(found);
+        Assert.Equal("SKU-77", found!.SourceSku);
+        Assert.Equal(12, found.UnitsPerCarton);
+        Assert.Equal(StockState.Known, found.StockState);
+        Assert.Equal(5, found.StockQuantity);
+        var revision = Assert.Single(found.Prices);
+        Assert.Equal("revision-1", revision.RevisionId);
+        Assert.Equal(3, revision.Tiers.Count);
+        Assert.Contains(revision.Tiers, tier => tier.Kind == PriceKind.Unit && tier.Price.Amount == 12m && tier.Price.Currency == "EGP");
+        Assert.Contains(revision.Tiers, tier => tier.Kind == PriceKind.Volume && tier.MaximumQuantity == 47);
+        // A price the source printed without a currency comes back with none, not with a guess.
+        Assert.Contains(revision.Tiers, tier => tier.Kind == PriceKind.Unknown && tier.Price.Currency is null && !tier.Price.IsKnown);
+    }
+
+    [Fact]
+    public async Task SavingTheSameOfferTwiceDoesNotDuplicateItsRevisions()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var store = Store();
+        await store.SaveOfferAsync(Offer(Revision()), cancellationToken);
+        await store.SaveOfferAsync(Offer(Revision()), cancellationToken);
+
+        await using var context = Context();
+        Assert.Equal(1, await context.OfferPriceRevisions.CountAsync(cancellationToken));
+        Assert.Equal(3, await context.OfferPriceTiers.CountAsync(cancellationToken));
+    }
+
+    [Fact]
+    public async Task AProductIdentityIsUniqueWithinAnAccount()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var store = Store();
+        await store.SaveProductAsync(new CatalogueProduct("product-1", Account, "identity-1", "شاحن", false, "إلكترونيات", null, ["أحمر"], Now), cancellationToken);
+
+        var found = await store.FindProductAsync(Account, "product-1", cancellationToken);
+        Assert.NotNull(found);
+        Assert.Equal("إلكترونيات", found!.SourceCategory);
+        Assert.Null(found.ApprovedCategory);
+        Assert.Equal(["أحمر"], found.VariantNames);
+
+        await using var context = Context();
+        context.CatalogueProducts.Add(new CatalogueProductRow
+        {
+            Id = "product-2",
+            AccountId = Account,
+            IdentityKey = "identity-1",
+            FirstObservedAt = Now,
+        });
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync(cancellationToken));
+    }
+
+    [Fact]
+    public async Task AnotherAccountCannotReadAnOfferThroughItsId()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var store = Store();
+        await store.SaveOfferAsync(Offer(Revision()), cancellationToken);
+
+        Assert.Null(await store.FindOfferAsync(Other, "offer-1", cancellationToken));
+        Assert.Empty(await store.ListOffersAsync(Other, cancellationToken));
+        Assert.Single(await store.ListOffersAsync(Account, cancellationToken));
+    }
+
+    [Fact]
+    public async Task ARevisionIsUnreadableThroughAForeignRoot()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var store = Store();
+        await store.SaveOfferAsync(Offer(Revision()), cancellationToken);
+
+        Assert.Single(await store.RevisionsAsync(Account, "offer-1", cancellationToken));
+        Assert.Empty(await store.RevisionsAsync(Other, "offer-1", cancellationToken));
+    }
+
+    [Fact]
+    public async Task ATierIsUnreadableThroughAForeignRevision()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var store = Store();
+        await store.SaveOfferAsync(Offer(Revision()), cancellationToken);
+
+        // The revision id is real and known. It is still not a permission: the tier is reached through the offer.
+        Assert.Equal(3, (await store.TiersAsync(Account, "revision-1", cancellationToken)).Count);
+        Assert.Empty(await store.TiersAsync(Other, "revision-1", cancellationToken));
+    }
+
+    [Fact]
+    public async Task EvidenceIsScopedToItsAccountAndCarriesItsExcerpt()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var store = Store();
+        await store.SaveOfferAsync(Offer(Revision()), cancellationToken);
+        await store.AddEvidenceAsync(
+            Account,
+            "offer-1",
+            null,
+            new FieldEvidence("price", "12", FieldSource.Text, excerpt: "١٢ جنيه للقطعة", observedAt: Now),
+            cancellationToken);
+
+        var mine = await store.EvidenceAsync(Account, "offer-1", null, cancellationToken);
+        var theirs = await store.EvidenceAsync(Other, "offer-1", null, cancellationToken);
+
+        var evidence = Assert.Single(mine);
+        Assert.Equal("١٢ جنيه للقطعة", evidence.Excerpt);
+        Assert.True(evidence.MayPublish);
+        Assert.Empty(theirs);
+    }
+
+    [Fact]
+    public async Task AnOfferCannotBeMovedToAnotherAccount()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var store = Store();
+        await store.SaveOfferAsync(Offer(Revision()), cancellationToken);
+
+        var original = Offer(Revision());
+        var stolen = new SupplierOffer(
+            original.OfferId,
+            Other,
+            original.SupplierId,
+            original.SourceSku,
+            original.VariantName,
+            original.SaleUnit,
+            original.UnitsPerCarton,
+            original.MinimumOrderQuantity,
+            original.StockState,
+            original.StockQuantity,
+            original.Prices,
+            original.SourceUpdatedAt);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.SaveOfferAsync(stolen, cancellationToken));
+    }
+}
+
+/// <summary>The same checks against SQL Server.</summary>
+[Collection("live-database")]
+public sealed class SqlServerCatalogueTests : CatalogueDatabaseTests
+{
+    protected override string Engine => "SqlServer";
+
+    protected override string ConnectionString => LiveDatabase.SqlServer();
+}
+
+/// <summary>The same checks against PostgreSQL.</summary>
+[Collection("live-database")]
+public sealed class PostgresCatalogueTests : CatalogueDatabaseTests
+{
+    protected override string Engine => "Postgres";
+
+    protected override string ConnectionString => LiveDatabase.Postgres();
+}
