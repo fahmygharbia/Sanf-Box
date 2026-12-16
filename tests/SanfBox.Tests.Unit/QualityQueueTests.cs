@@ -141,6 +141,26 @@ public sealed class QualityQueueTests
         Assert.Single(page.Rows);
     }
 
+    /// <summary>
+    /// A structurally valid summary with one malformed row: the pack is unreadable rather than half-read. Returning the
+    /// rows that parsed would show a partial queue with nothing in the response saying a row was dropped.
+    /// </summary>
+    [Fact]
+    public void APackWithOneMalformedRowIsUnreadableRatherThanHalfRead()
+    {
+        var summary = "{\"quality\":{\"allRows\":["
+            + "{\"rowKey\":\"https://t.me/jokergomla/1\",\"position\":1,\"name\":\"شامبو\",\"status\":\"NeedsReview\",\"sentence\":\"\",\"reasons\":[\"NoPrice\"]},"
+            + "{\"position\":2,\"name\":\"بلسم\",\"status\":\"NeedsReview\"}"
+            + "]}}";
+
+        var page = QualityQueuePage.Of(
+            [("pack-1", "shop", At, summary)],
+            OperatorLookup.From(new OperatorLedger()));
+
+        Assert.Equal(1, page.UnreadablePacks);
+        Assert.Empty(page.Rows);
+    }
+
     [Fact]
     public void AListThatReachedTheLimitSaysItIsTruncated()
     {

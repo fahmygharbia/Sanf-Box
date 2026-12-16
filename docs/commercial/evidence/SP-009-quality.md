@@ -136,14 +136,16 @@ the queue has to say so rather than look complete:
 - `historyKnown` - false when the history could not be read. Every row is then still listed with its decision unknown:
   dropping rows because we do not know whether they were suppressed would hide exactly the rows a decision was made about.
 - `unreadablePacks` - how many cached packs could not be read into the queue at all: blank summary, unparseable summary,
-  or a summary written before the row facts were carried. A pack that cannot be read is part of the cache this page cannot
-  see, so it is counted instead of skipped.
+  a summary written before the row facts were carried, or a summary with even one malformed row. A pack whose rows cannot
+  all be read contributes nothing rather than the rows that happen to parse, because a partial pack shown as if it were
+  whole could be missing exactly the row somebody made a decision about. It is counted, never skipped silently.
 - `truncated` - true when the list stopped at the limit, because there is more queue than the page shows.
 
 `GET /api/quality/queue` returns those three with the rows, admin-only. Tests: `QualityQueueTests` - only rows with
 something wrong are listed, a row's key survives a rebuild, a clean row suppressed after the build comes back as rejected
 (the case that forced the redesign), a history that cannot be read is unknown and hides nothing, a pack that cannot be read
-is counted, a list at the limit says it is truncated, and the stored summary carries every row's facts.
+is counted, a pack with one malformed row is unreadable rather than half-read, a list at the limit says it is truncated,
+and the stored summary carries every row's facts.
 
 **Still open, and not claimed done:** there is no screen over the queue. The data is in every built pack and the route
 serves it with its completeness stated, but nothing shows it to a person yet.

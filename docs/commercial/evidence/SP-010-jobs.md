@@ -28,6 +28,21 @@ leaves a window where a waiter resumes, asks again, and is handed the answer it 
 the work it asked for. Tests: `SingleFlightTests`, four cases - two callers share one run, different sources do not wait
 for each other, a finished run lets the next one start, and a failure is shared without poisoning the key.
 
+## How old a reading may be
+
+`FreshnessPolicy` answers the plan's "per-field freshness" and "stale behaviour" with three states rather than two: fresh
+(presented as current), stale (usable only with the date it was read), expired (not presented as current). A reading dated
+in the future is expired, because its age cannot be established and an unestablishable age must never be presented as
+current. A stale window shorter than the fresh one is raised to it, which can leave a policy with no stale band at all -
+asserted rather than papered over. Tests: `FreshnessTests`, five cases.
+
+## What a cached reading is keyed by
+
+`CacheKey` builds one identity from the source, account, scope, version, window and configuration, so a key can only match
+when all six match. A missing account or scope is refused rather than keyed as empty: an empty part in a cache key does not
+mean "unknown", it means "everybody", and two accounts would share a reading. The parts are length-prefixed before hashing,
+so a value containing the separator cannot be arranged to look like two parts. Tests: `CacheKeyTests`, five cases.
+
 ## What is not built yet
 
 Everything durable: the job record with lease, cancel, progress and resume; the structured observation and media cache

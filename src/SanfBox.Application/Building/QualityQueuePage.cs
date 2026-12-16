@@ -144,8 +144,10 @@ public static class QualityQueuePage
         {
             if (item is not JsonObject row || Member(row, "rowKey")?.GetValue<string>() is not { Length: > 0 } rowKey)
             {
-                // One unreadable row does not condemn the pack: the rest of its rows are still facts we can use.
-                continue;
+                // A pack whose rows cannot all be read contributes nothing. Returning the rows that happen to parse would
+                // show a partial queue as if it were the whole of that pack, and the missing row could be exactly the one
+                // somebody made a decision about.
+                return null;
             }
 
             facts.Add(new QualitySummaryRow(
