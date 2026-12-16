@@ -45,17 +45,24 @@ This belongs to the plan's "normalize Arabic/mixed digits" and to the "OCR price
 
 | Acceptance item | Where it stands |
 |---|---|
-| Irrelevant versus product/offer/unknown | `PostKindClassifier` exists with its own vocabulary; not yet re-examined against the plan's "unknown" |
-| Arabic and mixed digits | Carried by `ArabicText.Normalize` in the parsers, and now by `DigitsToAscii` on the price/code comparison in both scripts, with tests that fail without it |
-| Album/adjacency/caption grouping | Grouping exists in `VisionPackBuilder`; the plan's evidence-aware cases are not yet fixtures |
-| Multi-item collage, variants | **Built and fixtured**: one picture showing two products becomes two rows both pointing at that picture, and one product in three sizes is one row with three variants |
-| Local OCR preprocessing, price only with explicit evidence | OCR pipeline exists; the price rule above is now evidence-based |
-| Text-only and image-only results kept | Covered by existing builder behaviour; not yet a named fixture |
-| Provider-independent validated schema with per-field uncertainty | **Built**: the schema carries a confidence per field, the parser reads the answer's `fields` object and ignores a value outside 0-1, the prompt asks for it, and the builder drops a field below the floor and sends the row to review |
-| Group-level fallback, distinct SKU/carton/MOQ/price | Fallback exists (`VisionReaderWithFallback`); the distinct-field rules are not yet fixtures |
-| Image price instead of the blanket refusal | **Built** (`PicturePrice`, wired in `VisionPackBuilder`) |
-| OCR price/code confusion | **Built** for the vision path (`PicturePriceTests`, builder tests), including a code written in Arabic-Indic or Persian digits |
-| Missing or corrupt images, mixed partial success | **Fixtured**: a picture that cannot be fetched is counted without taking the others with it, and a group the model refuses keeps a row in review without swallowing the group it answered. Conflicting offers is not fixtured yet |
+| Irrelevant versus product/offer/unknown | `PostKindClassifier` with its own vocabulary and its own tests; the plan's "unknown" is not a separate verdict, a post is a product unless every word of it belongs to greeting or offer talk |
+| Arabic and mixed digits | Carried by `ArabicText.Normalize` in the parsers and by `DigitsToAscii` on the price/code comparison in both scripts, with tests that fail without it |
+| Before/after caption | **Built**: a product caption written before the pictures describes them; a greeting before them does not (`PostRunGrouper` tests, three builder fixtures) |
+| Album, adjacency and caption grouping | Grouping is `PostRunGrouper`; the album and adjacency cases are the picture-run cases above |
+| Multi-item collage | **Fixtured**: one picture showing two products becomes two rows on that picture |
+| Variants | **Built** at the extraction layer: one product in three sizes is one row with three variants. How a variant prints is SP-012 |
+| Local OCR preprocessing, price only with explicit evidence | The OCR pipeline exists; the price rule below is now evidence-based |
+| Text-only and image-only results kept | A group the model refuses keeps a row in review rather than vanishing; a text-only post still becomes a row through the local reader |
+| Provider-independent validated schema with per-field uncertainty | **Built**: a confidence per field, read from the answer's `fields` object, a value outside 0-1 ignored, and a field below the floor dropped with the row sent to review |
+| Group-level fallback | **Fixtured**: a refused group beside an answered one keeps its own row and does not swallow the rows that arrived |
+| Distinct SKU, carton, MOQ and price | SKU and price are separated in `PostTextParser`; carton and unit price are two facts on one offer (`CatalogueModelTests`). MOQ is not extracted yet |
+| Image price instead of the blanket refusal | **Built** (`PicturePrice`, wired in `VisionPackBuilder`, and the prompt now asks for it) |
+| OCR price/code confusion | **Built** for the vision path, including a code written in Arabic-Indic or Persian digits |
+| More than ten images, no silent loss | **Built**: one number on the pack, offered minus read, from one function both readers use |
+| Missing or corrupt images | **Fixtured**: a picture that cannot be fetched is counted and does not take the others with it |
+| Repeated images | **Fixtured at two layers**: identical bytes cluster as one (`DuplicateClustererTests`), and a picture posted twice is downloaded once (`TheSamePicturePostedTwiceIsFetchedOnce`) |
+| Conflicting offers | Fixtured where the rule lives, in the catalogue: `TheNewestPriceWinsAndTheOldOneStaysReadable` and `AnObservationThatArrivesLateWithAnOlderDateDoesNotBecomeCurrent` |
+| Reproducible local versus alternative OCR benchmark, no mandatory remote spend | **Not built.** The only acceptance line in this milestone that is still open |
 
 ## Pictures past the request cap are counted, and the pack says so
 
@@ -130,6 +137,10 @@ the same slice because the fix has to reach the pack's own text (`SanfBoxDocumen
 anything, and that is a change to what a buyer reads, not a one-line counter. Next slice.
 
 ## Open items
+
+- The OCR benchmark: the plan asks for a reproducible local-versus-alternative comparison with no mandatory remote
+  spend. Nothing here produces one yet, and nothing claims a quality number without it.
+- MOQ is not extracted.
 
 - Before-caption grouping (above) and repeated pictures (above).
 - Conflicting offers is fixtured as far as the builder goes: two posts pricing one product become two rows carrying
