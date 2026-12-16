@@ -117,6 +117,7 @@ export class App implements OnInit {
 
     if (this.auth.isAdmin()) {
       links.push({ path: '/admin', label: 'المفاتيح', glyph: 'keys', matches: ['/admin'] });
+      links.push({ path: '/admin/directory', label: 'الدليل', glyph: 'suppliers', matches: ['/admin/directory'] });
       links.push({ path: '/admin/access', label: 'الصلاحيات', glyph: 'access', matches: ['/admin/access'] });
       links.push({ path: '/admin/email', label: 'الإيميل', glyph: 'email', matches: ['/admin/email'] });
     }

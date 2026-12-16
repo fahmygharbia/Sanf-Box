@@ -151,12 +151,14 @@ public static class SourceIdentity
     public static bool TryWebsiteKey(string? raw, out string key, out string? reason)
     {
         key = string.Empty;
-        if (!Sources.StoreAddress.TryCreate(raw, out var address, out reason))
+        if (!Sources.StoreAddress.TryCreate(raw, out _, out reason))
         {
             return false;
         }
 
-        key = Key(SourceKind.Website, address.Host);
+        // The key comes from the one canonical function, not from the address parsed here: the same function a source
+        // is written with, so a build and a write cannot disagree about what a website is.
+        key = Key(SourceKind.Website, raw);
         return true;
     }
 
@@ -223,7 +225,24 @@ public static class SourceIdentity
         return handle.TrimStart('@').Trim();
     }
 
+    /// <summary>
+    /// One website, one identity, from every spelling a person or a build can produce. Parsed by the same address
+    /// parser the store adapters use, so the key a source is written with and the key a build looks up cannot differ.
+    /// A non-default port is part of the identity - a shop on :8443 is not the shop on :443 - and a default or absent
+    /// port is not.
+    /// </summary>
     private static string Website(string text)
+    {
+        if (Sources.StoreAddress.TryCreate(text, out var address, out _))
+        {
+            var port = address.Uri.IsDefaultPort ? string.Empty : ":" + address.Uri.Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return (address.Host + port).ToLowerInvariant();
+        }
+
+        return WebsiteFallback(text);
+    }
+
+    private static string WebsiteFallback(string text)
     {
         var address = text.ToLowerInvariant();
         foreach (var prefix in new[] { "https://", "http://" })

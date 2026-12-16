@@ -63,6 +63,22 @@ public sealed class SupplierSourceTests
     }
 
     [Fact]
+    public void AWebsiteKeepsANonDefaultPortInItsIdentityAndDropsADefaultOne()
+    {
+        var withPort = SourceIdentity.Key(SourceKind.Website, "https://blocked-store.example:8443/");
+        var bare = SourceIdentity.Key(SourceKind.Website, "https://blocked-store.example/");
+        var defaultHttps = SourceIdentity.Key(SourceKind.Website, "https://blocked-store.example:443/");
+        var defaultHttp = SourceIdentity.Key(SourceKind.Website, "http://blocked-store.example:80/");
+
+        // A shop on :8443 is not the shop on :443, and a default port is the same address as no port at all.
+        Assert.NotEqual(bare, withPort);
+        Assert.Contains("8443", withPort, StringComparison.Ordinal);
+        Assert.Equal(bare, defaultHttps);
+        Assert.Equal(bare, defaultHttp);
+        Assert.Equal(withPort, SourceIdentity.Key(SourceKind.Website, "blocked-store.example:8443"));
+    }
+
+    [Fact]
     public void AVisibilityThatIsNotTheKnownVisibleValueIsNotReadable()
     {
         // A hand-written body can carry a number that parses but names nothing. It must fail closed.

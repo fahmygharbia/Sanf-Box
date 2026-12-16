@@ -47,6 +47,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/admin/admin-page').then((module) => module.AdminPage),
   },
   {
+    path: 'admin/directory',
+    canActivate: [signedIn, adminOnly],
+    loadComponent: () => import('./features/admin/directory-page').then((module) => module.DirectoryPage),
+  },
+  {
     path: 'admin/access',
     canActivate: [signedIn, adminOnly],
     loadComponent: () => import('./features/admin/access-page').then((module) => module.AccessPage),

@@ -136,6 +136,22 @@ each answering 400, while a website the directory does not know still starts a b
 The first version of the channel test used a handle with a hyphen in it, which the parser refuses - so it passed for the
 wrong reason, on the parse rather than on the rule. It uses a handle the build would accept now.
 
+## The admin screen
+
+`admin/directory` is the screen the milestone owed: every supplier with its visibility, every source with its state, and
+the four controls that change them - show, hide, qualify, deny, pause - each asking for a reason first. The audit trail
+opens per supplier and reads in the product's own words (a source added, qualified, denied, paused; a supplier shown or
+hidden). Arabic copy follows the register the rest of the admin screens use, and the page reuses the existing card,
+table, chip and modal classes rather than inventing a second style.
+
+It is wired the way the other admin screens are: a lazy route behind `signedIn` and `adminOnly`, a nav item, and an API
+service in `core/directory.ts` whose shapes are taken from the routes themselves.
+
+**Not verified visually.** The screen builds (`npm run build`, no errors, every import a declared dependency), but it has
+never been opened against a live API: that needs a SQL Server this machine does not have. A screenshot would have had to
+be mocked, and a mocked screenshot is exactly what Fahmy ruled out. So the visual check is owed and is stated here rather
+than claimed.
+
 ## Not done in this milestone
 
 - The admin screen for sources and visibility. The API and the rules are in place; the surface is not.

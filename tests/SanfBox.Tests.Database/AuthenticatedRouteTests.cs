@@ -615,6 +615,53 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         await ExpectAsync(unknown, HttpStatusCode.Accepted, "a build of a website the directory does not know");
     }
 
+    [Fact]
+    public async Task AWebsiteOnANonDefaultPortIsMatchedByTheSamePortAndNotByTheBareHost()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var supplier = await NewSupplierAsync("portedstore");
+
+        var added = await _owner.PostAsJsonAsync(
+            $"/api/directory/{supplier}/sources",
+            new { kind = "Website", value = "https://ported-store.example:8443/", status = "Qualified", reason = "the shop" },
+            cancellationToken);
+        await ExpectAsync(added, HttpStatusCode.OK, "adding the ported website");
+        var source = await added.Content.ReadFromJsonAsync<DirectorySourceRow>(cancellationToken);
+
+        await ExpectAsync(
+            await _owner.PostAsJsonAsync($"/api/directory/{supplier}/visibility", new { visibility = "Visible", reason = "goes live" }, cancellationToken),
+            HttpStatusCode.OK,
+            "showing the supplier");
+
+        // The same address written another way still reaches the row: the port is part of the identity.
+        foreach (var address in new[] { "https://ported-store.example:8443/products", "ported-store.example:8443" })
+        {
+            var refused = await _owner.PostAsJsonAsync("/api/packs", new { store = address }, cancellationToken);
+            await ExpectAsync(refused, HttpStatusCode.BadRequest, $"a build of the denied source as '{address}'");
+        }
+
+        // The bare host is a different address, so it is not refused by this row.
+        var bare = await _owner.PostAsJsonAsync("/api/packs", new { store = "https://ported-store.example/" }, cancellationToken);
+        await ExpectAsync(bare, HttpStatusCode.Accepted, "a build of the bare host, which is a different address");
+
+        // And the same holds when the supplier is hidden rather than the source denied.
+        await ExpectAsync(
+            await _owner.PostAsJsonAsync(
+                $"/api/directory/{supplier}/source-status",
+                new { identityKey = source!.IdentityKey, status = "Denied", reason = "not ours" },
+                cancellationToken),
+            HttpStatusCode.OK,
+            "denying the ported source");
+
+        await ExpectAsync(
+            await _owner.PostAsJsonAsync($"/api/directory/{supplier}/visibility", new { visibility = "Hidden", reason = "pulled" }, cancellationToken),
+            HttpStatusCode.OK,
+            "hiding the supplier");
+
+        var hidden = await _owner.PostAsJsonAsync("/api/packs", new { store = "https://ported-store.example:8443/" }, cancellationToken);
+        await ExpectAsync(hidden, HttpStatusCode.BadRequest, "a build of the hidden supplier on its port");
+    }
+
     private async Task<string> NewSupplierAsync(string title)
     {
         var created = await _owner.PostAsJsonAsync(

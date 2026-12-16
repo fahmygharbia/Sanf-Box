@@ -1,0 +1,138 @@
+<section class="card">
+  <h1>الدليل</h1>
+  <p class="hint">
+    كل مورد، وظهوره، وكل مصدر بحالته. القفل هنا مش على الشاشة بس: البناء بيسأل الدليل قبل ما يبدأ، فمورد مقفول أو
+    مصدر مرفوض أو موقوف مش هيتقرأ.
+  </p>
+
+  <div class="actions">
+    <button class="ghost" type="button" (click)="toggleVisibleOnly()">
+      {{ visibleOnly() ? 'وريني الكل' : 'الظاهر بس' }}
+    </button>
+    <button class="ghost" type="button" (click)="load()">حدّث</button>
+  </div>
+
+  @if (rows().length === 0) {
+    <p class="hint empty">مفيش موردين في الدليل لسه.</p>
+  } @else {
+    <div class="table-wrap">
+      <table class="suppliers-table">
+        <thead>
+          <tr>
+            <th>المورد</th>
+            <th>الظهور</th>
+            <th>المصادر</th>
+            <th>إجراءات</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.id) {
+            <tr>
+              <td>
+                <div class="supplier-name">{{ row.title }}</div>
+                @if (row.category) {
+                  <span class="muted">{{ row.category }}</span>
+                }
+              </td>
+              <td>
+                @if (row.visibility === 'Visible') {
+                  <span class="state">ظاهر</span>
+                } @else {
+                  <span class="state">مقفول</span>
+                }
+              </td>
+              <td>
+                @if (row.sources.length === 0) {
+                  <span class="muted">مفيش مصادر</span>
+                } @else {
+                  <ul class="tags">
+                    @for (source of row.sources; track source.identityKey) {
+                      <li [title]="source.identityKey">
+                        {{ kindLabel(source.kind) }} · <span dir="ltr">{{ source.value }}</span> ·
+                        {{ statusLabel(source.status) }}
+                      </li>
+                    }
+                  </ul>
+                }
+              </td>
+              <td class="actions">
+                @if (row.visibility === 'Visible') {
+                  <button class="ghost" type="button" (click)="askVisibility(row, 'Hidden')">اقفله</button>
+                } @else {
+                  <button class="ghost" type="button" (click)="askVisibility(row, 'Visible')">رجّع ظهوره</button>
+                }
+                @for (source of row.sources; track source.identityKey) {
+                  @if (source.status !== 'Qualified') {
+                    <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">اقبل {{ kindLabel(source.kind) }}</button>
+                  }
+                  @if (source.status !== 'Denied') {
+                    <button class="ghost" type="button" (click)="askSource(row, source, 'Denied')">ارفض {{ kindLabel(source.kind) }}</button>
+                  }
+                  @if (source.status !== 'Paused') {
+                    <button class="ghost" type="button" (click)="askSource(row, source, 'Paused')">وقّف {{ kindLabel(source.kind) }}</button>
+                  }
+                }
+                <button class="ghost" type="button" (click)="openTrail(row)">السجل</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (note()) {
+    <p class="state" role="status">{{ note() }}</p>
+  }
+  @if (error()) {
+    <p class="state error" role="status">{{ error() }}</p>
+  }
+</section>
+
+@if (asking(); as row) {
+  <div class="modal-backdrop" (click)="close()">
+    <div class="modal card" (click)="$event.stopPropagation()">
+      <h2>
+        @if (askingSource(); as source) {
+          تغيير حالة {{ kindLabel(source.kind) }}
+        } @else {
+          {{ nextVisibility() === 'Visible' ? 'رجّع ظهور المورد' : 'اقفل المورد' }}
+        }
+      </h2>
+      <p class="hint">{{ row.title }}</p>
+
+      <label>
+        <span>السبب</span>
+        <input type="text" [ngModel]="reason()" (ngModelChange)="reason.set($event)" placeholder="ليه بتعمل التغيير ده؟" />
+      </label>
+
+      <div class="actions">
+        <button class="primary" type="button" (click)="confirm()">أكد</button>
+        <button class="ghost" type="button" (click)="close()">إلغاء</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (trailFor(); as row) {
+  <div class="modal-backdrop" (click)="closeTrail()">
+    <div class="modal card" (click)="$event.stopPropagation()">
+      <h2>سجل التغييرات — {{ row.title }}</h2>
+      @if (trail().length === 0) {
+        <p class="hint empty">مفيش تغييرات مسجلة.</p>
+      } @else {
+        <ul class="tags">
+          @for (change of trail(); track change.at + change.action) {
+            <li>
+              {{ actionLabel(change.action) }} — {{ change.actor }} — {{ when(change.at) }}
+              @if (change.reason) {
+                · {{ change.reason }}
+              }
+            </li>
+          }
+        </ul>
+      }
+      <button class="ghost" type="button" (click)="closeTrail()">اقفل</button>
+    </div>
+  </div>
+}
