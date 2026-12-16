@@ -152,6 +152,20 @@ public sealed class EfJobQueue : IJobQueue
         return row is null ? null : ToRecord(row);
     }
 
+    public async Task<IReadOnlyList<JobRecord>> ListAsync(int limit, CancellationToken cancellationToken)
+    {
+        var bounded = Math.Clamp(limit, 1, 500);
+        await using var context = _contexts();
+
+        var rows = await context.Jobs.AsNoTracking()
+            .OrderByDescending(job => job.CreatedAt)
+            .Take(bounded)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return [.. rows.Select(ToRecord)];
+    }
+
     private async Task FinishAsync(string id, string worker, string status, string? error, CancellationToken cancellationToken)
     {
         await using var context = _contexts();

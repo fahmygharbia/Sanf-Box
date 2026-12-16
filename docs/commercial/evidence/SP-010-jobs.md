@@ -104,7 +104,12 @@ it, a running job may only be stopped by the worker holding its lease, and `Requ
 in the queue keeping its attempt count so a job that keeps failing stays visible. A job that is queued or running is never
 requeued, because it is already somewhere.
 
-Database tests, both engines: `AQueuedJobCanBeStoppedByAnyoneAndARunningOneOnlyByItsHolder` (including that a stopped job
+`GET /api/jobs` shows the newest jobs - kind, source, status, lease owner and expiry, attempts, progress, last error -
+admin-only, because it spans every account's work. The list is bounded: a limit of zero or less is a mistake rather than an
+empty screen, so the smallest page is one.
+
+Database tests, both engines: `TheNewestJobsAreListedAndTheLimitIsBounded`,
+`AQueuedJobCanBeStoppedByAnyoneAndARunningOneOnlyByItsHolder` (including that a stopped job
 is never handed out again), `AStoppedJobCanBePutBackAndIsLeasedAgainWithItsAttemptCountKept`,
 `JobsAreClaimedInTheOrderTheyWereCreated` (three jobs created middle, newest, oldest so
 creation order and insertion order differ, then claimed one at a time and checked against creation order),
@@ -112,7 +117,7 @@ creation order and insertion order differ, then claimed one at a time and checke
 `AWorkerThatDiesLeavesAJobThatComesBack` (a lease of one second is left to expire and a second worker recovers the job with
 attempt two), `AWorkerThatLostItsLeaseCannotCloseTheJob` (the dead worker wakes late, tries to complete, and the job stays
 running under its new owner), `ProgressAndCompletionAreRecordedAndTheLeaseIsReleased` (including that a finished job is not
-handed out again), and `AFailedJobKeepsItsReason`. Eight tests, each running twice, once per engine.
+handed out again), and `AFailedJobKeepsItsReason`. Nine tests, each running twice, once per engine.
 
 Status of that proof: these five run twice, once per engine, and **skip on a machine with no engine** - there is none here,
 so they are the `Database` job's to prove. The riskiest line in the whole slice is the claim's scalar read, which returns

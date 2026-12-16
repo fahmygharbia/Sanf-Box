@@ -47,4 +47,7 @@ public interface IJobQueue
     Task<bool> RequeueAsync(string id, CancellationToken cancellationToken);
 
     Task<JobRecord?> FindAsync(string id, CancellationToken cancellationToken);
+
+    /// <summary>The newest jobs, for the screen that shows what is queued, running and finished.</summary>
+    Task<IReadOnlyList<JobRecord>> ListAsync(int limit, CancellationToken cancellationToken);
 }

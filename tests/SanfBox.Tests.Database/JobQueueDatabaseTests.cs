@@ -178,6 +178,23 @@ public abstract class JobQueueDatabaseTests : LiveDatabaseTests
     }
 
     [Fact]
+    public async Task TheNewestJobsAreListedAndTheLimitIsBounded()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var clock = new ManualClock(new DateTimeOffset(2026, 12, 17, 0, 0, 0, TimeSpan.Zero));
+
+        var first = await Queue(clock).EnqueueAsync("build", "first", cancellationToken);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        var second = await Queue(clock).EnqueueAsync("refresh", "second", cancellationToken);
+
+        var listed = await Queue().ListAsync(10, cancellationToken);
+        Assert.Equal([second, first], listed.Select(job => job.Id));
+
+        // A limit of zero or less is a mistake, not an empty screen: the smallest sensible page is one.
+        Assert.Single(await Queue().ListAsync(0, cancellationToken));
+    }
+
+    [Fact]
     public async Task AFailedJobKeepsItsReason()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

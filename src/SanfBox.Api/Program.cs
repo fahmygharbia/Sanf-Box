@@ -242,6 +242,13 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
         sp.GetRequiredService<SanfBox.Infrastructure.Security.CredentialCipher>(),
         sp.GetRequiredService<TimeProvider>()));
 
+    // Work that has to outlive the process: the queue's leases are rows, so a worker that dies leaves a job that comes
+    // back rather than one that is stuck.
+    builder.Services.AddSingleton<SanfBox.Application.Jobs.IJobQueue>(sp =>
+        new SanfBox.Infrastructure.Persistence.EfJobQueue(
+            () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
+            sp.GetRequiredService<TimeProvider>()));
+
     // What people decided about rows: kept in the database, because a correction that does not survive a restart is a
     // correction somebody will make twice.
     builder.Services.AddSingleton<SanfBox.Application.Building.IOperatorLedgerStore>(sp =>
@@ -816,6 +823,38 @@ app.MapGet("/api/quality/queue", async (
             suppressed = row.Suppressed,
             approved = row.Approved,
             corrections = row.Corrections,
+        }),
+    });
+}).RequireAuthorization("Admin");
+
+// SP-010: what is queued, what is running and what finished, for the screen that shows it. Admin-only, because it spans
+// every account's work.
+app.MapGet("/api/jobs", async (
+    int? limit,
+    [FromServices] SanfBox.Application.Jobs.IJobQueue? jobs,
+    CancellationToken cancellationToken) =>
+{
+    if (jobs is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة، فالطابور مش موجود." }, statusCode: 503);
+    }
+
+    var list = await jobs.ListAsync(limit ?? 50, cancellationToken).ConfigureAwait(false);
+
+    return Results.Ok(new
+    {
+        count = list.Count,
+        jobs = list.Select(job => new
+        {
+            id = job.Id,
+            kind = job.Kind,
+            source = job.Source,
+            status = job.Status,
+            leaseOwner = job.LeaseOwner,
+            leaseExpiresAt = job.LeaseExpiresAt,
+            attempts = job.Attempts,
+            progress = job.Progress,
+            lastError = job.LastError,
         }),
     });
 }).RequireAuthorization("Admin");
