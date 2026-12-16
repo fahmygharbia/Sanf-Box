@@ -40,7 +40,7 @@ public abstract class ImportDatabaseTests : LiveDatabaseTests
         var store = Store();
         await store.AddAsync(Run("import-1", new string('a', 64)), TestContext.Current.CancellationToken);
 
-        var found = await store.FindByDigestAsync(Account, new string('a', 64), TestContext.Current.CancellationToken);
+        var found = await store.FindByDigestAsync(Account, new string('a', 64), "supplier-1", TestContext.Current.CancellationToken);
 
         Assert.NotNull(found);
         Assert.Equal("import-1", found!.Id);
@@ -49,6 +49,21 @@ public abstract class ImportDatabaseTests : LiveDatabaseTests
         Assert.Equal(ImportRunState.Previewed, found.State);
         Assert.Equal(Now, found.CreatedAt);
         Assert.Null(found.CommittedAt);
+    }
+
+    [Fact]
+    public async Task TheSameBytesForTwoSuppliersAreTwoRunsAndEachIsFoundByItsOwnSupplier()
+    {
+        var store = Store();
+        var digest = new string('e', 64);
+
+        await store.AddAsync(Run("import-s1", digest), TestContext.Current.CancellationToken);
+        await store.AddAsync(Run("import-s2", digest) with { SupplierId = "supplier-2" }, TestContext.Current.CancellationToken);
+
+        Assert.Equal("import-s1", (await store.FindByDigestAsync(Account, digest, "supplier-1", TestContext.Current.CancellationToken))!.Id);
+        Assert.Equal("import-s2", (await store.FindByDigestAsync(Account, digest, "supplier-2", TestContext.Current.CancellationToken))!.Id);
+        Assert.Null(await store.FindByDigestAsync(Account, digest, "supplier-3", TestContext.Current.CancellationToken));
+        Assert.Equal(2, (await store.ListAsync(Account, TestContext.Current.CancellationToken)).Count);
     }
 
     [Fact]
@@ -72,8 +87,8 @@ public abstract class ImportDatabaseTests : LiveDatabaseTests
         await store.AddAsync(Run("import-a", digest), TestContext.Current.CancellationToken);
         await store.AddAsync(Run("import-b", digest, Other), TestContext.Current.CancellationToken);
 
-        Assert.Equal("import-a", (await store.FindByDigestAsync(Account, digest, TestContext.Current.CancellationToken))!.Id);
-        Assert.Equal("import-b", (await store.FindByDigestAsync(Other, digest, TestContext.Current.CancellationToken))!.Id);
+        Assert.Equal("import-a", (await store.FindByDigestAsync(Account, digest, "supplier-1", TestContext.Current.CancellationToken))!.Id);
+        Assert.Equal("import-b", (await store.FindByDigestAsync(Other, digest, "supplier-1", TestContext.Current.CancellationToken))!.Id);
 
         // By id, the other account's run is not there at all.
         Assert.Null(await store.FindAsync(Other, "import-a", TestContext.Current.CancellationToken));

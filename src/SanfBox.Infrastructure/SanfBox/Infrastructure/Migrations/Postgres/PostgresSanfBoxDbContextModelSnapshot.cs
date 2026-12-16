@@ -335,11 +335,16 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("SupplierScope")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AccountId", "CreatedAt");
 
-                    b.HasIndex("AccountId", "Digest")
+                    b.HasIndex("AccountId", "Digest", "SupplierScope")
                         .IsUnique();
 
                     b.ToTable("ImportRuns", (string)null);

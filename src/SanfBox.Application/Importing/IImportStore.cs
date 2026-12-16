@@ -8,8 +8,12 @@ namespace SanfBox.Application.Importing;
 /// </summary>
 public interface IImportStore
 {
-    /// <summary>The run of this account that already holds these exact bytes, if there is one.</summary>
-    Task<ImportRun?> FindByDigestAsync(string accountId, string digest, CancellationToken cancellationToken);
+    /// <summary>
+    /// The run of this account and this supplier that already holds these exact bytes, if there is one. The supplier is
+    /// part of the identity: the same file sent for two suppliers is two imports, and a lookup that ignored the supplier
+    /// would answer with the wrong one and commit to it.
+    /// </summary>
+    Task<ImportRun?> FindByDigestAsync(string accountId, string digest, string? supplierId, CancellationToken cancellationToken);
 
     Task<ImportRun?> FindAsync(string accountId, string importId, CancellationToken cancellationToken);
 

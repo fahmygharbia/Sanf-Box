@@ -169,7 +169,7 @@ public sealed class ImportUploadLimitTests
     {
         public List<ImportRun> Added { get; } = [];
 
-        public Task<ImportRun?> FindByDigestAsync(string accountId, string digest, CancellationToken cancellationToken) => Task.FromResult<ImportRun?>(null);
+        public Task<ImportRun?> FindByDigestAsync(string accountId, string digest, string? supplierId, CancellationToken cancellationToken) => Task.FromResult<ImportRun?>(null);
 
         public Task<ImportRun?> FindAsync(string accountId, string importId, CancellationToken cancellationToken) => Task.FromResult<ImportRun?>(null);
 

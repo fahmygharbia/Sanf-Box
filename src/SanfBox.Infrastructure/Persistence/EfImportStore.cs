@@ -14,12 +14,16 @@ public sealed class EfImportStore : IImportStore
 
     public EfImportStore(Func<SanfBoxDbContext> contexts) => _contexts = contexts;
 
-    public async Task<ImportRun?> FindByDigestAsync(string accountId, string digest, CancellationToken cancellationToken)
+    public async Task<ImportRun?> FindByDigestAsync(string accountId, string digest, string? supplierId, CancellationToken cancellationToken)
     {
+        var scope = supplierId ?? string.Empty;
+
         await using var context = _contexts();
         var row = await context.ImportRuns
             .AsNoTracking()
-            .FirstOrDefaultAsync(candidate => candidate.AccountId == accountId && candidate.Digest == digest, cancellationToken)
+            .FirstOrDefaultAsync(
+                candidate => candidate.AccountId == accountId && candidate.Digest == digest && candidate.SupplierScope == scope,
+                cancellationToken)
             .ConfigureAwait(false);
 
         return row is null ? null : ToRun(row);
@@ -59,6 +63,7 @@ public sealed class EfImportStore : IImportStore
             Id = run.Id,
             AccountId = run.AccountId,
             SupplierId = run.SupplierId,
+            SupplierScope = run.SupplierId ?? string.Empty,
             Source = run.Source,
             FileName = run.FileName,
             Digest = run.Digest,

@@ -105,6 +105,30 @@ public sealed class ImportServiceTests
     }
 
     [Fact]
+    public async Task TheSameFileForTwoSuppliersIsTwoImportsAndEachCommitsToItsOwnSupplier()
+    {
+        var (service, imports, _, offers) = Build();
+        var csv = "name,sku,price\nشامبو,SKU-1,40\n";
+
+        var first = await service.PreviewAsync("account-a", "supplier-1", "prices.csv", Csv(csv), Limits, TestContext.Current.CancellationToken);
+        var second = await service.PreviewAsync("account-a", "supplier-2", "prices.csv", Csv(csv), Limits, TestContext.Current.CancellationToken);
+
+        // Two records, because the supplier is part of the identity; neither is "already imported".
+        Assert.False(first.AlreadyImported);
+        Assert.False(second.AlreadyImported);
+        Assert.NotEqual(first.Run!.Id, second.Run!.Id);
+        Assert.Equal(2, imports.Runs.Count);
+
+        await service.CommitAsync("account-a", first.Run.Id, Limits, TestContext.Current.CancellationToken);
+        await service.CommitAsync("account-a", second.Run!.Id, Limits, TestContext.Current.CancellationToken);
+
+        // Each offer belongs to the supplier its own file was sent for.
+        Assert.Equal(2, offers.Offers.Count);
+        Assert.Contains(offers.Offers, offer => offer.SupplierId == "supplier-1");
+        Assert.Contains(offers.Offers, offer => offer.SupplierId == "supplier-2");
+    }
+
+    [Fact]
     public async Task AFileOfAKindWeDoNotReadStoresNothingAndSaysWhy()
     {
         var (service, imports, files, _) = Build();
@@ -317,8 +341,11 @@ public sealed class ImportServiceTests
     {
         public List<ImportRun> Runs { get; } = [];
 
-        public Task<ImportRun?> FindByDigestAsync(string accountId, string digest, CancellationToken cancellationToken) =>
-            Task.FromResult(Runs.FirstOrDefault(run => run.AccountId == accountId && run.Digest == digest));
+        public Task<ImportRun?> FindByDigestAsync(string accountId, string digest, string? supplierId, CancellationToken cancellationToken) =>
+            Task.FromResult(Runs.FirstOrDefault(run =>
+                run.AccountId == accountId
+                && run.Digest == digest
+                && string.Equals(run.SupplierId ?? string.Empty, supplierId ?? string.Empty, StringComparison.Ordinal)));
 
         public Task<ImportRun?> FindAsync(string accountId, string importId, CancellationToken cancellationToken) =>
             Task.FromResult(Runs.FirstOrDefault(run => run.AccountId == accountId && run.Id == importId));

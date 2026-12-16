@@ -131,7 +131,15 @@ Each of these was found by review or by a test, fixed, and is covered by the tes
    tokens - indistinguishable from a picture with no words on it. The configs folder now ships and is copied beside the
    program, and `TesseractOcr` throws with a sentence when the answer is not TSV. The worker also reads an embedded JPEG
    (the usual shape of a scan) instead of skipping it because it decodes to no PNG.
-8. **A row with no SKU cannot be matched to an existing offer.** Committing the same no-SKU file twice makes a second
+8. **The import identity ignored the supplier.** Both the preview lookup and the picture-batch replay keyed on
+   `(AccountId, Digest)` only, so the same bytes sent for a second supplier answered with the first supplier's import and
+   a commit then wrote to the wrong supplier; the preview did not even show the supplier, so nobody could notice. The
+   identity is now `(AccountId, Digest, SupplierScope)` with a non-null scope column so the unique key means the same
+   thing on SQL Server and PostgreSQL (a NULL in a unique index does not), the lookups take the supplier, the preview
+   carries it, and a migration for both engines adds the column with an empty default for the rows that existed. Tests:
+   the same file for two suppliers is two records and each commits to its own supplier (unit), and each is found by its
+   own supplier while a third finds nothing (database).
+9. **A row with no SKU cannot be matched to an existing offer.** Committing the same no-SKU file twice makes a second
    offer rather than a second revision. Matching those needs the product link, which is SP-009's dedup work. Recorded
    here and asserted in `ImportServiceTests` rather than left as a surprise.
 

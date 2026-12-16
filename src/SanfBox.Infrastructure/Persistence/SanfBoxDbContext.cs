@@ -347,13 +347,14 @@ public abstract class SanfBoxDbContext : DbContext
             import.Property(row => row.Id).HasMaxLength(64);
             import.Property(row => row.AccountId).HasMaxLength(64).IsRequired();
             import.Property(row => row.SupplierId).HasMaxLength(64);
+            import.Property(row => row.SupplierScope).HasMaxLength(64).IsRequired();
             import.Property(row => row.FileName).HasMaxLength(400).IsRequired();
             import.Property(row => row.Digest).HasMaxLength(64).IsRequired();
             import.Property(row => row.StoredPath).HasMaxLength(400).IsRequired();
 
-            // The digest is unique per account: the same file uploaded twice is one import, and two accounts that
-            // happen to send the same file keep two records.
-            import.HasIndex(row => new { row.AccountId, row.Digest }).IsUnique();
+            // The identity is the account, the file's bytes and the supplier it was sent for: the same file for two
+            // suppliers is two imports, and two accounts that send the same file keep two records.
+            import.HasIndex(row => new { row.AccountId, row.Digest, row.SupplierScope }).IsUnique();
             import.HasIndex(row => new { row.AccountId, row.CreatedAt });
         });
     }

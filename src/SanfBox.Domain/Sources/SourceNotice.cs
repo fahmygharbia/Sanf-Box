@@ -1,0 +1,72 @@
+namespace SanfBox.Domain.Sources;
+
+/// <summary>How much of a source was actually read.</summary>
+public enum SourceCompleteness
+{
+    /// <summary>The source ran out on its own: this is all of it.</summary>
+    Complete,
+
+    /// <summary>A limit stopped the read, so there is more that was not read.</summary>
+    Capped,
+
+    /// <summary>Something failed part of the way, so what came back is some of it.</summary>
+    Partial,
+}
+
+/// <summary>What ended the read. Named so a pack can say why it stopped rather than only that it did.</summary>
+public enum SourceStopReason
+{
+    /// <summary>The source had nothing more to give.</summary>
+    RanOut,
+
+    /// <summary>The page ceiling was reached.</summary>
+    PageCap,
+
+    /// <summary>The product ceiling was reached.</summary>
+    ProductCap,
+
+    /// <summary>A later page failed. What came before it is kept, and the failure is not hidden.</summary>
+    PageFailed,
+}
+
+/// <summary>
+/// What a read of a source actually covered. The rule this type exists for: nothing may claim to be the whole of a
+/// source unless the source ran out by itself. A capped or partial read says so, in the pack as well as here, because a
+/// supplier's list presented as complete when half of it was read is a wrong answer dressed as a good one.
+/// </summary>
+public sealed record SourceNotice(
+    SourceCompleteness Completeness,
+    SourceStopReason StoppedBecause,
+    int PagesRead,
+    int ProductsRead,
+    int PageCap,
+    int? ProductCap = null,
+    string? Detail = null)
+{
+    /// <summary>True only when the source itself ran out. Nothing else may be presented as the full catalogue.</summary>
+    public bool ClaimsFullHistory => Completeness == SourceCompleteness.Complete && StoppedBecause == SourceStopReason.RanOut;
+
+    public static SourceNotice Complete(int pages, int products, int pageCap) =>
+        new(SourceCompleteness.Complete, SourceStopReason.RanOut, pages, products, pageCap);
+
+    public static SourceNotice Capped(SourceStopReason reason, int pages, int products, int pageCap, int? productCap = null) =>
+        new(SourceCompleteness.Capped, reason, pages, products, pageCap, productCap);
+
+    public static SourceNotice Partial(SourceStopReason reason, int pages, int products, int pageCap, string? detail = null) =>
+        new(SourceCompleteness.Partial, reason, pages, products, pageCap, null, detail);
+
+    /// <summary>The line a pack prints under the supplier's name, or nothing at all when the read was whole.</summary>
+    public string? Sentence => Completeness switch
+    {
+        SourceCompleteness.Complete => null,
+        SourceCompleteness.Capped when StoppedBecause == SourceStopReason.PageCap =>
+            $"اتقرأ {ProductsRead} منتج من {PagesRead} صفحة، ووقفنا عند حد الصفحات ({PageCap}). فيه باقي متقراش.",
+        SourceCompleteness.Capped when StoppedBecause == SourceStopReason.ProductCap =>
+            $"اتقرأ {ProductsRead} منتج، ووقفنا عند حد المنتجات ({ProductCap}). فيه باقي متقراش.",
+        SourceCompleteness.Capped =>
+            $"اتقرأ {ProductsRead} منتج من {PagesRead} صفحة، والقراءة وقفت عند حد.",
+        SourceCompleteness.Partial =>
+            $"اتقرأ {ProductsRead} منتج من {PagesRead} صفحة، وصفحة بعدها مش رجعت. اللي اتقرا متسجل، والباقي مش هنا.",
+        _ => null,
+    };
+}

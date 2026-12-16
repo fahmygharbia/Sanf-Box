@@ -15,6 +15,10 @@ public sealed class ImportRunRow
 
     public string? SupplierId { get; set; }
 
+    /// <summary>The supplier as the identity uses it: the id, or empty when the file was sent without one. A non-null
+    /// column so the unique key means the same thing on both engines, where a NULL would not.</summary>
+    public required string SupplierScope { get; set; }
+
     public ImportSource Source { get; set; }
 
     public required string FileName { get; set; }

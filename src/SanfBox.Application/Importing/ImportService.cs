@@ -97,7 +97,7 @@ public sealed class ImportService
 
         var digest = ImportValidator.DigestOf(bytes);
 
-        if (await _imports.FindByDigestAsync(accountId, digest, cancellationToken).ConfigureAwait(false) is { } existing)
+        if (await _imports.FindByDigestAsync(accountId, digest, supplierId, cancellationToken).ConfigureAwait(false) is { } existing)
         {
             // The same file again: the reading is repeated from the bytes that were kept, so the answer is the same
             // answer rather than a claim about it.
@@ -348,7 +348,7 @@ public sealed class ImportService
         // The same batch of pictures again is the same import: answered from the record that exists, with nothing
         // written. Without this the catalogue rows would be duplicated and the record's unique key would refuse the run
         // after the duplicates were already stored.
-        if (accepted.Count > 0 && await _imports.FindByDigestAsync(accountId, digest, cancellationToken).ConfigureAwait(false) is { } existing)
+        if (accepted.Count > 0 && await _imports.FindByDigestAsync(accountId, digest, supplierId, cancellationToken).ConfigureAwait(false) is { } existing)
         {
             return new ImportOutcome(existing, preview, true);
         }

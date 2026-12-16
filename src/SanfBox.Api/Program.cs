@@ -2183,6 +2183,7 @@ app.MapGet("/api/imports", async (
 static object ImportView(SanfBox.Application.Importing.ImportOutcome outcome) => new
 {
     id = outcome.Run?.Id,
+    supplierId = outcome.Run?.SupplierId,
     source = outcome.Preview.Source.ToString(),
     fileName = outcome.Preview.FileName,
     digest = outcome.Preview.Digest,
