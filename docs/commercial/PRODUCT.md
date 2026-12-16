@@ -1,5 +1,7 @@
 # Product definition and commercial operating model
 
+> **V2 scope update:** [START-HERE.md](START-HERE.md) and [PILOT-EXECUTION.md](PILOT-EXECUTION.md) govern current execution. This document retains the original long-term requirements. Apply compatible integrity/security requirements in the pilot; where scope, ordering, review/caching model, release gates or payment defaults conflict, the approved v2 pilot-first plan prevails. Do not treat all 83 SB tasks as mandatory prerequisites to first sale or initiate deferred implementation.
+
 ## Positioning
 Sanf Box is an independent Egyptian sourcing and catalogue intelligence product, **not a dropshipping fulfilment company, broker, marketplace holding buyer funds, or guarantee of a winning product**. Save the time spent finding, normalizing, comparing and re-checking supplier offers. Connect merchants directly to consenting suppliers. A product record is not proof of availability, supplier trustworthiness, demand or profitability.
 
