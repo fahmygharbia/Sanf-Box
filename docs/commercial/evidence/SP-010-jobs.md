@@ -53,7 +53,7 @@ counted and never planned, and the sources the ceilings kept out are counted as 
 ## What a cached reading is keyed by
 
 `CacheKey` builds one identity from the source, account, scope, version, window and configuration, so a key can only match
-when all six match. A missing account or scope is refused rather than keyed as empty: an empty part in a cache key does not
+when all seven match. A missing account or scope is refused rather than keyed as empty: an empty part in a cache key does not
 mean "unknown", it means "everybody", and two accounts would share a reading. The parts are length-prefixed before hashing,
 so a value containing the separator cannot be arranged to look like two parts, and the kind is one of the parts so an
 observation and a media entry are two keys. Tests: `CacheKeyTests`, six cases.
@@ -197,8 +197,11 @@ bug appeared twice - ordering on the raw last-read value puts a future-dated sou
 Tests `AFutureDatedReadSortsWithTheOldestRatherThanTheNewest` and `AFutureDatedSourceTakesTheCeilingSlotAheadOfAnOrdinaryDueOne`
 pin it from both sides.
 
-**What is still missing is the reader.** Nothing in the product supplies the fetch function yet: wiring it to the channel and
-store readers is the next slice, and it is the point at which a reader port has to be chosen rather than delegated.
+**What is still missing is the wiring.** `ChannelReading` is the fetch function for a channel source: it reads the posts and
+answers the source's own text, dates and pictures as JSON, with the read's coverage beside them - a read that stopped at a
+ceiling is not the same fact as a channel that ended, and a payload that hid the difference would let a partial read look
+complete. Nothing yet hands it to `RefreshRunner`, and no store reader has an equivalent; that wiring is the next slice.
+Tests: `ChannelReadingTests`, four cases.
 
 ## What is not built yet
 

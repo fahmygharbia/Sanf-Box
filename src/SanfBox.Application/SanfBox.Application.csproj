@@ -13,5 +13,6 @@
     <InternalsVisibleTo Include="SanfBox.Api" />
     <InternalsVisibleTo Include="SanfBox.Tests.Unit" />
     <InternalsVisibleTo Include="SanfBox.Tests.Database" />
+    <InternalsVisibleTo Include="SanfBox.Tests.Sources" />
   </ItemGroup>
 </Project>

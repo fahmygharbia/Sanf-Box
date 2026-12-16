@@ -78,6 +78,71 @@ public sealed class EvidenceCountTests
     }
 
     /// <summary>
+    /// The cache key's parts, counted in the code and checked against every sentence that quotes the number. This is the
+    /// same class of error as a stale test count: the kind was added to the key and two documents went on saying six,
+    /// because the sentence was not read when the code changed.
+    /// </summary>
+    [Fact]
+    public void EveryQuotedCacheKeyPartCountMatchesTheCode()
+    {
+        var root = RepositoryRoot();
+        var code = File.ReadAllText(Path.Combine(root, "src", "SanfBox.Application", "Refresh", "CacheKey.cs"));
+
+        var parts = Regex.Match(code, @"new\[\]\s*\{([^}]*)\}");
+        Assert.True(parts.Success, "the cache key's parts could not be found in CacheKey.cs, so this check proved nothing");
+
+        var actual = parts.Groups[1].Value.Split(',').Count(part => part.Trim().Length > 0);
+        Assert.True(actual > 0, "the cache key hashes no parts");
+
+        var wrong = new List<string>();
+        var checkedSentences = 0;
+
+        foreach (var document in Documents(root))
+        {
+            foreach (var line in File.ReadAllLines(document))
+            {
+                if (!line.Contains("CacheKey", StringComparison.Ordinal) && !line.Contains("cache key", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                foreach (Match claim in Regex.Matches(line, @"(?<count>one|two|three|four|five|six|seven|eight|nine|ten)\s+parts|all\s+(?<count2>one|two|three|four|five|six|seven|eight|nine|ten)\s+match", RegexOptions.IgnoreCase))
+                {
+                    var word = (claim.Groups["count"].Success ? claim.Groups["count"] : claim.Groups["count2"]).Value;
+                    checkedSentences++;
+
+                    if (Words[word] != actual)
+                    {
+                        wrong.Add($"{Path.GetFileName(document)}: says {word} ({Words[word]}), the code hashes {actual}: {line.Trim()[..Math.Min(120, line.Trim().Length)]}");
+                    }
+                }
+            }
+        }
+
+        Assert.True(checkedSentences > 0, "no part counts were found next to CacheKey, so this check proved nothing");
+        Assert.True(wrong.Count == 0, "stale cache key part counts:" + Environment.NewLine + string.Join(Environment.NewLine, wrong));
+    }
+
+    /// <summary>The evidence files and the ledger, which are where a milestone's claims live.</summary>
+    private static IEnumerable<string> Documents(string root)
+    {
+        var evidence = Path.Combine(root, "docs", "commercial", "evidence");
+        if (Directory.Exists(evidence))
+        {
+            foreach (var file in Directory.EnumerateFiles(evidence, "*.md"))
+            {
+                yield return file;
+            }
+        }
+
+        var ledger = Path.Combine(root, "docs", "commercial", "PILOT-EXECUTION.md");
+        if (File.Exists(ledger))
+        {
+            yield return ledger;
+        }
+    }
+
+    /// <summary>
     /// The test file with that name, found by walking the test projects rather than by a path written here, so a file that
     /// moves or is renamed is found rather than silently skipped.
     /// </summary>
