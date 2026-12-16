@@ -64,6 +64,28 @@ public sealed class VisionAcceptanceFixtures
     }
 
     [Fact]
+    public async Task TheSamePicturePostedTwiceIsFetchedOnce()
+    {
+        // Two posts, two groups, one URL: the bytes are fetched once and reused, so a reposted photo is not paid for
+        // twice. The request still carries it in each group, which is what the model's positions refer to.
+        var shared = new ChannelPost(Handle(), 1, DateTimeOffset.UnixEpoch.AddMinutes(1), "شامبو", [new PostMedia(MediaKind.Photo, "https://cdn/same.jpg", 0)]);
+        var again = new ChannelPost(Handle(), 2, DateTimeOffset.UnixEpoch.AddMinutes(2), "بلسم", [new PostMedia(MediaKind.Photo, "https://cdn/same.jpg", 0)]);
+        var fetcher = new CountingFetcher();
+        var reader = new FixedReader(new VisionReading
+        {
+            Model = "stub",
+            Products = [new VisionProduct { Name = "شامبو", Confidence = 0.9, ImageIndexes = [1] }],
+        });
+
+        var pack = await new VisionPackBuilder(reader, fetcher, new VisionOptions())
+            .BuildAsync([shared, again], "EGP", TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, fetcher.Calls);
+        Assert.Single(pack.Pictures);
+        Assert.Equal(0, pack.PicturesNotRead);
+    }
+
+    [Fact]
     public async Task TheSamePicturePostedTwiceIsOneOfferedPictureAndNothingUnread()
     {
         var shared = new ChannelPost(Handle(), 1, DateTimeOffset.UnixEpoch.AddMinutes(1), null, [new PostMedia(MediaKind.Photo, "https://cdn/same.jpg", 0)]);
@@ -129,6 +151,17 @@ public sealed class VisionAcceptanceFixtures
     private sealed class AnyFetcher : IImageFetcher
     {
         public Task<byte[]?> FetchAsync(string url, CancellationToken cancellationToken) => Task.FromResult<byte[]?>(new byte[] { 1, 2, 3 });
+    }
+
+    private sealed class CountingFetcher : IImageFetcher
+    {
+        public int Calls { get; private set; }
+
+        public Task<byte[]?> FetchAsync(string url, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromResult<byte[]?>(new byte[] { 1, 2, 3 });
+        }
     }
 
     private sealed class PartlyBrokenFetcher(string broken) : IImageFetcher

@@ -69,7 +69,11 @@ public sealed class VisionPackBuilder
 
             foreach (var photo in photos)
             {
-                var bytes = await _fetcher.FetchAsync(photo.Url, cancellationToken).ConfigureAwait(false);
+                // A picture posted in two places is one picture: the bytes are fetched once and reused, so a supplier
+                // who reposts the same photo does not pay for the same download twice.
+                var bytes = pictures.TryGetValue(photo.Url, out var already)
+                    ? already
+                    : await _fetcher.FetchAsync(photo.Url, cancellationToken).ConfigureAwait(false);
                 if (bytes is null)
                 {
                     pictureFailures++;

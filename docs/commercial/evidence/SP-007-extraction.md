@@ -105,10 +105,12 @@ would let it decide the pictures' fate, and the pictures would be skipped with i
 undescribed. Tests: the caption-before case (one request, the caption reaching the model), the greeting-before case (one
 request, no caption attached), and the caption-after case that already held.
 
-## Findings this milestone has not fixed
+## A picture posted twice is fetched once
 
-- **The same picture posted twice is fetched and shown twice.** The count is right - it is one offered picture and
-  nothing unread - but the fetch and the request slot are spent twice. Money, not a wrong answer.
+The bytes of a picture already fetched are reused, so a supplier who reposts the same photo does not pay for the same
+download twice. The request still carries the picture in each group, because the model's positions refer to the pictures
+of the group it was given; changing that would move every position and is not worth the risk for the saving. Test: two
+posts in two groups sharing one URL, one fetch, one picture, nothing unread.
 
 ## Variants: one product with three sizes is one row
 
