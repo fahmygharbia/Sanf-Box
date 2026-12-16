@@ -94,8 +94,28 @@ entries stay. `OperatorCorrections` puts corrections onto a row and refuses any 
 reason instead of writing it as text: "تقريبًا 12" is not a carton count, and a price without a currency is an unknown
 value, not a price.
 
-**Open, and not claimed done:** the ledger lives in the application layer only. Nothing persists it yet - no table, no
-API endpoint, no screen - so a correction today does not survive a restart. That is the next slice of SP-009. The
-held-out benchmark over authorised real groups is still outstanding for the same reason SP-007's real-image set is:
-there is no committed set of real supplier posts in the repository, and inventing one would be the exact kind of
-plausible-but-wrong evidence this program is meant to avoid.
+### The history is in the database, not in memory
+
+`OperatorActions` (`src/SanfBox.Infrastructure/Persistence/OperatorActionRow.cs`, migrations `20261216222210_OperatorActions`
+for SQL Server and `20261216222234_OperatorActions` for PostgreSQL) holds one append-only row per decision: row key, kind,
+operator, time, reason, field, old value, new value and evidence. `EfOperatorLedgerStore` appends and reads it, and the
+current state of a row is derived from its decisions in order rather than stored beside them, so the state and the
+history cannot disagree. A stored kind this build does not know is refused loudly instead of being skipped: a history
+with a decision silently missing from it would read as if the decision was never made.
+
+`GET /api/quality/actions` returns the history of one row with its resulting state, or every action newest first;
+`POST /api/quality/actions` records one. Both are admin-only, the same rule as the provider keys, and the operator is
+taken from the signed-in admin's claims rather than from the request body, because a name the caller types proves
+nothing. An action with no reason, no operator, or a correction with no field and value is refused with a 400 and is
+never stored.
+
+Tests: `AHistorySurvivesARestartAndTheLatestDecisionWins` (four decisions over two store instances, history read back in
+order, latest wins, a second row's decision not mixed in) and `AnActionThatWouldProveNothingIsRefusedBeforeItIsStored`,
+both in `SanfBox.Tests.Database` so they run against the real engine. They skip on a machine with no engine and are
+proved by the `Database` CI job, which is also the first run of this migration.
+
+**Still open, and not claimed done:** there is no exception queue screen and no route that lists the rows needing
+review - the statuses are computed per pack and the decisions are recorded, but nothing yet shows a person the queue
+that the plan's admin navigation expects. The held-out benchmark over authorised real groups is outstanding for the same
+reason SP-007's real-image set is: there is no committed set of real supplier posts in the repository, and inventing one
+would be the exact kind of plausible-but-wrong evidence this program is meant to avoid.

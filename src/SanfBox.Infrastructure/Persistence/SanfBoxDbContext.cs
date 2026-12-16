@@ -59,6 +59,8 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<ProviderCallRow> ProviderCalls => Set<ProviderCallRow>();
 
+    public DbSet<OperatorActionRow> OperatorActions => Set<OperatorActionRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -83,6 +85,22 @@ public abstract class SanfBoxDbContext : DbContext
             call.Property(row => row.Outcome).HasMaxLength(64);
             call.Property(row => row.Model).HasMaxLength(120);
             call.HasIndex(row => new { row.Provider, row.Day });
+        });
+
+        modelBuilder.Entity<OperatorActionRow>(action =>
+        {
+            action.ToTable("OperatorActions");
+            action.HasKey(row => row.Id);
+            action.Property(row => row.Id).HasMaxLength(64);
+            action.Property(row => row.RowKey).HasMaxLength(200);
+            action.Property(row => row.Kind).HasMaxLength(32);
+            action.Property(row => row.Operator).HasMaxLength(160);
+            action.Property(row => row.Reason).HasMaxLength(600);
+            action.Property(row => row.Field).HasMaxLength(64);
+            action.Property(row => row.OldValue).HasMaxLength(400);
+            action.Property(row => row.NewValue).HasMaxLength(400);
+            action.Property(row => row.Evidence).HasMaxLength(1200);
+            action.HasIndex(row => new { row.RowKey, row.At });
         });
 
         modelBuilder.Entity<PackRecord>(pack =>

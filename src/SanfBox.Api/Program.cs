@@ -242,6 +242,12 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
         sp.GetRequiredService<SanfBox.Infrastructure.Security.CredentialCipher>(),
         sp.GetRequiredService<TimeProvider>()));
 
+    // What people decided about rows: kept in the database, because a correction that does not survive a restart is a
+    // correction somebody will make twice.
+    builder.Services.AddSingleton<SanfBox.Application.Building.IOperatorLedgerStore>(sp =>
+        new SanfBox.Infrastructure.Persistence.EfOperatorLedgerStore(
+            () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
+
     // The day's counts live in the database, so a restart inside the day does not hand out a fresh allowance.
     builder.Services.AddSingleton<SanfBox.Application.Building.IProviderUsageStore>(sp =>
         new SanfBox.Infrastructure.Persistence.EfProviderUsageStore(
@@ -638,6 +644,132 @@ app.MapPut("/api/settings", async (
         localOnly = saved.LocalOnly,
         geminiEnabled = saved.GeminiEnabled,
         cloudflareEnabled = saved.CloudflareEnabled,
+    });
+}).RequireAuthorization("Admin");
+
+// SP-009: what a person decided about a row, and the record of it. Optional by design - a pack of rows nobody touched
+// is the normal case - so nothing here gates a build. Admin-only: the same rule as the keys and the settings.
+app.MapGet("/api/quality/actions", async (
+    string? rowKey,
+    [FromServices] SanfBox.Application.Building.IOperatorLedgerStore? ledger,
+    CancellationToken cancellationToken) =>
+{
+    if (ledger is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    if (!string.IsNullOrWhiteSpace(rowKey))
+    {
+        var history = await ledger.HistoryAsync(rowKey, cancellationToken).ConfigureAwait(false);
+        var state = new SanfBox.Application.Building.OperatorLedger(history).For(rowKey);
+
+        return Results.Ok(new
+        {
+            rowKey,
+            suppressed = state.Suppressed,
+            approved = state.Approved,
+            corrections = state.Corrections,
+            history = history.Select(action => new
+            {
+                kind = action.Kind.ToString(),
+                action.Operator,
+                action.At,
+                action.Reason,
+                action.Field,
+                action.OldValue,
+                action.NewValue,
+                action.Evidence,
+            }),
+        });
+    }
+
+    var all = await ledger.LedgerAsync(cancellationToken).ConfigureAwait(false);
+
+    // Newest first across rows: what happened most recently is the question a queue answers first.
+    return Results.Ok(new
+    {
+        actions = all.Actions
+            .OrderByDescending(action => action.At)
+            .Select(action => new
+            {
+                action.RowKey,
+                kind = action.Kind.ToString(),
+                action.Operator,
+                action.At,
+                action.Reason,
+                action.Field,
+                action.OldValue,
+                action.NewValue,
+                action.Evidence,
+            }),
+    });
+}).RequireAuthorization("Admin");
+
+app.MapPost("/api/quality/actions", async (
+    OperatorActionModel body,
+    HttpContext http,
+    TimeProvider clock,
+    [FromServices] SanfBox.Application.Building.IOperatorLedgerStore? ledger,
+    CancellationToken cancellationToken) =>
+{
+    if (ledger is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    if (string.IsNullOrWhiteSpace(body.RowKey))
+    {
+        return Results.BadRequest(new { error = "الإجراء لازم يقول هو على أي صنف." });
+    }
+
+    if (!Enum.TryParse<SanfBox.Application.Building.OperatorActionKind>(body.Kind, ignoreCase: true, out var kind)
+        || !Enum.IsDefined(kind))
+    {
+        return Results.BadRequest(new
+        {
+            error = "نوع الإجراء لازم يكون واحد من: "
+                + string.Join("، ", Enum.GetNames<SanfBox.Application.Building.OperatorActionKind>()),
+        });
+    }
+
+    // Who did it comes from the signed-in admin, not from the body: a name the caller types proves nothing.
+    var who = http.User.FindFirstValue(ClaimTypes.Email) ?? http.User.FindFirstValue(ClaimTypes.Name);
+    if (string.IsNullOrWhiteSpace(who))
+    {
+        return Results.BadRequest(new { error = "مش عارفين مين بيعمل الإجراء: الحساب مالوش بريد." });
+    }
+
+    var action = new SanfBox.Application.Building.OperatorAction(
+        body.RowKey.Trim(),
+        kind,
+        who,
+        clock.GetUtcNow(),
+        body.Reason ?? string.Empty,
+        body.Field,
+        body.OldValue,
+        body.NewValue,
+        body.Evidence);
+
+    try
+    {
+        await ledger.AppendAsync(action, cancellationToken).ConfigureAwait(false);
+    }
+    catch (ArgumentException refusal)
+    {
+        // The record is what makes an override checkable, so an action that would prove nothing is refused, not stored.
+        return Results.BadRequest(new { error = refusal.Message });
+    }
+
+    var history = await ledger.HistoryAsync(action.RowKey, cancellationToken).ConfigureAwait(false);
+    var state = new SanfBox.Application.Building.OperatorLedger(history).For(action.RowKey);
+
+    return Results.Ok(new
+    {
+        recorded = new { action.RowKey, kind = action.Kind.ToString(), action.Operator, action.At, action.Reason },
+        suppressed = state.Suppressed,
+        approved = state.Approved,
+        corrections = state.Corrections,
     });
 }).RequireAuthorization("Admin");
 
@@ -2409,6 +2541,8 @@ internal sealed record ForgotModel(string? Email);
 internal sealed record ResetModel(string? Token, string? Password);
 
 internal sealed record EmailProviderModel(string? Kind, string? Name, string? Host, int? Port, string? UserName, string? Secret, string? FromAddress, bool? IsActive);
+
+internal sealed record OperatorActionModel(string? RowKey, string? Kind, string? Field, string? OldValue, string? NewValue, string? Reason, string? Evidence);
 
 internal sealed record SettingsModel(int? TableSampleSize, bool? CountEmptySearches, bool? LocalOnly, bool? GeminiEnabled, bool? CloudflareEnabled);
 
