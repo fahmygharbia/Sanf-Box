@@ -117,4 +117,59 @@ public sealed class VisionPackBuilderTests
         public Task<byte[]?> FetchAsync(string url, CancellationToken cancellationToken) =>
             Task.FromResult<byte[]?>([1, 2, 3]);
     }
+
+    [Fact]
+    public async Task APriceTheModelReadFromTheProductsOwnCodeIsRefusedAndTheRowGoesToReview()
+    {
+        var reader = new RecordingReader(new VisionReading
+        {
+            Model = "stub",
+            Products = [new VisionProduct { Name = "شامبو", Sku = "SKU-40", Price = 40m, Confidence = 0.9 }],
+        });
+
+        var pack = await Builder(reader).BuildAsync([Pictures(1, 2), Text(2, "شامبو بزيت الارجان")], "EGP", TestContext.Current.CancellationToken);
+
+        var row = Assert.Single(pack.Entries);
+        Assert.Equal("شامبو", row.Name);
+        // The digits are the product's code, so the row carries no price and a person looks at it. It does not
+        // carry a price that came from a code, and it is not quietly left without one as though none was read.
+        Assert.Null(row.UnitPrice);
+        Assert.Equal(DataStatus.NeedsReview, row.Status);
+    }
+
+    [Fact]
+    public async Task APriceOnThePictureIsUsedWhenItIsNotTheCodeAndTheCaptionHasNone()
+    {
+        var reader = new RecordingReader(new VisionReading
+        {
+            Model = "stub",
+            Products = [new VisionProduct { Name = "شامبو", Sku = "SKU-77", Price = 40m, Confidence = 0.9 }],
+        });
+
+        var pack = await Builder(reader).BuildAsync([Pictures(1, 2), Text(2, "شامبو بزيت الارجان")], "EGP", TestContext.Current.CancellationToken);
+
+        var row = Assert.Single(pack.Entries);
+        Assert.Equal(40m, row.UnitPrice?.Amount);
+        Assert.Equal("EGP", row.UnitPrice?.Currency);
+        Assert.Equal(DataStatus.Text, row.Status);
+    }
+
+    [Fact]
+    public async Task TheCaptionsPriceBeatsTheOneOnThePicture()
+    {
+        var reader = new RecordingReader(new VisionReading
+        {
+            Model = "stub",
+            Products = [new VisionProduct { Name = "شامبو", Sku = "SKU-77", Price = 400m, Confidence = 0.9 }],
+        });
+
+        var pack = await Builder(reader).BuildAsync(
+            [Pictures(1, 2), Text(2, "شامبو بزيت الارجان\nسعر الجمله 40 ج")],
+            "EGP",
+            TestContext.Current.CancellationToken);
+
+        var row = Assert.Single(pack.Entries);
+        Assert.Equal(40m, row.UnitPrice?.Amount);
+        Assert.Equal(DataStatus.Text, row.Status);
+    }
 }

@@ -99,7 +99,7 @@ public sealed class VisionPackBuilder
                 }
 
                 position++;
-                entries.Add(Row(group, position, null, currency, DataStatus.NeedsReview));
+                entries.Add(Row(group, position, null, currency, DataStatus.NeedsReview, _options.ReviewFloor));
                 continue;
             }
 
@@ -110,7 +110,7 @@ public sealed class VisionPackBuilder
                     ? DataStatus.Text
                     : DataStatus.NeedsReview;
 
-                entries.Add(Row(group, position, product, currency, status));
+                entries.Add(Row(group, position, product, currency, status, _options.ReviewFloor));
             }
         }
 
@@ -121,12 +121,41 @@ public sealed class VisionPackBuilder
         };
     }
 
-    private static ProductEntry Row(PostGroup group, int position, VisionProduct? product, string currency, DataStatus status)
+    private static ProductEntry Row(
+        PostGroup group,
+        int position,
+        VisionProduct? product,
+        string currency,
+        DataStatus status,
+        double reviewFloor)
     {
         var anchor = group.Anchor;
         var image = product?.ImageIndexes.Count > 0 && product.ImageIndexes[0] - 1 < group.Photos.Count
             ? group.Photos[product.ImageIndexes[0] - 1].Url
             : group.Photos.FirstOrDefault()?.Url;
+
+        // A price printed on the picture is evidence, not a guess: the caption wins, a model that says it is unsure
+        // is not believed, and digits that are the product's own code are the code. When the price was refused the
+        // row goes to a person rather than carrying no price as if there were none to find.
+        var caption = SanfBox.Domain.Extraction.PostTextParser.Parse(group.Text);
+        var price = SanfBox.Domain.Extraction.PicturePrice.Decide(
+            product?.Price,
+            product?.Confidence ?? 0d,
+            reviewFloor,
+            caption.UnitPrice?.Amount.Amount,
+            product?.Sku);
+
+        if (price.NeedsReview)
+        {
+            status = DataStatus.NeedsReview;
+        }
+
+        Money? unitPrice = price.Verdict switch
+        {
+            SanfBox.Domain.Extraction.PicturePriceVerdict.CaptionHasOne => caption.UnitPrice!.Amount,
+            SanfBox.Domain.Extraction.PicturePriceVerdict.Use => new Money(price.Amount!.Value, currency),
+            _ => null,
+        };
 
         return new ProductEntry
         {
@@ -136,7 +165,7 @@ public sealed class VisionPackBuilder
             NameSource = product?.Name is null ? FieldSource.None : FieldSource.Image,
             Sku = product?.Sku,
             Quantity = product?.Quantity,
-            UnitPrice = product?.Price is { } price ? new Money(price, currency) : null,
+            UnitPrice = unitPrice,
             ImageUrl = image,
             Status = status,
             RepostCount = Math.Max(1, group.PicturePosts.Count + (group.HasDetails ? 1 : 0)),
