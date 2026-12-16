@@ -225,9 +225,13 @@ if (Environment.GetEnvironmentVariable("SANF_DUMP_NAMES") is not null)
     await File.WriteAllLinesAsync(Path.Combine(target, "names-review.txt"), lines).ConfigureAwait(false);
 }
 
+// Named and priced are the two numbers the table is judged by, so the tool reports them itself instead of
+// leaving them to be counted by hand from a file.
+var named = built.Document.Products.Count(product => !string.IsNullOrWhiteSpace(product.Name));
+var priced = built.Document.Products.Count(product => product.UnitPrice is not null || product.CartonPrice is not null);
 Console.WriteLine(string.Create(
     CultureInfo.InvariantCulture,
-    $"supplier={built.Document.Supplier.Title} products={stats.Products} posts={stats.PostsRead} duplicates={stats.DuplicatesCollapsed} pictures={stats.PicturesRead} failed={stats.PictureReadFailures} needs_review={needsReview} image_only={imageOnly} read_from_image={readFromImage} rejected_price={rejectedPrice} rejected_announcement={rejectedAnnouncement} rejected_broken={rejectedBroken}"));
+    $"supplier={built.Document.Supplier.Title} products={stats.Products} posts={stats.PostsRead} named={named} priced={priced} duplicates={stats.DuplicatesCollapsed} pictures={stats.PicturesRead} failed={stats.PictureReadFailures} needs_review={needsReview} image_only={imageOnly} read_from_image={readFromImage} rejected_price={rejectedPrice} rejected_announcement={rejectedAnnouncement} rejected_broken={rejectedBroken}"));
 return 0;
 
 static partial class Program
