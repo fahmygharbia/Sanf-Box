@@ -15,6 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <!-- The document and its page, in Development only: the code that turns them on checks the environment. -->
+    <PackageReference Include="PdfPig" />
     <PackageReference Include="Swashbuckle.AspNetCore" />
   </ItemGroup>
   <ItemGroup>

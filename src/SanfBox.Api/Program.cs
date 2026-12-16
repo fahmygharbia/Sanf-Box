@@ -13,6 +13,13 @@ using SanfBox.Infrastructure.Documents;
 using SanfBox.Infrastructure.Images;
 using SanfBox.Infrastructure.Telegram;
 
+// A supplier's PDF is read in a child process, never in this one. The worker branch is the first thing the
+// executable does, so no request path can reach the parser.
+if (SanfBox.Api.PdfWorker.IsInvocation(args))
+{
+    return SanfBox.Api.PdfWorker.Run(args);
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // The document the API publishes for itself, in development only. It is how a person reads every route
