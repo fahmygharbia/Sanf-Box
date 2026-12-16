@@ -123,8 +123,14 @@ jobs:
         options: >-
           --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P $MSSQL_SA_PASSWORD -C -Q 'SELECT 1' -b"
           --health-interval 10s --health-timeout 5s --health-retries 30 --health-start-period 30s
+      # Docker Hub refuses anonymous pulls from hosted runners once the address has spent its limit, and that is
+      # what happened here: the first pull came back authentication-required and both retries then got HTTP 429
+      # from auth.docker.io/token, so the container never started and no test ran. The image is the same official
+      # one, pulled through Google's registry mirror, which serves Docker Hub images without that limit, and the
+      # tag is pinned to a version instead of a moving one. 16.16 was confirmed present on both registries on
+      # 2026-12-16. The SQL Server image is on Microsoft's registry, which has no such limit, so it is untouched.
       postgres:
-        image: postgres:16
+        image: mirror.gcr.io/library/postgres:16.16
         env:
           POSTGRES_PASSWORD: "Sanf!Ci2026Pass"
           POSTGRES_DB: sanf_ci
@@ -159,6 +165,14 @@ jobs:
             -Q "IF DB_ID('sanf_ci') IS NULL CREATE DATABASE sanf_ci;"
           docker exec ${{ job.services.sqlserver.id }} /opt/mssql-tools18/bin/sqlcmd \
             -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -Q "SELECT name FROM sys.databases WHERE name = 'sanf_ci';"
+
+      # GATE. Both engines have to answer before any test runs: a container that never came up would otherwise be
+      # discovered as a wall of failing tests, or worse, as a job that looks like it tested something.
+      - name: Confirm both engines answer
+        run: |
+          docker exec ${{ job.services.postgres.id }} pg_isready -U postgres -d sanf_ci
+          docker exec ${{ job.services.sqlserver.id }} /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -Q "SELECT 1"
 
       # GATE. Every test in the project skips when no database is configured, and CI is not allowed to skip:
       # SANF_REQUIRE_LIVE_DB=1 turns a missing connection into a failure, and the count check below catches a
