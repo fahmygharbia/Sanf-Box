@@ -74,6 +74,23 @@ Saving an offer appends revisions it does not already hold, so a re-import adds 
 - evidence is scoped to its account and comes back with its excerpt;
 - an offer cannot be moved to another account by saving it again with a different owner.
 
+## A test that named a table, fixed to derive one
+
+`AnOlderSchemaUpgradesToTheCurrentOne` used to name `SupplierAudits` as the table that must be absent three migrations
+back. Adding the catalogue migrations moved that table to the "already there" side of the sentinel, so the test failed
+on both engines - the second time a hand-written schema fact has broken a test in this program.
+
+It now derives the step instead: it reads the applied migration list, finds the newest migration that creates a table
+by reading that migration's own `UpOperations`, migrates to the point just before it, asserts the tables it creates are
+absent, upgrades, and asserts they are present and that nothing the older schema had was lost. No table name appears
+in the test, so the next migration does not break it. If no migration in the assembly creates a table, the test skips
+and says so rather than passing on nothing.
+
+The lookup that derivation depends on is itself covered: `EveryMigrationIdFindsItsOwnClassByTheNameItCarries` in the
+integration tests checks that every migration id maps to exactly one class per engine, so the derivation cannot
+quietly start finding nothing. That test found a real gap while being written - the first version of the lookup
+ignored the namespace and matched two classes per name - which is why it asserts one match in each engine's namespace.
+
 ## An existing expectation that had to change, and why
 
 `StoreFieldRuleTests.ShopifyTakesItsCurrencyFromTheShopAndPrintsNoneWhenTheShopSaysNothing` asserted that a shop which

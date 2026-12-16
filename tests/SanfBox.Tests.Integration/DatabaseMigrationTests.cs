@@ -132,6 +132,32 @@ public sealed class DatabaseMigrationTests
         return string.Join('\n', block);
     }
 
+    [Fact]
+    public void EveryMigrationIdFindsItsOwnClassByTheNameItCarries()
+    {
+        // The database tests derive the table a migration creates from the migration class, by turning the id
+        // ("20261216144923_CatalogueSchema") into the class name. If that lookup stopped matching, the upgrade test
+        // would quietly find nothing to observe, so the lookup itself is checked here.
+        using var context = new SqlServerSanfBoxDbContext(
+            new DbContextOptionsBuilder<SqlServerSanfBoxDbContext>()
+                .UseSqlServer("Server=localhost;Database=SanfBox;User Id=sa;Password=Your_password123;TrustServerCertificate=True")
+                .Options);
+
+        foreach (var id in context.Database.GetMigrations())
+        {
+            var name = id[(id.IndexOf('_', StringComparison.Ordinal) + 1)..];
+            // One class per engine carries each name, so the namespace is part of the lookup - which is exactly how
+            // the database tests scope it.
+            var matches = typeof(SanfBoxDbContext).Assembly.GetTypes()
+                .Where(candidate => typeof(Migration).IsAssignableFrom(candidate) && !candidate.IsAbstract && candidate.Name == name)
+                .ToList();
+
+            Assert.Equal(2, matches.Count);
+            Assert.Contains(matches, candidate => candidate.Namespace == SqlServerNamespace);
+            Assert.Contains(matches, candidate => candidate.Namespace == PostgresNamespace);
+        }
+    }
+
     private static string Script(SanfBoxDbContext context)
     {
         using (context)

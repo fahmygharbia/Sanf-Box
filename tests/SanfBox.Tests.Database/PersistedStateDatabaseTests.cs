@@ -1,5 +1,6 @@
-using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using SanfBox.Application.Settings;
 using SanfBox.Infrastructure.Persistence;
 using SanfBox.Infrastructure.Security;
@@ -19,23 +20,83 @@ public abstract class PersistedStateDatabaseTests : LiveDatabaseTests
         await using var context = Context();
 
         var all = context.Database.GetMigrations().ToList();
-        Assert.True(all.Count >= 4, "the upgrade path needs a few migrations behind it");
-        var older = all[^3];
+        Assert.True(all.Count >= 2, "an upgrade needs at least two migrations");
+
+        // Derived, not named: find the newest migration that creates a table, and test the step that introduces it.
+        // Naming a table here is what broke this test the first time - the catalogue migrations pushed the named
+        // table into the "already there" side of the sentinel - and a derived step survives the next migration too.
+        var step = Enumerable.Range(1, all.Count - 1)
+            .Reverse()
+            .Select(index => (Index: index, Created: TablesCreatedBy(all[index])))
+            .FirstOrDefault(candidate => candidate.Created.Count > 0);
+
+        if (step.Created is null)
+        {
+            Assert.Skip("no migration in this assembly creates a table, so there is no schema step to observe");
+        }
+
+        var target = all[step.Index];
+        var older = all[step.Index - 1];
 
         await context.Database.EnsureDeletedAsync(cancellationToken);
         await context.Database.MigrateAsync(older, cancellationToken);
 
         var applied = (await context.Database.GetAppliedMigrationsAsync(cancellationToken)).ToList();
-        Assert.Equal(all.IndexOf(older) + 1, applied.Count);
+        Assert.Equal(step.Index, applied.Count);
 
-        // The table a later migration adds is not there yet, so the upgrade has something real to do.
-        await Assert.ThrowsAnyAsync<DbException>(() => context.SupplierAudits.CountAsync(cancellationToken));
+        var before = await TablesAsync(context, cancellationToken);
+        Assert.All(step.Created, table => Assert.DoesNotContain(table, before));
 
         await context.Database.MigrateAsync(cancellationToken);
 
         var after = (await context.Database.GetAppliedMigrationsAsync(cancellationToken)).ToList();
         Assert.Equal(all.Count, after.Count);
-        Assert.Equal(0, await context.SupplierAudits.CountAsync(cancellationToken));
+        Assert.Contains(target, after);
+
+        var upgraded = await TablesAsync(context, cancellationToken);
+        // The tables that migration introduces are there, and nothing the older schema had was lost on the way.
+        Assert.All(step.Created, table => Assert.Contains(table, upgraded));
+        Assert.All(before, table => Assert.Contains(table, upgraded));
+    }
+
+    /// <summary>The tables one migration creates, read from the migration itself rather than from a list in the test.</summary>
+    private List<string> TablesCreatedBy(string migrationId)
+    {
+        var name = migrationId[(migrationId.IndexOf('_', StringComparison.Ordinal) + 1)..];
+        var type = typeof(SanfBoxDbContext).Assembly.GetTypes()
+            .FirstOrDefault(candidate =>
+                typeof(Migration).IsAssignableFrom(candidate)
+                && !candidate.IsAbstract
+                && string.Equals(candidate.Name, name, StringComparison.Ordinal)
+                && candidate.Namespace is { } space
+                && space.EndsWith(Engine, StringComparison.Ordinal));
+
+        if (type is null)
+        {
+            return [];
+        }
+
+        var migration = (Migration)Activator.CreateInstance(type)!;
+        return [.. migration.UpOperations.OfType<CreateTableOperation>().Select(operation => operation.Name)];
+    }
+
+    /// <summary>The base tables that actually exist, asked of the database rather than of the model.</summary>
+    private static async Task<List<string>> TablesAsync(SanfBoxDbContext context, CancellationToken cancellationToken)
+    {
+        var connection = context.Database.GetDbConnection();
+        await context.Database.OpenConnectionAsync(cancellationToken);
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT table_name FROM information_schema.tables WHERE table_type = 'BASE TABLE'";
+
+        var names = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            names.Add(reader.GetString(0));
+        }
+
+        return names;
     }
 
     [Fact]
