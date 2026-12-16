@@ -129,7 +129,7 @@ public static class PackText
     /// </summary>
     public static string Price(Money? money) => money is { } value
         ? value.Amount.ToString("0.##", CultureInfo.InvariantCulture)
-          + (CurrencyWord(value.Currency) is { Length: > 0 } word ? " " + word : string.Empty)
+          + (value.Currency is { } code && CurrencyWord(code) is { Length: > 0 } word ? " " + word : string.Empty)
         : "—";
 
     public static string Number(int? value) => value is { } number

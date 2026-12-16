@@ -13,4 +13,10 @@ public enum FieldSource
 
     /// <summary>A vision model looking at the product picture.</summary>
     Vision,
+
+    /// <summary>A person typed it, and said why.</summary>
+    Manual,
+
+    /// <summary>Computed from other values, never read from the source. Always labelled as calculated.</summary>
+    Calculation,
 }
