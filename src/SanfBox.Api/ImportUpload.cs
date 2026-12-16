@@ -12,19 +12,25 @@ namespace SanfBox.Api;
 /// </summary>
 public static class ImportUpload
 {
-    public const long Cap = 25L * 1024 * 1024;
+    public const long DefaultCap = 25L * 1024 * 1024;
 
-    public const string TooLargeSentence = "الملف أكبر من الحد المسموح (25 ميجابايت). قسّمه على ملفات أصغر.";
+    /// <summary>The ceiling in force. Set once at startup from configuration, 25 MiB when nothing says otherwise.</summary>
+    public static long Cap { get; private set; } = DefaultCap;
+
+    public static string TooLargeSentence => $"الملف أكبر من الحد المسموح ({Cap / (1024 * 1024)} ميجابايت). قسّمه على ملفات أصغر.";
 
     /// <summary>The framework refuses a multipart body past this before the endpoint sees it.</summary>
-    public static void Configure(IServiceCollection services)
+    public static void Configure(IServiceCollection services, long cap = DefaultCap)
     {
         ArgumentNullException.ThrowIfNull(services);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cap);
+
+        Cap = cap;
 
         services.Configure<FormOptions>(options =>
         {
-            options.MultipartBodyLengthLimit = Cap;
-            options.ValueLengthLimit = (int)Math.Min(Cap, int.MaxValue);
+            options.MultipartBodyLengthLimit = cap;
+            options.ValueLengthLimit = (int)Math.Min(cap, int.MaxValue);
             options.MultipartHeadersLengthLimit = 64 * 1024;
         });
     }

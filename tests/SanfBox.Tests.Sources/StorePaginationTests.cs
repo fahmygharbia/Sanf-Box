@@ -257,6 +257,36 @@ public sealed class StorePaginationTests
     }
 
     [Fact]
+    public async Task ACustomProductPageThatStatesNoProductIsAFailedPageAndAPageWithOnlySuchPagesIsRefused()
+    {
+        static string ProductPage(string name, string sku) =>
+            "<html><script type=\"application/ld+json\">{\"@type\":\"Product\",\"name\":\"" + name + "\",\"sku\":\"" + sku + "\",\"offers\":{\"price\":\"10\",\"priceCurrency\":\"EGP\"}}</script></html>";
+
+        var sitemap = "<urlset><url><loc>https://getpalma.com/product/one</loc></url><url><loc>https://getpalma.com/product/two</loc></url></urlset>";
+
+        var partial = new FakeStoreHttp()
+            .Answers("https://getpalma.com/sitemap.xml", sitemap)
+            .Answers("https://getpalma.com/product/one", ProductPage("One", "C1"))
+            .Answers("https://getpalma.com/product/two", "<html><script type=\"application/ld+json\">{\"@type\":\"WebPage\",\"name\":\"Nothing\"}</script></html>")
+            .Answers("https://getpalma.com/", "<html><title>Palma</title></html>");
+
+        var catalogue = await new CustomStoreSource(partial).ReadAsync(Address(), TestContext.Current.CancellationToken);
+
+        Assert.Single(catalogue.Products);
+        Assert.Equal(SourceCompleteness.Partial, catalogue.Notice.Completeness);
+        Assert.Equal(SourceStopReason.PageFailed, catalogue.Notice.StoppedBecause);
+        Assert.False(catalogue.Notice.ClaimsFullHistory);
+
+        var nothing = new FakeStoreHttp()
+            .Answers("https://getpalma.com/sitemap.xml", "<urlset><url><loc>https://getpalma.com/product/one</loc></url></urlset>")
+            .Answers("https://getpalma.com/product/one", "<html><script type=\"application/ld+json\">{\"@type\":\"WebPage\"}</script></html>")
+            .Answers("https://getpalma.com/", "<html><title>Palma</title></html>");
+
+        await Assert.ThrowsAsync<StoreSourceException>(() =>
+            new CustomStoreSource(nothing).ReadAsync(Address(), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task ACustomShopWithNoProductPagesIsRefusedAndAnUnparseableProductPageIsPartial()
     {
         var empty = new FakeStoreHttp()

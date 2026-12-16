@@ -50,9 +50,10 @@ public sealed partial class CustomStoreSource : IStoreSource
             }
 
             var (product, malformed) = ReadJsonLd(address, url, response.Body);
-            if (malformed)
+            if (malformed || product is null)
             {
-                // The page answered but its own description of itself did not parse: a page that did not answer.
+                // The sitemap listed this as a product page. A page that does not parse, or that parses and states no
+                // product at all, did not answer as the product page it was listed as - so the read is not clean.
                 pageFailed = true;
             }
 
@@ -60,6 +61,12 @@ public sealed partial class CustomStoreSource : IStoreSource
             {
                 products.Add(product);
             }
+        }
+
+        if (products.Count == 0)
+        {
+            // Every page the sitemap listed failed to yield a product: a shop we could not read, not an empty catalogue.
+            throw new StoreSourceException(Platform, $"صفحات المنتجات في {address.Host} مردّتش بأي منتج، فمش قادرين نقرا المتجر.");
         }
 
         var title = await StoreSignals.TitleAsync(_http, address, cancellationToken).ConfigureAwait(false);

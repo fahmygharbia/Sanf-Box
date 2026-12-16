@@ -24,7 +24,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // The upload ceiling for imports, at the layer the framework owns: a multipart body past it is refused before the
 // endpoint runs. The route adds the declared-length check and the body ceiling, and the read itself stops at the cap.
-SanfBox.Api.ImportUpload.Configure(builder.Services);
+SanfBox.Api.ImportUpload.Configure(builder.Services, builder.Configuration.GetValue("Importing:MaxUploadBytes", SanfBox.Api.ImportUpload.DefaultCap));
 
 // The document the API publishes for itself, in development only. It is how a person reads every route
 // without opening the source, and the filter beside it writes down the two parts that are not obvious from

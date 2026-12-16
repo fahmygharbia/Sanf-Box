@@ -25,6 +25,8 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     /// The header the screen sends on every mutation, and the API refuses a mutation without it. The tests send it
     /// because the real client does; the guard itself has its own test below rather than being bypassed here.
     /// </summary>
+    private const long UploadCap = 8192;
+
     private const string ClientHeader = "X-Sanf-Client";
     private const string ClientValue = "web";
 
@@ -52,6 +54,10 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
             builder.UseSetting("Security:MasterKey", Convert.ToBase64String(new byte[32]));
             builder.UseSetting("Accounts:OwnerEmail", OwnerEmail);
             builder.UseSetting("Database:AutoMigrate", "false");
+
+            // A small upload ceiling for this fixture: an oversize upload can then be tested with a body of a few
+            // kilobytes instead of twenty-five megabytes, and the refusal is the same code path.
+            builder.UseSetting("Importing:MaxUploadBytes", UploadCap.ToString(System.Globalization.CultureInfo.InvariantCulture));
         });
 
         _owner = _factory.CreateClient();
@@ -817,18 +823,19 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         var cancellationToken = TestContext.Current.CancellationToken;
         var supplier = await NewSupplierAsync("too-big");
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/imports");
+        // The app is running with the small ceiling this fixture configured, so the refusal under test is the real one.
+        Assert.Equal(UploadCap, SanfBox.Api.ImportUpload.Cap);
+
+        // A real body over that ceiling: the route answers 413 from the declared length, before reading it.
+        var oversize = new string('x', (int)UploadCap + 512);
         using var form = new MultipartFormDataContent
         {
-            { new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes("name,price\nشامبو,40\n")), "file", "prices.csv" },
+            { new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(oversize)), "file", "prices.csv" },
             { new StringContent(supplier), "supplierId" },
         };
 
-        request.Content = form;
-        request.Content.Headers.ContentLength = SanfBox.Api.ImportUpload.Cap + 1;
-
         await ExpectAsync(
-            await _owner.SendAsync(request, cancellationToken),
+            await _owner.PostAsync("/api/imports", form, cancellationToken),
             HttpStatusCode.RequestEntityTooLarge,
             "an upload that declares more than the cap");
     }

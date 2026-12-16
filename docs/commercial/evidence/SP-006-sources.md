@@ -48,9 +48,14 @@ explicit empty array is "ran out". The custom adapter refuses a shop with no pro
 page whose JSON-LD does not parse as failed. `SourceJson.TryParse` is the one place a shop's body is parsed, so a
 `JsonException` cannot escape an adapter again.
 
+A sitemap-listed product page that parses and states no product is the same kind of failure as one that does not parse:
+the sitemap said it was a product page, so a page that yields no product did not answer as one. A shop whose every listed
+page yields nothing is refused rather than reported as an empty catalogue.
+
 Tests, one per adapter: Shopify's three shapes (`products: []`, no key, `products` as an object) plus a malformed first
 page refused; Zid, WooCommerce and EasyOrders each with a malformed first page refused and a malformed later page partial;
-the custom adapter with no product pages refused and an unparseable product page partial.
+the custom adapter with no product pages refused, an unparseable product page partial, and a listed page that states no
+product either partial (when another page produced one) or refused (when it was the only page).
 
 ## The channel source reports too
 
