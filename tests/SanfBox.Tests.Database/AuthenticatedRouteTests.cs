@@ -365,6 +365,44 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         await ExpectAsync(refused, HttpStatusCode.BadRequest, "a price in a currency that is not a code");
     }
 
+    [Fact]
+    public async Task ADateThatDoesNotParseIsRefusedRatherThanTreatedAsNow()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var created = await _owner.PostAsJsonAsync("/api/catalogue/offers", new { supplierId = "supplier-1", sku = "SKU-DATE" }, cancellationToken);
+        await ExpectAsync(created, HttpStatusCode.OK, "saving an offer");
+        var offer = await created.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
+
+        // An old price with a mangled date must not become today's price by falling back to now.
+        var refused = await _owner.PostAsJsonAsync(
+            $"/api/catalogue/offers/{offer!.Id}/prices",
+            new { effectiveAt = "10/12/2026 whatever", tiers = new[] { new { kind = "Unit", amount = 40m, currency = "EGP" } } },
+            cancellationToken);
+
+        await ExpectAsync(refused, HttpStatusCode.BadRequest, "a price whose effective date does not parse");
+
+        var fetched = await _owner.GetFromJsonAsync<CatalogueOfferRow>($"/api/catalogue/offers/{offer.Id}", cancellationToken);
+        Assert.Empty(fetched!.Revisions ?? []);
+    }
+
+    [Fact]
+    public async Task AnOmittedDateMeansNowAndIsAccepted()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var created = await _owner.PostAsJsonAsync("/api/catalogue/offers", new { supplierId = "supplier-1", sku = "SKU-NOW" }, cancellationToken);
+        await ExpectAsync(created, HttpStatusCode.OK, "saving an offer");
+        var offer = await created.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
+
+        var accepted = await _owner.PostAsJsonAsync(
+            $"/api/catalogue/offers/{offer!.Id}/prices",
+            new { tiers = new[] { new { kind = "Unit", amount = 40m, currency = "EGP" } } },
+            cancellationToken);
+
+        await ExpectAsync(accepted, HttpStatusCode.OK, "a price with no date supplied");
+    }
+
     private async Task<string> NewSupplierAsync(string title)
     {
         var created = await _owner.PostAsJsonAsync(

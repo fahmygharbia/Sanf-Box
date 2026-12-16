@@ -71,6 +71,14 @@ Four HTTP tests in the database project: an offer saved through the API comes ba
 list; another account gets 404 by id and does not see it in the list; two price revisions append and the newest by
 effective time is the current one while the older stays readable; a price in `egp` is refused.
 
+## A date that does not parse is refused, not treated as now
+
+`POST /api/catalogue/offers/{id}/prices` used to fall back to `UtcNow` whenever the supplied `effectiveAt` failed to
+parse, so a mangled date on an old price would have made it look current - the silent freshness error this milestone
+exists to prevent. An omitted date still means now, which is what someone entering a price today means; a date that was
+supplied and does not parse answers 400 with the format to use. Two tests cover both halves: the mangled date is
+refused and leaves no revision behind, and the omitted date is accepted.
+
 ## The store and its database tests
 
 `EfOfferStore` takes the account asking on every method and has no method that reaches a row without it: the offer

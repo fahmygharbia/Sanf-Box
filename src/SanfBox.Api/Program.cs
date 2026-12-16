@@ -1772,10 +1772,22 @@ app.MapPost("/api/catalogue/offers/{id}/prices", async (
                 tier.Calculated ?? false));
         }
 
-        var effective = body.EffectiveAt is { } text
-            && DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal, out var parsed)
-                ? parsed
-                : DateTimeOffset.UtcNow;
+        // An omitted date means "now", which is what a person entering a price today means. A date that was supplied
+        // and does not parse is not "now": treating it that way would make an old price look current, which is the
+        // silent freshness error this milestone exists to prevent.
+        DateTimeOffset effective;
+        if (string.IsNullOrWhiteSpace(body.EffectiveAt))
+        {
+            effective = DateTimeOffset.UtcNow;
+        }
+        else if (DateTimeOffset.TryParse(body.EffectiveAt, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal, out var parsed))
+        {
+            effective = parsed;
+        }
+        else
+        {
+            return Results.BadRequest(new { error = "التاريخ ده مش مفهوم. اكتبه بصيغة ISO 8601، زي 2026-12-10T00:00:00Z." });
+        }
 
         var revision = new SanfBox.Domain.Catalogue.OfferPriceRevision(
             Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture),
