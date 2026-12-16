@@ -24,6 +24,37 @@ public sealed class VisionGroupingFixtures
         new(Handle(), id, DateTimeOffset.UnixEpoch.AddMinutes(id), text, []);
 
     [Fact]
+    public async Task ACaptionWrittenBeforeThePicturesGroupsWithThem()
+    {
+        var reader = new Recording(new VisionProduct { Name = "شامبو", Confidence = 0.9 });
+
+        var pack = await new VisionPackBuilder(reader, new AnyFetcher(), new VisionOptions())
+            .BuildAsync([Text(1, "شامبو بزيت الارجان"), Pictures(2, 3)], "EGP", TestContext.Current.CancellationToken);
+
+        // One group, one request, the caption reaching the model with the pictures it describes.
+        Assert.Equal(1, reader.Calls);
+        Assert.Equal(3, reader.PicturesPerCall[0]);
+        Assert.Equal("شامبو بزيت الارجان", reader.Texts[0]);
+        Assert.Single(pack.Entries);
+    }
+
+    [Fact]
+    public async Task AGreetingBeforeThePicturesDoesNotBecomeTheirCaption()
+    {
+        // The caption that may attach to the pictures is one that reads as a product. A greeting must not decide their
+        // fate: the pictures stay an undescribed group and reach a reviewer instead of being skipped with the greeting.
+        var reader = new Recording(new VisionProduct { Name = "شامبو", Confidence = 0.9 });
+
+        var pack = await new VisionPackBuilder(reader, new AnyFetcher(), new VisionOptions())
+            .BuildAsync([Text(1, "أهلاً بيكم في قناتنا"), Pictures(2, 2)], "EGP", TestContext.Current.CancellationToken);
+
+        // One request for the pictures, with no caption attached: the greeting was not allowed to describe them.
+        Assert.Equal(1, reader.Calls);
+        Assert.Null(reader.Texts[0]);
+        Assert.Single(pack.Entries);
+    }
+
+    [Fact]
     public async Task ACaptionWrittenAfterThePicturesGroupsWithThemToo()
     {
         var reader = new Recording(new VisionProduct { Name = "بلسم", Confidence = 0.9 });

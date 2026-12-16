@@ -15,27 +15,72 @@ public static class PostRunGrouper
 
         var groups = new List<PostGroup>();
         var run = new List<ChannelPost>();
+        ChannelPost? caption = null;
 
         foreach (var post in posts)
         {
-            var isPicturesOnly = post.HasPhotos && !post.HasText;
-            if (isPicturesOnly)
+            if (post.HasPhotos && !post.HasText)
             {
                 run.Add(post);
                 continue;
             }
 
-            groups.Add(new PostGroup { PicturePosts = run, Details = post });
-            run = [];
+            if (run.Count > 0)
+            {
+                // A caption written before its pictures describes them; a post that arrives after the run describes it
+                // only when nothing came first. The caption that came first wins, because that is the one the supplier
+                // wrote for these pictures.
+                groups.Add(new PostGroup { PicturePosts = run, Details = caption ?? post });
+                run = [];
+
+                if (caption is not null)
+                {
+                    // This post now belongs to whatever comes next, not to the run it followed.
+                    caption = IsCaption(post) ? post : null;
+                    if (caption is null)
+                    {
+                        groups.Add(new PostGroup { PicturePosts = [], Details = post });
+                    }
+                }
+
+                continue;
+            }
+
+            if (caption is not null)
+            {
+                groups.Add(new PostGroup { PicturePosts = [], Details = caption });
+                caption = null;
+            }
+
+            if (IsCaption(post))
+            {
+                caption = post;
+            }
+            else
+            {
+                groups.Add(new PostGroup { PicturePosts = [], Details = post });
+            }
         }
 
         if (run.Count > 0)
         {
-            groups.Add(new PostGroup { PicturePosts = run });
+            groups.Add(new PostGroup { PicturePosts = run, Details = caption });
+        }
+        else if (caption is not null)
+        {
+            groups.Add(new PostGroup { PicturePosts = [], Details = caption });
         }
 
         return groups;
     }
+
+    /// <summary>
+    /// True when a post can be the caption of the pictures that follow it. A greeting or a bare offer cannot: attaching
+    /// one would let it decide the pictures' fate, and the pictures would be skipped with it instead of reaching a
+    /// reviewer undescribed.
+    /// </summary>
+    private static bool IsCaption(ChannelPost post) =>
+        post.HasText && SanfBox.Domain.Extraction.PostKindClassifier.Classify(post.Text) == SanfBox.Domain.Extraction.PostKind.Product;
 
     /// <summary>How many pictures each group holds, which is what a detail mapping would have to line up with.</summary>
     public static IReadOnlyList<int> PictureCounts(IReadOnlyList<PostGroup> groups)

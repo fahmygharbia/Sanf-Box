@@ -39,9 +39,24 @@ public sealed class PostRunGrouperTests
     }
 
     [Fact]
-    public void ARunWithNothingAfterItIsKeptUndescribedRatherThanInvented()
+    public void ACaptionBeforeThePicturesDescribesThem()
     {
+        // The plan names a caption written before the pictures and one written after them as the same case. This is the
+        // before case: the caption is held until the pictures arrive and then describes them.
         var groups = PostRunGrouper.Group([Text(1, "منتج"), Pictures(2, 4), Pictures(3, 6)]);
+
+        var only = Assert.Single(groups);
+        Assert.True(only.HasDetails);
+        Assert.Equal(10, only.PictureCount);
+        Assert.Equal("منتج", only.Text);
+    }
+
+    [Fact]
+    public void AGreetingBeforeThePicturesIsNotTheirCaptionAndTheRunStaysUndescribed()
+    {
+        // A greeting must not decide the pictures' fate: it is not a caption, so the run keeps no details and reaches a
+        // reviewer instead of being skipped along with the greeting.
+        var groups = PostRunGrouper.Group([Text(1, "أهلاً بيكم في قناتنا"), Pictures(2, 4), Pictures(3, 6)]);
 
         Assert.Equal(2, groups.Count);
         Assert.False(groups[1].HasDetails);

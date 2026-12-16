@@ -45,6 +45,45 @@ public sealed class VisionAcceptanceFixtures
     }
 
     [Fact]
+    public async Task APictureThatFailsToFetchCountsAsOneNotReadAndTheOthersStillDo()
+    {
+        // Three distinct pictures offered, the cap is ten so nothing was cut, and one fetch fails: exactly one picture
+        // was not read, and the buyer gets that one number rather than a story about why.
+        var fetcher = new PartlyBrokenFetcher("https://cdn/1/1.jpg");
+        var reader = new FixedReader(new VisionReading
+        {
+            Model = "stub",
+            Products = [new VisionProduct { Name = "شامبو", Confidence = 0.9, ImageIndexes = [1] }],
+        });
+
+        var pack = await new VisionPackBuilder(reader, fetcher, new VisionOptions())
+            .BuildAsync([Pictures(1, 3), Text(2, "شامبو")], "EGP", TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, pack.Pictures.Count);
+        Assert.Equal(1, pack.PicturesNotRead);
+    }
+
+    [Fact]
+    public async Task TheSamePicturePostedTwiceIsOneOfferedPictureAndNothingUnread()
+    {
+        var shared = new ChannelPost(Handle(), 1, DateTimeOffset.UnixEpoch.AddMinutes(1), null, [new PostMedia(MediaKind.Photo, "https://cdn/same.jpg", 0)]);
+        var again = new ChannelPost(Handle(), 2, DateTimeOffset.UnixEpoch.AddMinutes(2), "شامبو", [new PostMedia(MediaKind.Photo, "https://cdn/same.jpg", 0)]);
+        var reader = new FixedReader(new VisionReading
+        {
+            Model = "stub",
+            Products = [new VisionProduct { Name = "شامبو", Confidence = 0.9, ImageIndexes = [1] }],
+        });
+
+        var pack = await new VisionPackBuilder(reader, new AnyFetcher(), new VisionOptions())
+            .BuildAsync([shared, again], "EGP", TestContext.Current.CancellationToken);
+
+        // One distinct picture was offered and it was read, so nothing is unread - a URL repeated across posts must not
+        // inflate the offered side.
+        Assert.Single(pack.Pictures);
+        Assert.Equal(0, pack.PicturesNotRead);
+    }
+
+    [Fact]
     public async Task APictureThatCannotBeFetchedDoesNotTakeTheOthersWithIt()
     {
         var fetcher = new PartlyBrokenFetcher("https://cdn/1/1.jpg");

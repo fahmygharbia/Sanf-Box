@@ -86,14 +86,29 @@ delivered document carries twelve (none were read) and that the pack's own text 
 product post with three pictures beside a greeting with two: one picture read, four offered and not read, so the
 difference between a post that was read and one that was skipped is visible in the number.
 
+## One number, from one function, on both paths
+
+The buyer gets one number: how many of the pictures he posted were not read, whatever the reason - cut by the request
+cap, failed to fetch, or skipped with a post that was not a product. `PictureCoverage.NotRead` is that one computation:
+distinct offered URLs minus the pictures actually fetched and handed on. Both readers call it, so the same posts cannot
+produce two different numbers depending on which reader ran, and a URL repeated across posts cannot inflate the offered
+side. The causes are counted separately in the statistics (fetch failures) and here, not as a second sentence on the
+pack. Tests on the vision path: three pictures with one failed fetch gives exactly one not read, and one picture posted
+twice gives none unread.
+
+## A caption written before the pictures now groups with them
+
+A caption after the pictures grouped; a caption before them did not, so the model was shown the pictures with no text at
+all. `PostRunGrouper` now holds a product caption until the pictures that follow it arrive, and the caption that came
+first wins over a post that arrives after the run. A greeting or a bare offer is never held as a caption: attaching one
+would let it decide the pictures' fate, and the pictures would be skipped with it instead of reaching a reviewer
+undescribed. Tests: the caption-before case (one request, the caption reaching the model), the greeting-before case (one
+request, no caption attached), and the caption-after case that already held.
+
 ## Findings this milestone has not fixed
 
-- **A caption written before the pictures does not group with them.** A caption after the pictures groups; a caption
-  before them does not, so the model is shown the pictures with no text. The plan asks for before/after caption as one
-  case, so this is a gap, found by writing the fixture. The fixture is not committed while it fails; the grouping rule
-  is `PostRunGrouper` and it is the next thing to change.
-- **The same picture posted twice is fetched and shown twice.** Not a wrong answer in the pack, but it spends a picture
-  slot in a request that carries ten, which is money.
+- **The same picture posted twice is fetched and shown twice.** The count is right - it is one offered picture and
+  nothing unread - but the fetch and the request slot are spent twice. Money, not a wrong answer.
 
 ## Variants: one product with three sizes is one row
 

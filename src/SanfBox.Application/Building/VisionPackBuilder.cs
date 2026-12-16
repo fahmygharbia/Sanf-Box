@@ -125,19 +125,9 @@ public sealed class VisionPackBuilder
             Reader = _vision.Name,
             ReaderFailure = firstFailure,
 
-            // Offered minus read, both counted as distinct pictures: a picture posted twice is one picture, and a
-            // picture nobody looked at is one nobody looked at. Anything else would be arithmetic on the posts
-            // rather than on what actually happened.
-            PicturesNotRead = Math.Max(0, Offered(posts) - pictures.Count),
+            PicturesNotRead = PictureCoverage.NotRead(posts, pictures.Keys),
         };
     }
-
-    /// <summary>The distinct pictures the posts offered.</summary>
-    private static int Offered(IReadOnlyList<ChannelPost> posts) =>
-        posts.SelectMany(post => post.Photos)
-            .Select(photo => photo.Url)
-            .Distinct(StringComparer.Ordinal)
-            .Count();
 
     private static ProductEntry Row(
         PostGroup group,

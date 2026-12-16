@@ -227,12 +227,10 @@ public sealed class BuildSanfBoxHandler
             Coverage = readState.Notice,
             Mode = PackMode.Ocr,
 
-            // Offered minus read, both as distinct pictures. The read side is the pictures this path actually fetched
-            // and handed to the reader, not an assumption that every post gave up exactly one: a skipped post reads
-            // none, and a reader that reads three reads three.
-            PicturesNotRead = request.ReadPictures
-                ? Math.Max(0, posts.SelectMany(post => post.Photos).Select(photo => photo.Url).Distinct(StringComparer.Ordinal).Count() - pictures.Count)
-                : 0,
+            // The same count the model path uses, from the same function: what the posts offered that this path did not
+            // fetch and hand on. A pack built without reading pictures at all says nothing, since that is a different
+            // answer ("no pictures were read") and its own statistic already carries it.
+            PicturesNotRead = request.ReadPictures ? PictureCoverage.NotRead(posts, pictures.Keys) : 0,
         };
 
         progress?.Report(new PackProgress(PackStage.Assembling, entries.Count, entries.Count, "Assembling the pack"));
