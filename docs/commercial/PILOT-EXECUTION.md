@@ -120,7 +120,7 @@ Public pilot: simple sample/offer page or approved direct sales channel, actual 
 | ID | State | Evidence / tested SHA / commit |
 |---|---|---|
 | SP-001 | PARTIAL | Tested SHA 4a8e0d0. Build 0 warnings/0 errors, 234 tests passed, API starts and answers /api/health 200 while data routes answer 503 without configuration, Angular builds from the lockfile, CLI produced DOCX 456,103 B and PDF 222,317 B from a public channel in 12.9 s. Evidence: evidence/SP-001-baseline.md. BLOCKED: SQL Server runtime evidence (migrations, fresh/upgrade, persistence round trips, authenticated routes) - no database on the execution machine; command recorded in the evidence file. Not closed. |
-| SP-002 | NOT_STARTED | — |
+| SP-002 | PARTIAL | Tested SHA 0dae3c2 + this record. Implemented and unit-tested: egress guard on every fetch and every redirect hop, refusal sentence at the store entry point, feature switches off by default with a 404 gate, client-header check on mutations, per-address limit on sign-in/forgot/reset. 279 tests pass. Evidence: evidence/SP-002-security.md. BLOCKED: HTTP-level observation of the middleware and the two-account isolation/audit matrix (no database); oversized-upload case has no route yet (SP-005). Not closed. |
 | SP-003 | NOT_STARTED | — |
 | SP-004 | NOT_STARTED | — |
 | SP-005 | NOT_STARTED | — |

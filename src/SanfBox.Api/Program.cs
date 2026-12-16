@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
+using SanfBox.Api.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using SanfBox.Api;
@@ -65,6 +66,11 @@ builder.Services.AddSingleton<SanfBox.Api.ProviderProblems>();
 
 // The build's progress channel: one socket per screen, and the server says what changed instead of being asked.
 builder.Services.AddSignalR();
+
+// The switches that keep unreleased commercial features dark, off unless an operator turns one on.
+builder.Services.Configure<SanfBox.Api.Security.FeatureOptions>(
+    builder.Configuration.GetSection(SanfBox.Api.Security.FeatureOptions.SectionName));
+builder.Services.AddSingleton<SanfBox.Api.Security.AuthRateLimiter>();
 builder.Services.AddSingleton<SanfBox.Api.AccountGateCache>();
 builder.Services.AddSingleton<SanfBox.Api.BuildJobs>();
 builder.Services.AddSingleton<SanfBox.Api.ChannelPostCounter>();
@@ -304,6 +310,11 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
         path = context.Request.Path.Value,
     }).ConfigureAwait(false);
 }));
+
+// Two locks in front of the session: a state-changing request must come from this application's client, and
+// the three routes a stranger can reach without a session are counted per address.
+app.UseClientGuard();
+app.UseAuthRateLimit();
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -995,6 +1006,15 @@ app.MapPost("/api/packs", (
     if (string.IsNullOrWhiteSpace(request.Channel) && string.IsNullOrWhiteSpace(request.Store))
     {
         return Results.Json(new { error = "اكتب اسم القناة أو لينك المتجر الأول." }, statusCode: StatusCodes.Status400BadRequest);
+    }
+
+    // A store address that points at this machine or a private network is refused here, with the reason, before
+    // any job exists. The reader checks every hop as well; this is the answer the person can act on.
+    if (!string.IsNullOrWhiteSpace(request.Store)
+        && Uri.TryCreate(request.Store, UriKind.Absolute, out var storeAddress)
+        && SanfBox.Infrastructure.Sources.EgressGuard.Refuse(storeAddress) is { } refusal)
+    {
+        return Results.Json(new { error = refusal }, statusCode: StatusCodes.Status400BadRequest);
     }
 
     var accountId = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
