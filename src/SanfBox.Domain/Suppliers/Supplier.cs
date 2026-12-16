@@ -82,10 +82,14 @@ public sealed record Supplier(
     /// The sources a build may read for this account. A hidden supplier has none: hiding is enforced here as
     /// well as at the endpoint, because a control that only exists on the screen is not a control.
     /// </summary>
+    /// <remarks>
+    /// Fails closed: only an explicitly visible supplier is readable. A value that is not one of the two known
+    /// visibilities - a number from a hand-written request, a row written by an older build - is not visible.
+    /// </remarks>
     public IEnumerable<SupplierSource> ReadableSources(string? accountId) =>
-        Visibility == SupplierVisibility.Hidden
-            ? []
-            : Sources.Where(source => source.ReadableBy(accountId));
+        Visibility == SupplierVisibility.Visible
+            ? Sources.Where(source => source.ReadableBy(accountId))
+            : [];
 
     /// <summary>True when any source may be read for this account: what a build checks before it starts.</summary>
     public bool UsableBy(string? accountId) => ReadableSources(accountId).Any();

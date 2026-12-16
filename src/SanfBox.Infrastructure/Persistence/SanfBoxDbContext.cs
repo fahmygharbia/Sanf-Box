@@ -142,7 +142,10 @@ public abstract class SanfBoxDbContext : DbContext
             audit.Property(row => row.At).IsRequired();
             audit.HasIndex(row => new { row.SupplierId, row.At });
             audit.HasIndex(row => row.Action);
-            audit.HasOne<Supplier>().WithMany().HasForeignKey(row => row.SupplierId).OnDelete(DeleteBehavior.Cascade);
+
+            // Restrict, not cascade: the trail must outlive the supplier. Deleting a supplier that has history is
+            // refused rather than quietly erasing the record of who hid or denied what.
+            audit.HasOne<Supplier>().WithMany().HasForeignKey(row => row.SupplierId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<PasswordResetToken>(token =>

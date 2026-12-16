@@ -601,7 +601,7 @@ app.MapPost("/api/accounts", async (
         return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
     }
 
-    var role = Enum.TryParse<SanfBox.Application.Accounts.AccountRole>(body.Role, ignoreCase: true, out var parsed)
+    var role = SanfBox.Api.RequestEnums.TryParseDefined<SanfBox.Application.Accounts.AccountRole>(body.Role, out var parsed)
         ? parsed
         : SanfBox.Application.Accounts.AccountRole.User;
 
@@ -665,7 +665,7 @@ app.MapPut("/api/accounts/{id}/role", async (
         return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
     }
 
-    if (!Enum.TryParse<SanfBox.Application.Accounts.AccountRole>(body.Role, ignoreCase: true, out var role)
+    if (!SanfBox.Api.RequestEnums.TryParseDefined<SanfBox.Application.Accounts.AccountRole>(body.Role, out var role)
         || role == SanfBox.Application.Accounts.AccountRole.Owner)
     {
         return Results.BadRequest(new { error = "الدور ده مش متاح من هنا. المالك بيتحدد من الإعدادات." });
@@ -1463,6 +1463,7 @@ app.MapPut("/api/suppliers/{id}", async (
 app.MapDelete("/api/suppliers/{id}", async (
     string id,
     [FromServices] SanfBox.Application.Suppliers.ISupplierStore? suppliers,
+    [FromServices] SanfBox.Application.Suppliers.ISupplierDirectory? directory,
     CancellationToken cancellationToken) =>
 {
     if (suppliers is null)
@@ -1470,8 +1471,31 @@ app.MapDelete("/api/suppliers/{id}", async (
         return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
     }
 
-    var removed = await suppliers.DeleteAsync(id, cancellationToken).ConfigureAwait(false);
-    return removed ? Results.Ok(new { id, removed = true }) : Results.NotFound(new { error = "المورد ده مش موجود." });
+    // A supplier that has been hidden, denied or edited has a trail. Deleting it would take that trail with it,
+    // so the delete is refused while history exists; hiding it is the reversible way to take it out of the way.
+    if (directory is not null)
+    {
+        var trail = await directory.AuditAsync(id, cancellationToken).ConfigureAwait(false);
+        if (trail.Count > 0)
+        {
+            return Results.Json(
+                new { error = "المورد ده ليه سجل تغييرات، فمش بنمسحه. اقفله بالظهور بدل المسح." },
+                statusCode: StatusCodes.Status409Conflict);
+        }
+    }
+
+    try
+    {
+        var removed = await suppliers.DeleteAsync(id, cancellationToken).ConfigureAwait(false);
+        return removed ? Results.Ok(new { id, removed = true }) : Results.NotFound(new { error = "المورد ده مش موجود." });
+    }
+    catch (DbUpdateException)
+    {
+        // The database holds the same rule as the check above, so a row that appeared in between is a refusal too.
+        return Results.Json(
+            new { error = "المورد ده ليه سجل تغييرات، فمش بنمسحه. اقفله بالظهور بدل المسح." },
+            statusCode: StatusCodes.Status409Conflict);
+    }
 }).RequireAuthorization("Admin");
 
 // The directory: every supplier with its sources, and the controls an admin has over them. These controls are
@@ -1503,12 +1527,12 @@ app.MapPost("/api/directory/{id}/sources", async (
         return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
     }
 
-    if (!Enum.TryParse<SanfBox.Domain.Suppliers.SourceKind>(body.Kind, ignoreCase: true, out var kind))
+    if (!SanfBox.Api.RequestEnums.TryParseDefined<SanfBox.Domain.Suppliers.SourceKind>(body.Kind, out var kind))
     {
         return Results.BadRequest(new { error = "نوع المصدر مش معروف." });
     }
 
-    if (!Enum.TryParse<SanfBox.Domain.Suppliers.SourceStatus>(body.Status ?? "Proposed", ignoreCase: true, out var status))
+    if (!SanfBox.Api.RequestEnums.TryParseDefined<SanfBox.Domain.Suppliers.SourceStatus>(body.Status ?? "Proposed", out var status))
     {
         return Results.BadRequest(new { error = "حالة المصدر مش معروفة." });
     }
@@ -1534,7 +1558,7 @@ app.MapPost("/api/directory/{id}/source-status", async (
         return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
     }
 
-    if (!Enum.TryParse<SanfBox.Domain.Suppliers.SourceStatus>(body.Status, ignoreCase: true, out var status))
+    if (!SanfBox.Api.RequestEnums.TryParseDefined<SanfBox.Domain.Suppliers.SourceStatus>(body.Status, out var status))
     {
         return Results.BadRequest(new { error = "حالة المصدر مش معروفة." });
     }
@@ -1557,7 +1581,7 @@ app.MapPost("/api/directory/{id}/visibility", async (
         return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
     }
 
-    if (!Enum.TryParse<SanfBox.Domain.Suppliers.SupplierVisibility>(body.Visibility, ignoreCase: true, out var visibility))
+    if (!SanfBox.Api.RequestEnums.TryParseDefined<SanfBox.Domain.Suppliers.SupplierVisibility>(body.Visibility, out var visibility))
     {
         return Results.BadRequest(new { error = "الظهور مش معروف." });
     }

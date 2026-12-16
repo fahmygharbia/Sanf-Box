@@ -522,7 +522,7 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                     b.HasOne("SanfBox.Infrastructure.Persistence.Supplier", null)
                         .WithMany()
                         .HasForeignKey("SupplierId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

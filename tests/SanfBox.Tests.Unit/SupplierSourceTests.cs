@@ -63,6 +63,25 @@ public sealed class SupplierSourceTests
     }
 
     [Fact]
+    public void AVisibilityThatIsNotTheKnownVisibleValueIsNotReadable()
+    {
+        // A hand-written body can carry a number that parses but names nothing. It must fail closed.
+        var undefined = (SupplierVisibility)2;
+        var supplier = new Supplier(
+            "s4",
+            "shop",
+            undefined,
+            [Qualified(SourceKind.TelegramChannel, "shop")],
+            [],
+            null,
+            null);
+
+        Assert.Empty(supplier.ReadableSources(null));
+        Assert.False(supplier.UsableBy(null));
+        Assert.False(supplier.InDirectory);
+    }
+
+    [Fact]
     public void AHiddenSupplierHasNoReadableSourcesAtAll()
     {
         var supplier = new Supplier(

@@ -79,6 +79,59 @@ public sealed class DatabaseMigrationTests
         Assert.Equal(sqlServer.Count, postgres.Count);
     }
 
+    [Fact]
+    public void TheSupplierAuditForeignKeyRefusesToTakeTheTrailWithIt()
+    {
+        using var context = new SqlServerSanfBoxDbContext(
+            new DbContextOptionsBuilder<SqlServerSanfBoxDbContext>()
+                .UseSqlServer("Server=localhost;Database=SanfBox;User Id=sa;Password=Your_password123;TrustServerCertificate=True")
+                .Options);
+
+        var audit = context.Model.FindEntityType(typeof(SupplierAuditRow));
+
+        Assert.NotNull(audit);
+        var foreignKey = Assert.Single(audit!.GetForeignKeys());
+        Assert.Equal(DeleteBehavior.Restrict, foreignKey.DeleteBehavior);
+    }
+
+    [Fact]
+    public void BothEnginesGenerateAnAuditForeignKeyThatDoesNotCascade()
+    {
+        var sqlServer = AuditTable(Script(new SqlServerSanfBoxDbContext(
+            new DbContextOptionsBuilder<SqlServerSanfBoxDbContext>()
+                .UseSqlServer("Server=localhost;Database=SanfBox;User Id=sa;Password=Your_password123;TrustServerCertificate=True")
+                .Options)));
+        var postgres = AuditTable(Script(new PostgresSanfBoxDbContext(
+            new DbContextOptionsBuilder<PostgresSanfBoxDbContext>()
+                .UseNpgsql("Host=localhost;Database=sanfbox;Username=postgres;Password=postgres")
+                .Options)));
+
+        Assert.DoesNotContain("CASCADE", sqlServer, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("CASCADE", postgres, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("NO ACTION", sqlServer, StringComparison.Ordinal);
+        Assert.Contains("RESTRICT", postgres, StringComparison.Ordinal);
+    }
+
+    /// <summary>The CREATE TABLE block for the audit table, which is where the generated schema puts its key.</summary>
+    private static string AuditTable(string script)
+    {
+        var lines = script.Split('\n');
+        var start = Array.FindIndex(lines, line => line.Contains("CREATE TABLE", StringComparison.Ordinal) && line.Contains("SupplierAudits", StringComparison.Ordinal));
+        Assert.True(start >= 0, "no CREATE TABLE for SupplierAudits was generated");
+
+        var block = new List<string>();
+        for (var index = start; index < lines.Length; index++)
+        {
+            block.Add(lines[index]);
+            if (lines[index].TrimEnd().EndsWith(");", StringComparison.Ordinal))
+            {
+                break;
+            }
+        }
+
+        return string.Join('\n', block);
+    }
+
     private static string Script(SanfBoxDbContext context)
     {
         using (context)

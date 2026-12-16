@@ -38,24 +38,40 @@ deduplicated by identity key), `POST /api/directory/{id}/source-status` (qualify
 `POST /api/directory/{id}/visibility` (hide, show). All four are `Admin` only and all four refuse a source that
 is not that supplier's.
 
+**The trail survives the supplier.** Review found the audit row cascading on delete, so deleting a supplier
+would have taken its history with it. The foreign key is now `Restrict`, and `DELETE /api/suppliers/{id}` refuses
+with `409` and a plain refusal while any audit row exists: hiding is the reversible way to take a supplier out of
+the way, and it leaves the record of who did what. The database holds the same rule, so a row that appears between
+the check and the delete is refused rather than erased. Migration: `SupplierAuditRestrict`, both engines.
+
+**An undefined value is refused, and reads nothing if it exists anyway.** `Enum.TryParse` answers true for a
+number no member carries, so a body saying `"2"` used to reach the domain as a visibility nobody named, and the
+visibility rule read it as allowed. Two changes: every route that reads a name from a body now goes through
+`RequestEnums.TryParseDefined` (parses, then requires `Enum.IsDefined`) and answers `400`; and the domain rule
+fails closed - `ReadableSources` returns sources only for `Visible`, so anything else, named or not, reads
+nothing. A posted `"2"` is refused at the door, and a row already holding it still reads nothing.
+
 ## Verified by running
 
 | Check | Result |
 |---|---|
 | Solution build | 0 errors |
-| Full test suite | 302 tests, 0 failed |
+| Full test suite | 310 tests, 0 failed |
 | Identity rules | six channel spellings and four website spellings each collapse to one key; the same value under two kinds gives two different keys; an empty value has no key |
 | Read rules | qualified readable by anyone, proposed only by its proposer, denied and paused never, hidden supplier none |
 | Manual vendor | allowed, and a hidden one still takes no part in a build |
-| Migrations | `SupplierDirectory` and `SupplierAudit` generated for SQL Server and PostgreSQL |
+| Migrations | `SupplierDirectory`, `SupplierAudit` and `SupplierAuditRestrict` generated for SQL Server and PostgreSQL |
+| Undefined values | `"2"` and `"-1"` are refused for visibility, source kind, source status and account role; the known names and numbers still parse; an undefined visibility already in a row reads nothing and is not in the directory |
+| Audit survives delete | the model's audit foreign key is `Restrict`, and the generated schema for both engines creates it with `NO ACTION` / `RESTRICT` and no `CASCADE` |
 
 ## BLOCKED
 
 Everything that needs the database: that the tables actually create, that the unique identity index holds under
 a real insert, that a channel and a typed record with the same value produce two rows rather than one, that a
 duplicate source is answered rather than duplicated, that every audited change writes its row with its actor
-and reason, that hiding removes a supplier from a list and from a build, and that the five routes answer as
-described over HTTP. The command is the same
+and reason, that hiding removes a supplier from a list and from a build, that the five routes answer as
+described over HTTP, and that `DELETE /api/suppliers/{id}` answers `409` for a supplier with history and
+`200` for one without. The command is the same
 one recorded in the SP-001 evidence file:
 
 ```bash
@@ -75,5 +91,6 @@ dotnet run --project src/SanfBox.Api
 
 ## State
 
-- SP-003: PARTIAL. Domain rules, storage, migrations, store and admin API implemented; screen surface, the pack
-  flow's switch to the directory, and every runtime check BLOCKED or outstanding. No acceptance claimed.
+- SP-003: PARTIAL. Domain rules, storage, migrations, store and admin API implemented, including the two review
+  corrections above; screen surface, the pack flow's switch to the directory, and every runtime check BLOCKED or
+  outstanding. No acceptance claimed.
