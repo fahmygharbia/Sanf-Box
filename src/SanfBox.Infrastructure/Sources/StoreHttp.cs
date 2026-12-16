@@ -15,7 +15,15 @@ public sealed class StoreHttp : IStoreHttp, IDisposable
 
     public StoreHttp(HttpClient? client = null)
     {
-        _client = client ?? new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+        // The socket is opened by the guard, not by the handler: the address that was validated is the address
+        // that gets connected to, and a name that answers differently on a second lookup never gets a second
+        // lookup. The request keeps its own host, so the Host header and TLS SNI are still the shop's.
+        _client = client ?? new HttpClient(new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            ConnectCallback = new GuardedConnection().ConnectAsync,
+        });
         _client.Timeout = TimeSpan.FromSeconds(30);
         if (!_client.DefaultRequestHeaders.Contains("User-Agent"))
         {

@@ -93,10 +93,16 @@ public static class EgressGuard
         {
             resolved = await Dns.GetHostAddressesAsync(address.DnsSafeHost, cancellationToken).ConfigureAwait(false);
         }
-        catch (SocketException)
+        catch (Exception error) when (error is SocketException or ArgumentException)
         {
-            // An unresolvable name is not a private one: the caller reports it as unavailable, which is true.
-            return null;
+            // A name that could not be looked up was never checked, so it is refused. Answering "allowed" here
+            // is what lets a name that resolves one way now and another way at connect time get through.
+            return "معرفناش نترجم اسم الموقع ده، فمش بنجيب منه.";
+        }
+
+        if (resolved.Length == 0)
+        {
+            return "معرفناش نترجم اسم الموقع ده، فمش بنجيب منه.";
         }
 
         return resolved.Length > 0 && resolved.Any(IsRefused) ? RefusedAddress : null;

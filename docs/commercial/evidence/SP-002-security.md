@@ -29,6 +29,17 @@ the acceptance cannot run on this machine and is recorded as BLOCKED with the re
 5. **The three routes a stranger can reach are counted.** `AuthRateLimiter` allows ten attempts per address
    per minute on sign-in, forgot and reset, answering 429 with `Retry-After` after that.
 
+6. **The address that is checked is the address that is connected to.** Checking a name and then handing the
+   name to a client that resolves it again is not a check: the second answer can be a different address, and
+   that is the one the socket reaches. `GuardedConnection` resolves once, refuses any answer inside the private
+   network, opens the socket to the checked address itself through `SocketsHttpHandler.ConnectCallback`, and
+   checks the address actually reached as a backstop. The request keeps its own host name, so the Host header
+   and TLS SNI remain the shop's.
+
+7. **A lookup that fails is a refusal.** Both `EgressGuard.RefuseAsync` and `GuardedConnection` used to treat a
+   failed name lookup as "not private", which reads as allowed. A name nobody could look up was never checked,
+   so it is refused, and the only fetch that proceeds is one whose validated address was connected to.
+
 ## Verified by running
 
 | Check | Result |
@@ -38,6 +49,7 @@ the acceptance cannot run on this machine and is recorded as BLOCKED with the re
 | Guard unit tests | 33 cases: loopback, private, link-local, metadata, single-label, non-http schemes, allowed public addresses, range boundaries |
 | Switch unit tests | every feature off by default, unknown names shut, only state-changing methods guarded, header must match exactly |
 | Limiter unit tests | ten attempts then refused, a second address unaffected, window reopens after a minute, `Retry-After` positive |
+| Connection unit tests | a resolver that answers public then private is called exactly once and the public address is the one kept; a private answer, a mixed answer, an empty answer and a throwing resolver are all refused; and against a real listener on this machine, a refused name opens no socket at all |
 | API with no configuration | starts; `/api/health` 200; data routes 503 with the application's own message |
 
 ## BLOCKED
