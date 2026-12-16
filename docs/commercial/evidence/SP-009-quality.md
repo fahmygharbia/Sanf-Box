@@ -46,8 +46,9 @@ made here - with the build refused there are no rows to merge.
 ## A benchmark with real denominators, and what it does not prove
 
 `PackQualityBenchmarkTests` runs the real handler over a fixed set of synthetic supplier posts - three products and two
-posts that are not products (a greeting and a bare offer) - and computes precision and recall by name instead of asserting
-by eye. On that set: three rows, precision 1.0, recall 1.0. The numbers are in the assertion messages, so a change that
+posts that are not products (a greeting and a bare offer) - and scores the result through `BenchmarkScore` instead of
+asserting by eye; how that score is counted, and the two ways it used to flatter the build, is the section below. On that
+set: three rows, precision 1.0, recall 1.0. The numbers are in the assertion messages, so a change that
 lowers them fails with the count and the names rather than with a bare inequality.
 
 What it does not prove: the set is synthetic, small and written by the person who wrote the reader. It is the harness and
@@ -57,9 +58,12 @@ is data the reader was not tuned on.
 
 ## What is not built yet
 
-Everything else in the milestone: the automated validation statuses, the operator exception/correction/suppress workflow
-with audit and evidence, the quality reports and the held-out benchmark with real denominators. None of it is started, and
-this file will say so until a test says otherwise.
+Read this after the rest of the file, because most of what used to be listed here is now built and described below: the
+automated validation statuses, the operator exception/correction/suppress workflow with its audit and evidence, and the
+per-pack quality report all exist with tests. What is genuinely missing is the queue a person works from: the rows needing
+review are computed and carried with every built pack, but no route and no screen show them yet. The held-out benchmark
+over authorised real groups is also still missing, for the reason the section above gives - there is no committed set of
+real supplier posts to hold out.
 
 ## The benchmark's arithmetic was wrong in two ways, and both are now the code's
 
@@ -114,8 +118,19 @@ order, latest wins, a second row's decision not mixed in) and `AnActionThatWould
 both in `SanfBox.Tests.Database` so they run against the real engine. They skip on a machine with no engine and are
 proved by the `Database` CI job, which is also the first run of this migration.
 
-**Still open, and not claimed done:** there is no exception queue screen and no route that lists the rows needing
-review - the statuses are computed per pack and the decisions are recorded, but nothing yet shows a person the queue
-that the plan's admin navigation expects. The held-out benchmark over authorised real groups is outstanding for the same
-reason SP-007's real-image set is: there is no committed set of real supplier posts in the repository, and inventing one
-would be the exact kind of plausible-but-wrong evidence this program is meant to avoid.
+### The rows that need a person travel with the pack
+
+`QualityQueue` turns a built pack and the operator history into the list a person works from: every row whose automated
+checks did not pass, in pack order, with its status, its reasons and whatever was already decided about it. It is derived
+every time rather than stored, so it cannot disagree with the pack or with the history. A row's key is the product's own
+link, so a decision made about a row is still about that row the next time the same source is built. A suppressed row is
+listed as rejected rather than dropped: hiding it would make the queue look as if the row never existed.
+
+Every built pack's summary now carries that list, its counts, and the per-row reasons, so the queue can be read from a pack
+that was built earlier instead of paying for the pull again. Tests: `QualityQueueTests` - only rows with something wrong
+are listed, a row's key survives a rebuild, and a suppressed row comes back as rejected with the decision attached.
+
+**Still open, and not claimed done:** there is no route and no screen over that list yet - the data is in every pack, and
+nothing serves it or shows it. The held-out benchmark over authorised real groups is outstanding for the same reason
+SP-007's real-image set is: there is no committed set of real supplier posts in the repository, and inventing one would be
+the exact kind of plausible-but-wrong evidence this program is meant to avoid.

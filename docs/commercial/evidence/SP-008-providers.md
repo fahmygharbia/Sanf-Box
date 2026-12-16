@@ -14,8 +14,12 @@ Status: IN PROGRESS. Nothing here is claimed as acceptance until a test that ran
 - every provider failing reports which failed and why, and the quota flag is true only when every one of them was out of
   quota.
 
-Tests: `VisionReaderChainTests`, six cases - the chosen order, a disabled provider never invoked even as the fallback,
-nothing enabled, a failed primary handing over, all failing, and an order naming a provider that does not exist.
+Tests: `VisionReaderChainTests`, nine cases - the chosen order, a disabled provider never invoked even as the fallback,
+nothing enabled, a failed primary handing over, all failing, an order naming a provider that does not exist, a refused
+call never being made, a store that throws leaving the paid path shut, and a model change inside the day not buying a
+fresh allowance (described at the end of this file). The order and the disabled list
+match on `Provider`, the identity that does not move when the model changes; before that they matched the reader's name,
+which for the real readers includes the model, so neither list had ever matched a provider the settings screen names.
 
 ## The decision about whether to pay at all is tested where it is made
 
@@ -71,16 +75,23 @@ the provider is never called and the chain fails with the reason, and a budget w
 **The count and the record survive a restart.** Both are kept in the product's own database: `ProviderUsage` holds one row
 per provider per UTC day, `ProviderCalls` holds one row per allowed call with its outcome and model, and the two are
 written in one unit of work so they cannot disagree after a crash. The budget reads the day's counts when the host starts,
-so a restart inside the day does not hand out a fresh allowance; a store that cannot be read is logged and the counters
-start from zero rather than stopping the app from answering. The CLI has no database of its own, so its budget stays per
-run - said here rather than implied. Tests: `ProviderBudgetRestartTests` - a restart after the day's allowance is spent
-refuses the next call, a restart with allowance left keeps exactly what is left, and yesterday does not count against
-today.
+after the schema is known to be current, so a restart inside the day does not hand out a fresh allowance. Tests:
+`ProviderBudgetRestartTests` - a restart after the day's allowance is spent refuses the next call, a restart with
+allowance left keeps exactly what is left, and yesterday does not count against today.
+
+**Neither host can spend without a durable count.** A store that cannot be read does not start the counters from zero:
+`HydrateAsync` throws, the allowance stays unestablished, and every paid provider is refused with `AllowanceUnknown` and
+a sentence that says the reading will be local. The app still answers; what it does not do is hand out a free day. The CLI
+registers no usage store at all, so its allowance is never established and it refuses paid providers outright rather than
+resetting a per-run allowance on every invocation.
 
 ## What is still open
 
-- The admin toggle over API and UI.
-- The CLI's budget is per run, not persisted: it has no database of its own.
+- The toggle has no screen. `PUT /api/settings` carries local-only, Gemini and Cloudflare and is admin-only, so the API
+  half is done; this repository has no UI project at all (no Razor, no client app, no `wwwroot`), so the screen belongs
+  wherever that frontend lives. Recorded as a question for the owner, not invented here.
+- One open decision on the ceiling itself, described at the end of this file: one number for the installation or one per
+  provider.
 
 ## The ceiling had two holes, both closed in the SP-009 re-cut
 
