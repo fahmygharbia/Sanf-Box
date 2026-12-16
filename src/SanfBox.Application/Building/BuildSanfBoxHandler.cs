@@ -141,6 +141,13 @@ public sealed class BuildSanfBoxHandler
         var pictures = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         var pictureAttempts = 0;
         var pictureFailures = 0;
+
+        // The local reader looks at one picture per post, and the rest were offered and not looked at. The count is
+        // taken from what the posts offered rather than from what this loop happened to touch, so it means the same
+        // thing whichever reader produced the pack - including the fallback that lands here when the models fail.
+        var picturesNotRead = request.ReadPictures
+            ? posts.Sum(post => Math.Max(0, post.Photos.Count - 1))
+            : 0;
         var skipped = 0;
 
         foreach (var post in posts)
@@ -224,6 +231,7 @@ public sealed class BuildSanfBoxHandler
         {
             Coverage = readState.Notice,
             Mode = PackMode.Ocr,
+            PicturesNotRead = picturesNotRead,
         };
 
         progress?.Report(new PackProgress(PackStage.Assembling, entries.Count, entries.Count, "Assembling the pack"));

@@ -48,7 +48,7 @@ This belongs to the plan's "normalize Arabic/mixed digits" and to the "OCR price
 | Irrelevant versus product/offer/unknown | `PostKindClassifier` exists with its own vocabulary; not yet re-examined against the plan's "unknown" |
 | Arabic and mixed digits | Carried by `ArabicText.Normalize` in the parsers, and now by `DigitsToAscii` on the price/code comparison in both scripts, with tests that fail without it |
 | Album/adjacency/caption grouping | Grouping exists in `VisionPackBuilder`; the plan's evidence-aware cases are not yet fixtures |
-| Multi-item collage, variants | **Not built** |
+| Multi-item collage, variants | Variants **built** at the extraction layer (one row, many variants, tested); a picture showing several products already produces one row per product, which the builder's image index makes explicit, but there is no fixture for it yet |
 | Local OCR preprocessing, price only with explicit evidence | OCR pipeline exists; the price rule above is now evidence-based |
 | Text-only and image-only results kept | Covered by existing builder behaviour; not yet a named fixture |
 | Provider-independent validated schema with per-field uncertainty | **Built**: the schema carries a confidence per field, the parser reads the answer's `fields` object and ignores a value outside 0-1, the prompt asks for it, and the builder drops a field below the floor and sends the row to review |
@@ -70,6 +70,27 @@ because a pack can be both a capped read and short of pictures. Tests: `PackCove
 the count's wording and the line joining rather than replacing) and a builder test that offers twelve pictures and
 asserts ten read and two reported.
 
+## The count belongs to the delivered pack, not to one reader
+
+Review found that the first version of the fix carried the count only onto the vision document. When the models fail and
+the build falls back to the local reader, that document is never returned, and the fallback's own document set the
+coverage line but not the picture count - so on the fallback path the pictures the cap excluded still vanished from the
+delivered pack.
+
+The count is now taken from what the posts offered rather than from what one reader happened to touch: the local reader
+looks at one picture per post, so the rest were offered and not looked at, and the number means the same thing whichever
+reader produced the pack. `FallbackPackCoverageTests` goes through the fallback on purpose - a greeting post with twelve
+pictures and a model that refuses - and asserts the delivered document carries eleven and that the pack's own text says
+"11 صورة".
+
+## Variants: one product with three sizes is one row
+
+The plan asks for variants as part of extraction. The vision schema, the prompt and the parser now carry a product's
+sizes, colours or pack sizes, and the builder puts them on the row: one product with three sizes is one row with three
+variants, because three rows would be three products the supplier does not sell. Tests: the answer's `variants` are read
+(with digits normalised), and a builder case asserts one row carrying `S`, `M`, `L`. How a variant is printed in the DOCX
+and PDF is SP-012's business, not this milestone's.
+
 ## The finding as it stood before the fix
 
 `VisionPackBuilderTests.OneRequestCarriesAWholeRunOfPicturePostsAndItsDetails` sends two ten-picture posts plus a caption
@@ -81,8 +102,7 @@ anything, and that is a change to what a buyer reads, not a one-line counter. Ne
 
 ## Open items
 
-- Multi-item collage and variants.
-- Pictures past the request cap are dropped without a word (above).
+- A fixture for one picture showing several different products.
 - Fixtures for the plan's named cases: before/after caption, repeated images, more than ten images, corrupt images,
   conflicting offers, a malformed model response mixed with a good one.
 
