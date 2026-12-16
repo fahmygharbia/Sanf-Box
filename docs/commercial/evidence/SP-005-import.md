@@ -20,7 +20,8 @@ passing. The database tests for the import store run in the CI database job (the
   carries a macro part even when its name says xlsx; DOCX reading the first table with a merged cell repeated on
   every row it spans, refusing a document with no table rather than reading prose as rows; PDF reading its text
   layer, with the header line deciding the columns.
-- **The PDF parser is contained** (see the section below).
+- **The PDF parser is contained** (see the section below), so a PDF that kills the parser becomes a refused file
+  rather than a dead API.
 - **Caps** (`ImportLimits`): bytes, rows, columns, cell length, pages. An oversized file is refused whole, never
   truncated.
 - **The record** (`src/SanfBox.Domain/Importing/ImportRun.cs`, `Persistence/EfImportStore.cs`, table `ImportRuns`
@@ -31,8 +32,18 @@ passing. The database tests for the import store run in the CI database job (the
   existing record and re-read the kept bytes; commit writes offers from the kept bytes, appending a revision to an
   existing offer and never rewriting one; a run already committed answers with its record and writes nothing; a file
   with no supplier is not turned into offers; another account's import id is not found.
-- **Routes**: `POST /api/imports` (preview), `POST /api/imports/{id}/commit`, `GET /api/imports`, all account-scoped,
-  with the upload ceiling described below.
+- **Manual product entry** (`ImportService.CreateManualAsync`, `POST /api/imports/products`): the values an operator
+  types go through the same mapping and the same row rules a file does, so a typed price is refused for the same
+  reasons a spreadsheet price is. A product with no supplier is refused, because an offer without a supplier is not a
+  fact about anybody. The optional picture is checked by its own bytes (JPG/PNG/WebP, 8 MiB), kept like an import's
+  bytes, and recorded as `image` evidence on the offer with `FieldSource.Manual` and the note that a person chose it.
+- **A batch of pictures** (`CreateFromPicturesAsync`, `POST /api/imports/pictures`): each picture becomes a product
+  whose name comes from its file name and is stored with `titleInferred: true`, because a file name is not a
+  supplier's title; each keeps its own bytes and its own evidence; a file that is not a picture is reported and
+  skipped while the rest of the batch goes in; the batch is recorded as one committed run of kind `Image`.
+- **Routes**: `POST /api/imports` (preview), `POST /api/imports/{id}/commit`, `GET /api/imports`,
+  `POST /api/imports/products` (manual entry with an optional picture), `POST /api/imports/pictures` (a picture
+  batch), all account-scoped, with the upload ceiling described below.
 - **Migrations**: `20261216181039_ImportRuns` (SqlServer) and `20261216181111_ImportRuns` (Postgres). Generated, not
   applied anywhere from this machine.
 
@@ -43,8 +54,8 @@ passing. The database tests for the import store run in the CI database job (the
 | Supplier with direct XLSX only | `ImportReaderTests.ADirectXlsxWithArabicHeadersReadsIntoRows`, through mapping and validation to two priced rows |
 | PDF, text layer | `PdfWorkerTests.ARealPdfIsReadByTheRealWorkerThroughItsOwnProcess` reads a generated PDF through the child process and gets a sheet with headers and rows |
 | PDF, scan | The scan path is built (page pictures out of the PDF, local tesseract, lines grouped by the line they sat on) and tested for its refusal and its line grouping; reading an actual scanned page end to end is **not** tested here and is listed as open |
-| DOCX and image batch | DOCX table is tested, including a merged cell. An image file is recognised by `ImportFileKind` and then refused as having no reader: the image batch is **not** built |
-| Manual SKU/category/import price tier | **Not built.** Manual product entry is open |
+| DOCX and image batch | DOCX table is tested, including a merged cell. A batch of pictures is built and tested: `ImportServiceTests.ABatchOfPicturesBecomesProductsWithInferredTitlesAndTheBadFileIsSkipped` (two pictures in, a text file skipped and reported, one committed run of kind Image, two offers and two evidence rows) |
+| Manual SKU/category/import price tier | `ImportServiceTests.AManualProductGoesThroughTheSameRulesAFileDoes` (SKU, approved category, unit price, carton units and minimum order all land on the offer, and a typed non-number is refused with `bad-number`), `AManualProductWithNoSupplierIsRefusedBecauseAnOfferBelongsToSomeone`, `APictureThatIsNotAPictureIsRefusedWhileTheProductStays`, `ARealPictureIsKeptAndRecordedAsEvidenceOnTheOffer` |
 | Ambiguous header | `ImportMappingTests.TwoColumnsThatMeanOneFieldAreReportedAndNeitherOfThemIsUsed` |
 | Malformed and excess input | `ImportFileKindTests` (unknown kind, no name, macro by name), `ImportReaderTests.AFileWithMoreRowsThanTheCapIsRefusedWholeRatherThanCut`, `ImportUploadLimitTests` (declared oversize refused unread, chunked oversize stopped at the cap, exactly-at-cap accepted) |
 | Formula and macro never executed | `ImportReaderTests.ACellHoldingAFormulaAndNoStoredValueIsReportedAndNeverEvaluated`, `AWorkbookThatCarriesAMacroPartIsRefusedEvenWhenItsNameSaysXlsx` |
@@ -60,8 +71,12 @@ process:
 - **GHSA-5h2j-f7p2-ffcx / CVE-2026-150677** — uncontrolled recursion via optional-content structures.
 - **GHSA-p7c2-wpq6-7vh2 / CVE-2026-135173** — uncontrolled recursion via AcroForm `/Kids`.
 
-Both say "through 0.1.16". The fix is in 0.1.17, which is alpha only, and an alpha is not going into a tool the owner
-runs himself. So 0.1.16 is used, and the blast radius is made zero instead:
+Both advisories say "through 0.1.16" and both list **Patched versions: Unknown** as published; each references a fix
+commit (`UglyToad/PdfPig@d1d74b1`) and no released version that carries it. Prerelease 0.1.17 builds exist, but nobody
+has verified that a given prerelease contains that commit, so "the fix ships in 0.1.17" is **unverified** and is not
+relied on here. An alpha is not going into a tool the owner runs himself. So 0.1.16 is used, and what is guaranteed is
+narrower than safety: **the API process survives and the file is refused with a sentence** - which is what the tests
+show, not a claim that the parser is safe to run in this process:
 
 - The API re-invokes its own executable with `--pdf-worker` as the first thing the entry point does, so the parse runs
   in a child process and never in the process serving requests. `PdfWorker.Run` has exactly one caller, the startup
@@ -76,8 +91,9 @@ runs himself. So 0.1.16 is used, and the blast radius is made zero instead:
 **What is weaker than it could be, in plain words:** PdfPig is compiled into the API assembly, because the worker is
 the same binary re-invoked. Containment is therefore a process with limits, not a separate assembly. A worker assembly
 of its own would be the stronger version and would mean the API process never loads PdfPig at all; that is a
-deployment decision for the owner, not something to do quietly. When a stable release carries the fix, it replaces
-the worker entirely and this section shrinks to a line.
+deployment decision for the owner, not something to do quietly. When a released version carries the fix - which needs
+checking against its contents rather than its version number - it replaces the worker entirely and this section shrinks
+to a line.
 
 ## Review trail
 
@@ -111,9 +127,6 @@ Each of these was found by review or by a test, fixed, and is covered by the tes
 
 ## Open items
 
-- **Image batch**: an image file is recognised and then refused; there is no reader that turns a batch of photos into
-  product rows. Part of this milestone's scope, not built.
-- **Manual product entry** with an optional image: not built.
 - **A scanned PDF read end to end**: the path exists and its pieces are tested; a scanned fixture read through the
   worker is not.
 - **Route-level isolation over HTTP**: the store-level tests cover the isolation; a test that one account's session
@@ -122,9 +135,10 @@ Each of these was found by review or by a test, fixed, and is covered by the tes
   Server on this machine. A mocked screenshot is not acceptable evidence for it.
 - **Reader-level oversize**: the service refuses before a reader sees an oversized upload, so the readers' own bounded
   read is not exercised by a test of its own.
+- **Manual entry over HTTP**: the manual and picture routes exist and the service behind them is tested; neither route
+  has an HTTP test, because that needs the CI database job.
 
 ## Next
 
-- Manual product entry and the image batch, which are the two parts of this milestone's scope that are not built.
-- The scanned-PDF fixture.
+- The scanned-PDF fixture, and HTTP tests for the five import routes in the CI database job.
 - Then SP-006 (source acquisition and lifecycle).

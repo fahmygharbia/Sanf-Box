@@ -17,8 +17,9 @@ namespace SanfBox.Api;
 ///
 /// PdfPig 0.1.16 is used knowingly. Two published high-severity advisories describe uncontrolled recursion in it
 /// (GHSA-5h2j-f7p2-ffcx / CVE-2026-150677 on optional-content structures, GHSA-p7c2-wpq6-7vh2 / CVE-2026-135173 on
-/// AcroForm /Kids). The fix is in 0.1.17, which is alpha only, so the containment above is what makes the risk
-/// acceptable until a stable release carries it. evidence/SP-005-import.md records this.
+/// AcroForm /Kids). Both list no patched version; each references a fix commit and only prerelease 0.1.17 builds exist,
+/// which nobody here has checked for that commit. What the containment above guarantees is therefore narrow and true:
+/// the API process survives and the file is refused. evidence/SP-005-import.md records this.
 /// </summary>
 public static class PdfWorker
 {

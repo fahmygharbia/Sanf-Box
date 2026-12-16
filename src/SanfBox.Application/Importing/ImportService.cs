@@ -4,6 +4,32 @@ using SanfBox.Domain.Importing;
 
 namespace SanfBox.Application.Importing;
 
+/// <summary>What an operator typed for one product. Every value is text, so it goes through the same rules a file does.</summary>
+public sealed record ManualProductInput(
+    string? Title,
+    string? Sku,
+    string? Category,
+    string? UnitPrice,
+    string? CartonPrice,
+    string? Currency,
+    string? Unit,
+    string? UnitsPerCarton,
+    string? MinimumOrder,
+    string? SupplierId);
+
+/// <summary>What manual entry produced: the product and offer, or the faults that stopped it.</summary>
+public sealed record ManualProductResult(
+    string? ProductId,
+    string? OfferId,
+    IReadOnlyList<ImportFault> Faults,
+    IReadOnlyList<ImportRowFault> RowFaults)
+{
+    public bool Created => ProductId is not null;
+}
+
+/// <summary>One picture on its way in, with the name it arrived under.</summary>
+public sealed record ImportPicture(string FileName, byte[] Bytes);
+
 /// <summary>What a preview or a commit answered: the record, the reading, and whether this file had been here before.</summary>
 public sealed record ImportOutcome(ImportRun? Run, ImportPreview Preview, bool AlreadyImported)
 {
@@ -175,6 +201,207 @@ public sealed class ImportService
 
         await _imports.MarkCommittedAsync(accountId, run.Id, written, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         return new ImportOutcome(run with { State = ImportRunState.Committed, CommittedCount = written }, preview, false);
+    }
+
+    /// <summary>
+    /// A product an operator typed in. The values go through the same mapping and the same row rules a file does, so a
+    /// price typed by hand is refused for the same reasons a price in a spreadsheet is. The optional picture is checked
+    /// by its own bytes, kept like an import's bytes, and recorded as evidence on the offer with its source and note.
+    /// </summary>
+    public async Task<ManualProductResult> CreateManualAsync(
+        string accountId,
+        ManualProductInput input,
+        ImportPicture? picture,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+        ArgumentNullException.ThrowIfNull(input);
+
+        var map = ImportMapping.Map(ManualHeaders);
+        var row = new[]
+        {
+            input.Title ?? string.Empty,
+            input.Sku ?? string.Empty,
+            input.Category ?? string.Empty,
+            input.UnitPrice ?? string.Empty,
+            input.CartonPrice ?? string.Empty,
+            input.Currency ?? string.Empty,
+            input.Unit ?? string.Empty,
+            input.UnitsPerCarton ?? string.Empty,
+            input.MinimumOrder ?? string.Empty,
+        };
+
+        var (drafts, rowFaults) = ImportValidator.Read([row], map);
+        var faults = new List<ImportFault>(map.Faults);
+
+        if (drafts.Count == 0)
+        {
+            return new ManualProductResult(null, null, faults, rowFaults);
+        }
+
+        if (string.IsNullOrWhiteSpace(input.SupplierId))
+        {
+            faults.Add(ImportFault.RefusedFile("اختار المورد الأول: العرض من غير مورد مش بيخص حد."));
+            return new ManualProductResult(null, null, faults, rowFaults);
+        }
+
+        var draft = drafts[0];
+        var now = _clock.GetUtcNow();
+        var productId = Guid.NewGuid().ToString("N");
+        var offerId = Guid.NewGuid().ToString("N");
+
+        var product = new CatalogueProduct(
+            productId,
+            accountId,
+            "manual:" + (draft.Sku ?? draft.Title).ToLowerInvariant(),
+            draft.Title,
+            titleInferred: false,
+            sourceCategory: null,
+            approvedCategory: draft.Category,
+            [],
+            now);
+
+        await _offers.SaveProductAsync(product, cancellationToken).ConfigureAwait(false);
+        await _offers.SaveOfferAsync(OfferOf(offerId, accountId, input.SupplierId!, draft, RevisionOf(draft, now, "manual:" + offerId)), cancellationToken).ConfigureAwait(false);
+
+        if (picture is not null && ImportImage.Refuse(picture.Bytes, picture.FileName) is { } refusal)
+        {
+            // The product exists; the picture did not go in, and the caller is told exactly why.
+            faults.Add(refusal);
+            return new ManualProductResult(productId, offerId, faults, rowFaults);
+        }
+
+        if (picture is not null)
+        {
+            await AttachPictureAsync(accountId, offerId, productId, picture, cancellationToken).ConfigureAwait(false);
+        }
+
+        return new ManualProductResult(productId, offerId, faults, rowFaults);
+    }
+
+    /// <summary>
+    /// A batch of product pictures. Each picture becomes a product whose name comes from its file name and is marked as
+    /// inferred, because a file name is not a supplier's title; each keeps its own bytes and its own evidence. A file
+    /// that is not a picture is reported and skipped, and the rest of the batch still goes in.
+    /// </summary>
+    public async Task<ImportOutcome> CreateFromPicturesAsync(
+        string accountId,
+        string? supplierId,
+        IReadOnlyList<ImportPicture> pictures,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+        ArgumentNullException.ThrowIfNull(pictures);
+
+        var now = _clock.GetUtcNow();
+        var rowFaults = new List<ImportRowFault>();
+        var drafts = new List<ImportDraft>();
+        var created = 0;
+        long bytes = 0;
+        var digests = new List<string>();
+
+        for (var index = 0; index < pictures.Count; index++)
+        {
+            var picture = pictures[index];
+            var row = index + 1;
+
+            if (ImportImage.Refuse(picture.Bytes, picture.FileName) is { } refusal)
+            {
+                rowFaults.Add(new ImportRowFault(row, "image", refusal.Code, refusal.Detail));
+                continue;
+            }
+
+            var draft = new ImportDraft(
+                row,
+                ImportImage.TitleFromFileName(picture.FileName),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                1,
+                null);
+
+            var productId = Guid.NewGuid().ToString("N");
+            var offerId = Guid.NewGuid().ToString("N");
+
+            var product = new CatalogueProduct(
+                productId,
+                accountId,
+                "picture:" + ImportValidator.DigestOf(picture.Bytes)[..32],
+                draft.Title,
+                titleInferred: true,
+                sourceCategory: null,
+                approvedCategory: null,
+                [],
+                now);
+
+            await _offers.SaveProductAsync(product, cancellationToken).ConfigureAwait(false);
+            await _offers.SaveOfferAsync(OfferOf(offerId, accountId, supplierId ?? string.Empty, draft, []), cancellationToken).ConfigureAwait(false);
+            await AttachPictureAsync(accountId, offerId, productId, picture, cancellationToken).ConfigureAwait(false);
+
+            drafts.Add(draft);
+            created++;
+            bytes += picture.Bytes.Length;
+            digests.Add(ImportValidator.DigestOf(picture.Bytes));
+        }
+
+        var digest = ImportValidator.DigestOf(System.Text.Encoding.UTF8.GetBytes(string.Join('|', digests)));
+
+        // A picture batch has no single kept file: each picture is kept under its own digest, so the record carries the
+        // digest of the batch and the count, and says so by its kind rather than pointing at a file that does not exist.
+        var run = new ImportRun(
+            Guid.NewGuid().ToString("N"),
+            accountId,
+            string.IsNullOrWhiteSpace(supplierId) ? null : supplierId,
+            ImportSource.Image,
+            "pictures",
+            digest,
+            bytes,
+            "pictures/" + digest,
+            pictures.Count,
+            rowFaults.Count,
+            created,
+            ImportRunState.Committed,
+            now,
+            now);
+
+        await _imports.AddAsync(run, cancellationToken).ConfigureAwait(false);
+
+        var preview = new ImportPreview(digest, ImportSource.Image, "pictures", new ColumnMap([], []), drafts, rowFaults, []);
+        return new ImportOutcome(run, preview, false);
+    }
+
+    /// <summary>Stores one picture and records it as evidence on the offer, with the source that says a person chose it.</summary>
+    private async Task AttachPictureAsync(string accountId, string offerId, string productId, ImportPicture picture, CancellationToken cancellationToken)
+    {
+        var digest = ImportValidator.DigestOf(picture.Bytes);
+        var storedPath = await _files.SaveAsync(accountId, digest, picture.Bytes, cancellationToken).ConfigureAwait(false);
+
+        await _offers.AddEvidenceAsync(
+            accountId,
+            offerId,
+            productId,
+            new FieldEvidence(
+                "image",
+                storedPath,
+                FieldSource.Manual,
+                excerpt: "صورة رفعها المشغّل بنفسه",
+                observedAt: _clock.GetUtcNow()),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    private static readonly string[] ManualHeaders =
+    [
+        "name", "sku", "category", "unit price", "carton price", "currency", "unit", "units per carton", "minimum",
+    ];
+
+    private static IReadOnlyList<OfferPriceRevision> RevisionOf(ImportDraft draft, DateTimeOffset now, string reference)
+    {
+        var tiers = Tiers(draft);
+        return tiers.Count == 0 ? [] : [new OfferPriceRevision(Guid.NewGuid().ToString("N"), tiers, now, now, FieldSource.Manual, reference)];
     }
 
     private static SupplierOffer OfferOf(string offerId, string accountId, string supplierId, ImportDraft draft, IReadOnlyList<OfferPriceRevision> revisions) =>

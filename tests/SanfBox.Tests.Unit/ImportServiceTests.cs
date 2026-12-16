@@ -142,6 +142,113 @@ public sealed class ImportServiceTests
         Assert.Contains(committed!.FileFaults, fault => fault.Code == "refused-file");
     }
 
+    [Fact]
+    public async Task AManualProductGoesThroughTheSameRulesAFileDoes()
+    {
+        var (service, _, _, offers) = Build();
+
+        var created = await service.CreateManualAsync(
+            "account-a",
+            new ManualProductInput("شامبو", "SKU-9", "عناية", "40", null, "EGP", "قطعة", "12", "6", "supplier-1"),
+            picture: null,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(created.Created);
+        var offer = Assert.Single(offers.Offers);
+        Assert.Equal(40m, offer.Prices[0].Tiers[0].Price.Amount);
+        Assert.Equal(12, offer.UnitsPerCarton);
+        Assert.Equal(6, offer.MinimumOrderQuantity);
+
+        var refused = await service.CreateManualAsync(
+            "account-a",
+            new ManualProductInput("شامبو", null, null, "حوالي ٤٠", null, "EGP", null, null, null, "supplier-1"),
+            picture: null,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(refused.Created);
+        Assert.Equal("bad-number", Assert.Single(refused.RowFaults).Code);
+    }
+
+    [Fact]
+    public async Task AManualProductWithNoSupplierIsRefusedBecauseAnOfferBelongsToSomeone()
+    {
+        var (service, _, _, offers) = Build();
+
+        var result = await service.CreateManualAsync(
+            "account-a",
+            new ManualProductInput("شامبو", null, null, "40", null, "EGP", null, null, null, null),
+            picture: null,
+            TestContext.Current.CancellationToken);
+
+        Assert.False(result.Created);
+        Assert.Empty(offers.Offers);
+        Assert.Contains(result.Faults, fault => fault.Code == "refused-file");
+    }
+
+    [Fact]
+    public async Task APictureThatIsNotAPictureIsRefusedWhileTheProductStays()
+    {
+        var (service, _, _, offers) = Build();
+
+        var result = await service.CreateManualAsync(
+            "account-a",
+            new ManualProductInput("شامبو", null, null, "40", null, "EGP", null, null, null, "supplier-1"),
+            new ImportPicture("photo.jpg", "definitely not a picture"u8.ToArray()),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.Created);
+        Assert.Contains(result.Faults, fault => fault.Code == "refused-file");
+        Assert.Empty(offers.Evidence);
+    }
+
+    [Fact]
+    public async Task ARealPictureIsKeptAndRecordedAsEvidenceOnTheOffer()
+    {
+        var (service, _, files, offers) = Build();
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0];
+
+        var result = await service.CreateManualAsync(
+            "account-a",
+            new ManualProductInput("شامبو", null, null, "40", null, "EGP", null, null, null, "supplier-1"),
+            new ImportPicture("shampoo.png", png),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.Created);
+        Assert.Empty(result.Faults);
+        Assert.Single(files.Saved);
+        var evidence = Assert.Single(offers.Evidence);
+        Assert.Equal("image", evidence.Field);
+        Assert.Equal(FieldSource.Manual, evidence.Source);
+    }
+
+    [Fact]
+    public async Task ABatchOfPicturesBecomesProductsWithInferredTitlesAndTheBadFileIsSkipped()
+    {
+        var (service, imports, _, offers) = Build();
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
+        byte[] jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 4, 5, 6];
+
+        var outcome = await service.CreateFromPicturesAsync(
+            "account-a",
+            "supplier-1",
+            [
+                new ImportPicture("شامبو_400-مل.png", png),
+                new ImportPicture("بلسم.jpg", jpeg),
+                new ImportPicture("ملاحظات.txt", "notes"u8.ToArray()),
+            ],
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, outcome.Preview.Rows.Count);
+        Assert.Equal(2, outcome.Run!.CommittedCount);
+        Assert.Equal(ImportRunState.Committed, outcome.Run.State);
+        Assert.Equal(ImportSource.Image, outcome.Run.Source);
+        Assert.Single(outcome.RowFaults);
+
+        Assert.Equal(2, offers.Offers.Count);
+        Assert.Equal(2, offers.Evidence.Count);
+        Assert.Single(imports.Runs);
+    }
+
     private sealed class FixedClock : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => Now;
@@ -196,6 +303,8 @@ public sealed class ImportServiceTests
     {
         public List<SupplierOffer> Offers { get; } = [];
 
+        public List<FieldEvidence> Evidence { get; } = [];
+
         public Task SaveProductAsync(CatalogueProduct product, CancellationToken cancellationToken) => Task.CompletedTask;
 
         public Task<CatalogueProduct?> FindProductAsync(string accountId, string productId, CancellationToken cancellationToken) =>
@@ -241,9 +350,13 @@ public sealed class ImportServiceTests
         public Task<IReadOnlyList<PriceTier>> TiersAsync(string accountId, string revisionId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<PriceTier>>([]);
 
-        public Task AddEvidenceAsync(string accountId, string? offerId, string? productId, FieldEvidence evidence, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task AddEvidenceAsync(string accountId, string? offerId, string? productId, FieldEvidence evidence, CancellationToken cancellationToken)
+        {
+            Evidence.Add(evidence);
+            return Task.CompletedTask;
+        }
 
         public Task<IReadOnlyList<FieldEvidence>> EvidenceAsync(string accountId, string? offerId, string? productId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<FieldEvidence>>([]);
+            Task.FromResult<IReadOnlyList<FieldEvidence>>(Evidence);
     }
 }

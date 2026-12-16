@@ -2020,6 +2020,134 @@ app.MapPost("/api/imports/{id}/commit", async (
     return outcome is null ? Results.NotFound(new { error = "الاستيراد ده مش موجود." }) : Results.Ok(ImportView(outcome));
 }).RequireAuthorization();
 
+// A product an operator types in, with an optional picture. The same ceiling as an import applies, and the values go
+// through the same rules a file's values do.
+app.MapPost("/api/imports/products", async (
+    HttpContext http,
+    [FromServices] SanfBox.Application.Importing.ImportService? importing,
+    CancellationToken cancellationToken) =>
+{
+    if (importing is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var accountId = AccountOf(http);
+    if (accountId is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    SanfBox.Api.ImportUpload.CapBody(http);
+    if (SanfBox.Api.ImportUpload.DeclaresTooMuch(http.Request))
+    {
+        return Results.Json(new { error = SanfBox.Api.ImportUpload.TooLargeSentence }, statusCode: StatusCodes.Status413PayloadTooLarge);
+    }
+
+    var form = await http.Request.ReadFormAsync(cancellationToken).ConfigureAwait(false);
+
+    SanfBox.Application.Importing.ImportPicture? picture = null;
+    var image = form.Files["image"] ?? form.Files.FirstOrDefault();
+    if (image is { Length: > 0 })
+    {
+        await using var content = image.OpenReadStream();
+        var bytes = await SanfBox.Domain.Importing.BoundedRead
+            .ReadAsync(content, SanfBox.Domain.Importing.ImportImage.MaxBytes, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (bytes is null)
+        {
+            return Results.Json(
+                new { error = $"الصورة أكبر من {SanfBox.Domain.Importing.ImportImage.MaxBytes / (1024 * 1024)} ميجابايت." },
+                statusCode: StatusCodes.Status413PayloadTooLarge);
+        }
+
+        picture = new SanfBox.Application.Importing.ImportPicture(image.FileName, bytes);
+    }
+
+    var input = new SanfBox.Application.Importing.ManualProductInput(
+        form["title"].FirstOrDefault(),
+        form["sku"].FirstOrDefault(),
+        form["category"].FirstOrDefault(),
+        form["unitPrice"].FirstOrDefault(),
+        form["cartonPrice"].FirstOrDefault(),
+        form["currency"].FirstOrDefault(),
+        form["unit"].FirstOrDefault(),
+        form["unitsPerCarton"].FirstOrDefault(),
+        form["minimumOrder"].FirstOrDefault(),
+        form["supplierId"].FirstOrDefault());
+
+    var result = await importing.CreateManualAsync(accountId, input, picture, cancellationToken).ConfigureAwait(false);
+
+    return result.Created
+        ? Results.Ok(new
+        {
+            productId = result.ProductId,
+            offerId = result.OfferId,
+            faults = result.Faults.Select(fault => new { code = fault.Code, detail = fault.Detail }),
+        })
+        : Results.BadRequest(new
+        {
+            error = "المنتج مش اتسجل.",
+            faults = result.Faults.Select(fault => new { code = fault.Code, detail = fault.Detail }),
+            rowFaults = result.RowFaults.Select(fault => new { row = fault.Row, field = fault.Field, code = fault.Code, detail = fault.Detail }),
+        });
+}).RequireAuthorization().DisableAntiforgery();
+
+// A batch of product pictures. Each picture becomes a product whose name is marked as inferred from its file name.
+app.MapPost("/api/imports/pictures", async (
+    HttpContext http,
+    [FromServices] SanfBox.Application.Importing.ImportService? importing,
+    CancellationToken cancellationToken) =>
+{
+    if (importing is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var accountId = AccountOf(http);
+    if (accountId is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    SanfBox.Api.ImportUpload.CapBody(http);
+    if (SanfBox.Api.ImportUpload.DeclaresTooMuch(http.Request))
+    {
+        return Results.Json(new { error = SanfBox.Api.ImportUpload.TooLargeSentence }, statusCode: StatusCodes.Status413PayloadTooLarge);
+    }
+
+    var form = await http.Request.ReadFormAsync(cancellationToken).ConfigureAwait(false);
+    var pictures = new List<SanfBox.Application.Importing.ImportPicture>();
+
+    foreach (var file in form.Files)
+    {
+        if (file.Length == 0)
+        {
+            continue;
+        }
+
+        await using var content = file.OpenReadStream();
+        var bytes = await SanfBox.Domain.Importing.BoundedRead
+            .ReadAsync(content, SanfBox.Domain.Importing.ImportImage.MaxBytes, cancellationToken)
+            .ConfigureAwait(false);
+
+        // An oversized picture is skipped by name rather than failing the batch: the rest still goes in.
+        pictures.Add(new SanfBox.Application.Importing.ImportPicture(file.FileName, bytes ?? []));
+    }
+
+    if (pictures.Count == 0)
+    {
+        return Results.BadRequest(new { error = "مفيش صور في الطلب." });
+    }
+
+    var outcome = await importing
+        .CreateFromPicturesAsync(accountId, form["supplierId"].FirstOrDefault(), pictures, cancellationToken)
+        .ConfigureAwait(false);
+
+    return Results.Ok(ImportView(outcome));
+}).RequireAuthorization().DisableAntiforgery();
+
 app.MapGet("/api/imports", async (
     HttpContext http,
     [FromServices] SanfBox.Application.Importing.IImportStore? imports,
