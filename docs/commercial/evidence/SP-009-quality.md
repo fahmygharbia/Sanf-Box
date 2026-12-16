@@ -43,6 +43,18 @@ whose lookup says Found but carries a default handle and asserts the build is re
 happens. That handler-level test asserts the refusal rather than "two offers stay apart" because refusing is the choice
 made here - with the build refused there are no rows to merge.
 
+## A benchmark with real denominators, and what it does not prove
+
+`PackQualityBenchmarkTests` runs the real handler over a fixed set of synthetic supplier posts - three products and two
+posts that are not products (a greeting and a bare offer) - and computes precision and recall by name instead of asserting
+by eye. On that set: three rows, precision 1.0, recall 1.0. The numbers are in the assertion messages, so a change that
+lowers them fails with the count and the names rather than with a bare inequality.
+
+What it does not prove: the set is synthetic, small and written by the person who wrote the reader. It is the harness and
+the arithmetic, so a larger set of authorised supplier groups can be dropped in without changing how the score is worked
+out. No claim about real supplier data is made here, and the plan's "held-out" requirement is not satisfied until the set
+is data the reader was not tuned on.
+
 ## What is not built yet
 
 Everything else in the milestone: the automated validation statuses, the operator exception/correction/suppress workflow
