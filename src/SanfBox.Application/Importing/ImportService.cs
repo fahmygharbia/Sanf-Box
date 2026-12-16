@@ -342,13 +342,29 @@ public sealed class ImportService
             bytes += picture.Bytes.Length;
         }
 
+        if (accepted.Count == 0)
+        {
+            // Nothing usable in the request: refused with the reasons and nothing recorded. A run for a batch that
+            // stored nothing would carry a digest of nothing and collide with the next such batch.
+            var refused = new ImportPreview(
+                string.Empty,
+                ImportSource.Image,
+                "pictures",
+                new ColumnMap([], []),
+                drafts,
+                rowFaults,
+                [ImportFault.RefusedFile("مفيش صور صالحة في الطلب.")]);
+
+            return new ImportOutcome(null, refused, false);
+        }
+
         var digest = ImportValidator.DigestOf(System.Text.Encoding.UTF8.GetBytes(string.Join('|', digests)));
         var preview = new ImportPreview(digest, ImportSource.Image, "pictures", new ColumnMap([], []), drafts, rowFaults, []);
 
         // The same batch of pictures again is the same import: answered from the record that exists, with nothing
         // written. Without this the catalogue rows would be duplicated and the record's unique key would refuse the run
         // after the duplicates were already stored.
-        if (accepted.Count > 0 && await _imports.FindByDigestAsync(accountId, digest, supplierId, cancellationToken).ConfigureAwait(false) is { } existing)
+        if (await _imports.FindByDigestAsync(accountId, digest, supplierId, cancellationToken).ConfigureAwait(false) is { } existing)
         {
             return new ImportOutcome(existing, preview, true);
         }

@@ -14,11 +14,17 @@ namespace SanfBox.Infrastructure.Sources.Shopify;
 public sealed class ShopifyStoreSource : IStoreSource
 {
     private const int PageSize = 250;
-    private const int MaxPages = 400;
 
     private readonly IStoreHttp _http;
+    private readonly int _maxPages;
+    private readonly int _maxProducts;
 
-    public ShopifyStoreSource(IStoreHttp http) => _http = http;
+    public ShopifyStoreSource(IStoreHttp http, int maxPages = 400, int maxProducts = 20000)
+    {
+        _http = http;
+        _maxPages = maxPages;
+        _maxProducts = maxProducts;
+    }
 
     public StorePlatform Platform => StorePlatform.Shopify;
 
@@ -32,8 +38,10 @@ public sealed class ShopifyStoreSource : IStoreSource
 
         var products = new List<StoreProduct>();
         var pages = 0;
+        var stop = SourceStopReason.RanOut;
+        var ranOut = false;
 
-        for (var page = 1; page <= MaxPages; page++)
+        for (var page = 1; page <= _maxPages; page++)
         {
             var url = address.At("/products.json?limit=" + PageSize.ToString(CultureInfo.InvariantCulture) + "&page=" + page.ToString(CultureInfo.InvariantCulture));
             var response = await _http.GetAsync(url, null, cancellationToken).ConfigureAwait(false);
@@ -44,21 +52,47 @@ public sealed class ShopifyStoreSource : IStoreSource
                     throw new StoreSourceException(Platform, $"المتجر {address.Host} مردّش على قائمة المنتجات.");
                 }
 
+                // What came before this page is kept, and the read says it is partial rather than presenting itself as
+                // the whole shop.
+                stop = SourceStopReason.PageFailed;
                 break;
             }
 
             var read = ReadPage(address, response.Body, products, currency);
             if (read == 0)
             {
+                ranOut = true;
                 break;
             }
 
             pages++;
+
+            if (products.Count >= _maxProducts)
+            {
+                stop = SourceStopReason.ProductCap;
+                break;
+            }
+
             if (read < PageSize)
             {
+                ranOut = true;
                 break;
             }
         }
+
+        if (!ranOut && stop == SourceStopReason.RanOut)
+        {
+            // The loop reached the page ceiling with every page full: there is more that was not read.
+            stop = SourceStopReason.PageCap;
+        }
+
+        var notice = stop switch
+        {
+            SourceStopReason.RanOut => SourceNotice.Complete(pages, products.Count, _maxPages),
+            SourceStopReason.PageCap => SourceNotice.Capped(stop, pages, products.Count, _maxPages),
+            SourceStopReason.ProductCap => SourceNotice.Capped(stop, pages, products.Count, _maxPages, _maxProducts),
+            _ => SourceNotice.Partial(stop, pages, products.Count, _maxPages, $"صفحة {pages + 1} مش رجعت"),
+        };
 
         var title = shopName ?? await StoreSignals.TitleAsync(_http, address, cancellationToken).ConfigureAwait(false);
         var note = await StoreSignals.AgentNoteAsync(_http, address, cancellationToken).ConfigureAwait(false);
@@ -70,6 +104,7 @@ public sealed class ShopifyStoreSource : IStoreSource
             Title = title,
             Products = products,
             PagesRead = pages,
+            Notice = notice,
             AgentDirectedNote = note,
         };
     }

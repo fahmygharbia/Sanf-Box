@@ -332,6 +332,35 @@ public sealed class ImportServiceTests
         Assert.Single(imports.Runs);
     }
 
+    [Fact]
+    public async Task TwoAllInvalidBatchesInARowAreBothRefusedAndNeitherCreatesARun()
+    {
+        var (service, imports, _, offers) = Build();
+
+        var first = await service.CreateFromPicturesAsync(
+            "account-a",
+            "supplier-1",
+            [new ImportPicture("ملاحظات.txt", "notes"u8.ToArray())],
+            TestContext.Current.CancellationToken);
+
+        var second = await service.CreateFromPicturesAsync(
+            "account-a",
+            "supplier-1",
+            [new ImportPicture("تقرير.pdf", "%PDF-1.7"u8.ToArray())],
+            TestContext.Current.CancellationToken);
+
+        Assert.Null(first.Run);
+        Assert.Null(second.Run);
+        Assert.Empty(imports.Runs);
+        Assert.Empty(offers.Batches);
+
+        // Each refusal carries its own file's reason, not a shared "nothing worked".
+        Assert.Contains(first.RowFaults, fault => fault.Detail.Contains("ملاحظات.txt", StringComparison.Ordinal));
+        Assert.Contains(second.RowFaults, fault => fault.Detail.Contains("تقرير.pdf", StringComparison.Ordinal));
+        Assert.Contains(first.FileFaults, fault => fault.Code == "refused-file");
+        Assert.Contains(second.FileFaults, fault => fault.Code == "refused-file");
+    }
+
     private sealed class FixedClock : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => Now;

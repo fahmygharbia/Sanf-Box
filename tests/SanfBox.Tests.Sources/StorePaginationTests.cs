@@ -34,6 +34,71 @@ public sealed class StorePaginationTests
     }
 
     [Fact]
+    public async Task AShopThatRunsOutIsCompleteAndMaySaySo()
+    {
+        var http = new FakeStoreHttp()
+            .Answers("https://getpalma.com/products.json?limit=250&page=1", ShopifyPage(1, 3))
+            .Answers("https://getpalma.com/", "<html><head><title>Palma</title></head></html>");
+
+        var catalogue = await new ShopifyStoreSource(http).ReadAsync(Address(), TestContext.Current.CancellationToken);
+
+        Assert.True(catalogue.Notice.ClaimsFullHistory);
+        Assert.Equal(SourceCompleteness.Complete, catalogue.Notice.Completeness);
+        Assert.Equal(SourceStopReason.RanOut, catalogue.Notice.StoppedBecause);
+        Assert.Null(catalogue.Notice.Sentence);
+    }
+
+    [Fact]
+    public async Task APageThatFailsAfterTheFirstLeavesAPartialReadThatSaysSo()
+    {
+        var http = new FakeStoreHttp()
+            .Answers("https://getpalma.com/products.json?limit=250&page=1", ShopifyPage(1, 250))
+            .Answers("https://getpalma.com/products.json?limit=250&page=2", "{\"error\":\"busy\"}", status: 500)
+            .Answers("https://getpalma.com/", "<html><head><title>Palma</title></head></html>");
+
+        var catalogue = await new ShopifyStoreSource(http).ReadAsync(Address(), TestContext.Current.CancellationToken);
+
+        // The first page is kept; the read does not claim to be the whole shop.
+        Assert.Equal(250, catalogue.Products.Count);
+        Assert.Equal(SourceCompleteness.Partial, catalogue.Notice.Completeness);
+        Assert.Equal(SourceStopReason.PageFailed, catalogue.Notice.StoppedBecause);
+        Assert.False(catalogue.Notice.ClaimsFullHistory);
+        Assert.NotNull(catalogue.Notice.Sentence);
+        Assert.Contains("250", catalogue.Notice.Sentence!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AShopWithMorePagesThanTheCeilingIsCappedRatherThanCalledComplete()
+    {
+        var http = new FakeStoreHttp()
+            .Answers("https://getpalma.com/products.json?limit=250&page=1", ShopifyPage(1, 250))
+            .Answers("https://getpalma.com/products.json?limit=250&page=2", ShopifyPage(251, 250))
+            .Answers("https://getpalma.com/", "<html><head><title>Palma</title></head></html>");
+
+        var catalogue = await new ShopifyStoreSource(http, maxPages: 2).ReadAsync(Address(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(500, catalogue.Products.Count);
+        Assert.Equal(SourceCompleteness.Capped, catalogue.Notice.Completeness);
+        Assert.Equal(SourceStopReason.PageCap, catalogue.Notice.StoppedBecause);
+        Assert.False(catalogue.Notice.ClaimsFullHistory);
+        Assert.Contains("2", catalogue.Notice.Sentence!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AProductCeilingStopsTheReadAndTheNoticeSaysWhatWasRead()
+    {
+        var http = new FakeStoreHttp()
+            .Answers("https://getpalma.com/products.json?limit=250&page=1", ShopifyPage(1, 250))
+            .Answers("https://getpalma.com/", "<html><head><title>Palma</title></head></html>");
+
+        var catalogue = await new ShopifyStoreSource(http, maxProducts: 200).ReadAsync(Address(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(SourceCompleteness.Capped, catalogue.Notice.Completeness);
+        Assert.Equal(SourceStopReason.ProductCap, catalogue.Notice.StoppedBecause);
+        Assert.Equal(250, catalogue.Notice.ProductsRead);
+    }
+
+    [Fact]
     public async Task ZidIsWalkedUntilItsLastPage()
     {
         static string ZidPage(int page, int count) =>

@@ -2145,7 +2145,15 @@ app.MapPost("/api/imports/pictures", async (
         .CreateFromPicturesAsync(accountId, form["supplierId"].FirstOrDefault(), pictures, cancellationToken)
         .ConfigureAwait(false);
 
-    return Results.Ok(ImportView(outcome));
+    // Nothing accepted is a refusal with the per-file reasons, not a record of an empty import.
+    return outcome.Run is null
+        ? Results.BadRequest(new
+        {
+            error = "مفيش صور صالحة في الطلب.",
+            faults = outcome.FileFaults.Select(fault => new { code = fault.Code, detail = fault.Detail }),
+            rowFaults = outcome.RowFaults.Select(fault => new { row = fault.Row, field = fault.Field, code = fault.Code, detail = fault.Detail }),
+        })
+        : Results.Ok(ImportView(outcome));
 }).RequireAuthorization().DisableAntiforgery();
 
 app.MapGet("/api/imports", async (
