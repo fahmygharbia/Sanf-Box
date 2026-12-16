@@ -63,6 +63,7 @@ export class PackPage implements OnInit {
     }
 
     this.days.set(Math.min(this.daysRange.max, Math.max(this.daysRange.min, Math.trunc(typed))));
+    this.startOver();
   }
 
   /** What the period holds, asked only when he asks: one preview page, so it is cheap. */
@@ -70,11 +71,51 @@ export class PackPage implements OnInit {
   protected readonly periodWarning = signal('');
   protected readonly counting = signal(false);
 
+  /**
+   * The search an estimate was computed for: the source and the days, as one key. It is kept with the
+   * estimate so the line can be checked before it is shown, and a line that belongs to another channel
+   * can never appear against this one.
+   */
+  private readonly estimatedFor = signal<string | null>(null);
+
+  /** What the screen is asking about right now. */
+  private readonly searchKey = computed(() => this.source().trim().toLowerCase() + '|' + this.days());
+
+  /** True only when the estimate on the screen belongs to the search on the screen. */
+  protected readonly estimateMatches = computed(() => this.estimatedFor() === this.searchKey());
+
+  /**
+   * A new search starts with nothing from the last one. Every piece of state a build writes lives here, and
+   * both the inputs and the start of a build call it, so there is no path where an old value is shown
+   * against a new search.
+   */
+  private startOver(): void {
+    this.stopWatching();
+    this.periodCount.set('');
+    this.periodWarning.set('');
+    this.estimatedFor.set(null);
+    this.counting.set(false);
+    this.phase.set('idle');
+    this.message.set('');
+    this.expired.set(false);
+    this.summary.set(null);
+    this.progress.set(null);
+    this.failure.set(null);
+    this.page.set(0);
+  }
+
+  /** Typing a different source is a different search: nothing from the last one stays on the screen. */
+  protected changeSource(value: string): void {
+    this.source.set(value);
+    this.startOver();
+  }
+
   protected countPeriod(): void {
     const typed = this.source().trim().replace(/^@/, '');
     if (!typed || looksLikeStore(typed)) {
       this.periodCount.set('');
       this.periodWarning.set('');
+      this.estimatedFor.set(null);
       return;
     }
 
@@ -83,6 +124,8 @@ export class PackPage implements OnInit {
       next: (answer) => {
         this.counting.set(false);
         this.periodCount.set('الفترة دي فيها حوالي ' + arabicDigits(answer.estimated) + ' بوست');
+        // The estimate is stamped with the search it belongs to, so it can be checked before it is shown.
+        this.estimatedFor.set(this.searchKey());
 
         // A period that holds thousands of posts is a long build, and he should know that before he starts
         // rather than discovering it. The estimate comes from one page, so the line says "حوالي".
@@ -101,6 +144,7 @@ export class PackPage implements OnInit {
         this.counting.set(false);
         this.periodCount.set('معرفناش نعد بوستات المدة دي.');
         this.periodWarning.set('');
+        this.estimatedFor.set(this.searchKey());
       },
     });
   }
@@ -269,6 +313,8 @@ export class PackPage implements OnInit {
   protected readonly failure = signal<{ title: string; body: string } | null>(null);
 
   protected build(force = false): void {
+    // A build is a new search: the screen starts empty, whatever the last one left behind.
+    this.startOver();
     const typed = this.source().trim();
     if (!typed) {
       this.fail('اكتب اسم القناة أو لينك المتجر الأول.');

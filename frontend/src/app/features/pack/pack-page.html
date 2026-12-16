@@ -14,7 +14,7 @@
       dir="ltr"
       required
       [ngModel]="source()"
-      (ngModelChange)="source.set($event)"
+      (ngModelChange)="changeSource($event)"
     />
   </label>
 
@@ -32,10 +32,10 @@
     <button class="ghost" type="button" [disabled]="counting()" (click)="countPeriod()">
       {{ counting() ? 'بنجيب العدد…' : 'اعرف عدد بوستات المدة' }}
     </button>
-    @if (periodCount()) {
+    @if (periodCount() && estimateMatches()) {
       <small class="muted">{{ periodCount() }}</small>
     }
-    @if (periodWarning()) {
+    @if (periodWarning() && estimateMatches()) {
       <small class="warn-text">{{ periodWarning() }}</small>
     }
   </label>
