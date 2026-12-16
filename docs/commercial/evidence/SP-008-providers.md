@@ -18,6 +18,13 @@ readers, an order and a disabled list, and applies both before anything is calle
 Tests: `VisionReaderChainTests`, six cases - the chosen order, a disabled provider never invoked even as the fallback,
 nothing enabled, a failed primary handing over, all failing, and an order naming a provider that does not exist.
 
+**The decision about whether to pay at all is tested where it is made.** Before a build starts, `PackPlan` decides the
+mode and the provider from the operator's settings, and two of its rules are the plan's acceptance items: the local-only
+switch wins over every key, and a provider the operator switched off is never chosen even when its key is present and
+valid. Both had no test; they have three now (`PackPlanProviderTests`) - local-only with keys present still reads
+locally, a disabled Gemini with both keys present picks Cloudflare, and nothing enabled means no provider at all. These
+run against fakes, so no call is made and nothing is spent.
+
 ## What this does not do yet
 
 The chain is built and tested, but nothing constructs it from configuration: the hosts still build the old two-reader
