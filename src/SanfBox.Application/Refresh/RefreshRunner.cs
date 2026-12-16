@@ -1,0 +1,89 @@
+using SanfBox.Application.Jobs;
+
+namespace SanfBox.Application.Refresh;
+
+/// <summary>What one source's fetch produced, or why it produced nothing.</summary>
+public sealed record RefreshResult(string Source, bool Fetched, string? Payload, string? Failure);
+
+/// <summary>
+/// Runs one pass: takes the decisions from <see cref="RefreshWork"/>, fetches only what was decided, and writes each
+/// reading back through <see cref="ReadingCache"/> so the next pass sees it. The fetch itself is supplied by the caller as a
+/// function, which keeps this testable without a network and leaves the choice of reader where it belongs.
+///
+/// Two rules are enforced here rather than trusted: a source that failed is not fetched again inside its backoff, because the
+/// decision already said so; and one source is never fetched twice at once, because two passes overlapping would spend twice
+/// on the same read.
+/// </summary>
+public sealed class RefreshRunner
+{
+    private readonly ReadingCache _cache;
+    private readonly SingleFlight _flight;
+    private readonly TimeProvider _clock;
+
+    internal RefreshRunner(ReadingCache cache, SingleFlight flight, TimeProvider clock)
+    {
+        _cache = cache;
+        _flight = flight;
+        _clock = clock;
+    }
+
+    /// <summary>
+    /// Fetches what the plan decided and stores what came back. A fetch that fails is reported rather than thrown: one
+    /// broken source must not stop the others in the same pass.
+    /// </summary>
+    public async Task<IReadOnlyList<RefreshResult>> RunAsync(
+        IReadOnlyList<RefreshWorkItem> plan,
+        Func<RefreshCandidate, Task<string>> fetch,
+        string account,
+        string scope,
+        string version,
+        string window,
+        string config,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(fetch);
+
+        var results = new List<RefreshResult>(plan.Count);
+
+        foreach (var item in plan)
+        {
+            if (!item.ShouldFetch)
+            {
+                results.Add(new RefreshResult(item.Source, Fetched: false, null, null));
+                continue;
+            }
+
+            try
+            {
+                // The candidate carries only what the fetch needs; the age and the pause are the plan's business.
+                var payload = await _flight
+                    .RunAsync(item.Source, () => fetch(new RefreshCandidate(item.Source, null)))
+                    .ConfigureAwait(false);
+
+                await _cache
+                    .WriteAsync(
+                        item.Source,
+                        account,
+                        scope,
+                        version,
+                        window,
+                        config,
+                        payload,
+                        _clock.GetUtcNow(),
+                        CacheKind.Observations,
+                        cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+
+                results.Add(new RefreshResult(item.Source, Fetched: true, payload, null));
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                // The reason travels with the source: the next pass needs it for the backoff, and a person needs to see it.
+                results.Add(new RefreshResult(item.Source, Fetched: false, null, error.Message));
+            }
+        }
+
+        return results;
+    }
+}

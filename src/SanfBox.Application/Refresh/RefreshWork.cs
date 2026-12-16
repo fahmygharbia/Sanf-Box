@@ -57,7 +57,9 @@ public sealed class RefreshWork
         var work = new List<RefreshWorkItem>();
         var planned = 0;
 
-        foreach (var candidate in candidates.OrderBy(item => item.LastRead ?? DateTimeOffset.MinValue))
+        // The same order key the planner uses: never-read and future-dated sources count as the oldest, because neither has
+        // an age anybody can establish.
+        foreach (var candidate in candidates.OrderBy(item => RefreshPlan.OrderKey(item.LastRead, now)))
         {
             var (failures, lastFailureAt) = state(candidate.Source);
             var decision = _rules.Of(candidate, failures, lastFailureAt, now, refreshesToday, planned);

@@ -66,8 +66,10 @@ public static class RefreshPlan
 
     /// <summary>
     /// What the ordering uses as "when this was read": the oldest possible instant for a source that has never been read
-    /// and for one dated in the future, and its own time otherwise.
+    /// and for one dated in the future, and its own time otherwise. There is one definition of it here, used by this planner
+    /// and by <see cref="RefreshWork"/>, because two copies of the rule is how one of them ends up ordering on the raw
+    /// value and quietly disagreeing with the other.
     /// </summary>
-    private static DateTimeOffset OrderKey(DateTimeOffset? lastRead, DateTimeOffset now) =>
+    internal static DateTimeOffset OrderKey(DateTimeOffset? lastRead, DateTimeOffset now) =>
         lastRead is null || lastRead.Value > now ? DateTimeOffset.MinValue : lastRead.Value;
 }

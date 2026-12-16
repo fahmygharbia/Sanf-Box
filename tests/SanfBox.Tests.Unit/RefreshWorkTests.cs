@@ -110,6 +110,23 @@ public sealed class RefreshWorkTests
         Assert.Equal(SourceRefresh.Paused, Assert.Single(items).Decision);
     }
 
+    /// <summary>
+    /// The tight ceiling has to go to the source whose age cannot be established, not to one that merely looks older when
+    /// sorted on the raw value. This is the same rule the planner uses, and it is one function for that reason.
+    /// </summary>
+    [Fact]
+    public async Task AFutureDatedSourceTakesTheCeilingSlotAheadOfAnOrdinaryDueOne()
+    {
+        var (work, _) = Build(perRun: 1);
+
+        var items = await Plan(
+            work,
+            [new RefreshCandidate("ordinary", Now.AddDays(-9)), new RefreshCandidate("future", Now.AddHours(2))]);
+
+        Assert.True(items.Single(item => item.Source == "future").ShouldFetch);
+        Assert.Equal(SourceRefresh.OverBudget, items.Single(item => item.Source == "ordinary").Decision);
+    }
+
     [Fact]
     public async Task TheRunsCeilingStopsFetchingRatherThanDroppingTheSources()
     {

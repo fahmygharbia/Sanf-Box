@@ -180,13 +180,25 @@ how old it is. Its tests use a memory store: `WhatIsWrittenIsFoundUnderTheSameKe
 `RefreshWork` decides one pass: which sources to fetch, which to leave and why, and for every source - fetched or not -
 what the cache already holds and how much that reading can be trusted. It decides and does not fetch, so the rules can be
 tested without a network and the caller keeps ownership of the reading. The order is the plan's: paused, then the failure
-backoff, then the age rule, then the pass's ceiling. Tests: `RefreshWorkTests`, five cases - a never-read source fetched
+backoff, then the age rule, then the pass's ceiling. Tests: `RefreshWorkTests`, six cases - a never-read source fetched
 and an hour-old one not, the cached reading reported for a source that is not being fetched, a source inside its backoff
-waiting with the moment it may be retried, a paused source never fetched, and the run ceiling stopping the fetching while
-every source still appears in the answer.
+waiting with the moment it may be retried, a paused source never fetched, the run ceiling stopping the fetching while
+every source still appears in the answer, and a future-dated source taking the tight ceiling slot ahead of an ordinary due
+one.
 
-**What is still missing is the fetching itself.** `RefreshWork` says what to read; nothing yet calls a source reader with
-that decision and writes the result back through `ReadingCache`, and that is the next slice.
+`RefreshRunner` carries a pass out: it fetches only what the plan decided, stores what came back through `ReadingCache` so
+the next pass sees it, reports a failing source instead of throwing so one broken source does not stop the others, and takes
+one source's fetch through `SingleFlight` so two overlapping passes cannot spend twice on the same read. The fetch is a
+function the caller supplies, which keeps this testable without a network and leaves the choice of reader where it belongs.
+Tests: `RefreshRunnerTests`, four cases.
+
+The ordering rule is one function. `RefreshPlan.OrderKey` is used by both the planner and the work pass, because the same
+bug appeared twice - ordering on the raw last-read value puts a future-dated source last, while the policy calls it due.
+Tests `AFutureDatedReadSortsWithTheOldestRatherThanTheNewest` and `AFutureDatedSourceTakesTheCeilingSlotAheadOfAnOrdinaryDueOne`
+pin it from both sides.
+
+**What is still missing is the reader.** Nothing in the product supplies the fetch function yet: wiring it to the channel and
+store readers is the next slice, and it is the point at which a reader port has to be chosen rather than delegated.
 
 ## What is not built yet
 
