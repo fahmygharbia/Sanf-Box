@@ -48,7 +48,7 @@ key maps both to the oldest instant, which is what the test `AFutureDatedReadSor
 pins down. Paused sources are
 counted and never planned, and the sources the ceilings kept out are counted as over budget rather than dropped silently.
 `Considered` adds the four counts back up, so a caller can check that every candidate was accounted for. Tests:
-`RefreshPlanTests`, five cases.
+`RefreshPlanTests`, six cases.
 
 ## What a cached reading is keyed by
 
@@ -66,9 +66,18 @@ actually holds, and `Validated` corrects both halves.
 
 `FailureBackoff` decides how long to wait before trying a source again: five minutes after the first failure, doubling to
 an hour, reset by a success. Without it a broken source is retried on every pass and turns the day's allowance into
-errors. The doubling is bounded before it is applied, because a large failure count would otherwise overflow the shift and
-produce a negative wait - which reads as "retry immediately", the opposite of the intent. Tests: `RefreshSettingsTests`,
-five cases, including the overflow case and the retry-after-it-is-due check.
+errors. Both the doubling count and the multiplication are guarded, and the multiplication is guarded before it happens rather
+than inspected after: a wrapped product can land on a small positive number, so a check on the result would let a backoff
+hand back a wait shorter than the first failure's. Tests: `RefreshSettingsTests`, six cases, including a first wait large
+enough that doubling it wraps, and the retry-after-the-wait check.
+
+## How the settings reach the host
+
+`RefreshOptions` is the same settings as a configuration section holds them - plain minute counts under `Refresh:`, because
+a section that failed to bind should look like a number nobody set rather than a `TimeSpan` nobody can read - and
+`ToSettings` corrects whatever it is given. The binding is tested the way both hosts read it: the keys spelled out, a file
+that says nothing giving the documented defaults, and a mistyped `0` or negative ceiling corrected rather than turning
+refresh off. Tests: `RefreshOptionsBindingTests`, three cases.
 
 ## What is not built yet
 

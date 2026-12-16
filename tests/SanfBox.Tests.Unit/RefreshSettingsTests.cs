@@ -58,6 +58,21 @@ public sealed class RefreshSettingsTests
         Assert.True(wait > TimeSpan.Zero);
     }
 
+    /// <summary>
+    /// A first wait large enough that doubling it wraps: the product of a huge tick count and the multiplier lands on a
+    /// small positive number, which a backoff would hand back as a shorter wait than the first failure's. The guard has to
+    /// come before the multiplication for this to hold.
+    /// </summary>
+    [Fact]
+    public void AHugeFirstWaitSaturatesAtTheCeilingInsteadOfWrapping()
+    {
+        var first = TimeSpan.FromTicks((long.MaxValue / 4) + 1);
+        var backoff = new FailureBackoff(first, TimeSpan.FromTicks(long.MaxValue));
+
+        // The third failure multiplies by four, which is where the old code wrapped to a handful of ticks.
+        Assert.Equal(TimeSpan.FromTicks(long.MaxValue), backoff.After(3));
+    }
+
     [Fact]
     public void ASourceIsOnlyRetriedAfterItsWaitHasPassed()
     {

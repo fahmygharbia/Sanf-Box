@@ -32,12 +32,18 @@ public sealed record FailureBackoff(TimeSpan First, TimeSpan Maximum)
 
         var rules = Validated();
 
-        // Doubling is bounded before it is applied: a large count would otherwise overflow the shift and produce a
-        // negative wait, which would read as "retry immediately" - the opposite of the intent.
-        var doublings = Math.Min(consecutiveFailures - 1, 16);
-        var ticks = rules.First.Ticks * (1L << doublings);
+        // The doubling count is bounded, and the multiplication is guarded before it happens rather than inspected after:
+        // checking the product is already too late, because a wrapped product can land on a small positive number and a
+        // backoff would then hand back a wait shorter than the first failure's - the opposite of what a backoff is for.
+        var multiplier = 1L << Math.Min(consecutiveFailures - 1, 16);
 
-        return ticks <= 0 || ticks > rules.Maximum.Ticks ? rules.Maximum : TimeSpan.FromTicks(ticks);
+        if (rules.First.Ticks > rules.Maximum.Ticks / multiplier)
+        {
+            return rules.Maximum;
+        }
+
+        var ticks = rules.First.Ticks * multiplier;
+        return ticks >= rules.Maximum.Ticks ? rules.Maximum : TimeSpan.FromTicks(ticks);
     }
 
     /// <summary>Whether a source that failed this many times in a row, at that moment, is due for another try now.</summary>
