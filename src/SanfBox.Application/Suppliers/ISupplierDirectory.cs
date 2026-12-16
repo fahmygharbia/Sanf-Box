@@ -1,0 +1,55 @@
+using SanfBox.Domain.Suppliers;
+
+namespace SanfBox.Application.Suppliers;
+
+/// <summary>One supplier as the directory sees it: who it is, how visible, and every source it has.</summary>
+public sealed record DirectoryEntry(
+    string SupplierId,
+    string Title,
+    SupplierVisibility Visibility,
+    IReadOnlyList<SupplierSource> Sources,
+    IReadOnlyList<string> Tags,
+    string? Category,
+    string? Geography)
+{
+    /// <summary>The same entry as the domain supplier, so the reading rules are applied in one place.</summary>
+    public Supplier ToSupplier() => new(SupplierId, Title, Visibility, Sources, Tags, Category, Geography);
+}
+
+/// <summary>
+/// The directory: every supplier with its sources and its visibility. A supplier is one row however many
+/// sources it has, and a source is one row however many ways its address was typed.
+/// </summary>
+public interface ISupplierDirectory
+{
+    /// <summary>Every supplier. <paramref name="visibleOnly"/> is what the public surface asks for.</summary>
+    Task<IReadOnlyList<DirectoryEntry>> ListAsync(bool visibleOnly, CancellationToken cancellationToken);
+
+    Task<DirectoryEntry?> FindAsync(string supplierId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Adds a source, or answers the one that already holds this identity. A channel typed six ways, or a
+    /// website typed four ways, cannot become six or four sources.
+    /// </summary>
+    Task<SupplierSource?> AddSourceAsync(
+        string supplierId,
+        SourceKind kind,
+        string value,
+        SourceStatus status,
+        string? proposedBy,
+        CancellationToken cancellationToken);
+
+    /// <summary>Qualifies, denies or pauses one source. Answers false when that source is not this supplier's.</summary>
+    Task<bool> SetSourceStatusAsync(
+        string supplierId,
+        string identityKey,
+        SourceStatus status,
+        CancellationToken cancellationToken);
+
+    /// <summary>Hides or shows a supplier. Hiding is not deletion, and it takes effect in the API, not only the screen.</summary>
+    Task<bool> SetVisibilityAsync(
+        string supplierId,
+        SupplierVisibility visibility,
+        string? by,
+        CancellationToken cancellationToken);
+}

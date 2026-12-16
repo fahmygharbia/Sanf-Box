@@ -166,6 +166,9 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierStore>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierStore(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
         sp.GetRequiredService<TimeProvider>()));
+    builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierDirectory>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierDirectory(
+        () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
+        sp.GetRequiredService<TimeProvider>()));
     builder.Services.AddSingleton<SanfBox.Application.Accounts.IPasswordResetStore>(sp => new SanfBox.Infrastructure.Persistence.EfPasswordResetStore(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
     builder.Services.AddSingleton(sp => new SanfBox.Application.Accounts.PasswordResetService(
@@ -1471,11 +1474,121 @@ app.MapDelete("/api/suppliers/{id}", async (
     return removed ? Results.Ok(new { id, removed = true }) : Results.NotFound(new { error = "المورد ده مش موجود." });
 }).RequireAuthorization("Admin");
 
+// The directory: every supplier with its sources, and the controls an admin has over them. These controls are
+// enforced here, where a build asks, not only on a screen: hiding a supplier or denying a source changes what
+// may be read.
+app.MapGet("/api/directory", async (
+    [FromServices] SanfBox.Application.Suppliers.ISupplierDirectory? directory,
+    bool? visible,
+    CancellationToken cancellationToken) =>
+{
+    if (directory is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var entries = await directory.ListAsync(visible ?? false, cancellationToken).ConfigureAwait(false);
+    return Results.Ok(entries.Select(DirectoryView));
+}).RequireAuthorization("Admin");
+
+app.MapPost("/api/directory/{id}/sources", async (
+    string id,
+    DirectorySourceModel body,
+    [FromServices] SanfBox.Application.Suppliers.ISupplierDirectory? directory,
+    CancellationToken cancellationToken) =>
+{
+    if (directory is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    if (!Enum.TryParse<SanfBox.Domain.Suppliers.SourceKind>(body.Kind, ignoreCase: true, out var kind))
+    {
+        return Results.BadRequest(new { error = "نوع المصدر مش معروف." });
+    }
+
+    if (!Enum.TryParse<SanfBox.Domain.Suppliers.SourceStatus>(body.Status ?? "Proposed", ignoreCase: true, out var status))
+    {
+        return Results.BadRequest(new { error = "حالة المصدر مش معروفة." });
+    }
+
+    var source = await directory
+        .AddSourceAsync(id, kind, body.Value, status, body.ProposedBy, cancellationToken)
+        .ConfigureAwait(false);
+
+    return source is null
+        ? Results.BadRequest(new { error = "المصدر ده مش صالح، أو المورد مش موجود." })
+        : Results.Ok(new { kind = source.Kind.ToString(), value = source.Value, status = source.Status.ToString(), identityKey = source.IdentityKey });
+}).RequireAuthorization("Admin");
+
+app.MapPost("/api/directory/{id}/source-status", async (
+    string id,
+    DirectorySourceStatusModel body,
+    [FromServices] SanfBox.Application.Suppliers.ISupplierDirectory? directory,
+    CancellationToken cancellationToken) =>
+{
+    if (directory is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    if (!Enum.TryParse<SanfBox.Domain.Suppliers.SourceStatus>(body.Status, ignoreCase: true, out var status))
+    {
+        return Results.BadRequest(new { error = "حالة المصدر مش معروفة." });
+    }
+
+    var changed = await directory.SetSourceStatusAsync(id, body.IdentityKey, status, cancellationToken).ConfigureAwait(false);
+    return changed ? Results.Ok(new { id, status = status.ToString() }) : Results.NotFound(new { error = "المصدر ده مش موجود على المورد ده." });
+}).RequireAuthorization("Admin");
+
+app.MapPost("/api/directory/{id}/visibility", async (
+    string id,
+    DirectoryVisibilityModel body,
+    [FromServices] SanfBox.Application.Suppliers.ISupplierDirectory? directory,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (directory is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    if (!Enum.TryParse<SanfBox.Domain.Suppliers.SupplierVisibility>(body.Visibility, ignoreCase: true, out var visibility))
+    {
+        return Results.BadRequest(new { error = "الظهور مش معروف." });
+    }
+
+    var changed = await directory
+        .SetVisibilityAsync(id, visibility, http.User.FindFirstValue(ClaimTypes.NameIdentifier), cancellationToken)
+        .ConfigureAwait(false);
+
+    return changed ? Results.Ok(new { id, visibility = visibility.ToString() }) : Results.NotFound(new { error = "المورد ده مش موجود." });
+}).RequireAuthorization("Admin");
+
 app.MapGet("/api/packs/{id}/pack.docx", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Docx, cache, cancellationToken)).RequireAuthorization();
 app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Pdf, cache, cancellationToken)).RequireAuthorization();
 
 app.Run();
 return 0;
+
+static object DirectoryView(SanfBox.Application.Suppliers.DirectoryEntry entry) => new
+{
+    id = entry.SupplierId,
+    title = entry.Title,
+    visibility = entry.Visibility.ToString(),
+    category = entry.Category,
+    geography = entry.Geography,
+    tags = entry.Tags,
+    sources = entry.Sources.Select(source => new
+    {
+        kind = source.Kind.ToString(),
+        value = source.Value,
+        status = source.Status.ToString(),
+        identityKey = source.IdentityKey,
+        proposedBy = source.ProposedBy,
+        qualifiedAt = source.QualifiedAt,
+    }),
+};
 
 static object SupplierView(SanfBox.Application.Suppliers.SupplierRecord row) => new
 {
@@ -1508,6 +1621,12 @@ static bool TryParseKind(string? kind, out SanfBox.Application.Suppliers.Supplie
 
     return false;
 }
+
+internal sealed record DirectorySourceModel(string Kind, string Value, string? Status, string? ProposedBy);
+
+internal sealed record DirectorySourceStatusModel(string IdentityKey, string Status);
+
+internal sealed record DirectoryVisibilityModel(string Visibility);
 
 internal sealed record BuildPackRequestModel(string? Channel, string? Store, int? Days, int? MaxPosts, bool? ReadPictures, bool? Force, string? BuildId);
 
