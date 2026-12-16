@@ -171,17 +171,26 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     public async Task AMutationWithoutTheClientHeaderIsRefused()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
+
+        // The sign-in itself is a mutation, so it carries the header like the screen's does. The first version of
+        // this test signed in without it, was refused at the door and never reached the mutation it meant to test.
         var client = _factory!.CreateClient();
-        var signIn = await client.PostAsJsonAsync("/api/auth/sign-in", new { email = OwnerEmail, password = OwnerPassword }, cancellationToken);
-        Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
+        client.DefaultRequestHeaders.Add(ClientHeader, ClientValue);
+        await ExpectAsync(
+            await client.PostAsJsonAsync("/api/auth/sign-in", new { email = OwnerEmail, password = OwnerPassword }, cancellationToken),
+            HttpStatusCode.OK,
+            "the owner signs in");
 
         // Signed in as the owner, and still refused: the second lock is about where the request came from.
+        client.DefaultRequestHeaders.Remove(ClientHeader);
         var refused = await client.PostAsJsonAsync(
-            "/api/directory/anything/visibility",
+            "/api/directory/any-supplier/visibility",
             new { visibility = "Visible", reason = "no header" },
             cancellationToken);
 
-        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        await ExpectAsync(refused, HttpStatusCode.Forbidden, "a mutation without the client header");
+        var body = await refused.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("مش جاي من الشاشة", body, StringComparison.Ordinal);
     }
 
     [Fact]
