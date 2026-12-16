@@ -53,6 +53,25 @@ Six tables, additive beside what exists, with migrations for both engines (`Cata
 
 Every row a person reads carries the account that owns it, so a scoped read is a filter rather than a convention.
 
+## Pack ownership, the half of SP-002's isolation matrix that was missing
+
+A build belonged to nobody once it had an id: any signed-in account could read another account's build progress, stop
+their build, and download their pack by guessing the id. The registry already knew which account started a build, so
+the fix is the routes asking it:
+
+- `GET /api/packs/progress/{id}` and `POST /api/packs/{id}/cancel` answer 404 unless the build belongs to the account
+  asking - the same answer as an id that does not exist, so an id does not confirm that somebody else is building;
+- `GET /api/packs/{id}/pack.docx` and `.pdf` carry the account through to the store, which refuses a pack built for
+  another account with the same 404.
+
+`BuildOwnershipTests` pins the rule at the registry (the account that started it owns it, another account does not, an
+id nobody started is owned by nobody, and a build with no account cannot be claimed by whoever asks first), and
+`ABuildThatIsNotYoursAnswersAsIfItDoesNotExist` drives all three routes over HTTP with the second account.
+
+One decision recorded rather than left implicit: the supplier cache is one row per supplier and shared by design, so
+ownership applies to a build and to the pack it produced, not to a cached supplier pack reached after a restart. If
+that sharing is not wanted, it is a separate change to the cache's key, not a bug in this one.
+
 ## The routes
 
 Four routes, all requiring a session, each answering for the signed-in account and nothing else:

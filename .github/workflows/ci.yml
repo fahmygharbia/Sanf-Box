@@ -180,8 +180,8 @@ jobs:
             echo "::error::${skipped:-?} database tests were skipped; this job exists to run them."
             exit 1
           fi
-          if [ "${total:-0}" -lt 53 ]; then
-            echo "::error::Only ${total:-0} database tests ran; the project is expected to run at least 53."
+          if [ "${total:-0}" -lt 54 ]; then
+            echo "::error::Only ${total:-0} database tests ran; the project is expected to run at least 54."
             exit 1
           fi
 

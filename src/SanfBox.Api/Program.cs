@@ -863,15 +863,24 @@ app.MapGet("/api/channels/{handle}/count", async (
 
 // What the running build is doing, so the screen can say which stage it is in and how far it has got.
 // Stops a running build: the token the job watches is cancelled, so a closed page does not leave it running.
-app.MapPost("/api/packs/{id}/cancel", (string id, SanfBox.Api.BuildProgressRegistry registry) =>
+// A build belongs to the account that started it. Reading its progress or stopping it from another account answers
+// 404, the same as a build that does not exist, so an id does not confirm that somebody else is building something.
+app.MapPost("/api/packs/{id}/cancel", (string id, SanfBox.Api.BuildProgressRegistry registry, HttpContext http) =>
 {
+    var account = AccountOf(http);
+    if (!registry.OwnedBy(id, account))
+    {
+        return Results.Json(new { error = "مفيش بناء بالرقم ده." }, statusCode: 404);
+    }
+
     var stopped = registry.Cancel(id);
     return Results.Ok(new { buildId = id, cancelled = stopped });
 }).RequireAuthorization().WithName("CancelPack");
 
-app.MapGet("/api/packs/progress/{id}", (string id, SanfBox.Api.BuildProgressRegistry registry) =>
+app.MapGet("/api/packs/progress/{id}", (string id, SanfBox.Api.BuildProgressRegistry registry, HttpContext http) =>
 {
-    var snapshot = registry.Read(id);
+    var account = AccountOf(http);
+    var snapshot = registry.OwnedBy(id, account) ? registry.Read(id) : null;
     return snapshot is null
         ? Results.Json(new { error = "مفيش بناء بالرقم ده." }, statusCode: 404)
         : Results.Ok(SanfBox.Api.BuildProgressRegistry.Wire(snapshot));
@@ -1856,8 +1865,8 @@ app.MapGet("/api/catalogue/products", async (
     }));
 }).RequireAuthorization();
 
-app.MapGet("/api/packs/{id}/pack.docx", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Docx, cache, cancellationToken)).RequireAuthorization();
-app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Pdf, cache, cancellationToken)).RequireAuthorization();
+app.MapGet("/api/packs/{id}/pack.docx", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, HttpContext http, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Docx, cache, AccountOf(http), cancellationToken)).RequireAuthorization();
+app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, HttpContext http, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Pdf, cache, AccountOf(http), cancellationToken)).RequireAuthorization();
 
 app.Run();
 return 0;

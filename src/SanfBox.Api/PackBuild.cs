@@ -95,7 +95,7 @@ internal static class PackBuild
                         cancellationToken).ConfigureAwait(false);
                 }
 
-                var storeId = store.Save(fromStore);
+                var storeId = store.Save(fromStore, accountId);
                 return new PackBuildOutcome(store.Summary(storeId, fromStore), null, StatusCodes.Status200OK);
             }
             catch (StoreSourceException error)
@@ -309,7 +309,7 @@ internal static class PackBuild
             // The pack is stored first, so its id exists for the cached copy: a download can then be answered
             // by that id even after the process that built it has restarted.
             stage = BuildStage.Writing;
-            var packId = store.Save(built);
+            var packId = store.Save(built, accountId);
 
             if (cache is not null && probe is not null && built.Document.Products.Count > 0)
             {

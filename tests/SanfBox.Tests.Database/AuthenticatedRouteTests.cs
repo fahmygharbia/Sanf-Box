@@ -403,6 +403,23 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         await ExpectAsync(accepted, HttpStatusCode.OK, "a price with no date supplied");
     }
 
+    [Fact]
+    public async Task ABuildThatIsNotYoursAnswersAsIfItDoesNotExist()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        const string buildId = "build-that-nobody-started";
+
+        // The same answer for progress, cancelling and the files: an id that is not yours does not confirm anything.
+        var progress = await _second.GetAsync($"/api/packs/progress/{buildId}", cancellationToken);
+        await ExpectAsync(progress, HttpStatusCode.NotFound, "another account reading a build's progress");
+
+        var cancel = await _second.PostAsync($"/api/packs/{buildId}/cancel", content: null, cancellationToken);
+        await ExpectAsync(cancel, HttpStatusCode.NotFound, "another account cancelling a build");
+
+        var download = await _second.GetAsync($"/api/packs/{buildId}/pack.docx", cancellationToken);
+        await ExpectAsync(download, HttpStatusCode.NotFound, "another account downloading a pack");
+    }
+
     private async Task<string> NewSupplierAsync(string title)
     {
         var created = await _owner.PostAsJsonAsync(

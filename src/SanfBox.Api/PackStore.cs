@@ -26,7 +26,7 @@ public sealed class PackStore
 
     public PackStore(SanfBox.Infrastructure.Storage.PackFileStore files) => _files = files;
 
-    public string Save(BuildPackResult result)
+    public string Save(BuildPackResult result, string? accountId = null)
     {
         ArgumentNullException.ThrowIfNull(result);
         var id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
@@ -40,7 +40,7 @@ public sealed class PackStore
 
         // The day on the name is the day the pack was built, not the day someone opened the screen.
         var name = PackFileName.For(result.Document.Supplier.Title, result.Document.GeneratedAt, "docx");
-        _packs[id] = new BuiltPack(docx, pdf, name);
+        _packs[id] = new BuiltPack(docx, pdf, name, accountId);
         return id;
     }
 
@@ -103,10 +103,20 @@ public sealed class PackStore
         string id,
         PackFormat format,
         SanfBox.Application.Suppliers.IPackCacheStore? cache,
+        string? accountId,
         CancellationToken cancellationToken)
     {
-        if (_packs.ContainsKey(id))
+        if (_packs.TryGetValue(id, out var built))
         {
+            // A pack built in this process belongs to the account that asked for it. A wrong account gets the same
+            // answer as a wrong id, so the id does not confirm that a pack exists.
+            if (built.AccountId is { Length: > 0 } owner && !string.Equals(owner, accountId, StringComparison.Ordinal))
+            {
+                return Results.Json(
+                    new { error = "ملفات الباك ده مش موجودة. اضغط «استخرج من جديد» وهتتولد تاني." },
+                    statusCode: 404);
+            }
+
             return File(id, format);
         }
 
@@ -180,5 +190,7 @@ public sealed class PackStore
         return name[..^"docx".Length] + extension;
     }
 
-    private sealed record BuiltPack(byte[] Docx, byte[] Pdf, string Name);
+    /// <summary>A pack that was built, and the account that asked for it. The account is what stops one person
+    /// downloading another person's build by guessing an id.</summary>
+    private sealed record BuiltPack(byte[] Docx, byte[] Pdf, string Name, string? AccountId);
 }
