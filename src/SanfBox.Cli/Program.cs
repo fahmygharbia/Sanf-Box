@@ -19,7 +19,10 @@ string? dumpPosts = null;
 var checkSecrets = false;
 var useVision = false;
 var days = 30;
-var maxPosts = 300;
+
+// The same fallback the API uses. A cap below what the period holds silently truncates the read, which is
+// how a period that holds hundreds of posts came back with a round number of them.
+var maxPosts = SanfBox.Domain.Posts.ChannelPostWindow.DefaultMaxPosts;
 var readPictures = true;
 
 for (var i = 0; i < args.Length; i++)
