@@ -60,3 +60,42 @@ is data the reader was not tuned on.
 Everything else in the milestone: the automated validation statuses, the operator exception/correction/suppress workflow
 with audit and evidence, the quality reports and the held-out benchmark with real denominators. None of it is started, and
 this file will say so until a test says otherwise.
+
+## The benchmark's arithmetic was wrong in two ways, and both are now the code's
+
+Both defects were in how the score was worked out, and both flattered the build. They are fixed in
+`BenchmarkScore` (`src/SanfBox.Application/Building/BenchmarkScore.cs`), which the benchmark test now uses, and each
+defect has a test that shows the old arithmetic returning a perfect score for data that is not perfect.
+
+**Nameless rows were dropped before the denominator.** The test filtered out rows with a null or blank name and divided
+by what was left, so a row the reader produced and could not name disappeared from the score instead of counting against
+it. Every produced row now counts in the precision denominator whatever its name; a blank name simply matches nothing.
+Test `ANamelessRowCountsInTheDenominator`: produced `[null, "شامبو بزيت الارجان"]` against expected `["شامبو بزيت
+الارجان"]` used to read precision 1, and now reads 0.5 with recall 1.
+
+**Matching was not one to one.** The true-positive count asked whether each found name appeared anywhere in the
+expected set, so one name could satisfy the same expected product twice while a different product went missing. Each
+expected product is now consumed by at most one produced row. Test `ADuplicateCannotStandInForAMissingProduct`: produced
+`[شامبو, شامبو]` against expected `[شامبو, بلسم]` used to read precision 1 and recall 1, and now reads 0.5 and 0.5.
+
+## Automated validation statuses and the optional operator step
+
+`OfferValidation` gives every row a status with no person in the loop: `Valid` when the row has no problems, so a clean
+row publishes untouched and the workflow stays optional; `NeedsReview` with the specific reasons when something is
+missing or uncertain; `Rejected` when the source withdrew the row or a person suppressed it, whatever its fields say.
+The reasons are the same `RowProblem` list the quality report counts, so a row cannot be ready in one place and
+unreviewed in another.
+
+`OperatorLedger` is the append-only history of what people did: approve, correct one field, suppress, restore. An action
+without an operator, a reason, or - for a correction - a field and a new value is refused rather than stored, because a
+record that proves nothing is worse than no record. The history is kept in full and the latest decision wins, so a
+suppressed row that was restored is not suppressed and a price corrected twice reads as the newer value while both
+entries stay. `OperatorCorrections` puts corrections onto a row and refuses any value that does not fit its field with a
+reason instead of writing it as text: "تقريبًا 12" is not a carton count, and a price without a currency is an unknown
+value, not a price.
+
+**Open, and not claimed done:** the ledger lives in the application layer only. Nothing persists it yet - no table, no
+API endpoint, no screen - so a correction today does not survive a restart. That is the next slice of SP-009. The
+held-out benchmark over authorised real groups is still outstanding for the same reason SP-007's real-image set is:
+there is no committed set of real supplier posts in the repository, and inventing one would be the exact kind of
+plausible-but-wrong evidence this program is meant to avoid.

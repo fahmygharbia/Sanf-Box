@@ -46,20 +46,59 @@ public sealed class PackQualityBenchmarkTests
             progress: null,
             TestContext.Current.CancellationToken);
 
-        var found = result.Document.Products
-            .Select(product => product.Name)
-            .Where(name => !string.IsNullOrWhiteSpace(name))
-            .Select(name => name!)
-            .ToList();
-
-        var truePositives = found.Count(name => expected.Contains(name, StringComparer.Ordinal));
-        var precision = found.Count == 0 ? 0d : (double)truePositives / found.Count;
-        var recall = expected.Length == 0 ? 0d : (double)truePositives / expected.Length;
+        // Every row the build produced, names included, with no filter before the count: a row with no name is still a
+        // row that came out of the reader.
+        var score = BenchmarkScore.Of(result.Document.Products.Select(product => product.Name), expected);
 
         // The greeting and the bare offer must not become rows: that is what precision is measuring here.
-        Assert.True(precision == 1d, $"precision {precision:P0}: rows found were {string.Join(" | ", found)}");
-        Assert.True(recall == 1d, $"recall {recall:P0}: rows found were {string.Join(" | ", found)}");
+        Assert.True(score.Precision == 1d, $"precision {score.Precision:P0}: produced {score.Produced}, matched {score.Matched} of {score.Expected}");
+        Assert.True(score.Recall == 1d, $"recall {score.Recall:P0}: produced {score.Produced}, matched {score.Matched} of {score.Expected}");
         Assert.Equal(3, result.Document.Products.Count);
+    }
+
+    /// <summary>
+    /// The defect, kept visible: the old arithmetic dropped nameless rows before the denominator, so a row the reader
+    /// produced and could not name simply vanished from the score. Here it is one of two rows and it does not match.
+    /// </summary>
+    [Fact]
+    public void ANamelessRowCountsInTheDenominator()
+    {
+        string?[] produced = [null, "شامبو بزيت الارجان"];
+        string[] expected = ["شامبو بزيت الارجان"];
+
+        // What the old code computed: filter the blanks out, then divide.
+        var oldFound = produced.Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => name!).ToList();
+        var oldPrecision = (double)oldFound.Count(name => expected.Contains(name, StringComparer.Ordinal)) / oldFound.Count;
+        Assert.Equal(1d, oldPrecision);
+
+        var score = BenchmarkScore.Of(produced, expected);
+
+        Assert.Equal(2, score.Produced);
+        Assert.Equal(1, score.Matched);
+        Assert.Equal(0.5d, score.Precision);
+        Assert.Equal(1d, score.Recall);
+    }
+
+    /// <summary>
+    /// The other defect: matching asked whether each found name appeared anywhere in the expected set, so one name could
+    /// satisfy the same expected product twice and the missing product went unreported.
+    /// </summary>
+    [Fact]
+    public void ADuplicateCannotStandInForAMissingProduct()
+    {
+        string?[] produced = ["شامبو بزيت الارجان", "شامبو بزيت الارجان"];
+        string[] expected = ["شامبو بزيت الارجان", "بلسم بالبروتين"];
+
+        // What the old code computed: count the hits, not the matches.
+        var oldTruePositives = produced.Count(name => expected.Contains(name!, StringComparer.Ordinal));
+        Assert.Equal(1d, (double)oldTruePositives / expected.Length);
+        Assert.Equal(1d, (double)oldTruePositives / produced.Length);
+
+        var score = BenchmarkScore.Of(produced, expected);
+
+        Assert.Equal(1, score.Matched);
+        Assert.Equal(0.5d, score.Precision);
+        Assert.Equal(0.5d, score.Recall);
     }
 
     private sealed class OneChannelSource(IReadOnlyList<ChannelPost> posts) : IChannelSource
