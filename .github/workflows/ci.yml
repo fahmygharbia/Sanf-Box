@@ -170,6 +170,8 @@ jobs:
           # EF statements hides the failing test that matters.
           Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
           Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command: Warning
+          Logging__LogLevel__Microsoft.Hosting.Lifetime: Warning
+          Logging__LogLevel__SanfBox.Api: Warning
           # Written here, not in the job env, so both connection strings carry the one password above rather
           # than repeating it. The value is a throwaway for a container in this job only.
           SANF_TEST_SQLSERVER: "Server=127.0.0.1,1433;Database=sanf_ci;User Id=sa;Password=${{ env.MSSQL_SA_PASSWORD }};TrustServerCertificate=True;Encrypt=False"
@@ -190,8 +192,8 @@ jobs:
             echo "::error::${skipped:-?} database tests were skipped; this job exists to run them."
             exit 1
           fi
-          if [ "${total:-0}" -lt 73 ]; then
-            echo "::error::Only ${total:-0} database tests ran; the project is expected to run at least 73."
+          if [ "${total:-0}" -lt 76 ]; then
+            echo "::error::Only ${total:-0} database tests ran; the project is expected to run at least 76."
             exit 1
           fi
 
@@ -212,42 +214,60 @@ jobs:
           status = exit_file.read_text(encoding="utf-8").strip() if exit_file.exists() else "unknown"
           text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
           lines = text.splitlines()
-          tail = "\n".join(lines[-60:])[-LIMIT:]
+
+          # Lines that are the app talking to itself rather than a test speaking: they are dropped from the fallback so
+          # what is left is the runner's own output.
+          noise = re.compile(
+              r"^(info|dbug|trce|warn|fail):|Microsoft\.Hosting|Microsoft\.EntityFramework|"
+              r"SanfBox\.Api\.(Build|Program|PackBuild|BuildJobs)|Now listening on|Application started|"
+              r"Content root path|Hosting environment|^\s*$"
+          )
 
           def escape(value):
               return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
 
-          # One block per failing test: the "failed <name>" line and the indented lines under it, up to the next result.
-          failures = []
-          current = None
-          for line in lines:
-              match = re.match(r"^\s*failed\s+([^\s(]+)", line)
-              if match:
-                  current = [match.group(1), []]
-                  failures.append(current)
-                  continue
-              if current is None:
-                  continue
-              if re.match(r"^\s*(passed|skipped|failed|total:|Test run summary|Test run completed)", line):
-                  current = None
-                  continue
-              if line.startswith(("  ", "\t")) and len(current[1]) < 8:
-                  current[1].append(line.strip())
+          # Any line that announces a failure, in any of the shapes a runner uses: "failed <name>", "Failed <name>",
+          # with a duration in brackets or not. The whole file is searched, not a tail.
+          failure_line = re.compile(r"^\s*(?:failed|Failed|FAILED|✗|×)\s+(.+?)\s*$")
+          name_like = re.compile(r"([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+)")
 
-          for name, message in failures[:10]:
-              print("::error title=" + escape(name) + "::" + escape(" / ".join(message) or "no message in the log"))
+          failures = []
+          for index, line in enumerate(lines):
+              match = failure_line.match(line)
+              if not match:
+                  continue
+
+              remainder = match.group(1)
+              named = name_like.search(remainder)
+              name = named.group(1) if named else remainder.strip()
+              if name.lower() in ("tests", "test", "to", "with"):
+                  continue
+
+              block = []
+              for following in lines[index + 1:]:
+                  if following.startswith(("  ", "\t")) and not failure_line.match(following):
+                      if len(block) < 8:
+                          block.append(following.strip())
+                      continue
+                  break
+
+              failures.append((name, block))
+
+          for name, block in failures[:10]:
+              print("::error title=" + escape(name) + "::" + escape(" / ".join(block) or "no message in the log"))
+
+          kept = [line for line in lines if not noise.match(line)]
+          tail = "\n".join(kept[-80:])[-LIMIT:]
 
           summary = os.environ.get("GITHUB_STEP_SUMMARY")
           if summary:
               with open(summary, "a", encoding="utf-8") as handle:
-                  handle.write("### Database job: test exit status " + status + ", " + str(len(failures)) + " failing test(s) named\n\n")
-                  if failures:
-                      for name, message in failures[:10]:
-                          handle.write("**" + name + "**\n\n```\n" + "\n".join(message[:6]) + "\n```\n\n")
-                  handle.write("<details><summary>last 60 lines</summary>\n\n```\n" + (tail or "(database.log was not written)") + "\n```\n</details>\n")
+                  handle.write("### Database job: test exit status " + status + ", " + str(len(failures)) + " failure line(s) found\n\n")
+                  for name, block in failures[:10]:
+                      handle.write("**" + name + "**\n\n```\n" + "\n".join(block[:6]) + "\n```\n\n")
+                  handle.write("<details><summary>runner output</summary>\n\n```\n" + (tail or "(database.log was not written)") + "\n```\n</details>\n")
 
           if not failures:
-              # Nothing matched: the tail is all we can offer, and it is better than an exit code alone.
               print("::error title=Database job: no failing test could be named (exit " + escape(status) + ")::" + escape(tail or "database.log was not written"))
 
           if status not in ("0", "") or failures:

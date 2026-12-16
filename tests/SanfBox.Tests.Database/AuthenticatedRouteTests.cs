@@ -22,8 +22,8 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     private const string SecondPassword = "second-password-1";
 
     /// <summary>
-    /// The header the screen sends on every mutation, and the API refuses a mutation without it. The tests send it
-    /// because the real client does; the guard itself has its own test below rather than being bypassed here.
+    /// The upload ceiling this fixture gives the app, so an oversize upload can be tested with a body of a few
+    /// kilobytes instead of twenty-five megabytes. The refusal is the same code path either way.
     /// </summary>
     private const long UploadCap = 8192;
 

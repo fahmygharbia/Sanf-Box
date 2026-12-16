@@ -115,6 +115,7 @@ public abstract class ImportDatabaseTests : LiveDatabaseTests
 }
 
 /// <summary>The same four tests on SQL Server.</summary>
+[Collection("live-database")]
 public sealed class SqlServerImportDatabaseTests : ImportDatabaseTests
 {
     protected override string Engine => "SqlServer";
@@ -123,6 +124,7 @@ public sealed class SqlServerImportDatabaseTests : ImportDatabaseTests
 }
 
 /// <summary>The same four tests on PostgreSQL.</summary>
+[Collection("live-database")]
 public sealed class PostgresImportDatabaseTests : ImportDatabaseTests
 {
     protected override string Engine => "Postgres";
