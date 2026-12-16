@@ -48,6 +48,23 @@ public sealed class VisionPackBuilderTests
     }
 
     [Fact]
+    public async Task PicturesPastTheRequestCapAreCountedRatherThanDroppedInSilence()
+    {
+        var reader = new RecordingReader(new VisionReading
+        {
+            Model = "stub",
+            Products = [new VisionProduct { Name = "حلق فراشه", Confidence = 0.9 }],
+        });
+
+        // Twelve pictures in one group, and the request carries ten: the two left out are reported, not lost.
+        var pack = await Builder(reader).BuildAsync([Pictures(1, 12)], "EGP", TestContext.Current.CancellationToken);
+
+        Assert.Equal(10, reader.PicturesPerCall[0]);
+        Assert.Equal(2, pack.PicturesNotRead);
+        Assert.Equal(10, pack.Pictures.Count);
+    }
+
+    [Fact]
     public async Task AProductTheModelIsNotSureOfGoesToReview()
     {
         var reader = new RecordingReader(new VisionReading

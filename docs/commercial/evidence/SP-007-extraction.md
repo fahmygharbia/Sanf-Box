@@ -57,7 +57,20 @@ This belongs to the plan's "normalize Arabic/mixed digits" and to the "OCR price
 | OCR price/code confusion | **Built** for the vision path (`PicturePriceTests`, builder tests), including a code written in Arabic-Indic or Persian digits |
 | Missing or corrupt images, conflicting offers, mixed partial success | Partly: picture fetch failures are counted; not yet named fixtures |
 
-## A finding, not yet fixed: pictures past the request cap are dropped without a word
+## Pictures past the request cap are counted, and the pack says so
+
+Twenty pictures were offered and ten were read, and the other ten left no trace on the pack. The cap is deliberate - a
+request costs money, so a group is one request with a bounded number of pictures - but the plan's acceptance line for
+"more than ten images" says no silent loss, and silence is what a buyer would have got.
+
+`VisionPack` and `SanfBoxDocument` now carry `PicturesNotRead`, the builder counts the pictures the cap left out, and
+`PackText.Coverage` writes the sentence both the DOCX and PDF writers already print. The count is written the way Arabic
+counts it (صورة واحدة، صورتين، 5 صور، 11 صورة), and it joins the source's own coverage line rather than replacing it,
+because a pack can be both a capped read and short of pictures. Tests: `PackCoverageTextTests` (five cases, including
+the count's wording and the line joining rather than replacing) and a builder test that offers twelve pictures and
+asserts ten read and two reported.
+
+## The finding as it stood before the fix
 
 `VisionPackBuilderTests.OneRequestCarriesAWholeRunOfPicturePostsAndItsDetails` sends two ten-picture posts plus a caption
 and asserts one request carrying ten pictures. Twenty pictures were offered and ten were read. The cap is there for a

@@ -58,7 +58,25 @@ public static class PackText
     public static string Coverage(SanfBox.Domain.Catalogue.SanfBoxDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        return document.Coverage?.Sentence ?? string.Empty;
+
+        var coverage = document.Coverage?.Sentence ?? string.Empty;
+        if (document.PicturesNotRead <= 0)
+        {
+            return coverage;
+        }
+
+        // A picture nobody looked at is not a picture that showed nothing: the pack says how many were left out, so a
+        // buyer is never shown a product list as though it were everything the post offered.
+        var left = document.PicturesNotRead switch
+        {
+            1 => "وصورة واحدة في البوستات دي متقرتش",
+            2 => "وصورتين في البوستات دي متقرتش",
+            <= 10 => "و" + document.PicturesNotRead.ToString(System.Globalization.CultureInfo.InvariantCulture) + " صور في البوستات دي متقرتش",
+            _ => "و" + document.PicturesNotRead.ToString(System.Globalization.CultureInfo.InvariantCulture) + " صورة في البوستات دي متقرتش",
+        };
+
+        const string reason = "الطلب الواحد بياخد عدد صور محدود";
+        return coverage.Length == 0 ? left + " (" + reason + ")." : coverage + " · " + left + " (" + reason + ").";
     }
 
     /// <summary>The note a reviewer must see when the shop writes text aimed at agents.</summary>

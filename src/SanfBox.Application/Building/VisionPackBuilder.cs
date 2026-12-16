@@ -17,6 +17,12 @@ public sealed record VisionPack(
 
     /// <summary>The first thing the model refused with, when it refused: a key that does not work says so.</summary>
     public string? ReaderFailure { get; init; }
+
+    /// <summary>
+    /// Pictures the request cap left out. A request costs money, so a group is one request with a bounded number of
+    /// pictures; the ones past that bound are counted here rather than dropped in silence, and the pack says so.
+    /// </summary>
+    public int PicturesNotRead { get; init; }
 }
 
 /// <summary>
@@ -54,11 +60,13 @@ public sealed class VisionPackBuilder
         var pictureFailures = 0;
         var modelFailures = 0;
         var skipped = 0;
+        var picturesNotRead = 0;
         var position = 0;
 
         foreach (var group in groups)
         {
             var photos = group.Photos.Take(_options.MaxPicturesPerRequest).ToList();
+            picturesNotRead += group.Photos.Count - photos.Count;
             var images = new List<VisionImage>(photos.Count);
 
             foreach (var photo in photos)
@@ -118,6 +126,7 @@ public sealed class VisionPackBuilder
         {
             Reader = _vision.Name,
             ReaderFailure = firstFailure,
+            PicturesNotRead = picturesNotRead,
         };
     }
 

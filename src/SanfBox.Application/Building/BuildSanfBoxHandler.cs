@@ -115,6 +115,7 @@ public sealed class BuildSanfBoxHandler
             {
                 Coverage = readState.Notice,
                 Mode = PackMode.Vision,
+                PicturesNotRead = vision.PicturesNotRead,
             };
 
             if (vision.Entries.Count > 0 || vision.ReaderFailure is null)

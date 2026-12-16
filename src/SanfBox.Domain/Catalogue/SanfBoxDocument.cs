@@ -20,4 +20,10 @@ public sealed record SanfBoxDocument(
     /// presented as complete when half of it was read is a wrong answer dressed as a good one.
     /// </summary>
     public SanfBox.Domain.Sources.SourceNotice? Coverage { get; init; }
+
+    /// <summary>
+    /// Pictures a post offered that the reader did not look at, because one request carries a bounded number. Zero for
+    /// a pack that read everything it was shown; a pack that left pictures out says so on its face.
+    /// </summary>
+    public int PicturesNotRead { get; init; }
 }
