@@ -123,8 +123,10 @@ public sealed partial class CustomStoreSource : IStoreSource
                 continue;
             }
 
+            // A sitemap is XML, so a query string in a child URL arrives as `&amp;`. Decoding it is what makes the child
+            // address the one the shop will answer: a real index lists `sitemap_products_1.xml?from=...&amp;to=...`.
             var locations = Location().Matches(response.Body)
-                .Select(match => match.Groups[1].Value.Trim())
+                .Select(match => System.Net.WebUtility.HtmlDecode(match.Groups[1].Value.Trim()))
                 .ToList();
 
             var found = locations
@@ -170,7 +172,7 @@ public sealed partial class CustomStoreSource : IStoreSource
                 }
 
                 products.AddRange(Location().Matches(childResponse.Body)
-                    .Select(match => match.Groups[1].Value.Trim())
+                    .Select(match => System.Net.WebUtility.HtmlDecode(match.Groups[1].Value.Trim()))
                     .Where(IsProductLike));
             }
 
@@ -184,9 +186,14 @@ public sealed partial class CustomStoreSource : IStoreSource
         return ([], 0, false);
     }
 
-    /// <summary>A child of a sitemap index: another sitemap, whatever it is called.</summary>
+    /// <summary>
+    /// A child of a sitemap index: another sitemap, whatever it is called. It is not enough to require the URL to end in
+    /// `.xml`: a real shop's index points at `sitemap_products_1.xml?from=...&amp;to=...`, and the query string is what the
+    /// first version of this rule missed, so two real shops still read as empty.
+    /// </summary>
     private static bool IsSitemapLike(string url) =>
-        url.Contains("sitemap", StringComparison.OrdinalIgnoreCase) && url.EndsWith(".xml", StringComparison.OrdinalIgnoreCase);
+        url.Contains("sitemap", StringComparison.OrdinalIgnoreCase)
+        && url.Contains(".xml", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsProductLike(string url) =>
         url.Contains("/p/", StringComparison.OrdinalIgnoreCase)

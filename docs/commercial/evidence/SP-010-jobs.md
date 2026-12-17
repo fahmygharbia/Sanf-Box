@@ -319,9 +319,17 @@ Pointing the product's own CLI at a real public shop (chubbiesshorts.com, Shopif
   allbirds.com and glossier.com read as empty shops - the index shape is the normal one. One level of index is followed now,
   up to eight child sitemaps, and `SourceNotice` carries how many sitemaps were opened and whether the cap stopped the read.
 
-Tests: `CustomStoreJsonLdTests`, four cases - the array form yields price and currency, an array leading with an unpriced
-offer still finds the priced one, a price with no currency keeps its amount with no currency, and an index is followed one
-level with the sitemap count recorded. The fixtures use invented product data in the real shapes; the repository is public, so
+Two more defects came out of re-running the two shops that had failed:
+- a sitemap is XML, so a child URL in an index arrives as `sitemap_products_1.xml?from=...&amp;to=...`. The loc values were
+  never decoded, so the child address was not the one the shop answers, and requiring a plain `.xml` ending missed it too.
+  Both are fixed: locs are decoded and a child is any URL that mentions a sitemap and a `.xml`.
+- with both fixed, allbirds.com reads 28 products, 28 named, 28 priced, 28 pictures, none failed; glossier.com reads 16
+  products, all named and priced, but only 1 picture, which is a separate finding about its images.
+
+Tests: `CustomStoreJsonLdTests`, six cases - the array form yields price and currency, an array leading with an unpriced
+offer still finds the priced one, a price with no currency keeps its amount with no currency, an index is followed one
+level with the sitemap count recorded, an index whose children carry a query string is still followed, and an index with more
+children than the cap reads eight, sets the cap flag and reports the notice as partial. The fixtures use invented product data in the real shapes; the repository is public, so
 no supplier content is committed.
 
 ## Which sources a pass may read

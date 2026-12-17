@@ -90,6 +90,57 @@ public sealed class CustomStoreJsonLdTests
         Assert.Null(price.Value.Currency);
     }
 
+    /// <summary>
+    /// More children than the cap allows: eight are read, the flag says the cap ended it, and the notice is partial rather
+    /// than complete. Without this the cap and the flag could be deleted and every other test would still pass.
+    /// </summary>
+    [Fact]
+    public async Task AnIndexWithMoreChildrenThanTheCapIsReadPartlyAndSaysSo()
+    {
+        var index = new System.Text.StringBuilder("<sitemapindex>");
+        var http = new FakeStoreHttp()
+            .Answers("https://shop.example/", "<html><title>Shop</title></html>")
+            .Answers("https://shop.example/robots.txt", "User-agent: *");
+
+        for (var number = 1; number <= 10; number++)
+        {
+            index.Append($"<sitemap><loc>https://shop.example/sitemap_products_{number}.xml</loc></sitemap>");
+            http.Answers(
+                $"https://shop.example/sitemap_products_{number}.xml",
+                $"<urlset><url><loc>https://shop.example/products/shorts-{number}</loc></url></urlset>");
+            http.Answers(
+                $"https://shop.example/products/shorts-{number}",
+                Page($"{{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"شورت {number}\"}}"));
+        }
+
+        http.Answers("https://shop.example/sitemap.xml", index.Append("</sitemapindex>").ToString());
+
+        var catalogue = await new CustomStoreSource(http).ReadAsync(Address(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(8, catalogue.Products.Count);
+        Assert.Equal(9, catalogue.Notice.SitemapsRead);
+        Assert.True(catalogue.Notice.SitemapCapReached);
+        Assert.Equal(SourceCompleteness.Partial, catalogue.Notice.Completeness);
+    }
+
+    /// <summary>
+    /// The index a real shop serves points at children with a query string on them - `sitemap_products_1.xml?from=...` - and
+    /// requiring a plain `.xml` ending missed every one of them, so the shop read as empty. This is that shape.
+    /// </summary>
+    [Fact]
+    public async Task ASitemapIndexWhoseChildrenCarryAQueryStringIsStillFollowed()
+    {
+        var http = Shop(
+            "<sitemapindex><sitemap><loc>https://shop.example/sitemap_products_1.xml?from=1&amp;to=99</loc></sitemap></sitemapindex>",
+            ("/sitemap_products_1.xml?from=1&to=99", "<urlset><url><loc>https://shop.example/products/shorts</loc></url></urlset>"),
+            ("/products/shorts", Page("{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"شورت\"}")));
+
+        var catalogue = await new CustomStoreSource(http).ReadAsync(Address(), TestContext.Current.CancellationToken);
+
+        Assert.Single(catalogue.Products);
+        Assert.Equal(2, catalogue.Notice.SitemapsRead);
+    }
+
     /// <summary>A sitemap index is the normal shape for a shop; its children hold the product pages.</summary>
     [Fact]
     public async Task ASitemapIndexIsFollowedOneLevel()
