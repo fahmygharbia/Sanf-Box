@@ -3,44 +3,76 @@ using SanfBox.Domain.Posts;
 
 namespace SanfBox.Application.Refresh;
 
-/// <summary>One source and what the pass did about it. <see cref="Reason"/> is filled for everything that was not refreshed,
+/// <summary>One source and what the pass did about it. <see cref="Reason"/> is filled for everything that was not stored,
 /// because "nothing happened" and "nothing was due" and "the switch is off" look identical without it.</summary>
-public sealed record RefreshSourceReport(string Source, SourceRefresh Decision, string? Reason, DateTimeOffset? RetryAt)
+public sealed record RefreshSourceReport(string Source, SourceRefresh Decision, string? Reason, DateTimeOffset? RetryAt, bool Stored)
 {
-    public bool Refreshed => Decision == SourceRefresh.Refresh;
+    public bool Refreshed => Stored;
 }
 
-/// <summary>The whole pass, per source, and whether the product is allowed to refresh at all.</summary>
-public sealed record RefreshReport(bool Enabled, IReadOnlyList<RefreshSourceReport> Sources)
+/// <summary>
+/// The whole pass: per source, whether the product is allowed to refresh at all, what was stored, what failed, and how many
+/// old readings the same pass removed. <see cref="Refreshed"/> counts only readings that came back and were stored - a failed
+/// fetch is a failure, not a refresh.
+/// </summary>
+public sealed record RefreshReport(
+    bool Enabled,
+    IReadOnlyList<RefreshSourceReport> Sources,
+    int Cleaned = 0)
 {
-    public int Refreshed => Sources.Count(source => source.Refreshed);
+    public int Refreshed => Sources.Count(source => source.Stored);
+
+    public int Failed => Sources.Count(source => source.Reason is { Length: > 0 } && !source.Stored && source.Decision == SourceRefresh.Refresh);
 }
 
-/// <summary>One channel to consider, and how far back to read it.</summary>
-public sealed record RefreshTarget(ChannelHandle Handle, ChannelPostWindow Window);
+/// <summary>
+/// One source to consider, how far back to read it, and what the directory knows about it: whether somebody paused it, and how
+/// it has been failing. Those two facts belong on the target because the pass cannot invent them - without them the backoff
+/// and the pause can never be reached in production.
+/// </summary>
+public sealed record RefreshTarget(
+    ChannelHandle Handle,
+    ChannelPostWindow Window,
+    bool Paused = false,
+    int Failures = 0,
+    DateTimeOffset? LastFailureAt = null);
 
 /// <summary>
 /// One pass, shared by everything that runs a refresh: the admin route and the background worker call this, so "what a pass
-/// does" is written once. It refuses to do anything at all when the switch is off - not "runs and finds nothing due" but no
-/// read, no cache write, no fetch - and it reports every source with the reason it was skipped, because a quiet pass and a
-/// broken one look the same otherwise.
+/// does" is written once.
+///
+/// The whole set is planned before anything is fetched, so the per-run ceiling, the daily count, the backoff and the pause
+/// are decided against the real numbers rather than one target at a time - planning each target on its own would reset the
+/// run's allowance every time and make all three of those states unreachable. With the switch off nothing is read and
+/// nothing is deleted.
 /// </summary>
 public sealed class RefreshPass
 {
-    private readonly ChannelRefresh _channel;
+    private readonly RefreshWork _work;
+    private readonly RefreshRunner _runner;
+    private readonly ChannelReading _reading;
+    private readonly ReadingCache _cache;
     private readonly RefreshOptions _options;
     private readonly TimeProvider _clock;
 
-    internal RefreshPass(ChannelRefresh channel, RefreshOptions options, TimeProvider clock)
+    internal RefreshPass(
+        RefreshWork work,
+        RefreshRunner runner,
+        ChannelReading reading,
+        ReadingCache cache,
+        RefreshOptions options,
+        TimeProvider clock)
     {
-        _channel = channel;
+        _work = work;
+        _runner = runner;
+        _reading = reading;
+        _cache = cache;
         _options = options;
         _clock = clock;
     }
 
     public async Task<RefreshReport> RunAsync(
         IReadOnlyList<RefreshTarget> targets,
-        Func<string, (int Failures, DateTimeOffset? LastFailureAt)> state,
         string account,
         int refreshesToday,
         string scope,
@@ -50,39 +82,67 @@ public sealed class RefreshPass
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(targets);
-        ArgumentNullException.ThrowIfNull(state);
 
         if (!_options.Enabled)
         {
-            // Off means off: every source is reported, none is touched.
+            // Off means off: every source is reported, none is touched, nothing is deleted.
             return new RefreshReport(
                 Enabled: false,
                 [.. targets.Select(target => new RefreshSourceReport(
                     target.Handle.Value,
                     SourceRefresh.Disabled,
                     "القراءة الدورية مقفولة في الإعدادات",
-                    null))]);
+                    null,
+                    Stored: false))]);
         }
 
-        var reports = new List<RefreshSourceReport>(targets.Count);
+        var bySource = targets.ToDictionary(target => target.Handle.Value, StringComparer.Ordinal);
 
-        foreach (var target in targets)
-        {
-            var results = await _channel
-                .RunAsync(target.Handle, target.Window, state, account, refreshesToday, scope, version, cacheWindow, config, cancellationToken)
-                .ConfigureAwait(false);
+        // One plan for the whole set: the run's allowance accumulates across the targets, and each target carries its own
+        // pause and failure state, so Paused, WaitingForRetry and OverBudget are decisions this pass can actually reach.
+        var plan = await _work
+            .PlanAsync(
+                [.. targets.Select(target => new RefreshCandidate(target.Handle.Value, null, target.Paused))],
+                source =>
+                {
+                    var target = bySource[source];
+                    return (target.Failures, target.LastFailureAt);
+                },
+                account,
+                refreshesToday,
+                scope,
+                version,
+                cacheWindow,
+                config,
+                cancellationToken)
+            .ConfigureAwait(false);
 
-            var (item, result) = results.Single();
+        var fetched = await _runner
+            .RunAsync(
+                plan,
+                candidate => _reading.ReadAsync(bySource[candidate.Source].Handle, bySource[candidate.Source].Window, cancellationToken),
+                account,
+                scope,
+                version,
+                cacheWindow,
+                config,
+                cancellationToken)
+            .ConfigureAwait(false);
 
-            reports.Add(result.Failure is { Length: > 0 }
-                ? new RefreshSourceReport(target.Handle.Value, item.Decision, "فشلت القراءة: " + result.Failure, item.RetryAt)
-                : new RefreshSourceReport(target.Handle.Value, item.Decision, Say(item.Decision), item.RetryAt));
-        }
+        var reports = plan.Zip(fetched, (item, result) => result.Failure is { Length: > 0 }
+                ? new RefreshSourceReport(item.Source, item.Decision, "فشلت القراءة: " + result.Failure, item.RetryAt, Stored: false)
+                : new RefreshSourceReport(item.Source, item.Decision, Say(item.Decision), item.RetryAt, result.Fetched))
+            .ToList();
 
-        return new RefreshReport(Enabled: true, reports);
+        // Cleanup rides along with the pass rather than being a separate chore somebody has to remember.
+        var cleaned = await _cache
+            .CleanupAsync(TimeSpan.FromDays(Math.Max(1, _options.RetentionDays)), cancellationToken)
+            .ConfigureAwait(false);
+
+        return new RefreshReport(Enabled: true, reports, cleaned);
     }
 
-    /// <summary>What a skipped source's reason reads like on the screen. Null for a source that was refreshed.</summary>
+    /// <summary>What a source's reason reads like on the screen. Null for a source that was stored.</summary>
     private static string? Say(SourceRefresh decision) => decision switch
     {
         SourceRefresh.Refresh => null,

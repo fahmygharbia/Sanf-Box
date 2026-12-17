@@ -266,7 +266,10 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
         sp.GetRequiredService<SanfBox.Application.Refresh.RefreshRunner>(),
         sp.GetRequiredService<SanfBox.Application.Refresh.ChannelReading>()));
     builder.Services.AddSingleton(sp => new SanfBox.Application.Refresh.RefreshPass(
-        sp.GetRequiredService<SanfBox.Application.Refresh.ChannelRefresh>(),
+        sp.GetRequiredService<SanfBox.Application.Refresh.RefreshWork>(),
+        sp.GetRequiredService<SanfBox.Application.Refresh.RefreshRunner>(),
+        sp.GetRequiredService<SanfBox.Application.Refresh.ChannelReading>(),
+        sp.GetRequiredService<SanfBox.Application.Refresh.ReadingCache>(),
         sp.GetRequiredService<SanfBox.Application.Refresh.RefreshOptions>(),
         sp.GetRequiredService<TimeProvider>()));
     builder.Services.AddSingleton<Func<CancellationToken, Task<IReadOnlyList<SanfBox.Application.Refresh.RefreshTarget>>>>(sp => RefreshTargets.From(sp));
@@ -867,19 +870,20 @@ app.MapGet("/api/quality/queue", async (
 app.MapPost("/api/refresh", async (
     [FromServices] SanfBox.Application.Refresh.RefreshPass? pass,
     [FromServices] Func<CancellationToken, Task<IReadOnlyList<SanfBox.Application.Refresh.RefreshTarget>>>? targets,
+    [FromServices] SanfBox.Application.Refresh.ReadingCache? reads,
     CancellationToken cancellationToken) =>
 {
-    if (pass is null || targets is null)
+    if (pass is null || targets is null || reads is null)
     {
         return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة، فالقراءة الدورية مش متاحة." }, statusCode: 503);
     }
 
+    var today = DateTimeOffset.UtcNow.Date;
     var report = await pass
         .RunAsync(
             await targets(cancellationToken).ConfigureAwait(false),
-            _ => (0, null),
             "on-demand",
-            0,
+            await reads.ReadsSinceAsync(today, cancellationToken).ConfigureAwait(false),
             "pack",
             "v1",
             "30d",
@@ -891,6 +895,8 @@ app.MapPost("/api/refresh", async (
     {
         enabled = report.Enabled,
         refreshed = report.Refreshed,
+        failed = report.Failed,
+        cleaned = report.Cleaned,
         count = report.Sources.Count,
         sources = report.Sources.Select(source => new
         {

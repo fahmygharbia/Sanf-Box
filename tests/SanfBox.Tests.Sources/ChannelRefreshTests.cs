@@ -39,6 +39,9 @@ public sealed class ChannelRefreshTests
         public Task<int> DeleteOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) => Task.FromResult(0);
 
         public Task<int> DeleteForAccountAsync(string account, CancellationToken cancellationToken) => Task.FromResult(0);
+        public Task<int> CountObservedSinceAsync(DateTimeOffset since, CancellationToken cancellationToken) =>
+            Task.FromResult(Entries.Values.Count(entry => entry.ObservedAt >= since));
+
     }
 
     private sealed class Stub(int posts) : IChannelSource

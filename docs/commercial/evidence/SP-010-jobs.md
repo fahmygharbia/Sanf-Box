@@ -200,11 +200,21 @@ Tests `AFutureDatedReadSortsWithTheOldestRatherThanTheNewest` and `AFutureDatedS
 pin it from both sides.
 
 `RefreshPass` is the one pass behind everything that runs a refresh: the admin route and the background worker both call it,
-so "what a pass does" is written once. With the switch off it reads nothing at all - not "runs and finds nothing due" but no
-read, no cache write - and it reports every source with the reason it was skipped, because a quiet pass and a broken one look
-identical otherwise. The route `POST /api/refresh` is admin-only and returns that per-source report; the worker is off unless
-`Refresh:Enabled` is true, and when it is off it logs that once and calls nothing. Tests: `RefreshPassTests`, four cases,
-including the switch being off meaning the reader is never called.
+so "what a pass does" is written once. It plans the whole set before fetching anything, so the run's ceiling accumulates
+across the sources, the day's count is the one the caller measured, and each target carries its own paused flag and failure
+state - planning one target at a time reset the allowance every time and made Paused, WaitingForRetry and OverBudget
+unreachable in production, which is the version this replaced.
+
+With the switch off it reads nothing at all and deletes nothing, and it reports every source with the reason it was skipped,
+because a quiet pass and a broken one look identical otherwise. `Refreshed` counts only readings that came back and were
+stored; a failed fetch is counted as a failure. The day's count comes from the cache itself (`CountObservedSinceAsync`), so
+it is the record of what was read rather than a second tally that could disagree. Cleanup rides with the pass: readings older
+than `Refresh:RetentionDays` are removed and counted in the same report. The route `POST /api/refresh` is admin-only and
+returns that per-source report; the worker is off unless `Refresh:Enabled` is true, and when it is off it logs that once and
+calls nothing. Tests: `RefreshPassTests`, seven cases - the switch off meaning the reader is never called, a run ceiling of
+one fetching once and reporting two over budget, a target inside its backoff waiting with its retry time, a paused target
+never read, a failed fetch counted as a failure rather than a refresh, the day ceiling counted from reads already made, and
+an old reading removed and counted by the same pass.
 
 `ChannelRefresh` puts the three together for one channel - the plan decides, the reader reads, the cache keeps it - so a
 caller does not have to hold them in the right order, because that order is the rule. Tests: `ChannelRefreshTests`, three

@@ -57,6 +57,9 @@ public sealed class ReadingCacheTests
 
             return Task.FromResult(gone.Count);
         }
+        public Task<int> CountObservedSinceAsync(DateTimeOffset since, CancellationToken cancellationToken) =>
+            Task.FromResult(Entries.Values.Count(entry => entry.ObservedAt >= since));
+
     }
 
     private static (ReadingCache Cache, Memory Store, Clock Clock) Build()

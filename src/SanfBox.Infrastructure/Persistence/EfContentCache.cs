@@ -94,6 +94,15 @@ internal sealed class EfContentCache : IContentCache
             .ConfigureAwait(false);
     }
 
+    public async Task<int> CountObservedSinceAsync(DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        await using var context = _contexts();
+
+        return await context.ContentCache
+            .CountAsync(entry => entry.ObservedAt >= since, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     private static CachedEntry ToEntry(ContentCacheRow row) => new(
         row.Id,
         Enum.TryParse<CacheKind>(row.Kind, ignoreCase: false, out var kind) ? kind : CacheKind.Observations,

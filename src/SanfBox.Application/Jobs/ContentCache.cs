@@ -50,4 +50,11 @@ internal interface IContentCache
 
     /// <summary>Removes one account's entries, for a revoked account. Answers how many went.</summary>
     Task<int> DeleteForAccountAsync(string account, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// How many readings were observed at or after this instant. That is what a day's refresh ceiling is counted from: the
+    /// cache is the record of what was actually read, so counting it is counting the reads rather than a second tally that
+    /// could disagree with them.
+    /// </summary>
+    Task<int> CountObservedSinceAsync(DateTimeOffset since, CancellationToken cancellationToken);
 }

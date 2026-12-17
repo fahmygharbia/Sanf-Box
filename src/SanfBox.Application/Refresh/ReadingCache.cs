@@ -83,6 +83,10 @@ public sealed class ReadingCache
                 digest),
             cancellationToken);
 
+    /// <summary>How many readings were observed since the given instant: the day's refresh count.</summary>
+    public Task<int> ReadsSinceAsync(DateTimeOffset since, CancellationToken cancellationToken) =>
+        _cache.CountObservedSinceAsync(since, cancellationToken);
+
     /// <summary>Removes readings observed before the retention cutoff, and answers how many went.</summary>
     public Task<int> CleanupAsync(TimeSpan retention, CancellationToken cancellationToken) =>
         _cache.DeleteOlderThanAsync(_clock.GetUtcNow() - retention, cancellationToken);

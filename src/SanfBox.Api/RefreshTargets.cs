@@ -28,10 +28,22 @@ public static class RefreshTargets
             {
                 if (ChannelHandle.TryCreate(record.Value, out var handle, out _))
                 {
-                    targets.Add(new RefreshTarget(handle, ChannelPostWindow.LastDays(DateTimeOffset.UtcNow, 30, 200)));
+                    // Paused and failing sources are carried as they are in the directory: the pass needs those facts to
+                    // reach Paused and WaitingForRetry, and it cannot invent them.
+                    targets.Add(new RefreshTarget(
+                        handle,
+                        ChannelPostWindow.LastDays(DateTimeOffset.UtcNow, 30, 200),
+                        Paused: IsPaused(record)));
                 }
             }
 
             return targets;
         };
+
+    /// <summary>
+    /// Whether a supplier is paused. The directory keeps its own vocabulary for that, so the mapping lives here rather than
+    /// the pass learning it: a supplier row that is not listed as paused is not paused, and the pass is told plainly.
+    /// </summary>
+    private static bool IsPaused(SupplierRecord record) =>
+        record.Tags.Any(tag => string.Equals(tag, "paused", StringComparison.OrdinalIgnoreCase));
 }

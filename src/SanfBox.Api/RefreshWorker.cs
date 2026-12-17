@@ -9,17 +9,23 @@ namespace SanfBox.Api;
 public sealed class RefreshWorker : BackgroundService
 {
     private readonly RefreshPass _pass;
+    private readonly ReadingCache _reads;
+    private readonly TimeProvider _clock;
     private readonly RefreshOptions _options;
     private readonly Func<CancellationToken, Task<IReadOnlyList<RefreshTarget>>> _targets;
     private readonly ILogger<RefreshWorker> _logger;
 
     public RefreshWorker(
         RefreshPass pass,
+        ReadingCache reads,
+        TimeProvider clock,
         RefreshOptions options,
         Func<CancellationToken, Task<IReadOnlyList<RefreshTarget>>> targets,
         ILogger<RefreshWorker> logger)
     {
         _pass = pass;
+        _reads = reads;
+        _clock = clock;
         _options = options;
         _targets = targets;
         _logger = logger;
@@ -41,14 +47,25 @@ public sealed class RefreshWorker : BackgroundService
             try
             {
                 var targets = await _targets(stoppingToken).ConfigureAwait(false);
+                var today = _clock.GetUtcNow().Date;
                 var report = await _pass
-                    .RunAsync(targets, _ => (0, null), "scheduled", 0, "pack", "v1", "30d", "local", stoppingToken)
+                    .RunAsync(
+                        targets,
+                        "scheduled",
+                        await _reads.ReadsSinceAsync(today, stoppingToken).ConfigureAwait(false),
+                        "pack",
+                        "v1",
+                        "30d",
+                        "local",
+                        stoppingToken)
                     .ConfigureAwait(false);
 
                 _logger.LogInformation(
-                    "Periodic refresh: {Refreshed} of {Sources} sources read.",
+                    "Periodic refresh: {Refreshed} of {Sources} sources read, {Failed} failed, {Cleaned} old readings removed.",
                     report.Refreshed,
-                    report.Sources.Count);
+                    report.Sources.Count,
+                    report.Failed,
+                    report.Cleaned);
             }
             catch (OperationCanceledException)
             {

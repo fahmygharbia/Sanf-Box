@@ -17,6 +17,12 @@ public sealed class RefreshOptions
     /// </summary>
     public bool Enabled { get; set; }
 
+    /// <summary>
+    /// How long a cached reading is kept after its observation before a pass removes it. Thirty days by default: a reading
+    /// nobody has used in a month is not a reading the next pass will reach for, and the table should not grow for ever.
+    /// </summary>
+    public int RetentionDays { get; set; } = 30;
+
     /// <summary>How often the background worker runs a pass, when it is on. An hour by default.</summary>
     public int IntervalMinutes { get; set; } = 60;
 

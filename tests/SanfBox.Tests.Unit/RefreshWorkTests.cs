@@ -32,6 +32,9 @@ public sealed class RefreshWorkTests
         public Task<int> DeleteOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) => Task.FromResult(0);
 
         public Task<int> DeleteForAccountAsync(string account, CancellationToken cancellationToken) => Task.FromResult(0);
+        public Task<int> CountObservedSinceAsync(DateTimeOffset since, CancellationToken cancellationToken) =>
+            Task.FromResult(Entries.Values.Count(entry => entry.ObservedAt >= since));
+
     }
 
     private static (RefreshWork Work, Memory Store) Build(int perRun = 20)
