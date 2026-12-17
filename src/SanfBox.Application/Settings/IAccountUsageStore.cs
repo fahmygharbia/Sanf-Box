@@ -8,6 +8,12 @@ public static class AccountUsageWindow
 {
     public const string ExportPrefix = "export";
 
+    /// <summary>
+    /// The window a build slot lives in. A build is not counted per hour: what the limit bounds is how many run at the same time, so the
+    /// count is taken when a build starts and given back when it settles, all under one name for the account.
+    /// </summary>
+    public const string Build = "build";
+
     public static string Hour(string prefix, DateTimeOffset now)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(prefix);
@@ -29,4 +35,11 @@ public interface IAccountUsageStore
 
     /// <summary>How many uses this window has recorded, for a screen that has to say what is left.</summary>
     Task<int> CountAsync(string accountId, string window, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Gives a slot back when the work it was taken for has settled, however it settled. A slot released only on success is an account
+    /// that loses one build's worth of allowance every time a build fails, and a slot never released is an account that can never build
+    /// again - so every settle path calls this, and the count never goes below zero.
+    /// </summary>
+    Task ReleaseAsync(string accountId, string window, CancellationToken cancellationToken);
 }

@@ -102,6 +102,21 @@ public sealed class BuildJobs
                     _registry.Finish(id, sentence);
                     await FailJobAsync(id, sentence).ConfigureAwait(false);
                 }
+                finally
+                {
+                    // A build that runs inside this process has no worker to give its slot back, so it is given back here, however the
+                    // build ended. Without this the no-queue deployment would take a slot per build and never return one.
+                    if (!string.IsNullOrWhiteSpace(request.AccountId))
+                    {
+                        using var scope = _scopes.CreateScope();
+                        if (scope.ServiceProvider.GetService<SanfBox.Application.Settings.IAccountUsageStore>() is { } usage)
+                        {
+                            await usage
+                                .ReleaseAsync(request.AccountId!, SanfBox.Application.Settings.AccountUsageWindow.Build, CancellationToken.None)
+                                .ConfigureAwait(false);
+                        }
+                    }
+                }
             },
             CancellationToken.None);
 

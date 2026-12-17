@@ -21,17 +21,20 @@ public sealed class BuildWorker : BackgroundService
     private readonly Func<JobRecord, CancellationToken, Task<string?>> _run;
     private readonly TimeProvider _clock;
     private readonly ILogger<BuildWorker> _logger;
+    private readonly SanfBox.Application.Settings.IAccountUsageStore? _usage;
 
     public BuildWorker(
         IJobQueue? queue,
         Func<JobRecord, CancellationToken, Task<string?>> run,
         TimeProvider clock,
-        ILogger<BuildWorker> logger)
+        ILogger<BuildWorker> logger,
+        SanfBox.Application.Settings.IAccountUsageStore? usage = null)
     {
         _queue = queue;
         _run = run;
         _clock = clock;
         _logger = logger;
+        _usage = usage;
     }
 
     /// <summary>This process's name in the queue. A restart is a new name, which is how a stale lease is spotted.</summary>
@@ -93,6 +96,8 @@ public sealed class BuildWorker : BackgroundService
             {
                 await _queue!.FailAsync(job.Id, WorkerName, error, cancellationToken).ConfigureAwait(false);
             }
+
+            await ReleaseAsync(job).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -106,7 +111,25 @@ public sealed class BuildWorker : BackgroundService
             await _queue!
                 .FailAsync(job.Id, WorkerName, "البناء وقف: " + error.GetType().Name + " — " + error.Message, CancellationToken.None)
                 .ConfigureAwait(false);
+
+            await ReleaseAsync(job).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Gives back the slot this build took. Every settle path calls it, because a slot released only on success is an account that loses
+    /// allowance whenever a build fails.
+    /// </summary>
+    private async Task ReleaseAsync(JobRecord job)
+    {
+        if (_usage is null || string.IsNullOrWhiteSpace(job.AccountId))
+        {
+            return;
+        }
+
+        await _usage
+            .ReleaseAsync(job.AccountId!, SanfBox.Application.Settings.AccountUsageWindow.Build, CancellationToken.None)
+            .ConfigureAwait(false);
     }
 
     private async Task DelayAsync(TimeSpan wait, CancellationToken cancellationToken)

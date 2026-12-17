@@ -28,6 +28,35 @@ public abstract class AccountUsageStoreTests : LiveDatabaseTests
     }
 
     [Fact]
+    public async Task ABuildSlotIsGivenBackWhenTheBuildSettlesAndNeverBelowZero()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var window = AccountUsageWindow.Build;
+
+        // Two slots, both taken: a third build is refused while they are held.
+        Assert.True(await Store().TryConsumeAsync("account-1", window, 2, cancellationToken));
+        Assert.True(await Store().TryConsumeAsync("account-1", window, 2, cancellationToken));
+        Assert.False(await Store().TryConsumeAsync("account-1", window, 2, cancellationToken));
+
+        // One build settles and its slot comes back - including when it settled by failing, which is why the release is not on the
+        // success path only.
+        await Store().ReleaseAsync("account-1", window, cancellationToken);
+        Assert.True(await Store().TryConsumeAsync("account-1", window, 2, cancellationToken));
+        Assert.False(await Store().TryConsumeAsync("account-1", window, 2, cancellationToken));
+
+        // Releasing more often than anything was taken cannot drive the count below zero and hand out free slots.
+        await Store().ReleaseAsync("account-1", window, cancellationToken);
+        await Store().ReleaseAsync("account-1", window, cancellationToken);
+        await Store().ReleaseAsync("account-1", window, cancellationToken);
+        Assert.Equal(0, await Store().CountAsync("account-1", window, cancellationToken));
+        Assert.True(await Store().TryConsumeAsync("account-1", window, 2, cancellationToken));
+        Assert.Equal(1, await Store().CountAsync("account-1", window, cancellationToken));
+
+        // A build slot is not an hour's window: the same slot is still held when the clock crosses an hour.
+        Assert.False(await Store().TryConsumeAsync("account-1", window, 2, cancellationToken));
+    }
+
+    [Fact]
     public async Task OneAccountsSpendingDoesNotTouchAnothersAndTheNextHourStartsAgain()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

@@ -65,6 +65,22 @@ public sealed class EfAccountUsage : IAccountUsageStore
         }
     }
 
+    public async Task ReleaseAsync(string accountId, string window, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(window);
+
+        await using var context = _contexts();
+
+        // Guarded the same way taking a slot is: a release that drove the count below zero would hand out slots nobody ever took.
+        await context.AccountUsage
+            .Where(row => row.AccountId == accountId && row.Window == window && row.Count > 0)
+            .ExecuteUpdateAsync(
+                update => update.SetProperty(row => row.Count, row => row.Count - 1),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     public async Task<int> CountAsync(string accountId, string window, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(accountId);

@@ -91,7 +91,8 @@ builder.Services.AddHostedService(sp => new SanfBox.Api.BuildWorker(
     sp.GetService<SanfBox.Application.Jobs.IJobQueue>(),
     sp.GetRequiredService<SanfBox.Api.BuildJobRunner>().RunAsync,
     sp.GetRequiredService<TimeProvider>(),
-    sp.GetRequiredService<ILogger<SanfBox.Api.BuildWorker>>()));
+    sp.GetRequiredService<ILogger<SanfBox.Api.BuildWorker>>(),
+    sp.GetService<SanfBox.Application.Settings.IAccountUsageStore>()));
 
 builder.Services.AddSingleton(sp => new SanfBox.Api.BuildJobs(
     sp.GetRequiredService<IServiceScopeFactory>(),
@@ -1605,6 +1606,8 @@ app.MapPost("/api/packs", async (
     BuildPackRequestModel request,
     SanfBox.Api.BuildJobs jobs,
     IServiceProvider services,
+    [FromServices] SanfBox.Application.Settings.IAccountUsageStore? usage,
+    [FromServices] IConfiguration configuration,
     HttpContext http,
     CancellationToken cancellationToken) =>
 {
@@ -1689,6 +1692,15 @@ app.MapPost("/api/packs", async (
         return Results.Json(new { error = limitsRefusal }, statusCode: StatusCodes.Status400BadRequest);
     }
 
+    // One build slot, taken before any work starts. The release is not here: a queued build gives its slot back when the worker settles
+    // it, and a build that runs in this process gives it back in BuildJobs' finally - both named where they happen, because a slot
+    // released only on the happy path is an account that loses allowance on its first failure.
+    var buildRefused = await TakeBuildSlotAsync(http, usage, QuotasOf(configuration).ParallelBuilds, cancellationToken).ConfigureAwait(false);
+    if (buildRefused is not null)
+    {
+        return buildRefused;
+    }
+
     try
     {
         // The build is a job before it is work: the id the screen polls is the job's own id, so the queue's row is the record
@@ -1730,6 +1742,12 @@ app.MapPost("/api/packs", async (
     }
     catch (Exception error)
     {
+        // A build that never started has no job and no worker to give its slot back, so the refusal path returns it here.
+        if (usage is not null && AccountOf(http) is { } refusedAccount)
+        {
+            await usage.ReleaseAsync(refusedAccount, SanfBox.Application.Settings.AccountUsageWindow.Build, CancellationToken.None).ConfigureAwait(false);
+        }
+
         // Even a failure to start answers with a sentence, and the sentence is logged with its stack.
         requestLog.LogError(error, "Build could not be started");
         return Results.Json(
@@ -1749,6 +1767,9 @@ app.MapPost("/api/suppliers/{id}/download", async (
     IServiceProvider services,
     HttpContext http,
     [FromServices] SanfBox.Application.Accounts.IAccountStore? accounts,
+    [FromServices] SanfBox.Application.Settings.IAccountUsageStore? usage,
+    [FromServices] IConfiguration configuration,
+    TimeProvider clock,
     CancellationToken cancellationToken) =>
 {
     if (suppliers is null)
@@ -1756,6 +1777,38 @@ app.MapPost("/api/suppliers/{id}/download", async (
         return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
     }
 
+    var buildRefused = await TakeBuildSlotAsync(http, usage, QuotasOf(configuration).ParallelBuilds, cancellationToken).ConfigureAwait(false);
+    if (buildRefused is not null)
+    {
+        return buildRefused;
+    }
+
+    try
+    {
+        return await SupplierDownloadAsync(id, suppliers, channelHandler, storeHandler, store, services, http, accounts, cancellationToken).ConfigureAwait(false);
+    }
+    finally
+    {
+        // This build runs inside the request, so its slot is given back when the request ends, however it ended.
+        if (usage is not null && AccountOf(http) is { } builderAccount)
+        {
+            await usage.ReleaseAsync(builderAccount, SanfBox.Application.Settings.AccountUsageWindow.Build, CancellationToken.None).ConfigureAwait(false);
+        }
+    }
+}).RequireAuthorization();
+
+/// <summary>The supplier's own download: the build from the supplier's row, answered as the two links the build screen hands out.</summary>
+static async Task<IResult> SupplierDownloadAsync(
+    string id,
+    SanfBox.Application.Suppliers.ISupplierStore suppliers,
+    BuildSanfBoxHandler channelHandler,
+    BuildStorePackHandler storeHandler,
+    PackStore store,
+    IServiceProvider services,
+    HttpContext http,
+    SanfBox.Application.Accounts.IAccountStore? accounts,
+    CancellationToken cancellationToken)
+{
     var supplier = await suppliers.FindAsync(id, cancellationToken).ConfigureAwait(false);
     if (supplier is null)
     {
@@ -1784,7 +1837,7 @@ app.MapPost("/api/suppliers/{id}/download", async (
     return outcome.Error is null
         ? Results.Ok(outcome.Summary)
         : Results.Json(new { error = outcome.Error }, statusCode: outcome.Status);
-}).RequireAuthorization();
+}
 
 // The admin screen's Providers section. A stored credential is shown as its masked tail and never as
 // the value: the API has no route that returns a secret, by design.
@@ -4197,13 +4250,48 @@ return 0;
 
 static string? AccountOf(HttpContext http) => http.User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-/// <summary>The hour's export allowance as configuration sets it, read in one place so two routes cannot disagree about the number.</summary>
-static int ExportLimitOf(IConfiguration configuration) => SanfBox.Application.Settings.AccountQuotas.For(
+/// <summary>The account's finite limits as configuration sets them, read in one place so two routes cannot disagree about a number.</summary>
+static SanfBox.Application.Settings.AccountQuotas QuotasOf(IConfiguration configuration) => SanfBox.Application.Settings.AccountQuotas.For(
     configuration.GetValue<int?>("Quotas:Sources"),
     configuration.GetValue<int?>("Quotas:Rows"),
     configuration.GetValue<int?>("Quotas:Images"),
     configuration.GetValue<int?>("Quotas:ExportsPerHour"),
-    configuration.GetValue<int?>("Quotas:ParallelBuilds")).ExportsPerHour;
+    configuration.GetValue<int?>("Quotas:ParallelBuilds"));
+
+/// <summary>The hour's export allowance.</summary>
+static int ExportLimitOf(IConfiguration configuration) => QuotasOf(configuration).ExportsPerHour;
+
+/// <summary>
+/// Takes one of this account's build slots, or answers the refusal. A build slot is not a per-hour count: it is held from the moment a
+/// build starts until it settles, which is what "two builds at once" means. The release lives at each settle path, named there.
+/// </summary>
+static async Task<IResult?> TakeBuildSlotAsync(
+    HttpContext http,
+    SanfBox.Application.Settings.IAccountUsageStore? usage,
+    int limit,
+    CancellationToken cancellationToken)
+{
+    if (usage is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var allowed = await usage
+        .TryConsumeAsync(account, SanfBox.Application.Settings.AccountUsageWindow.Build, limit, cancellationToken)
+        .ConfigureAwait(false);
+
+    return allowed
+        ? null
+        : Results.Json(
+            new { error = $"وصلت لحد البناء في نفس الوقت: {SanfBox.Domain.Exporting.ExportDates.Digits(limit.ToString(System.Globalization.CultureInfo.InvariantCulture))} بناء. استنى واحد يخلص وجرّب تاني." },
+            statusCode: 429);
+}
 
 /// <summary>
 /// One file out of a pack, counted before it is served. The three formats share this rather than each calling the store, because the
