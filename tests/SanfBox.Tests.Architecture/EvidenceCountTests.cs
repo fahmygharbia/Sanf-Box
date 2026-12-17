@@ -32,6 +32,29 @@ public sealed class EvidenceCountTests
         @"`(?<file>\w+Tests)`[^`]{0,60}?(?:,|:)\s*(?<count>[A-Za-z]+|\d+)\s+(?:cases|tests)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+    /// <summary>
+    /// Project-wide totals ("unit 458, sources 135") cannot be checked from here without running the other suites, and two of
+    /// them went stale in the ledger while the row claimed to be current. So the ledger quotes no totals: the per-file
+    /// numbers live in the evidence files, which this test does check, and the ledger points at them.
+    /// </summary>
+    [Fact]
+    public void TheLedgerQuotesNoTestTotalsItCannotCheck()
+    {
+        var ledger = Path.Combine(RepositoryRoot(), "docs", "commercial", "PILOT-EXECUTION.md");
+        var totals = new Regex(
+            @"Tests:[^|\n]*\b(unit|sources|documents|architecture|database)\s+\d+",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        var found = totals.Matches(File.ReadAllText(ledger))
+            .Select(match => match.Value.Trim())
+            .ToList();
+
+        Assert.True(
+            found.Count == 0,
+            "the ledger quotes test totals nothing checks; put the number in the evidence file, which EvidenceCountTests reads: "
+                + string.Join(" | ", found));
+    }
+
     [Fact]
     public void EveryQuotedTestCountMatchesTheFileItNames()
     {

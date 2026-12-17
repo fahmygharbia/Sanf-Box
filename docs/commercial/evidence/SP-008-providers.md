@@ -87,9 +87,10 @@ resetting a per-run allowance on every invocation.
 
 ## What is still open
 
-- The toggle has no screen. `PUT /api/settings` carries local-only, Gemini and Cloudflare and is admin-only, so the API
-  half is done; this repository has no UI project at all (no Razor, no client app, no `wwwroot`), so the screen belongs
-  wherever that frontend lives. Recorded as a question for the owner, not invented here.
+- The toggle's screen exists and was wrongly recorded as missing. `frontend/` is an Angular 20.3 app on this branch with
+  eleven routes, and `/admin/access` is the local-only, Gemini and Cloudflare screen, wired to `GET` and `POST /api/settings`;
+  `/admin/suppliers`, `/admin/directory` and `/admin/keys` are there too. So the toggle was never half a milestone. What is
+  genuinely missing on that same shell is the jobs surface, cache and TTL, the review queue and the pack preview.
 - One open decision on the ceiling itself, described at the end of this file: one number for the installation or one per
   provider.
 
@@ -148,4 +149,17 @@ failure has somewhere to start.
   first-calls-of-the-day becomes the increment rather than an error the caller sees.
 - `OperatorActions.RowKey` is `nvarchar(200)` and the index is `(RowKey, At)`: 200 characters plus a `datetimeoffset` is
   about 410 bytes, well inside the 900-byte key limit, so the index creates on both engines.
+
+## The model names in the code are stale, and a benchmark on them would measure nothing
+
+`ProviderModelCatalogue` names `gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-2.5-flash-lite` and `gemini-2.0-flash`, and
+`VisionOptions` defaults to `gemini-2.5-flash`. Checked against Google's own documentation on 17 December 2026: the current
+lineup is the Gemini 4 family (`gemini-4-carbon`, `gemini-4-neon`, ...), `gemini-2.5-flash` is deprecated and no longer
+selectable in AI Studio with requests routed to a newer model, and `gemini-2.0-flash` is shut down. So a benchmark that
+names these models measures a redirect or an error rather than a model, and the vision reader's default points at one of
+them. Sources: https://ai.google.dev/gemini-api/docs/models and https://ai.google.dev/gemini-api/docs/deprecations.
+
+Open: which model each provider should be pointed at is a spend and quality decision, not a code decision, so it is recorded
+here rather than changed. The catalogue also needs a rule that refuses a model id it cannot confirm exists, so this cannot
+go stale silently again.
 

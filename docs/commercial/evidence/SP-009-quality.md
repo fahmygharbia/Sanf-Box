@@ -169,3 +169,7 @@ or that it is open.
 | record missing fields and failures | Built: `PackQualityReport` counts each kind of missing field, and the pack summary carries the counts and the queued rows. | `PackQualityReport`, `QualityQueueTests` |
 | existing architecture benchmark targets retained | Retained: the architecture suite still runs its eleven checks unchanged. | `SanfBox.Tests.Architecture` |
 | pilot sample may be smaller with explicit uncertainty, never ship known wrong fields | **Open:** the uncertainty is explicit, but the held-out set over real supplier data does not exist in this repository, so the "smaller pilot sample" cannot be demonstrated yet. | — |
+
+**The repository is public.** Nothing from a real supplier - posts, product images, prices, exports, or a pack built from
+them - may be committed to it. A held-out set lives outside the repository, and any evidence file quotes counts, hosts and
+field names rather than supplier content.
