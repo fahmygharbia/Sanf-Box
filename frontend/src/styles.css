@@ -1485,6 +1485,55 @@ select {
   font-size: 14px;
 }
 
+/* Three jobs, one panel at a time. The strip is the same shape as the supplier screen's tabs so the two screens agree about
+   what a tab looks like. */
+.import-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 14px 0 12px;
+  flex-wrap: wrap;
+}
+
+.import-tabs button {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.import-tabs button.on {
+  background: var(--active);
+  border-color: var(--brand);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+/* A name needs the row; a SKU, a price and a count do not. Eight stacked fields made the page a screen and a half tall. */
+.import-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 12px;
+}
+
+.import-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.import-grid label.wide {
+  grid-column: 1 / -1;
+}
+
+.import-history {
+  margin-top: 22px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
 /* The import page holds three jobs under one heading, so its sections need air between them: the first render had "منتج بإيدك"
    sitting against the button above it. */
 .import-page h2 {

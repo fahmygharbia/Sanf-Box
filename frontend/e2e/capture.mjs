@@ -44,6 +44,30 @@ const routes = [
   { name: 'admin-jobs', path: '/admin/jobs' },
   { name: 'admin-cache', path: '/admin/cache' },
   {
+    // The typed product, saved: the write and its sentence, not the empty form.
+    name: 'admin-import-product',
+    path: '/admin/import?panel=product',
+    act: async (page) => {
+      await page.getByLabel('الاسم').fill('شامبو جوز الهند ٤٠٠ مل');
+      await page.getByLabel('الكود').fill('SB-1001');
+      await page.getByRole('button', { name: 'سجّل المنتج' }).click();
+      await page.waitForSelector('.ok-text, .warn-text', { timeout: 20000 });
+    },
+  },
+  {
+    // The picture batch, sent: two real files from the repository, so the count and the faults are the API's own answer.
+    name: 'admin-import-pictures',
+    path: '/admin/import?panel=pictures',
+    act: async (page) => {
+      await page.setInputFiles('input[type=file]', [
+        path.join(repository, 'frontend', 'e2e', 'fixtures', 'picture-carton.png'),
+        path.join(repository, 'frontend', 'e2e', 'fixtures', 'picture-bottle.png'),
+      ]);
+      await page.getByRole('button', { name: 'ارفع الصور' }).click();
+      await page.waitForSelector('.ok-text, .warn-text', { timeout: 20000 });
+    },
+  },
+  {
     name: 'admin-import',
     path: '/admin/import',
     // A preview with a refused row in it. Without this the capture shows the form and "No file chosen", which is the one

@@ -1,11 +1,15 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { arabicDigits, stamp } from '../../core/format';
 import { ImportsApi, ImportOutcome, ImportRun, ManualProductResult } from '../../core/imports';
 import { ApiError } from '../../core/models';
 import { Supplier, SuppliersApi } from '../../core/suppliers';
 import { TableWrap } from '../../core/table-wrap';
+
+/** The three jobs this screen does, one panel at a time. */
+type ImportPanel = 'file' | 'product' | 'pictures';
 
 /** The fields a typed product carries, as the form holds them - every one a string, because a form is text until the API reads it. */
 interface ManualDraft {
@@ -36,9 +40,20 @@ interface ManualDraft {
 export class ImportPage implements OnInit {
   private readonly imports = inject(ImportsApi);
   private readonly suppliersApi = inject(SuppliersApi);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   protected readonly stamp = stamp;
   protected readonly arabicDigits = arabicDigits;
+
+  /**
+   * The three ways in, one at a time. All three open at once made the page a screen and a half of scrolling before an
+   * operator reached the history, and the three jobs have nothing to do with each other: a file to read, a product to type,
+   * a batch of pictures to send. The panel is in the address, so a link can open the one somebody needs and a capture can
+   * photograph each of them.
+   */
+  protected readonly panel = signal<ImportPanel>('file');
+  protected readonly historyOpen = signal(false);
 
   protected readonly suppliers = signal<Supplier[]>([]);
   protected readonly supplierId = signal('');
@@ -78,8 +93,23 @@ export class ImportPage implements OnInit {
   protected readonly batchFaults = signal<string[]>([]);
 
   ngOnInit(): void {
+    this.panel.set(this.panelFromUrl());
     this.loadSuppliers();
     this.loadRuns();
+  }
+
+  protected choose(panel: ImportPanel): void {
+    if (this.panel() === panel) {
+      return;
+    }
+
+    this.panel.set(panel);
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { panel }, queryParamsHandling: 'merge' });
+  }
+
+  private panelFromUrl(): ImportPanel {
+    const wanted = this.route.snapshot.queryParamMap.get('panel');
+    return wanted === 'product' || wanted === 'pictures' ? wanted : 'file';
   }
 
   protected loadSuppliers(): void {

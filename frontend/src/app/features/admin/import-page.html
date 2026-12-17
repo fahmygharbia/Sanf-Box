@@ -1,225 +1,241 @@
 <section class="card import-page">
   <h1>استيراد</h1>
   <p class="hint">
-    ملف عندك بالفعل، بيتقرا الأول ومفيش حاجة بتتحفظ غير لما تقول. القراءة بتوريك كل صف وكل مشكلة فيه قبل الحفظ، عشان
-    تعرف الملف ده هيدخل إيه بالظبط.
+    تلات طرق تدخل بيها منتجات: ملف عندك، منتج بتكتبه، أو دفعة صور. كل واحدة في تاب لوحدها، ومفيش حاجة بتتحفظ غير لما تقول.
   </p>
 
-  @if (error()) {
-    <p class="hint warn-text" role="alert">{{ error() }}</p>
-  }
-  @if (notice()) {
-    <p class="hint ok-text">{{ notice() }}</p>
-  }
-
-  <div class="form-row">
-    <label>
-      <span>المورد</span>
-      <select [value]="supplierId()" (change)="supplierId.set($any($event.target).value)">
-        @for (supplier of suppliers(); track supplier.id) {
-          <option [value]="supplier.id">{{ supplier.title }}</option>
-        }
-      </select>
-    </label>
-    <label>
-      <span>الملف</span>
-      <input type="file" accept=".csv,.xlsx,.docx,.pdf" (change)="chooseFile($event)" />
-    </label>
+  <div class="import-tabs" role="tablist" aria-label="طرق الاستيراد">
+    <button type="button" role="tab" [class.on]="panel() === 'file'" [attr.aria-selected]="panel() === 'file'" (click)="choose('file')">ملف</button>
+    <button type="button" role="tab" [class.on]="panel() === 'product'" [attr.aria-selected]="panel() === 'product'" (click)="choose('product')">منتج بإيدك</button>
+    <button type="button" role="tab" [class.on]="panel() === 'pictures'" [attr.aria-selected]="panel() === 'pictures'" (click)="choose('pictures')">دفعة صور</button>
   </div>
 
-  <div class="actions">
-    <button class="primary" type="button" (click)="preview()" [disabled]="previewing() || committing()">
-      {{ previewing() ? 'بنقرا الملف…' : 'اعرض قبل الحفظ' }}
-    </button>
-    @if (outcome()?.id && outcome()?.state !== 'Committed') {
-      <button class="ghost" type="button" (click)="commit()" [disabled]="committing()">
-        {{ committing() ? 'بنحفظ…' : 'احفظ' }}
+  @if (panel() === 'file') {
+    <div class="form-row">
+      <label>
+        <span>المورد</span>
+        <select [value]="supplierId()" (change)="supplierId.set($any($event.target).value)">
+          @for (supplier of suppliers(); track supplier.id) {
+            <option [value]="supplier.id">{{ supplier.title }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        <span>الملف</span>
+        <input type="file" accept=".csv,.xlsx,.docx,.pdf" (change)="chooseFile($event)" />
+      </label>
+    </div>
+
+    <div class="actions">
+      <button class="primary" type="button" (click)="preview()" [disabled]="previewing() || committing()">
+        {{ previewing() ? 'بنقرا الملف…' : 'اعرض قبل الحفظ' }}
       </button>
+      @if (outcome()?.id && outcome()?.state !== 'Committed') {
+        <button class="ghost" type="button" (click)="commit()" [disabled]="committing()">
+          {{ committing() ? 'بنحفظ…' : 'احفظ' }}
+        </button>
+      }
+    </div>
+
+    @if (error()) {
+      <p class="hint warn-text" role="alert">{{ error() }}</p>
     }
-  </div>
-
-  @if (outcome(); as outcome) {
-    <p class="hint">{{ commitSentence() }}</p>
-
-    @if (outcome.alreadyImported) {
-      <p class="hint">الملف ده اتستورد قبل كده بنفس المحتوى، فالنتيجة اللي تحت هي اللي اتسجلت وقتها.</p>
+    @if (notice()) {
+      <p class="hint ok-text">{{ notice() }}</p>
     }
 
-    @if (outcome.faults.length > 0) {
+    @if (outcome(); as outcome) {
+      <p class="hint">{{ commitSentence() }}</p>
+
+      @if (outcome.alreadyImported) {
+        <p class="hint">الملف ده اتستورد قبل كده بنفس المحتوى، فالنتيجة اللي تحت هي اللي اتسجلت وقتها.</p>
+      }
+
+      @if (outcome.faults.length > 0) {
+        <ul class="tags faults">
+          @for (fault of outcome.faults; track fault.code + fault.detail) {
+            <li class="fault">{{ fault.detail }}</li>
+          }
+        </ul>
+      }
+
+      <p class="hint">
+        {{ arabicDigits(outcome.rows) }} صف · {{ arabicDigits(outcome.rowFaults.length) }} فيهم مشكلة ·
+        {{ arabicDigits(outcome.committed) }} اتحفظ · {{ stateLabel(outcome.state) }}
+      </p>
+
+      <app-table-wrap>
+        <table class="pack-table import-table">
+          <thead>
+            <tr>
+              <th>صف</th>
+              <th>الاسم</th>
+              <th>الكود</th>
+              <th>سعر الوحدة</th>
+              <th>سعر الكرتونة</th>
+              <th>الوحدة</th>
+              <th>مشكلة</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of outcome.preview; track row.row) {
+              <tr>
+                <td>{{ arabicDigits(row.row) }}</td>
+                <td>{{ row.title || '—' }}</td>
+                <td dir="ltr">{{ row.sku || '—' }}</td>
+                <td dir="ltr">{{ row.unitPrice || '—' }}</td>
+                <td dir="ltr">{{ row.cartonPrice || '—' }}</td>
+                <td>{{ row.unit || '—' }}</td>
+                <td>
+                  @for (fault of outcome.rowFaults; track fault.row + fault.code) {
+                    @if (fault.row === row.row) {
+                      <span class="fault">{{ fieldLabel(fault.field) }}: {{ fault.detail }}</span>
+                    }
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </app-table-wrap>
+    }
+  }
+
+  @if (panel() === 'product') {
+    <p class="hint">الاسم بس هو المطلوب. الباقي لو عندك، ولو مفيش صورة ممكن تسيبه.</p>
+
+    @if (productError()) {
+      <p class="hint warn-text" role="alert">{{ productError() }}</p>
+    }
+    @if (productNote()) {
+      <p class="hint ok-text">{{ productNote() }}</p>
+    }
+    @if (productFaults().length > 0) {
       <ul class="tags faults">
-        @for (fault of outcome.faults; track fault.code + fault.detail) {
-          <li class="fault">{{ fault.detail }}</li>
+        @for (fault of productFaults(); track fault) {
+          <li class="fault">{{ fault }}</li>
         }
       </ul>
     }
 
+    <div class="import-grid">
+      <label class="wide">
+        <span>الاسم</span>
+        <input type="text" [value]="draft().title" (input)="setField('title', $any($event.target).value)" placeholder="شامبو جوز الهند ٤٠٠ مل" />
+      </label>
+      <label>
+        <span>الكود</span>
+        <input type="text" dir="ltr" [value]="draft().sku" (input)="setField('sku', $any($event.target).value)" placeholder="SB-1001" />
+      </label>
+      <label>
+        <span>التصنيف</span>
+        <input type="text" [value]="draft().category" (input)="setField('category', $any($event.target).value)" />
+      </label>
+      <label>
+        <span>سعر الوحدة</span>
+        <input type="text" dir="ltr" [value]="draft().unitPrice" (input)="setField('unitPrice', $any($event.target).value)" placeholder="48.00" />
+      </label>
+      <label>
+        <span>سعر الكرتونة</span>
+        <input type="text" dir="ltr" [value]="draft().cartonPrice" (input)="setField('cartonPrice', $any($event.target).value)" placeholder="576.00" />
+      </label>
+      <label>
+        <span>الوحدة</span>
+        <input type="text" [value]="draft().unit" (input)="setField('unit', $any($event.target).value)" placeholder="كرتونة" />
+      </label>
+      <label>
+        <span>الكرتونة كام</span>
+        <input type="text" dir="ltr" [value]="draft().unitsPerCarton" (input)="setField('unitsPerCarton', $any($event.target).value)" placeholder="12" />
+      </label>
+      <label>
+        <span>أقل طلب</span>
+        <input type="text" dir="ltr" [value]="draft().minimumOrder" (input)="setField('minimumOrder', $any($event.target).value)" placeholder="12" />
+      </label>
+      <label class="wide">
+        <span>صورة (اختياري)</span>
+        <input type="file" accept="image/*" (change)="chooseProductImage($event)" />
+      </label>
+    </div>
+
+    <div class="actions">
+      <button class="primary" type="button" (click)="saveProduct()" [disabled]="savingProduct()">
+        {{ savingProduct() ? 'بنسجل…' : 'سجّل المنتج' }}
+      </button>
+    </div>
+  }
+
+  @if (panel() === 'pictures') {
     <p class="hint">
-      {{ arabicDigits(outcome.rows) }} صف · {{ arabicDigits(outcome.rowFaults.length) }} فيهم مشكلة ·
-      {{ arabicDigits(outcome.committed) }} اتحفظ · {{ stateLabel(outcome.state) }}
+      كل صورة بتتحول لمنتج، واسمه بيتاخد من اسم الملف وميتعلم عليه إنه مستنتج. الصورة اللي مش مقبولة بتتسمى ومعاها السبب،
+      والباقي بيدخل.
     </p>
 
-    <app-table-wrap>
-      <table class="pack-table import-table">
-        <thead>
-          <tr>
-            <th>صف</th>
-            <th>الاسم</th>
-            <th>الكود</th>
-            <th>سعر الوحدة</th>
-            <th>سعر الكرتونة</th>
-            <th>الوحدة</th>
-            <th>مشكلة</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (row of outcome.preview; track row.row) {
-            <tr>
-              <td>{{ arabicDigits(row.row) }}</td>
-              <td>{{ row.title || '—' }}</td>
-              <td dir="ltr">{{ row.sku || '—' }}</td>
-              <td dir="ltr">{{ row.unitPrice || '—' }}</td>
-              <td dir="ltr">{{ row.cartonPrice || '—' }}</td>
-              <td>{{ row.unit || '—' }}</td>
-              <td>
-                @for (fault of outcome.rowFaults; track fault.row + fault.code) {
-                  @if (fault.row === row.row) {
-                    <span class="fault">{{ fieldLabel(fault.field) }}: {{ fault.detail }}</span>
-                  }
-                }
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </app-table-wrap>
+    @if (batchError()) {
+      <p class="hint warn-text" role="alert">{{ batchError() }}</p>
+    }
+    @if (batchNote()) {
+      <p class="hint ok-text">{{ batchNote() }}</p>
+    }
+    @if (batchFaults().length > 0) {
+      <ul class="tags faults">
+        @for (fault of batchFaults(); track fault) {
+          <li class="fault">{{ fault }}</li>
+        }
+      </ul>
+    }
+
+    <div class="form-row">
+      <label>
+        <span>الصور</span>
+        <input type="file" accept="image/*" multiple (change)="chooseBatch($event)" />
+      </label>
+    </div>
+
+    <div class="actions">
+      <button class="primary" type="button" (click)="sendBatch()" [disabled]="sendingBatch()">
+        {{ sendingBatch() ? 'بنرفع…' : 'ارفع الصور' }}
+      </button>
+    </div>
   }
 
-  <h2>منتج بإيدك</h2>
-  <p class="hint">الاسم بس هو المطلوب. الباقي لو عندك، ولو مفيش صورة ممكن تسيبه.</p>
-
-  @if (productError()) {
-    <p class="hint warn-text" role="alert">{{ productError() }}</p>
-  }
-  @if (productNote()) {
-    <p class="hint ok-text">{{ productNote() }}</p>
-  }
-  @if (productFaults().length > 0) {
-    <ul class="tags faults">
-      @for (fault of productFaults(); track fault) {
-        <li class="fault">{{ fault }}</li>
-      }
-    </ul>
-  }
-
-  <div class="form-row">
-    <label>
-      <span>الاسم</span>
-      <input type="text" [value]="draft().title" (input)="setField('title', $any($event.target).value)" placeholder="شامبو جوز الهند ٤٠٠ مل" />
-    </label>
-    <label>
-      <span>الكود</span>
-      <input type="text" dir="ltr" [value]="draft().sku" (input)="setField('sku', $any($event.target).value)" placeholder="SB-1001" />
-    </label>
-    <label>
-      <span>التصنيف</span>
-      <input type="text" [value]="draft().category" (input)="setField('category', $any($event.target).value)" />
-    </label>
-    <label>
-      <span>سعر الوحدة</span>
-      <input type="text" dir="ltr" [value]="draft().unitPrice" (input)="setField('unitPrice', $any($event.target).value)" placeholder="48.00" />
-    </label>
-    <label>
-      <span>سعر الكرتونة</span>
-      <input type="text" dir="ltr" [value]="draft().cartonPrice" (input)="setField('cartonPrice', $any($event.target).value)" placeholder="576.00" />
-    </label>
-    <label>
-      <span>الوحدة</span>
-      <input type="text" [value]="draft().unit" (input)="setField('unit', $any($event.target).value)" placeholder="كرتونة" />
-    </label>
-    <label>
-      <span>الكرتونة كام</span>
-      <input type="text" dir="ltr" [value]="draft().unitsPerCarton" (input)="setField('unitsPerCarton', $any($event.target).value)" placeholder="12" />
-    </label>
-    <label>
-      <span>أقل طلب</span>
-      <input type="text" dir="ltr" [value]="draft().minimumOrder" (input)="setField('minimumOrder', $any($event.target).value)" placeholder="12" />
-    </label>
-    <label>
-      <span>صورة (اختياري)</span>
-      <input type="file" accept="image/*" (change)="chooseProductImage($event)" />
-    </label>
-  </div>
-
-  <div class="actions">
-    <button class="primary" type="button" (click)="saveProduct()" [disabled]="savingProduct()">
-      {{ savingProduct() ? 'بنسجل…' : 'سجّل المنتج' }}
+  <div class="import-history">
+    <button class="ghost" type="button" (click)="historyOpen.set(!historyOpen())" [attr.aria-expanded]="historyOpen()">
+      {{ historyOpen() ? 'اقفل الاستيرادات اللي فاتت' : 'الاستيرادات اللي فاتت' }}
     </button>
-  </div>
 
-  <h2>دفعة صور</h2>
-  <p class="hint">
-    كل صورة بتتحول لمنتج، واسمه بيتاخد من اسم الملف وميتعلم عليه إنه مستنتج. الصورة اللي مش مقبولة بتتسمى ومعاها السبب،
-    والباقي بيدخل.
-  </p>
-
-  @if (batchError()) {
-    <p class="hint warn-text" role="alert">{{ batchError() }}</p>
-  }
-  @if (batchNote()) {
-    <p class="hint ok-text">{{ batchNote() }}</p>
-  }
-  @if (batchFaults().length > 0) {
-    <ul class="tags faults">
-      @for (fault of batchFaults(); track fault) {
-        <li class="fault">{{ fault }}</li>
+    @if (historyOpen()) {
+      @if (runs().length === 0) {
+        <p class="hint empty">مفيش استيراد اتسجل لسه.</p>
+      } @else {
+        <app-table-wrap>
+          <table class="pack-table runs-table">
+            <thead>
+              <tr>
+                <th>الملف</th>
+                <th>المصدر</th>
+                <th>الحالة</th>
+                <th>صفوف</th>
+                <th>مشاكل</th>
+                <th>اتحفظ</th>
+                <th>امتى</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (run of runs(); track run.id) {
+                <tr>
+                  <td dir="ltr">{{ run.fileName }}</td>
+                  <td>{{ run.source }}</td>
+                  <td>{{ stateLabel(run.state) }}</td>
+                  <td>{{ arabicDigits(run.rows) }}</td>
+                  <td>{{ arabicDigits(run.faults) }}</td>
+                  <td>{{ arabicDigits(run.committed) }}</td>
+                  <td class="muted">{{ stamp(run.createdAt) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </app-table-wrap>
       }
-    </ul>
-  }
-
-  <div class="form-row">
-    <label>
-      <span>الصور</span>
-      <input type="file" accept="image/*" multiple (change)="chooseBatch($event)" />
-    </label>
+    }
   </div>
-
-  <div class="actions">
-    <button class="primary" type="button" (click)="sendBatch()" [disabled]="sendingBatch()">
-      {{ sendingBatch() ? 'بنرفع…' : 'ارفع الصور' }}
-    </button>
-  </div>
-
-  <h2>الاستيرادات اللي فاتت</h2>
-  @if (runs().length === 0) {
-    <p class="hint empty">مفيش استيراد اتسجل لسه.</p>
-  } @else {
-    <app-table-wrap>
-      <table class="pack-table runs-table">
-        <thead>
-          <tr>
-            <th>الملف</th>
-            <th>المصدر</th>
-            <th>الحالة</th>
-            <th>صفوف</th>
-            <th>مشاكل</th>
-            <th>اتحفظ</th>
-            <th>امتى</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (run of runs(); track run.id) {
-            <tr>
-              <td dir="ltr">{{ run.fileName }}</td>
-              <td>{{ run.source }}</td>
-              <td>{{ stateLabel(run.state) }}</td>
-              <td>{{ arabicDigits(run.rows) }}</td>
-              <td>{{ arabicDigits(run.faults) }}</td>
-              <td>{{ arabicDigits(run.committed) }}</td>
-              <td class="muted">{{ stamp(run.createdAt) }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </app-table-wrap>
-  }
 </section>
