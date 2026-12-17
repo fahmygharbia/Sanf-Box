@@ -192,6 +192,7 @@ Every row above carries a notes section here, on the milestone it belongs to. Th
 - Decided (main, 17 December): the counts and the state are a labelled strip, not one dotted line. Reason: a count, a state and a half-sentence between dots could not be read.
 - Fixed after review: the reason printed the payload's field key (`cartonPrice`) inside an Arabic sentence. Keys are mapped case-insensitively and an unknown key is called حقل.
 - Unsure: the history's مشاكل column counts the file's own faults as well as the rows', so it can exceed the refused rows. Its header says so; whether it should be split into two columns is a question for the owner.
+- Plan for the next slice, split where the decision is: the draft and the preview need no permission and can be built now - a package draft records the supplier, the formats, the scope and the date it was made for, and the preview shows the first rows exactly as they would leave. Publishing is a disclosure and waits on four answers from the owner: what a published package exposes (the rows with prices, or a sample of N rows without them), who may open it (anyone with the link, or a signed-in account only), whether it expires or can be unpublished and whether the link then dies, and whether the manually approved price offer is shown beside it. The publish switch stays off until those are answered; nothing public is built on a guess.
 
 ### SP-014 — One-off pilot order and controlled delivery
 - Open: nothing recorded yet.
