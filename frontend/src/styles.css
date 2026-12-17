@@ -1976,6 +1976,12 @@ button.ghost.danger-text {
 }
 
 @media (max-width: 760px) {
+  /* Nine columns in 560px is a column of broken words. The table keeps its width and the wrapper scrolls, which is what the
+     wrapper is for; the page itself still never scrolls sideways. */
+  .table-wrap table {
+    min-width: 720px;
+  }
+
   .shell-body {
     display: block;
     padding: 12px;
