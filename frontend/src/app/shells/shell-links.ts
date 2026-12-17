@@ -64,6 +64,7 @@ export function adminGroups(): NavGroup[] {
       links: [
         { path: '/admin', label: 'المفاتيح', glyph: 'keys', matches: ['/admin'] },
         { path: '/admin/email', label: 'الإيميل', glyph: 'email', matches: ['/admin/email', '/admin/email/template'] },
+        { path: '/admin/settings', label: 'الإعدادات', glyph: 'cache', matches: ['/admin/settings'] },
       ],
     },
   ];

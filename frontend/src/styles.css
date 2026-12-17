@@ -1485,6 +1485,25 @@ select {
   font-size: 14px;
 }
 
+/* The provider switches sit in a row of their own: a switch is a word and a box, not a field, and it should not look like one. */
+.settings-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin: 8px 0 4px;
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.switch.off {
+  color: var(--muted);
+}
+
 /* Three jobs, one panel at a time. The strip is the same shape as the supplier screen's tabs so the two screens agree about
    what a tab looks like. */
 .import-tabs {
