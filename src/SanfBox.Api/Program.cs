@@ -878,16 +878,14 @@ app.MapPost("/api/refresh", async (
         return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة، فالقراءة الدورية مش متاحة." }, statusCode: 503);
     }
 
-    var today = DateTimeOffset.UtcNow.Date;
-    var report = await pass
-        .RunAsync(
+    // Through the shared entry point: the identity and the day's count are derived there, so this route and the worker
+    // cannot end up reading under different accounts.
+    var report = await SanfBox.Application.Refresh.RefreshRun
+        .NowAsync(
+            pass,
+            reads,
             await targets(cancellationToken).ConfigureAwait(false),
-            "on-demand",
-            await reads.ReadsSinceAsync(today, cancellationToken).ConfigureAwait(false),
-            "pack",
-            "v1",
-            "30d",
-            "local",
+            DateTimeOffset.UtcNow,
             cancellationToken)
         .ConfigureAwait(false);
 

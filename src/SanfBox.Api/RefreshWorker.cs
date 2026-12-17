@@ -47,17 +47,10 @@ public sealed class RefreshWorker : BackgroundService
             try
             {
                 var targets = await _targets(stoppingToken).ConfigureAwait(false);
-                var today = _clock.GetUtcNow().Date;
-                var report = await _pass
-                    .RunAsync(
-                        targets,
-                        "scheduled",
-                        await _reads.ReadsSinceAsync(today, stoppingToken).ConfigureAwait(false),
-                        "pack",
-                        "v1",
-                        "30d",
-                        "local",
-                        stoppingToken)
+
+                // The same entry point the admin route uses: one identity, one day count, one definition of a pass.
+                var report = await RefreshRun
+                    .NowAsync(_pass, _reads, targets, _clock.GetUtcNow(), stoppingToken)
                     .ConfigureAwait(false);
 
                 _logger.LogInformation(

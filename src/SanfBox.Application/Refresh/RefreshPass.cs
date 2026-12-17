@@ -73,15 +73,18 @@ public sealed class RefreshPass
 
     public async Task<RefreshReport> RunAsync(
         IReadOnlyList<RefreshTarget> targets,
-        string account,
+        RefreshIdentity identity,
         int refreshesToday,
-        string scope,
-        string version,
-        string cacheWindow,
-        string config,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(targets);
+        ArgumentNullException.ThrowIfNull(identity);
+
+        var account = identity.Account;
+        var scope = identity.Scope;
+        var version = identity.Version;
+        var cacheWindow = identity.Window;
+        var config = identity.Config;
 
         if (!_options.Enabled)
         {

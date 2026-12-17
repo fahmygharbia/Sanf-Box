@@ -211,11 +211,12 @@ stored; a failed fetch is counted as a failure. The day's count comes from the c
 it is the record of what was read rather than a second tally that could disagree. Cleanup rides with the pass: readings older
 than `Refresh:RetentionDays` are removed and counted in the same report. The route `POST /api/refresh` is admin-only and
 returns that per-source report; the worker is off unless `Refresh:Enabled` is true, and when it is off it logs that once and
-calls nothing. Tests: `RefreshPassTests`, nine cases - the switch off meaning the reader is never called, a run ceiling of
+calls nothing. Tests: `RefreshPassTests`, eleven cases - the switch off meaning the reader is never called, a run ceiling of
 one fetching once and reporting two over budget, a target inside its backoff waiting with its retry time, a paused target
 never read, a failed fetch counted as a failure rather than a refresh, the day ceiling counted from reads already made, an
 old reading removed and counted by the same pass, a failure recorded by one pass making the next one wait without the target
-saying so, and the failure count going up and back to zero without either counting as a read.
+saying so, the failure count going up and back to zero without either counting as a read, a failure recorded by one path
+making the other path's pass wait, and a reading stored by one path spending the other path's day.
 
 `ChannelRefresh` puts the three together for one channel - the plan decides, the reader reads, the cache keeps it - so a
 caller does not have to hold them in the right order, because that order is the rule. Tests: `ChannelRefreshTests`, three
@@ -255,6 +256,21 @@ cleanup removes a failure older than the window, by which point the longest back
 **The day's ceiling counts readings, not rows.** `CountObservedSinceAsync` now counts only `CacheKind.Observations`. A
 media file or an artifact written today is not a read of a source; counting it would spend the day's allowance on something
 that never read anything.
+
+## One identity per source, whatever triggered the read
+
+The account is part of the cache key, and the two ways into a pass used to pass their own: `"on-demand"` from the admin
+route, `"scheduled"` from the worker. So a reading or a failure recorded by one was invisible to the other - the backoff
+never carried across, and the day's ceiling was counted twice, once per path, which is exactly the state the failure record
+had just made reachable. Both now run through `RefreshRun.NowAsync`, which derives the identity and the day's count once:
+`RefreshIdentity.Directory` is one value for directory-sourced refreshes (there is one supplier directory and one record of
+what has been read from it), and `RefreshPass.RunAsync` takes that value rather than five strings a caller could get wrong.
+Two call sites building their own arguments is what caused this, so there is now one call site.
+
+Tests: `WhatOnePathRecordsTheOtherPathPlansFrom` (two passes over one store, each with its own cache object as the product
+has them: a failure recorded by the first makes the second report `WaitingForRetry` with the source read once in total) and
+`AReadingStoredByOnePathCountsAgainstTheOtherPathsDayCeiling` (a pass whose day ceiling is one stores a reading, and the
+other pass reports `OverBudget` with the day's count read back as one).
 
 Tests: `AFailureRecordedByOnePassMakesTheNextPassWaitWithoutTheTargetSayingSo` (a failing pass, then a second pass whose
 target carries no failure state: the source is read once in total and the second pass reports `WaitingForRetry`),

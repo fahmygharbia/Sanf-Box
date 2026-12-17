@@ -94,24 +94,35 @@ public sealed class RefreshPassTests
         }
     }
 
-    private static (RefreshPass Pass, Stub Source, Memory Store) Build(bool enabled, int perRun, params string[] fail)
+    private static (RefreshPass Pass, Stub Source, Memory Store) Build(bool enabled, int perRun, int perDay = 100, params string[] fail)
     {
         var store = new Memory();
         var source = new Stub(fail);
+
+        return (PassOver(store, source, enabled, perRun, perDay), source, store);
+    }
+
+    /// <summary>
+    /// One pass over a given store: what a second path into the pass would hold. Two of these over one store are the route
+    /// and the worker, and anything the first records the second must plan from.
+    /// </summary>
+    private static RefreshPass PassOver(Memory store, Stub source, bool enabled = true, int perRun = 20, int perDay = 100)
+    {
         var cache = new ReadingCache(store, FreshnessPolicy.Default, new Clock());
-        var rules = new SourceRefreshRules(new RefreshPolicy(TimeSpan.FromHours(12), perRun, 100), FailureBackoff.Default);
+        var rules = new SourceRefreshRules(new RefreshPolicy(TimeSpan.FromHours(12), perRun, perDay), FailureBackoff.Default);
         var work = new RefreshWork(cache, rules, new Clock());
         var runner = new RefreshRunner(cache, new SingleFlight(), new Clock());
         var options = new RefreshOptions { Enabled = enabled };
 
-        return (
-            new RefreshPass(work, runner, new ChannelReading(source), cache, options, new Clock()),
-            source,
-            store);
+        return new RefreshPass(work, runner, new ChannelReading(source), cache, options, new Clock());
     }
 
     private static Task<RefreshReport> Run(RefreshPass pass, IReadOnlyList<RefreshTarget> targets, int refreshesToday = 0) =>
-        pass.RunAsync(targets, "account-1", refreshesToday, "pack", "v1", "30d", "local", TestContext.Current.CancellationToken);
+        pass.RunAsync(targets, RefreshIdentity.Directory, refreshesToday, TestContext.Current.CancellationToken);
+
+    /// <summary>A pass run the way the product runs it: through the one entry point both the route and the worker use.</summary>
+    private static Task<RefreshReport> RunLikeTheProduct(RefreshPass pass, ReadingCache reads, IReadOnlyList<RefreshTarget> targets) =>
+        RefreshRun.NowAsync(pass, reads, targets, Now, TestContext.Current.CancellationToken);
 
     private static RefreshTarget Target(string value, bool paused = false, int failures = 0, DateTimeOffset? failedAt = null) =>
         new(Handle(value), ChannelPostWindow.LastYear(Now), paused, failures, failedAt);
@@ -228,6 +239,52 @@ public sealed class RefreshPassTests
         var cleared = await cache.ReadFailureAsync("shopa", "account-1", "pack", "v1", "30d", "local", ct);
         Assert.NotNull(cleared);
         Assert.Equal(0, cleared.ConsecutiveFailures);
+    }
+
+    /// <summary>
+    /// The two paths into a pass - the admin route and the worker - must be one path as far as the cache is concerned. A
+    /// failure recorded by one is the backoff the other plans from, and a reading stored by one spends the other's day.
+    /// Before this, each passed its own account ("on-demand" and "scheduled"), the account is part of the cache key, and
+    /// neither could see the other at all.
+    /// </summary>
+    [Fact]
+    public async Task WhatOnePathRecordsTheOtherPathPlansFrom()
+    {
+        // Two passes over one store: the route's and the worker's, each with its own cache object, as the product has them.
+        var store = new Memory();
+        var source = new Stub("flakyshop");
+        var reads = new ReadingCache(store, FreshnessPolicy.Default, new Clock());
+        var routePass = PassOver(store, source);
+        var workerPass = PassOver(store, source);
+
+        var route = await RunLikeTheProduct(routePass, reads, [Target("flakyshop")]);
+        Assert.Equal(1, route.Failed);
+
+        // The worker's pass, with a target that says nothing about failures: it must still wait.
+        var worker = await RunLikeTheProduct(workerPass, reads, [Target("flakyshop")]);
+
+        Assert.Single(source.Reads);
+        Assert.Equal(SourceRefresh.WaitingForRetry, Assert.Single(worker.Sources).Decision);
+    }
+
+    [Fact]
+    public async Task AReadingStoredByOnePathCountsAgainstTheOtherPathsDayCeiling()
+    {
+        var store = new Memory();
+        var source = new Stub();
+        var reads = new ReadingCache(store, FreshnessPolicy.Default, new Clock());
+        var routePass = PassOver(store, source, perDay: 1);
+        var workerPass = PassOver(store, source, perDay: 1);
+
+        var route = await RunLikeTheProduct(routePass, reads, [Target("shopa")]);
+        Assert.Equal(1, route.Refreshed);
+
+        var worker = await RunLikeTheProduct(workerPass, reads, [Target("shopb")]);
+
+        Assert.Equal(SourceRefresh.OverBudget, Assert.Single(worker.Sources).Decision);
+        Assert.Equal(0, worker.Refreshed);
+        // The one read the route made is the one the day's ceiling is counted from.
+        Assert.Equal(1, await reads.ReadsSinceAsync(Now.Date, TestContext.Current.CancellationToken));
     }
 
     [Fact]
