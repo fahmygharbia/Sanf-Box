@@ -44,7 +44,10 @@ const routes = [
     // links in the picture - the part of this screen a merchant actually uses.
     act: async (page) => {
       await page.getByRole('button', { name: 'تواصل' }).first().click();
-      await page.waitForSelector('.compose', { timeout: 20000 });
+      // The panel, not the message box: a box appears only when the reading found a contact, and the seeded supplier has no
+      // reading at all, so waiting for it turned this job red on a state the data cannot produce yet. The panel is what every
+      // run can photograph - with its contacts when there are some, and with its honest sentence when there are none.
+      await page.waitForSelector('.contacts', { timeout: 20000 });
     },
   },
   { name: 'admin', path: '/admin' },
@@ -57,8 +60,11 @@ const routes = [
     name: 'admin-import-product',
     path: '/admin/import?panel=product',
     act: async (page) => {
-      await page.getByLabel('الاسم').fill('شامبو جوز الهند ٤٠٠ مل');
-      await page.getByLabel('الكود').fill('SB-1001');
+      // By position in the grid rather than by label: the label text is Arabic prose that may be reworded, while the order of
+      // the form's inputs is the form.
+      const fields = page.locator('.import-grid input[type=text]');
+      await fields.nth(0).fill('شامبو جوز الهند ٤٠٠ مل');
+      await fields.nth(1).fill('SB-1001');
       await page.getByRole('button', { name: 'سجّل المنتج' }).click();
       await page.waitForSelector('.ok-text, .warn-text', { timeout: 20000 });
     },
