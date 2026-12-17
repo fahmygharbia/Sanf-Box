@@ -311,13 +311,21 @@ public sealed class ConsolidatedBundleRouteTests : IAsyncLifetime
 
         // The other account's supplier is not in the archive at all - not as a folder, and not inside the manifest.
         Assert.DoesNotContain(names, name => name.StartsWith("@supplier-three", StringComparison.Ordinal));
-        using (var manifest = new StreamReader(archive.GetEntry("manifest.json")!.Open()))
+        // Read the manifest as a document, not as text: the serializer escapes non-ASCII into \uXXXX, so a substring search over the raw
+        // JSON would report a missing supplier that is present and correct. The buyer's manifest decodes fine; only a test that read the
+        // bytes instead of the values would disagree.
+        using (var manifest = archive.GetEntry("manifest.json")!.Open())
+        using (var document = await System.Text.Json.JsonDocument.ParseAsync(manifest, cancellationToken: cancellationToken))
         {
-            var json = await manifest.ReadToEndAsync(cancellationToken);
-            Assert.DoesNotContain("@supplier-three", json, StringComparison.Ordinal);
-            Assert.DoesNotContain("مورد ج", json, StringComparison.Ordinal);
-            Assert.Contains("مورد أ", json, StringComparison.Ordinal);
-            Assert.Contains("مورد ب", json, StringComparison.Ordinal);
+            var suppliers = document.RootElement.GetProperty("suppliers")
+                .EnumerateArray()
+                .Select(entry => entry.GetProperty("supplier").GetString())
+                .ToArray();
+
+            Assert.DoesNotContain("@supplier-three", suppliers);
+            Assert.DoesNotContain("مورد ج", suppliers);
+            Assert.Contains("مورد أ", suppliers);
+            Assert.Contains("مورد ب", suppliers);
         }
 
         // Two suppliers, each with its own folder, and the same file name in both - which is why the folders exist.
