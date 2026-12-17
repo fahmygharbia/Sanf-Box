@@ -58,7 +58,16 @@
           <tbody>
             @for (row of page.rows; track row.offerId) {
               <tr [class.refused]="blocked(row)">
-                <td>{{ row.title || '—' }}</td>
+                <td>
+                  {{ row.title || '—' }}
+                  @if (rowProblems(row).length > 0) {
+                    <span class="fault-inline">
+                      @for (problem of rowProblems(row); track problem) {
+                        <span>{{ problem }}</span>
+                      }
+                    </span>
+                  }
+                </td>
                 <td dir="ltr">{{ row.sku || '—' }}</td>
                 <td>{{ row.unit || '—' }}</td>
                 <td>{{ money(row.price, row.currency) }}</td>

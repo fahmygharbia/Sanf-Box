@@ -234,6 +234,8 @@ Every row above carries a notes section here, on the milestone it belongs to. Th
 - Fixed (main's call): the Screens trigger now includes `src/SanfBox.Domain/**` and `src/SanfBox.Application/**`. Reason: by this product's own rule the words a screen prints live on the server, so a commit there can change what a screen says with nothing under `frontend` or the API touched - and the job would not run. A capture run on a public repository costs minutes; a screen that changes without a picture is the failure this gate exists to prevent.
 - Recorded because it will happen again: a background `git gc` left `.git/gc.log.lock` behind on the implementer's machine and `git commit` created the commit without moving the branch ref, so `git log` kept showing the old tip and a bundle was built from it. One line fixes it - remove the stale lock and point the branch at the commit with `git update-ref`, then verify tip, tree and parent before bundling. The rule that comes out of it: after every commit, read the tip back rather than trusting the commit's own output.
 
+- Fixed (main, after reading the 390 capture): a refused row on a phone read as a name, four dashes and empty space, because the problem column sits off the right edge behind a swipe - on the one row whose whole point is that it is refused. Below 600px the reasons move under the product name in the same row, one short line each; at 768 and 1440 they stay in their column and nothing about the table changes. Read at 390: the row now says why in four lines and its height is the same as before, because the name cell had room the problem column was already spending.
+
 ### SP-014 — One-off pilot order and controlled delivery
 - Open: nothing recorded yet.
 

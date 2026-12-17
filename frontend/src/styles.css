@@ -1608,6 +1608,27 @@ select {
   white-space: normal;
 }
 
+/* A phone cannot see the problem column. At 390 the reasons sat off the right edge, so a refused row read as a name, four
+   dashes and empty space, with the only explanation behind a swipe - on a row whose whole point is that it is refused. Below this
+   width the reasons move under the product name, where the row's eye already is; above it the column keeps them and the table is
+   exactly as it was. */
+.fault-inline {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .fault-inline {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .fault-inline span {
+    display: block;
+  }
+}
+
 /* One reason per line: two of them inline ran together into "الوحدة ناقصةالمصدر مش مسجل". */
 .preview-table td .fault {
   display: block;
