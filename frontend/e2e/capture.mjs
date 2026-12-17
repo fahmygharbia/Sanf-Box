@@ -172,8 +172,16 @@ const main = async () => {
             rowCounts.set(`${route.name}|${width}|${scheme}`, await page.locator(route.countRows).count());
           }
 
+          // The whole page, without fullPage's resize. At phone width the full-page path re-lays the page out while it shoots and
+          // shifted the top bar off the right edge - the wordmark came back cut in the 390 capture while the DOM measured it inside
+          // the viewport, which cost a review cycle chasing a defect the browser had invented. Growing the viewport to the page's
+          // own height and shooting that keeps the whole page and leaves the layout alone.
+          const height = await page.evaluate(() => Math.ceil(document.documentElement.scrollHeight));
+          await page.setViewport({ width, height: Math.max(height, 900), deviceScaleFactor: 1 });
+          await page.waitForTimeout(150);
+
           const file = path.join(out, `${route.name}-${width}-${scheme}.png`);
-          await page.screenshot({ path: file, fullPage: true });
+          await page.screenshot({ path: file });
           digests.set(`${route.name}-${width}-${scheme}`, createHash('sha256').update(await readFile(file)).digest('hex'));
           written++;
           process.stdout.write(`${file}\n`);
