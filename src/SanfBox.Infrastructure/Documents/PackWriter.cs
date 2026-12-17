@@ -22,6 +22,7 @@ public sealed class PackWriter : IPackWriter
         {
             PackFormat.Docx => new DocxPackWriter().Write(document, pictures),
             PackFormat.Pdf => new PdfPackWriter().Write(document, pictures),
+            PackFormat.Xlsx => new XlsxPackWriter().Write(document),
             _ => throw new ArgumentOutOfRangeException(nameof(format), format, "Unknown format."),
         });
     }
