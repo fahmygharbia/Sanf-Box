@@ -2,6 +2,7 @@
   "name": "sanf-box-web",
   "version": "0.0.0",
   "scripts": {
+    "lint:e2e": "eslint --config eslint.e2e.config.mjs e2e/",
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
@@ -26,10 +27,10 @@
     "@angular/common": "^20.3.0",
     "@angular/compiler": "^20.3.0",
     "@angular/core": "^20.3.0",
-    "@microsoft/signalr": "8.0.29",
     "@angular/forms": "^20.3.0",
     "@angular/platform-browser": "^20.3.0",
     "@angular/router": "^20.3.0",
+    "@microsoft/signalr": "8.0.29",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.15.0"
@@ -38,6 +39,8 @@
     "@angular/build": "^20.3.43",
     "@angular/cli": "^20.3.43",
     "@angular/compiler-cli": "^20.3.0",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
     "typescript": "~5.9.2"
   }
 }

@@ -132,6 +132,10 @@ jobs:
         working-directory: frontend
         run: |
           npm ci
+          # The capture tooling is JavaScript that no compiler checks: four CI cycles went on a name or a method that nothing
+          # defines, and `node --check` cannot see either. This is the rule that catches them, and it runs before the browser is
+          # installed so a typo costs seconds rather than a whole capture run.
+          npm run lint:e2e
           npm run build
 
       - name: Serve the built screen with the API forwarded
