@@ -88,8 +88,25 @@ const main = async () => {
     { sku: 'SB-1004', title: 'كريم يدين ١٠٠ مل', saleUnit: 'كرتونة', unitsPerCarton: 6, stock: 'Unknown' },
   ];
 
+  const created = [];
   for (const offer of offers) {
-    await call('/api/catalogue/offers', { supplierId, ...offer });
+    created.push(await call('/api/catalogue/offers', { supplierId, ...offer }));
+  }
+
+  // One row a package can actually carry. Every offer above is a name and a unit; a price and the reading it came from are what
+  // make a row buildable, and without one the package preview only ever showed rows it had to refuse - a screen whose happy path
+  // no capture had ever seen. The price is a revision with its source, the way a build writes one.
+  const first = created[0];
+  const offerId = first?.id ?? first?.Id;
+  if (offerId) {
+    await call(`/api/catalogue/offers/${offerId}/prices`, {
+      effectiveAt: new Date().toISOString(),
+      sourceReference: 'https://sample-supplier.example/p/1',
+      tiers: [
+        { kind: 'Unit', amount: 48, currency: 'EGP' },
+        { kind: 'Carton', amount: 576, currency: 'EGP' },
+      ],
+    });
   }
 
   process.stdout.write(`seeded supplier ${supplierId} with ${offers.length} offers\n`);
