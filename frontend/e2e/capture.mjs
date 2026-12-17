@@ -108,6 +108,27 @@ const routes = [
     path: '/admin/package',
     countRows: '.preview-table tbody tr',
   },
+  {
+    name: 'published',
+    path: '/p/:token',
+    anonymous: true,
+  },
+  {
+    // The withdrawal, from the outside: the same link, after the route that ends it.
+    name: 'published-withdrawn',
+    path: '/p/:token',
+    anonymous: true,
+    act: async (page) => {
+      const answer = await page.request.post(`${base}/api/publications/${publishedToken}/unpublish`, {
+        headers: { 'x-sanf-client': 'web' },
+      });
+      if (!answer.ok()) {
+        throw new Error(`the withdrawal answered ${answer.status()}: ${await answer.text()}`);
+      }
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.waitForTimeout(200);
+    },
+  },
 ];
 
 const widths = [390, 768, 1440];
@@ -124,32 +145,9 @@ if (!publishedToken) {
   process.stdout.write('no published token: the public page and its withdrawal will not be photographed this run\n');
 }
 
-if (publishedToken) {
-  routes.push(
-    {
-      name: 'published',
-      path: `/p/${publishedToken}`,
-      anonymous: true,
-    },
-    {
-      // The withdrawal, from the outside: the same link, after the route that ends it. This is the state main asked for, reached
-      // the way a merchant would see it happen rather than by planting a backdated row.
-      name: 'published-withdrawn',
-      path: `/p/${publishedToken}`,
-      anonymous: true,
-      act: async (page) => {
-        const answer = await page.request.post(`${base}/api/publications/${publishedToken}/unpublish`, {
-          headers: { 'x-sanf-client': 'web' },
-        });
-        if (!answer.ok()) {
-          throw new Error(`the withdrawal answered ${answer.status()}: ${await answer.text()}`);
-        }
-        await page.reload({ waitUntil: 'networkidle' });
-        await page.waitForTimeout(200);
-      },
-    },
-  );
-}
+const captureRoutes = routes
+  .filter((route) => !route.path.includes(':token') || publishedToken)
+  .map((route) => ({ ...route, path: route.path.replace(':token', publishedToken) }));
 const schemes = ['light', 'dark'];
 
 /** A digest per file, so the light and dark passes can be compared rather than assumed different. */
@@ -190,7 +188,7 @@ const main = async () => {
         // loads and the sign-in is repeated after, so the public page is never captured through the owner's own session and a
         // page that only draws because the operator happens to be signed in cannot pass.
         let signedIn = true;
-        for (const route of routes) {
+        for (const route of captureRoutes) {
           if (route.anonymous && signedIn) {
             await context.clearCookies();
             signedIn = false;
@@ -234,7 +232,7 @@ const main = async () => {
           // the viewport, which cost a review cycle chasing a defect the browser had invented. Growing the viewport to the page's
           // own height and shooting that keeps the whole page and leaves the layout alone.
           const height = await page.evaluate(() => Math.ceil(document.documentElement.scrollHeight));
-          await page.setViewport({ width, height: Math.max(height, 900), deviceScaleFactor: 1 });
+          await page.setViewportSize({ width, height: Math.max(height, 900) });
           await page.waitForTimeout(150);
 
           const file = path.join(out, `${route.name}-${width}-${scheme}.png`);
@@ -253,7 +251,7 @@ const main = async () => {
 
   // A capture job that can quietly produce one theme twice will do it again, so the two passes have to differ.
   const identical = [];
-  for (const route of routes) {
+  for (const route of captureRoutes) {
     for (const width of widths) {
       const light = digests.get(`${route.name}-${width}-light`);
       const dark = digests.get(`${route.name}-${width}-dark`);
