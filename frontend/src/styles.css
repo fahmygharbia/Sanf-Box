@@ -1493,11 +1493,20 @@ select {
   margin: 8px 0 4px;
 }
 
+/* A switch is a box and its word on one line. The grid's labels stack their children, so a switch that landed in the grid put
+   its box above its own text and floated in the middle of the card - it gets its own row now, and its direction is fixed
+   here rather than inherited. */
 .switch {
   display: inline-flex;
+  flex-direction: row;
   align-items: center;
   gap: 8px;
   font-size: 14px;
+}
+
+.settings-page .actions {
+  justify-content: flex-start;
+  margin-top: 14px;
 }
 
 .switch.off {

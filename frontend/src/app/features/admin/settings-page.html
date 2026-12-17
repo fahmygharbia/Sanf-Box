@@ -46,7 +46,7 @@
           [value]="sampleSize() ?? ''"
           (input)="sampleSize.set($any($event.target).value === '' ? null : +$any($event.target).value)"
         />
-        <small class="hint">من ١ لـ ٥٠٠.</small>
+        <span class="hint">من ١ إلى ٥٠٠.</span>
       </label>
       <label>
         <span>مدة الكاش بالساعات</span>
@@ -58,12 +58,15 @@
           placeholder="سيبه فاضي للافتراضي"
         />
         @if (view(); as view) {
-          <small class="hint">
-            من ١ لـ ٧٢٠. فاضي يعني الافتراضي: {{ arabicDigits(view.supplierCacheHoursDefault) }} ساعة.
-          </small>
+          <span class="hint">
+            من ١ إلى ٧٢٠. فاضي يعني الافتراضي: {{ arabicDigits(view.supplierCacheHoursDefault) }} ساعة.
+          </span>
         }
       </label>
-      <label class="switch wide">
+    </div>
+
+    <div class="settings-switches">
+      <label class="switch">
         <input type="checkbox" [checked]="countEmptySearches()" (change)="countEmptySearches.set($any($event.target).checked)" />
         <span>البحث الفاضي بيتحسب من الاستخدام</span>
       </label>
