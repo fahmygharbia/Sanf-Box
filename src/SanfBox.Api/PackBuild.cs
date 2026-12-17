@@ -530,11 +530,7 @@ internal static class PackBuild
     /// worth a log line, not the loss of the person's result.
     /// </summary>
     /// <summary>
-    /// Keeps each product's picture with the product, so the next build of the same source does not pull it again.
-    ///
-    /// The identity is the product's own - supplier plus name - which is the value the offer store writes on every product row,
-    /// so the viewer reaches these pictures through the product rather than through a build. A picture whose address has not
-    /// changed is not fetched again by the build itself; this only records what the build ended up with.
+    /// Keeps what the build ended up with, through the one class that owns those rules, so the host only decides when.
     /// </summary>
     private static async Task KeepPicturesAsync(
         IServiceProvider services,
@@ -553,56 +549,21 @@ internal static class PackBuild
 
         try
         {
-            var supplier = await directory.FindBySourceAsync(sourceIdentityKey, cancellationToken).ConfigureAwait(false);
-            if (supplier is null)
+            var kept = await new SanfBox.Application.Building.KeepProductPictures(pictures, directory)
+                .RunAsync(accountId, built, sourceIdentityKey, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (kept > 0)
             {
-                // No supplier row, so no product row either: there is nothing for a picture to belong to yet.
-                return;
-            }
-
-            foreach (var product in built.Document.Products)
-            {
-                if (string.IsNullOrWhiteSpace(product.Name) || product.ImageUrl is not { Length: > 0 } url)
-                {
-                    continue;
-                }
-
-                if (!built.Pictures.TryGetValue(url, out var bytes) || bytes.Length == 0)
-                {
-                    continue;
-                }
-
-                await pictures.KeepAsync(
-                        accountId,
-                        SanfBox.Domain.Catalogue.ProductIdentity.For(supplier.SupplierId, product.Name),
-                        url,
-                        ContentTypeOf(url),
-                        bytes,
-                        product.PublishedAt,
-                        cancellationToken)
-                    .ConfigureAwait(false);
+                logger?.LogInformation("Build {BuildId}: kept {Kept} pictures so the next build does not fetch them again", sourceIdentityKey, kept);
             }
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
             // A picture that could not be kept must not fail a build that produced its documents: the pack is the deliverable,
             // the picture is what saves the next fetch. It is logged rather than swallowed silently.
-            logger?.LogWarning("Build {BuildId}: pictures were not kept - {Reason}", built.Document.Supplier.Handle.Value, error.Message);
+            logger?.LogWarning("Build {BuildId}: pictures were not kept - {Reason}", sourceIdentityKey, error.Message);
         }
-    }
-
-    /// <summary>What these bytes are, from the address they came from. A picture's type is the source's, not a guess.</summary>
-    private static string ContentTypeOf(string url)
-    {
-        var extension = System.IO.Path.GetExtension(url.Split('?')[0]).ToLowerInvariant();
-        return extension switch
-        {
-            ".png" => "image/png",
-            ".jpg" or ".jpeg" => "image/jpeg",
-            ".webp" => "image/webp",
-            ".gif" => "image/gif",
-            _ => "application/octet-stream",
-        };
     }
 
     private static async Task RecordContactsAsync(
