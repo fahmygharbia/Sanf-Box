@@ -1012,6 +1012,45 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                     b.ToTable("ProviderUsage", (string)null);
                 });
 
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.PublicationRow", b =>
+                {
+                    b.Property<string>("Token")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("AccountId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("DraftId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("UnpublishedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Token");
+
+                    b.HasIndex("AccountId");
+
+                    b.ToTable("Publications", (string)null);
+                });
+
             modelBuilder.Entity("SanfBox.Infrastructure.Persistence.Supplier", b =>
                 {
                     b.Property<string>("Id")

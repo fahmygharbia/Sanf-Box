@@ -257,6 +257,11 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
         sp.GetRequiredService<TimeProvider>()));
 
+    // Published packages, with the payload they were published with: a link that recomputed itself from a catalogue that has
+    // moved on would show a merchant numbers we never published.
+    builder.Services.AddSingleton<SanfBox.Application.Publishing.IPublicationStore>(sp => new SanfBox.Infrastructure.Persistence.EfPublications(
+        () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
+
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierContactStore>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierContactStore(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierDirectory>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierDirectory(
@@ -2397,6 +2402,148 @@ app.MapGet("/api/packages/drafts/{id}", async (
         ? Results.NotFound(new { error = "الباقة دي مش موجودة." })
         : Results.Ok(PackageDraftView(draft));
 }).RequireAuthorization("Admin");
+
+// Publishing a draft: the console's own rows, made readable by a link. The payload is written once and stored, so what a
+// merchant opens is what was published rather than a fresh reading of a catalogue that has moved on since.
+app.MapPost("/api/packages/drafts/{id}/publish", async (
+    string id,
+    [FromServices] SanfBox.Application.Packaging.IPackageDraftStore? drafts,
+    [FromServices] SanfBox.Application.Publishing.IPublicationStore? publications,
+    [FromServices] SanfBox.Application.Catalogue.IOfferStore? offers,
+    [FromServices] SanfBox.Application.Suppliers.ISupplierDirectory? directory,
+    TimeProvider clock,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (drafts is null || publications is null || offers is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var draft = await drafts.FindAsync(account, id, cancellationToken).ConfigureAwait(false);
+    if (draft is null)
+    {
+        return Results.NotFound(new { error = "المسودة دي مش موجودة." });
+    }
+
+    // The console's own rows, through the same query the preview reads: what a published package shows is what the console shows.
+    var result = await offers.SearchAsync(
+        account,
+        new SanfBox.Application.Catalogue.OfferSearch
+        {
+            SupplierId = draft.SupplierId,
+            Cap = SanfBox.Application.Catalogue.OfferSearch.MaxCap,
+        },
+        cancellationToken).ConfigureAwait(false);
+
+    // Nothing is published that was cut. A package larger than one page of the query is refused with a sentence rather than
+    // published short, because a merchant cannot tell a short package from a complete one.
+    if (result.More)
+    {
+        return Results.BadRequest(new
+        {
+            error = $"الباقة أكبر من {SanfBox.Domain.Exporting.ExportDates.Digits(SanfBox.Application.Catalogue.OfferSearch.MaxCap.ToString(System.Globalization.CultureInfo.InvariantCulture))} صف، والنشر دلوقتي بيقف عند الحد ده. ضيّق الباقة بمورد واحد الأول.",
+        });
+    }
+
+    var title = "كل الموردين";
+    if (draft.SupplierId is { Length: > 0 } supplierId && directory is not null)
+    {
+        var supplier = await directory.FindAsync(supplierId, cancellationToken).ConfigureAwait(false);
+        title = supplier?.Title ?? title;
+    }
+
+    var publication = SanfBox.Domain.Publishing.Publication.Publish(
+        Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture),
+        account,
+        draft.Id,
+        draft.Version,
+        clock.GetUtcNow());
+
+    var payload = SanfBox.Domain.Publishing.PublishedPackage.From(
+        title,
+        result.Rows.Select(SanfBox.Application.Publishing.PublishedRows.FromSearch).ToList(),
+        publication,
+        approvedPrice: null);
+
+    await publications.SaveAsync(
+        publication,
+        System.Text.Json.JsonSerializer.Serialize(payload, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)),
+        cancellationToken).ConfigureAwait(false);
+
+    return Results.Ok(new
+    {
+        token = publication.Token,
+        version = publication.Version,
+        publishedAt = publication.PublishedAt,
+        expiresAt = publication.ExpiresAt,
+        url = $"/p/{publication.Token}",
+    });
+}).RequireAuthorization("Admin");
+
+// Withdrawing a link. Scoped to the account that published it, and the moment is kept: a package somebody took down is a fact
+// about the sale.
+app.MapPost("/api/publications/{token}/unpublish", async (
+    string token,
+    [FromServices] SanfBox.Application.Publishing.IPublicationStore? publications,
+    TimeProvider clock,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (publications is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var withdrawn = await publications.UnpublishAsync(token, account, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+    return withdrawn
+        ? Results.Ok(new { token, unpublished = true })
+        : Results.NotFound(new { error = "اللينك ده مش موجود." });
+}).RequireAuthorization("Admin");
+
+// The public side: a link somebody can open with no account. It answers the stored payload only while the link is live, and a
+// sentence otherwise - the state is read from the record and the clock every time, never from what the link was when it was made.
+app.MapGet("/api/published/{token}", async (
+    string token,
+    [FromServices] SanfBox.Application.Publishing.IPublicationStore? publications,
+    TimeProvider clock,
+    CancellationToken cancellationToken) =>
+{
+    if (publications is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var found = await publications.FindAsync(token, cancellationToken).ConfigureAwait(false);
+    if (found is null)
+    {
+        return Results.NotFound(new { error = "اللينك ده مش موجود." });
+    }
+
+    var (publication, payloadJson) = found.Value;
+    return publication.StateAt(clock.GetUtcNow()) switch
+    {
+        SanfBox.Domain.Publishing.PublicationState.Live => Results.Content(payloadJson, "application/json; charset=utf-8"),
+        SanfBox.Domain.Publishing.PublicationState.Unpublished => Results.Json(
+            new { error = "الباقة دي اتشالت. لو محتاجها تاني كلّم اللي بعتهالك." },
+            statusCode: 410),
+        _ => Results.Json(
+            new { error = "اللينك ده انتهت صلاحيته. الباقات بتفضل مفتوحة سبعة أيام من يوم نشرها." },
+            statusCode: 410),
+    };
+});
 
 app.MapGet("/api/catalogue/results", async (
     string? supplier,

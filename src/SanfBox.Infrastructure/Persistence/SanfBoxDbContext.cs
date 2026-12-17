@@ -74,6 +74,8 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<PackageDraftRow> PackageDrafts => Set<PackageDraftRow>();
 
+    public DbSet<PublicationRow> Publications => Set<PublicationRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -387,6 +389,19 @@ public abstract class SanfBoxDbContext : DbContext
             // Deleting a product must not remove bytes another product still points at, so the picture's own lookups go through
             // the stored path as well as the product.
             picture.HasIndex(row => row.StoredPath);
+        });
+
+        modelBuilder.Entity<PublicationRow>(publication =>
+        {
+            publication.ToTable("Publications");
+            publication.HasKey(row => row.Token);
+            publication.Property(row => row.Token).HasMaxLength(64);
+            publication.Property(row => row.AccountId).HasMaxLength(64).IsRequired();
+            publication.Property(row => row.DraftId).HasMaxLength(64).IsRequired();
+            publication.Property(row => row.PayloadJson).IsRequired();
+
+            // A token is the link, so it is unique by being the key; the account index is what unpublishing and listing go through.
+            publication.HasIndex(row => row.AccountId);
         });
 
         modelBuilder.Entity<PackageDraftRow>(draft =>

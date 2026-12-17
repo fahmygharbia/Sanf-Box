@@ -34,6 +34,7 @@ public sealed class CompositionTests
         var stores = new[]
         {
             typeof(SanfBox.Application.Packaging.IPackageDraftStore),
+            typeof(SanfBox.Application.Publishing.IPublicationStore),
             typeof(SanfBox.Application.Importing.IImportStore),
             typeof(SanfBox.Application.Catalogue.IOfferStore),
             typeof(SanfBox.Application.Catalogue.IProductPictures),

@@ -1,4 +1,6 @@
 using System.Text.Json;
+using SanfBox.Application.Catalogue;
+using SanfBox.Application.Publishing;
 using SanfBox.Domain.Catalogue;
 using SanfBox.Domain.Publishing;
 using SanfBox.Infrastructure.Documents;
@@ -59,6 +61,37 @@ public sealed class PublishedPackageTests
         {
             Assert.DoesNotContain(product.Permalink, payload, StringComparison.Ordinal);
         }
+    }
+
+    /// <summary>
+    /// The one legitimate difference between the two producers of a published row, stated where it can be seen: a pack document's
+    /// entry and the catalogue query's row are different objects carrying the same offer, and a published package built from either
+    /// must read the same. This is the test that stops a published package and a built one drifting apart - a merchant seeing
+    /// something we never built is the failure it exists to catch.
+    /// </summary>
+    [Fact]
+    public void TheTwoRowProducersReadTheSameOfferTheSameWay()
+    {
+        var entry = PackFixture.Document().Products[0];
+
+        var fromEntry = PublishedRow.FromEntry(entry);
+        var fromSearch = PublishedRows.FromSearch(new OfferSearchRow(
+            OfferId: "offer-1",
+            SupplierId: "supplier-1",
+            ProductId: "product-1",
+            Title: entry.Name,
+            Category: entry.Category,
+            SourceSku: entry.Sku,
+            VariantName: null,
+            SaleUnit: null,
+            Price: entry.UnitPrice?.Amount,
+            Currency: entry.UnitPrice?.Currency,
+            Stock: StockState.Unknown,
+            StockQuantity: null,
+            ReadAt: entry.PublishedAt,
+            SourceReference: entry.Permalink));
+
+        Assert.Equal(fromEntry, fromSearch);
     }
 
     /// <summary>

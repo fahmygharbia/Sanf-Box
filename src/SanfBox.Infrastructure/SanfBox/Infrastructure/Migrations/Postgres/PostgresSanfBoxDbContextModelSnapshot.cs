@@ -1011,6 +1011,45 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                     b.ToTable("ProviderUsage", (string)null);
                 });
 
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.PublicationRow", b =>
+                {
+                    b.Property<string>("Token")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("AccountId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("DraftId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("UnpublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Token");
+
+                    b.HasIndex("AccountId");
+
+                    b.ToTable("Publications", (string)null);
+                });
+
             modelBuilder.Entity("SanfBox.Infrastructure.Persistence.Supplier", b =>
                 {
                     b.Property<string>("Id")

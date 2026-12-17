@@ -14,7 +14,32 @@ public sealed record PublishedRow(
     decimal? CartonPrice,
     string? Currency,
     string? Availability,
-    DateTimeOffset PublishedAt);
+    DateTimeOffset PublishedAt)
+{
+    /// <summary>
+    /// One row from a pack document's entry. The other producer is <c>PublishedRows.FromSearch</c> in the application layer, which
+    /// reads the catalogue query's row; a test compares the two over the same offer, because a published package that disagrees
+    /// with a built one is a merchant seeing something we never built.
+    /// </summary>
+    public static PublishedRow FromEntry(ProductEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        return new PublishedRow(
+            entry.Name ?? "—",
+            entry.Sku,
+            entry.Category,
+            entry.UnitPrice is { IsKnown: true } unit ? unit.Amount
+                : entry.CartonPrice is { IsKnown: true } carton ? carton.Amount
+                : null,
+            entry.CartonPrice is { IsKnown: true } boxed ? boxed.Amount : null,
+            entry.UnitPrice is { IsKnown: true } unitPrice ? unitPrice.Currency
+                : entry.CartonPrice is { IsKnown: true } cartonPrice ? cartonPrice.Currency
+                : null,
+            entry.AvailabilityText,
+            entry.PublishedAt);
+    }
+}
 
 /// <summary>
 /// What a published package shows: every row the console shows, the package's own facts, and the approved price beside them -
@@ -32,25 +57,22 @@ public sealed record PublishedPackage(
     string? ApprovedPriceCurrency,
     IReadOnlyList<PublishedRow> Rows)
 {
-    public static PublishedPackage For(SanfBoxDocument document, Publication publication, Money? approvedPrice)
+    /// <summary>
+    /// A published package from rows already built. Both producers of a row - a pack document and the catalogue query the preview
+    /// reads - come through <see cref="PublishedRow"/> and then through this one factory, so a published package cannot disagree
+    /// with the console about the same offers.
+    /// </summary>
+    public static PublishedPackage From(
+        string supplierTitle,
+        IReadOnlyList<PublishedRow> rows,
+        Publication publication,
+        Money? approvedPrice)
     {
-        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(rows);
         ArgumentNullException.ThrowIfNull(publication);
 
-        var rows = document.Products
-            .Select(product => new PublishedRow(
-                product.Name ?? "—",
-                product.Sku,
-                product.Category,
-                PriceOf(product.UnitPrice),
-                PriceOf(product.CartonPrice),
-                CurrencyOf(product),
-                product.AvailabilityText,
-                product.PublishedAt))
-            .ToList();
-
         return new PublishedPackage(
-            document.Supplier.Title,
+            supplierTitle,
             publication.Version,
             publication.PublishedAt,
             publication.ExpiresAt,
@@ -59,10 +81,15 @@ public sealed record PublishedPackage(
             rows);
     }
 
-    private static decimal? PriceOf(Money? money) => money is { IsKnown: true } value ? value.Amount : null;
+    /// <summary>A published package from a pack document, through the same row type and the same factory.</summary>
+    public static PublishedPackage For(SanfBoxDocument document, Publication publication, Money? approvedPrice)
+    {
+        ArgumentNullException.ThrowIfNull(document);
 
-    private static string? CurrencyOf(ProductEntry product) =>
-        product.UnitPrice is { IsKnown: true } unit ? unit.Currency
-        : product.CartonPrice is { IsKnown: true } carton ? carton.Currency
-        : null;
+        return From(
+            document.Supplier.Title,
+            document.Products.Select(PublishedRow.FromEntry).ToList(),
+            publication,
+            approvedPrice);
+    }
 }
