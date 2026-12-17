@@ -163,8 +163,13 @@ body {
   display: flex;
   align-items: end;
   gap: 9px;
-  flex: none;
-  flex-wrap: nowrap;
+
+  /* The group is one item, but it wraps inside itself rather than overflowing the card: at 768 the range and its two buttons
+     did not fit on one line and the last button was pushed out of the card. The two halves of the range stay adjacent
+     because they come first; only what does not fit moves down. */
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .filterline label.price,
@@ -1335,6 +1340,8 @@ select {
   border-radius: 8px;
   font-size: 13px;
   color: var(--muted);
+  /* A tag is one word: in a narrow card it was breaking between letters and reading as a column of loose characters. */
+  white-space: nowrap;
 }
 
 .supplier-link {
@@ -2002,9 +2009,10 @@ button.ghost.danger-text {
   }
 }
 
-@media (max-width: 760px) {
-  /* Nine columns in 560px is a column of broken words. The table keeps its width and the wrapper scrolls, which is what the
-     wrapper is for; the page itself still never scrolls sideways. */
+@media (max-width: 1100px) {
+  /* Between a phone and a wide desk the sidebar still sits beside the card, so the card is narrower than the table it holds:
+     nine columns in that space is a column of broken words. The table keeps a width it can be read at and its wrapper
+     scrolls, which is what the wrapper is for. The page itself never scrolls sideways. */
   .table-wrap table {
     min-width: 720px;
   }
@@ -2012,7 +2020,9 @@ button.ghost.danger-text {
   .table-wrap table.results {
     min-width: 760px;
   }
+}
 
+@media (max-width: 760px) {
   .shell-body {
     display: block;
     padding: 12px;
