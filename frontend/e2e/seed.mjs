@@ -56,11 +56,13 @@ const main = async () => {
     throw new Error(`the supplier route answered without an id: ${JSON.stringify(supplier)}`);
   }
 
+  // Every offer names its product, because a product always has a name and the route refuses a write without one. The names
+  // are invented like everything else here.
   const offers = [
-    { sku: 'SB-1001', saleUnit: 'كرتونة', unitsPerCarton: 12, minimumOrder: 12, stock: 'Known', stockQuantity: 40 },
-    { sku: 'SB-1002', saleUnit: 'كرتونة', unitsPerCarton: 24, minimumOrder: 6, stock: 'Known', stockQuantity: 18 },
-    { sku: 'SB-1003', saleUnit: 'قطعة', unitsPerCarton: 1, minimumOrder: 1, stock: 'OutOfStock' },
-    { sku: 'SB-1004', saleUnit: 'كرتونة', unitsPerCarton: 6, stock: 'Unknown' },
+    { sku: 'SB-1001', title: 'شامبو جوز الهند ٤٠٠ مل', saleUnit: 'كرتونة', unitsPerCarton: 12, minimumOrder: 12, stock: 'Known', stockQuantity: 40 },
+    { sku: 'SB-1002', title: 'بلسم مرطب ٢٥٠ مل', saleUnit: 'كرتونة', unitsPerCarton: 24, minimumOrder: 6, stock: 'Known', stockQuantity: 18 },
+    { sku: 'SB-1003', title: 'صابون زيت الزيتون', saleUnit: 'قطعة', unitsPerCarton: 1, minimumOrder: 1, stock: 'OutOfStock' },
+    { sku: 'SB-1004', title: 'كريم يدين ١٠٠ مل', saleUnit: 'كرتونة', unitsPerCarton: 6, stock: 'Unknown' },
   ];
 
   for (const offer of offers) {

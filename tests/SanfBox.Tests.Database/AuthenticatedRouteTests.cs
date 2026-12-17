@@ -407,7 +407,7 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
 
         var created = await _owner.PostAsJsonAsync(
             "/api/catalogue/offers",
-            new { supplierId = "supplier-1", sku = "SKU-1", variant = "red", saleUnit = "piece", unitsPerCarton = 12, minimumOrder = 6, stock = "Known", stockQuantity = 4 },
+            new { supplierId = "supplier-1", sku = "SKU-1", title = "شامبو جوز الهند", variant = "red", saleUnit = "piece", unitsPerCarton = 12, minimumOrder = 6, stock = "Known", stockQuantity = 4 },
             cancellationToken);
         await ExpectAsync(created, HttpStatusCode.OK, "saving an offer");
         var offer = await created.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
@@ -455,7 +455,7 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         // not on that row disappears here and nowhere else.
         var created = await _owner.PostAsJsonAsync(
             "/api/catalogue/offers",
-            new { supplierId = "supplier-1", sku = "SKU-MIN", saleUnit = "piece", minimumOrder = 12 },
+            new { supplierId = "supplier-1", sku = "SKU-MIN", title = "منتج الحد الأدنى", saleUnit = "piece", minimumOrder = 12 },
             cancellationToken);
         await ExpectAsync(created, HttpStatusCode.OK, "saving an offer with a minimum order");
         var offer = await created.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
@@ -483,7 +483,7 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
 
         var created = await _owner.PostAsJsonAsync(
             "/api/catalogue/offers",
-            new { supplierId = "supplier-1", sku = "SKU-NOMIN", saleUnit = "piece" },
+            new { supplierId = "supplier-1", sku = "SKU-NOMIN", title = "منتج من غير حد أدنى", saleUnit = "piece" },
             cancellationToken);
         await ExpectAsync(created, HttpStatusCode.OK, "saving an offer with no minimum order");
         var offer = await created.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
@@ -498,7 +498,7 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        var created = await _owner.PostAsJsonAsync("/api/catalogue/offers", new { supplierId = "supplier-1", sku = "SKU-SECRET" }, cancellationToken);
+        var created = await _owner.PostAsJsonAsync("/api/catalogue/offers", new { supplierId = "supplier-1", sku = "SKU-SECRET", title = "منتج سرّي" }, cancellationToken);
         await ExpectAsync(created, HttpStatusCode.OK, "saving an offer");
         var offer = await created.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
 
@@ -557,21 +557,21 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         // Saved through the routes the app uses, then compared through the route the screen calls.
         var firstSaved = await _owner.PostAsJsonAsync(
             "/api/catalogue/offers",
-            new { supplierId = "supplier-1", sku = "SKU-CMP-1", saleUnit = "carton" },
+            new { supplierId = "supplier-1", sku = "SKU-CMP-1", title = "منتج للمقارنة", saleUnit = "carton" },
             cancellationToken);
         await ExpectAsync(firstSaved, HttpStatusCode.OK, "saving the first compared offer");
         var first = await firstSaved.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
 
         var secondSaved = await _owner.PostAsJsonAsync(
             "/api/catalogue/offers",
-            new { supplierId = "supplier-2", sku = "SKU-CMP-2", saleUnit = "piece" },
+            new { supplierId = "supplier-2", sku = "SKU-CMP-2", title = "منتج للمقارنة", saleUnit = "piece" },
             cancellationToken);
         await ExpectAsync(secondSaved, HttpStatusCode.OK, "saving the second compared offer");
         var second = await secondSaved.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
 
         var otherSaved = await _second.PostAsJsonAsync(
             "/api/catalogue/offers",
-            new { supplierId = "supplier-1", sku = "SKU-CMP-3" },
+            new { supplierId = "supplier-1", sku = "SKU-CMP-3", title = "منتج تاني للمقارنة" },
             cancellationToken);
         await ExpectAsync(otherSaved, HttpStatusCode.OK, "the second account saving an offer");
         var theirs = await otherSaved.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
@@ -665,7 +665,7 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        var created = await _owner.PostAsJsonAsync("/api/catalogue/offers", new { supplierId = "supplier-1", sku = "SKU-PRICE" }, cancellationToken);
+        var created = await _owner.PostAsJsonAsync("/api/catalogue/offers", new { supplierId = "supplier-1", sku = "SKU-PRICE", title = "منتج السعر" }, cancellationToken);
         await ExpectAsync(created, HttpStatusCode.OK, "saving an offer");
         var offer = await created.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
 
@@ -694,7 +694,7 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        var created = await _owner.PostAsJsonAsync("/api/catalogue/offers", new { supplierId = "supplier-1", sku = "SKU-BAD" }, cancellationToken);
+        var created = await _owner.PostAsJsonAsync("/api/catalogue/offers", new { supplierId = "supplier-1", sku = "SKU-BAD", title = "منتج عملة غلط" }, cancellationToken);
         await ExpectAsync(created, HttpStatusCode.OK, "saving an offer");
         var offer = await created.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
 
@@ -711,7 +711,7 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        var created = await _owner.PostAsJsonAsync("/api/catalogue/offers", new { supplierId = "supplier-1", sku = "SKU-DATE" }, cancellationToken);
+        var created = await _owner.PostAsJsonAsync("/api/catalogue/offers", new { supplierId = "supplier-1", sku = "SKU-DATE", title = "منتج تاريخ غلط" }, cancellationToken);
         await ExpectAsync(created, HttpStatusCode.OK, "saving an offer");
         var offer = await created.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
 
@@ -732,7 +732,7 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        var created = await _owner.PostAsJsonAsync("/api/catalogue/offers", new { supplierId = "supplier-1", sku = "SKU-NOW" }, cancellationToken);
+        var created = await _owner.PostAsJsonAsync("/api/catalogue/offers", new { supplierId = "supplier-1", sku = "SKU-NOW", title = "منتج من غير تاريخ" }, cancellationToken);
         await ExpectAsync(created, HttpStatusCode.OK, "saving an offer");
         var offer = await created.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
 
