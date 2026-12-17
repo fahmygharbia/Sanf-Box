@@ -73,6 +73,12 @@ export const routes: Routes = [
         data: { shell: 'public' },
         loadComponent: () => import('./features/published/published-page').then((module) => module.PublishedPage),
       },
+      {
+        // The buyer's own page: what they paid for, the one download, where the money went and who to ask. Also no account.
+        path: 'o/:token',
+        data: { shell: 'public' },
+        loadComponent: () => import('./features/order/order-page').then((module) => module.OrderPage),
+      },
     ],
   },
   {

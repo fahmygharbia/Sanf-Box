@@ -1,0 +1,51 @@
+<section class="card order-page">
+  @if (loading()) {
+    <p class="hint">بنجهز صفحة الأوردر…</p>
+  } @else if (order(); as order) {
+    <h1>أوردر {{ order.reference }}</h1>
+
+    <dl class="facts inline">
+      <div>
+        <dt>المبلغ</dt>
+        <dd>{{ money(order.amount, order.currency) }}</dd>
+      </div>
+      <div>
+        <dt>الحالة</dt>
+        <dd>{{ order.state === 'Confirmed' ? 'مدفوع ومتأكد' : order.state === 'Refunded' ? 'اترد' : order.state === 'Rejected' ? 'مرفوض' : 'مستني التأكيد' }}</dd>
+      </div>
+      @if (order.downloadExpiresAt) {
+        <div>
+          <dt>التنزيل مفتوح لغاية</dt>
+          <dd>{{ stamp(order.downloadExpiresAt) }}</dd>
+        </div>
+      }
+    </dl>
+
+    @if (order.canDownload) {
+      <p>
+        <a class="button" [href]="downloadUrl">نزّل الباقة</a>
+      </p>
+      <p class="hint">التنزيل مرة واحدة بس. لو ضاع الملف، كلّم اللي باعهالك.</p>
+    } @else if (order.downloadUsedAt) {
+      <p class="hint warn-text" role="alert">اللينك ده اتستخدم قبل كده، والتنزيل مرة واحدة بس.</p>
+    } @else if (!order.ready) {
+      <p class="hint">الملف لسه بيتجهز. هتلاقيه هنا أول ما يبقى جاهز.</p>
+    } @else {
+      <p class="hint warn-text" role="alert">اللينك ده مش شغال دلوقتي. كلّم اللي باعهالك.</p>
+    }
+
+    <dl class="facts inline">
+      <div>
+        <dt>الفلوس بتتحوّل على</dt>
+        <dd>{{ order.moneyDestination }}</dd>
+      </div>
+      <div>
+        <dt>للدعم</dt>
+        <dd dir="ltr">{{ order.supportAddress }}</dd>
+      </div>
+    </dl>
+  } @else {
+    <h1>الصفحة دي مش متاحة</h1>
+    <p class="hint warn-text" role="alert">{{ message() }}</p>
+  }
+</section>
