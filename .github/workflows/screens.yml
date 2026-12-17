@@ -1,0 +1,161 @@
+name: Screens
+
+# Captures of the running app for the visual evidence SP-011 asks for. It is deliberately not part of the required
+# checks: a brand new job must not be able to block the gate while it is still proving it can run at all. Everything it
+# produces is a workflow artifact - no capture is ever committed, and the seed data is invented.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - execution/commercial-launch
+    paths:
+      - "frontend/**"
+      - "src/SanfBox.Api/**"
+      - ".github/workflows/screens.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  captures:
+    name: Captures
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_NOLOGO: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+      # A throwaway for a container that lives for one job, exactly as the Database job does it.
+      MSSQL_SA_PASSWORD: "Sanf!Ci2026Pass"
+      SANF_SEED_EMAIL: "owner@example.com"
+      SANF_SEED_PASSWORD: "owner-password-1"
+      SANF_CAPTURE_API: "http://127.0.0.1:5210"
+      SANF_CAPTURE_BASE: "http://127.0.0.1:4300"
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: "Sanf!Ci2026Pass"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P $MSSQL_SA_PASSWORD -C -Q 'SELECT 1' -b"
+          --health-interval 10s --health-timeout 5s --health-retries 30 --health-start-period 30s
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.405"
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+
+      - name: Mask the CI password
+        run: echo "::add-mask::$MSSQL_SA_PASSWORD"
+
+      - name: Create the capture database
+        run: |
+          docker exec ${{ job.services.sqlserver.id }} /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b \
+            -Q "IF DB_ID('sanf_capture') IS NULL CREATE DATABASE sanf_capture;"
+
+      - name: Build the API
+        run: |
+          dotnet restore src/SanfBox.Api
+          dotnet build src/SanfBox.Api --no-restore --configuration Release
+
+      # The API is the product's own, pointed at the service above. It migrates on start, which is the same path a
+      # deployment takes, and the step waits for its health route rather than for a sleep to end.
+      - name: Start the API
+        env:
+          ASPNETCORE_URLS: "http://127.0.0.1:5210"
+          ConnectionStrings__SanfBox: "Server=127.0.0.1,1433;Database=sanf_capture;User Id=sa;Password=${{ env.MSSQL_SA_PASSWORD }};TrustServerCertificate=True;Encrypt=False"
+          Security__MasterKey: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+          Accounts__OwnerEmail: "owner@example.com"
+          Database__AutoMigrate: "true"
+          Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
+          Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command: Warning
+        run: |
+          nohup dotnet run --project src/SanfBox.Api --configuration Release --no-build > api.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:5210/api/health > /dev/null; then
+              echo "the API answered on attempt ${attempt}"
+              break
+            fi
+            sleep 2
+          done
+          # Health answers without a database, so it proves the process is up and nothing more. The schema is proven by a
+          # route that needs it: a 503 there means the database or the migrations are not there yet.
+          for attempt in $(seq 1 60); do
+            status=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:5210/api/suppliers)
+            if [ "$status" != "503" ] && [ "$status" != "000" ]; then
+              echo "the database answered through /api/suppliers with ${status} on attempt ${attempt}"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "the API never reached its database; its log follows"
+          cat api.log
+          exit 1
+
+      - name: Build the screen
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Serve the built screen with the API forwarded
+        run: |
+          nohup node frontend/e2e/serve.mjs --port 4300 --api http://127.0.0.1:5210 > serve.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4300/ > /dev/null; then
+              echo "the screen answered on attempt ${attempt}"
+              exit 0
+            fi
+            sleep 1
+          done
+          cat serve.log
+          exit 1
+
+      - name: Seed sanitized data
+        run: node frontend/e2e/seed.mjs
+
+      # Playwright belongs to this job, not to the app's package: it is installed beside the script, which is copied next
+      # to it so module resolution finds it without anything being added to frontend/package.json.
+      - name: Install the browser
+        run: |
+          mkdir -p "$RUNNER_TEMP/capture"
+          npm install --prefix "$RUNNER_TEMP/capture" playwright@1.49.1
+          npx --prefix "$RUNNER_TEMP/capture" playwright install --with-deps chromium
+
+      - name: Capture
+        run: |
+          cp frontend/e2e/capture.mjs "$RUNNER_TEMP/capture/capture.mjs"
+          node "$RUNNER_TEMP/capture/capture.mjs" --base "$SANF_CAPTURE_BASE" --out screens
+
+      - name: Keep the captures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screens
+          path: screens
+          if-no-files-found: warn
+
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screens-logs
+          path: |
+            api.log
+            serve.log
+          if-no-files-found: ignore
+
+      - name: Stop what this job started
+        if: always()
+        run: pkill -f "SanfBox.Api" || true

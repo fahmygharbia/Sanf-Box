@@ -86,3 +86,19 @@ Two things to settle before the job is written, because they change what the cap
    evidence file should say which grid cells are still empty.
 
 No capture exists yet and this file claims none.
+
+## The capture job, as written
+
+`.github/workflows/screens.yml` runs on `ubuntu-latest` with the SQL Server 2022 service the Database job uses, and it is
+not part of the required checks: a new job should not be able to block the gate while it is still proving it can run. Its
+steps are the ones this file argued for: build the API, start it against the service and wait until a route that needs the
+database answers rather than until health does (health answers without a database), build the screen with `npm run build`,
+serve `dist/web/browser` through `frontend/e2e/serve.mjs` with `/api` and `/hubs` forwarded to 5210, seed invented data
+through the API with `frontend/e2e/seed.mjs`, install Playwright beside the capture script rather than in the app's package,
+and upload `screens/` plus the two server logs as artifacts. Nothing is committed from it.
+
+What is proven and what is not: `serve.mjs` was run here against the existing build and answered `/` and a deep link with
+the app and forwarded `/api` to the API (502 with the reason when none was running). The three scripts parse. The job
+itself has never run, so no capture exists, and the two things it can still fail on are named rather than assumed: whether
+the seeded supplier address is accepted by `StoreAddress`, and whether the API's own migration at startup finishes before
+the wait gives up. Both fail loudly in the job's log.
