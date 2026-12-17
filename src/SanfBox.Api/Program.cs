@@ -681,6 +681,7 @@ app.MapGet("/api/auth/me", async (
 app.MapGet("/api/settings", async (
     [FromServices] SanfBox.Application.Settings.IAppSettingsStore? settings,
     [FromServices] Microsoft.Extensions.Options.IOptions<SanfBox.Application.Accounts.AccountsOptions> accounts,
+    [FromServices] IConfiguration configuration,
     CancellationToken cancellationToken) =>
 {
     if (settings is null)
@@ -689,6 +690,15 @@ app.MapGet("/api/settings", async (
     }
 
     var current = await settings.ReadAsync(cancellationToken).ConfigureAwait(false);
+    // The account's finite limits, with the range each accepts, so a screen can show what is in force and what it may be set to. They are
+    // read from configuration and clamped, never unlimited: a limit that can be set to "no limit" is not a limit.
+    var quotas = SanfBox.Application.Settings.AccountQuotas.For(
+        configuration.GetValue<int?>("Quotas:Sources"),
+        configuration.GetValue<int?>("Quotas:Rows"),
+        configuration.GetValue<int?>("Quotas:Images"),
+        configuration.GetValue<int?>("Quotas:ExportsPerHour"),
+        configuration.GetValue<int?>("Quotas:ParallelBuilds"));
+
     return Results.Ok(new
     {
         tableSampleSize = current.TableSampleSize,
@@ -696,6 +706,23 @@ app.MapGet("/api/settings", async (
         localOnly = current.LocalOnly,
         geminiEnabled = current.GeminiEnabled,
         cloudflareEnabled = current.CloudflareEnabled,
+        quotas = new
+        {
+            sources = quotas.Sources,
+            rows = quotas.Rows,
+            images = quotas.Images,
+            exportsPerHour = quotas.ExportsPerHour,
+            parallelBuilds = quotas.ParallelBuilds,
+            areDefaults = quotas.AreDefaults,
+            ranges = new
+            {
+                sources = new { min = SanfBox.Application.Settings.AccountQuotas.MinSources, max = SanfBox.Application.Settings.AccountQuotas.MaxSources },
+                rows = new { min = SanfBox.Application.Settings.AccountQuotas.MinRows, max = SanfBox.Application.Settings.AccountQuotas.MaxRows },
+                images = new { min = SanfBox.Application.Settings.AccountQuotas.MinImages, max = SanfBox.Application.Settings.AccountQuotas.MaxImages },
+                exportsPerHour = new { min = SanfBox.Application.Settings.AccountQuotas.MinExportsPerHour, max = SanfBox.Application.Settings.AccountQuotas.MaxExportsPerHour },
+                parallelBuilds = new { min = SanfBox.Application.Settings.AccountQuotas.MinParallelBuilds, max = SanfBox.Application.Settings.AccountQuotas.MaxParallelBuilds },
+            },
+        },
 
         // Three numbers, because "which one is running" is the question a person actually has: what he set (null if he
         // never chose), the default this deployment is configured with, and the one the build obeys.
