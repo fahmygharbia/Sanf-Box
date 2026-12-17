@@ -16,10 +16,24 @@ public abstract class CatalogueDatabaseTests : LiveDatabaseTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 16, 12, 0, 0, TimeSpan.Zero);
 
+    /// <summary>
+    /// The clock every read in this file is computed against. The fixture stamps its offers at a fixed instant, so the state of
+    /// a field has to be computed from a fixed "now" as well: reading the system clock made "fresh" true only until 24 hours
+    /// after a date typed into this file, which turned this suite red on a day nothing in the product had changed. A test that
+    /// is true only until a date is not a test.
+    /// </summary>
+    private sealed class Clock(DateTimeOffset at) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => at;
+    }
+
+    /// <summary>An hour after the data was stamped: well inside the fresh window, and the same hour on every run.</summary>
+    private static TimeProvider Fixed() => new Clock(Now.AddHours(1));
+
     private const string Account = "account-a";
     private const string Other = "account-b";
 
-    private EfOfferStore Store() => new(Context, TimeProvider.System, new EfOfferFieldFreshness(Context, FreshnessPolicy.Default, TimeProvider.System));
+    private EfOfferStore Store() => new(Context, Fixed(), new EfOfferFieldFreshness(Context, FreshnessPolicy.Default, Fixed()));
 
     private static SupplierOffer Offer(params OfferPriceRevision[] revisions) =>
         new(
@@ -103,8 +117,8 @@ public abstract class CatalogueDatabaseTests : LiveDatabaseTests
     public async Task AnOffersFieldsAreFreshUnderTheIdTheOffersApiHandsBack()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var freshness = new EfOfferFieldFreshness(Context, FreshnessPolicy.Default, TimeProvider.System);
-        var store = new EfOfferStore(Context, TimeProvider.System, freshness);
+        var freshness = new EfOfferFieldFreshness(Context, FreshnessPolicy.Default, Fixed());
+        var store = new EfOfferStore(Context, Fixed(), freshness);
 
         await store.SaveOfferAsync(Offer(Revision()), cancellationToken).ConfigureAwait(true);
 
@@ -131,8 +145,8 @@ public abstract class CatalogueDatabaseTests : LiveDatabaseTests
     public async Task APriceRevisionDoesNotUnreadTheMinimumOrder()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var freshness = new EfOfferFieldFreshness(Context, FreshnessPolicy.Default, TimeProvider.System);
-        var store = new EfOfferStore(Context, TimeProvider.System, freshness);
+        var freshness = new EfOfferFieldFreshness(Context, FreshnessPolicy.Default, Fixed());
+        var store = new EfOfferStore(Context, Fixed(), freshness);
 
         await store.SaveOfferAsync(Offer(Revision()), cancellationToken).ConfigureAwait(true);
         Assert.Contains(
@@ -172,8 +186,8 @@ public abstract class CatalogueDatabaseTests : LiveDatabaseTests
     public async Task AFieldTheOfferDoesNotStateIsUnknownRatherThanStale()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var freshness = new EfOfferFieldFreshness(Context, FreshnessPolicy.Default, TimeProvider.System);
-        var store = new EfOfferStore(Context, TimeProvider.System, freshness);
+        var freshness = new EfOfferFieldFreshness(Context, FreshnessPolicy.Default, Fixed());
+        var store = new EfOfferStore(Context, Fixed(), freshness);
 
         // Nothing to price, no carton, no stock figure: recording a reading for those would be inventing one.
         var bare = new SupplierOffer("offer-2", Account, "supplier-1", "SKU-9", null, null, null, 1, StockState.Unknown, null, []);
