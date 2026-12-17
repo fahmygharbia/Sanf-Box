@@ -31,8 +31,13 @@ public static class RefreshRun
         ArgumentNullException.ThrowIfNull(reads);
         ArgumentNullException.ThrowIfNull(targets);
 
+        // The day is UTC, like the clock that reports it: `now.Date` is a DateTime with no offset, and comparing it to a
+        // DateTimeOffset reads it as the host's local midnight - so on a host east or west of UTC the day's ceiling would
+        // start at a different instant than the one the readings were stamped with.
+        var startOfDay = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
+
         var refreshesToday = await reads
-            .ReadsSinceAsync(now.Date, cancellationToken)
+            .ReadsSinceAsync(startOfDay, cancellationToken)
             .ConfigureAwait(false);
 
         return await pass

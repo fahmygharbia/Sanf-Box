@@ -253,6 +253,14 @@ the failure, not because a test handed the target a count. The record is a `Cach
 column: it is keyed by exactly the identity of the reading it stands in for, so it needs no migration, and the retention
 cleanup removes a failure older than the window, by which point the longest backoff has expired anyway.
 
+**The day is UTC, like the clock that reports it.** `RefreshRun.NowAsync` derives the cutoff as
+`new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero)` rather than `now.Date`: the latter is a `DateTime` with no offset,
+and comparing it to a `DateTimeOffset` reads it as the host's local midnight, so on a host east or west of UTC the day's
+ceiling would start at a different instant than the readings it counts were stamped with. The database fixture was wrong
+for the same reason and is fixed with it: both observations now sit inside the day and close to the clock, and the media row
+sits inside the retention window but outside today, so the three-day count of three out of four rows is what proves the kind
+filter rather than the day window.
+
 **The day's ceiling counts readings, not rows.** `CountObservedSinceAsync` now counts only `CacheKind.Observations`. A
 media file or an artifact written today is not a read of a source; counting it would spend the day's allowance on something
 that never read anything.

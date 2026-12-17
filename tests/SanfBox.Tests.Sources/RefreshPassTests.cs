@@ -284,7 +284,7 @@ public sealed class RefreshPassTests
         Assert.Equal(SourceRefresh.OverBudget, Assert.Single(worker.Sources).Decision);
         Assert.Equal(0, worker.Refreshed);
         // The one read the route made is the one the day's ceiling is counted from.
-        Assert.Equal(1, await reads.ReadsSinceAsync(Now.Date, TestContext.Current.CancellationToken));
+        Assert.Equal(1, await reads.ReadsSinceAsync(new DateTimeOffset(Now.UtcDateTime.Date, TimeSpan.Zero), TestContext.Current.CancellationToken));
     }
 
     [Fact]

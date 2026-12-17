@@ -13,6 +13,9 @@ public abstract class ContentCacheDatabaseTests : LiveDatabaseTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 17, 1, 0, 0, TimeSpan.Zero);
 
+    /// <summary>The day the ceiling is counted from, as <c>RefreshRun</c> derives it: UTC, not the host's local midnight.</summary>
+    private static DateTimeOffset StartOfDay() => new(Now.UtcDateTime.Date, TimeSpan.Zero);
+
     private EfContentCache Cache() => new(Context);
 
     private static CachedEntry Entry(
@@ -95,15 +98,17 @@ public abstract class ContentCacheDatabaseTests : LiveDatabaseTests
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
-        await Cache().SaveAsync(Entry(observedAt: Now.AddHours(-1), payload: "a"), cancellationToken);
-        await Cache().SaveAsync(Entry(account: "account-2", source: "other", observedAt: Now.AddHours(-2), payload: "b"), cancellationToken);
+        // Both readings are inside the day the cutoff starts, and close to the clock, so this test is about which kinds are
+        // counted rather than about where the day boundary falls.
+        await Cache().SaveAsync(Entry(observedAt: Now.AddMinutes(-30), payload: "a"), cancellationToken);
+        await Cache().SaveAsync(Entry(account: "account-2", source: "other", observedAt: Now.AddMinutes(-45), payload: "b"), cancellationToken);
         await Cache().SaveAsync(Entry(source: "yesterday", observedAt: Now.AddDays(-2), payload: "c"), cancellationToken);
-        // A media entry written today is not a read of a source, so it does not spend the day's read ceiling.
-        await Cache().SaveAsync(Entry(kind: CacheKind.Media, source: "photo", observedAt: Now.AddHours(-1), payload: "d"), cancellationToken);
+        // A media entry is not a read of a source. It sits inside the retention window and outside today, so the three-day
+        // count below is what proves it is not counted: four rows are in that window, and the answer is three.
+        await Cache().SaveAsync(Entry(kind: CacheKind.Media, source: "photo", observedAt: Now.AddDays(-1), payload: "d"), cancellationToken);
 
-        Assert.Equal(2, await Cache().CountObservedSinceAsync(Now.Date, cancellationToken));
+        Assert.Equal(2, await Cache().CountObservedSinceAsync(StartOfDay(), cancellationToken));
         Assert.Equal(3, await Cache().CountObservedSinceAsync(Now.AddDays(-3), cancellationToken));
-        // Still three, not four: the media row never counts.
         Assert.Equal(0, await Cache().CountObservedSinceAsync(Now.AddDays(1), cancellationToken));
     }
 
