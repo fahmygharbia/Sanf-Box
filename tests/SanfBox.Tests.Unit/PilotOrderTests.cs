@@ -1,0 +1,140 @@
+using SanfBox.Domain.Publishing;
+namespace SanfBox.Tests.Unit;
+
+/// <summary>
+/// The one pilot order, and the rules that keep it honest: a payment that has to match the price, a state that only moves forward,
+/// and a download window that belongs to the order rather than to the sample's link.
+/// </summary>
+public sealed class PilotOrderTests
+{
+    private static readonly DateTimeOffset Placed = new(2026, 12, 17, 12, 0, 0, TimeSpan.FromHours(2));
+
+    private static PilotOrder Place() =>
+        PilotOrder.Place("account-1", "draft-1", 3, 4200m, "egp", Placed, 1);
+
+    [Fact]
+    public void The_reference_carries_the_day_and_the_number_and_nothing_else()
+    {
+        Assert.Equal("SFB-20261217-0001", Place().Reference);
+        Assert.Equal("SFB-20261217-0042", PilotOrder.ReferenceFor(Placed, 42));
+    }
+
+    [Fact]
+    public void A_reference_is_unique_per_number_and_two_orders_are_not_the_same_order()
+    {
+        var first = Place();
+        var second = PilotOrder.Place("account-1", "draft-1", 3, 4200m, "EGP", Placed, 2);
+
+        Assert.NotEqual(first.Reference, second.Reference);
+        Assert.Throws<ArgumentOutOfRangeException>(() => PilotOrder.ReferenceFor(Placed, 0));
+    }
+
+    [Fact]
+    public void A_currency_is_three_letters_or_the_order_is_refused()
+    {
+        Assert.Equal("EGP", Place().Currency);
+        Assert.Throws<ArgumentException>(() => PilotOrder.Place("a", "d", 1, 10m, "EG", Placed, 1));
+    }
+
+    [Fact]
+    public void An_order_that_is_only_placed_delivers_nothing()
+    {
+        var order = Place();
+
+        Assert.Equal(PilotOrderState.Pending, order.State);
+        Assert.Null(order.DownloadExpiresAt);
+        Assert.False(order.CanDownloadAt(Placed));
+    }
+
+    [Fact]
+    public void A_settlement_that_is_not_the_price_does_not_confirm_the_order()
+    {
+        var order = Place();
+
+        var wrong = new Settlement("bank-7781", 4000m, "operator@sanfbox", Placed.AddHours(1));
+        var message = Assert.Throws<InvalidOperationException>(() => order.Confirm(wrong, Placed.AddHours(1)));
+
+        Assert.Contains("does not match the price", message.Message);
+        Assert.Equal(PilotOrderState.Pending, order.State);
+    }
+
+    [Fact]
+    public void A_settlement_with_no_reference_or_nobody_who_checked_it_confirms_nothing()
+    {
+        var order = Place();
+
+        Assert.Throws<ArgumentException>(() => order.Confirm(new Settlement(" ", 4200m, "operator", Placed), Placed));
+        Assert.Throws<ArgumentException>(() => order.Confirm(new Settlement("bank-7781", 4200m, "", Placed), Placed));
+    }
+
+    [Fact]
+    public void A_confirmed_order_keeps_the_evidence_and_opens_the_download_window_at_thirty_days()
+    {
+        var paid = Placed.AddHours(2);
+        var order = Place().Confirm(new Settlement("bank-7781", 4200m, "operator@sanfbox", paid), paid);
+
+        Assert.Equal(PilotOrderState.Confirmed, order.State);
+        Assert.Equal("bank-7781", order.Settled!.Reference);
+        Assert.Equal(4200m, order.Settled.Amount);
+        Assert.Equal(paid.AddDays(30), order.DownloadExpiresAt);
+        Assert.True(order.CanDownloadAt(paid));
+        Assert.True(order.CanDownloadAt(paid.AddDays(29)));
+        Assert.False(order.CanDownloadAt(paid.AddDays(30)));
+    }
+
+    [Fact]
+    public void The_bought_packages_window_is_not_the_samples_window()
+    {
+        // Two rules that look like one number and are not: the published sample's link lives seven days, the buyer keeps what
+        // they paid for thirty. A change to either must not move the other, so each is asked of its own type.
+        Assert.Equal(7, Publication.DefaultExpiryDays);
+        Assert.Equal(30, PilotOrder.DownloadWindowDays);
+    }
+
+    [Fact]
+    public void A_confirmed_order_cannot_be_confirmed_or_rejected_a_second_time()
+    {
+        var order = Place().Confirm(new Settlement("bank-7781", 4200m, "operator", Placed), Placed);
+
+        Assert.Throws<InvalidOperationException>(() => order.Confirm(new Settlement("bank-9999", 4200m, "operator", Placed), Placed));
+        Assert.Throws<InvalidOperationException>(() => order.Reject("no payment found", Placed));
+    }
+
+    [Fact]
+    public void Giving_back_records_the_amount_the_reason_and_who_did_it_and_stops_delivery()
+    {
+        var order = Place().Confirm(new Settlement("bank-7781", 4200m, "operator", Placed), Placed);
+        var givenBack = order.GiveBack(4200m, "buyer changed their mind", "operator@sanfbox", Placed.AddDays(1));
+
+        Assert.Equal(PilotOrderState.Refunded, givenBack.State);
+        Assert.Equal(4200m, givenBack.GivenBack!.Amount);
+        Assert.Equal("buyer changed their mind", givenBack.GivenBack.Reason);
+        Assert.Equal("operator@sanfbox", givenBack.GivenBack.RefundedBy);
+        Assert.Equal(Placed.AddDays(1), givenBack.GivenBack.RefundedAt);
+        Assert.False(givenBack.CanDownloadAt(Placed.AddDays(2)));
+        // The sale is still on the record: giving money back does not erase what happened.
+        Assert.Equal("bank-7781", givenBack.Settled!.Reference);
+    }
+
+    [Fact]
+    public void An_unpaid_order_cannot_be_given_back_and_a_refund_cannot_exceed_the_price()
+    {
+        var order = Place();
+        Assert.Throws<InvalidOperationException>(() => order.GiveBack(4200m, "mistake", "operator", Placed));
+
+        var paid = order.Confirm(new Settlement("bank-7781", 4200m, "operator", Placed), Placed);
+        Assert.Throws<InvalidOperationException>(() => paid.GiveBack(5000m, "too much", "operator", Placed));
+        Assert.Throws<ArgumentException>(() => paid.GiveBack(4200m, " ", "operator", Placed));
+    }
+
+    [Fact]
+    public void A_rejected_order_says_why_and_never_delivers()
+    {
+        var order = Place().Reject("the reference did not appear on any statement", Placed.AddDays(1));
+
+        Assert.Equal(PilotOrderState.Rejected, order.State);
+        Assert.Equal("the reference did not appear on any statement", order.RejectionReason);
+        Assert.False(order.CanDownloadAt(Placed.AddDays(1)));
+        Assert.Throws<InvalidOperationException>(() => order.Confirm(new Settlement("bank-7781", 4200m, "operator", Placed), Placed));
+    }
+}
