@@ -39,6 +39,14 @@ export class SuppliersPage implements OnInit {
   protected readonly contactsLoading = signal(false);
   protected readonly copied = signal('');
 
+  /** The message a person writes here, and the composed links the API answers for it. Nothing is sent from this screen: the
+   *  link it hands over opens the supplier's own chat or mail with the words in it, and the person presses send there. */
+  protected readonly composeText = signal('');
+  protected readonly composeView = signal<SupplierContactsView | null>(null);
+  protected readonly composeError = signal('');
+  protected readonly composeAsking = signal(false);
+  private composeTimer: ReturnType<typeof setTimeout> | null = null;
+
   protected readonly downloadOpen = signal(false);
   protected readonly downloading = signal<Supplier | null>(null);
   protected readonly busy = signal(false);
@@ -99,6 +107,10 @@ export class SuppliersPage implements OnInit {
     this.contactsView.set(null);
     this.contactsError.set('');
     this.contactsLoading.set(true);
+    this.composeText.set('');
+    this.composeView.set(null);
+    this.composeError.set('');
+    this.composeAsking.set(false);
 
     this.contactsApi.read(supplier.id).subscribe({
       next: (view) => {
@@ -110,6 +122,48 @@ export class SuppliersPage implements OnInit {
         this.contactsLoading.set(false);
       },
     });
+  }
+
+  /** Typing is quiet for a moment before the link is asked for, so a sentence does not become a request per letter. */
+  protected onCompose(supplier: Supplier, text: string): void {
+    this.composeText.set(text);
+    this.composeError.set('');
+
+    if (this.composeTimer) {
+      clearTimeout(this.composeTimer);
+    }
+
+    if (!text.trim()) {
+      this.composeView.set(null);
+      this.composeAsking.set(false);
+      return;
+    }
+
+    this.composeAsking.set(true);
+    this.composeTimer = setTimeout(() => {
+      this.contactsApi.read(supplier.id, text).subscribe({
+        next: (view) => {
+          this.composeView.set(view);
+          this.composeAsking.set(false);
+        },
+        error: (failure: { error?: ApiError }) => {
+          this.composeError.set(failure?.error?.error ?? 'مقدرتش أجهز الرسالة.');
+          this.composeAsking.set(false);
+        },
+      });
+    }, 350);
+  }
+
+  /** The contacts that can take a message, with the words already in their link. A username or a website is not one. */
+  protected composeTargets(): { kind: string; value: string; compose: string }[] {
+    const view = this.composeView();
+    if (!view) {
+      return [];
+    }
+
+    return view.contacts
+      .filter((contact) => contact.compose)
+      .map((contact) => ({ kind: contact.kind, value: contact.value, compose: contact.compose as string }));
   }
 
   protected kindLabel(kind: string): string {

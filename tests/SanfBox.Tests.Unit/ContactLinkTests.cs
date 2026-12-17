@@ -57,4 +57,34 @@ public sealed class ContactLinkTests
         Assert.Equal("http://shop.example/p", ContactLink.For(new SupplierContact(ContactKind.Website, "http://shop.example/p")));
         Assert.Equal("https://shop.example/p", ContactLink.For(new SupplierContact(ContactKind.Website, "https://shop.example/p")));
     }
+
+    [Fact]
+    public void AMessageIsTheContactsOwnLinkWithTheWordsEncodedInIt()
+    {
+        var phone = new SupplierContact(ContactKind.Phone, "01278706667");
+        var email = new SupplierContact(ContactKind.Email, "orders@example.com");
+
+        Assert.Equal("https://wa.me/201278706667?text=" + Uri.EscapeDataString("عايز ٤ كراتين"), ContactLink.Compose(phone, "عايز ٤ كراتين"));
+        Assert.Equal("mailto:orders@example.com?body=" + Uri.EscapeDataString("سعر الكرتونة؟"), ContactLink.Compose(email, "سعر الكرتونة؟"));
+
+        // A newline, an ampersand and a question mark would end a hand-built link early; encoded, they are just words.
+        var tricky = "first line\nsecond & third?";
+        var composed = ContactLink.Compose(phone, tricky);
+        Assert.Equal("https://wa.me/201278706667?text=" + Uri.EscapeDataString(tricky), composed);
+        Assert.DoesNotContain("\n", composed, StringComparison.Ordinal);
+        Assert.EndsWith("?text=" + Uri.EscapeDataString(tricky), composed, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NoMessageAndNoOpenableContactComposeNothing()
+    {
+        // A blank message is not a message: the plain link already opens the chat, and a second link to the same place is noise.
+        Assert.Null(ContactLink.Compose(new SupplierContact(ContactKind.Phone, "01278706667"), null));
+        Assert.Null(ContactLink.Compose(new SupplierContact(ContactKind.Phone, "01278706667"), "   "));
+
+        // A website is not a message box, and a value that opens nothing composes nothing.
+        Assert.Null(ContactLink.Compose(new SupplierContact(ContactKind.Website, "shop.example"), "hello"));
+        Assert.Null(ContactLink.Compose(new SupplierContact(ContactKind.Username, "@kidsworldstore"), "hello"));
+        Assert.Null(ContactLink.Compose(new SupplierContact(ContactKind.Phone, "call us"), "hello"));
+    }
 }

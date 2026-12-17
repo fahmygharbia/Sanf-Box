@@ -9,6 +9,8 @@ export interface SupplierContactView {
   kind: string;
   value: string;
   link: string | null;
+  /** The same link with the words the screen typed already in it, or null when there is nothing to compose to. */
+  compose: string | null;
 }
 
 /**
@@ -27,7 +29,8 @@ export interface SupplierContactsView {
 export class ContactsApi {
   private readonly http = inject(HttpClient);
 
-  read(supplierId: string): Observable<SupplierContactsView> {
-    return this.http.get<SupplierContactsView>(`${API_BASE}/suppliers/${encodeURIComponent(supplierId)}/contacts`);
+  read(supplierId: string, text?: string): Observable<SupplierContactsView> {
+    const path = `${API_BASE}/suppliers/${encodeURIComponent(supplierId)}/contacts`;
+    return this.http.get<SupplierContactsView>(text ? `${path}?text=${encodeURIComponent(text)}` : path);
   }
 }

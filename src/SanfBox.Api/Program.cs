@@ -2022,9 +2022,12 @@ app.MapGet("/api/suppliers/{id}", async (
 
 // The contacts a supplier's page published, as the newest reading found them. Two empty answers, not one: a supplier that
 // was read and publishes nothing is a different fact from a supplier nobody has read yet, and the second is a reason to go
-// read rather than a dead end. The link is built here from the stored value, so no screen composes one.
+// read rather than a dead end. The link is built here from the stored value, so no screen composes one - and the same is
+// true of the message a person types: `?text=` comes back as each contact's `compose` link, encoded in the one place the
+// digits are, so the browser never re-derives the trunk-zero rule.
 app.MapGet("/api/suppliers/{id}/contacts", async (
     string id,
+    string? text,
     [FromServices] SanfBox.Application.Suppliers.ISupplierStore? suppliers,
     [FromServices] SanfBox.Application.Suppliers.ISupplierContactStore? contacts,
     CancellationToken cancellationToken) =>
@@ -2064,6 +2067,7 @@ app.MapGet("/api/suppliers/{id}/contacts", async (
             kind = contact.Kind.ToString(),
             value = contact.Value,
             link = SanfBox.Domain.Channels.ContactLink.For(contact),
+            compose = SanfBox.Domain.Channels.ContactLink.Compose(contact, text),
         }),
     });
 }).RequireAuthorization().WithName("SupplierContacts");

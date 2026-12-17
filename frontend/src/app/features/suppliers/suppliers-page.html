@@ -94,6 +94,32 @@
                       </li>
                     }
                   </ul>
+                  <div class="compose">
+                    <label class="hint" [attr.for]="'compose-' + supplier.id">اكتب رسالة للمورد</label>
+                    <textarea
+                      [id]="'compose-' + supplier.id"
+                      rows="2"
+                      [value]="composeText()"
+                      (input)="onCompose(supplier, $any($event.target).value)"
+                      placeholder="مثال: عايز أعرف سعر كرتونة الشامبو والتسليم إمتى"
+                    ></textarea>
+                    @if (composeError()) {
+                      <p class="hint warn-text" role="alert">{{ composeError() }}</p>
+                    } @else if (composeAsking()) {
+                      <p class="hint">بنجهز الرسالة…</p>
+                    } @else if (composeTargets().length > 0) {
+                      <p class="hint">اللينك بيفتح المحادثة والرسالة مكتوبة، والإرسال من عندك هناك.</p>
+                      <div class="compose-send">
+                        @for (target of composeTargets(); track target.kind + target.value) {
+                          <a class="ghost" [href]="target.compose" target="_blank" rel="noreferrer noopener">
+                            ابعت على {{ kindLabel(target.kind) }} · <span dir="ltr">{{ target.value }}</span>
+                          </a>
+                        }
+                      </div>
+                    } @else if (composeText().trim()) {
+                      <p class="hint">مفيش وسيلة تواصل من اللي المورد ناشره بتاخد رسالة.</p>
+                    }
+                  </div>
                   @if (view.readAt) {
                     <p class="hint">القراءة: {{ view.readAt }} · المصدر: {{ view.source || 'مش مسجل' }}</p>
                   }

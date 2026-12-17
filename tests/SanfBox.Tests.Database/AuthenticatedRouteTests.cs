@@ -661,6 +661,48 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AComposedMessageIsTheContactsOwnLinkWithTheWordsTheScreenTyped()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var id = await NewSupplierAsync("composable");
+
+        var store = _factory!.Services.GetRequiredService<SanfBox.Application.Suppliers.ISupplierContactStore>();
+        await store.SaveReadingAsync(
+            id,
+            [
+                new SanfBox.Domain.Channels.SupplierContact(SanfBox.Domain.Channels.ContactKind.Phone, "01278706667"),
+                new SanfBox.Domain.Channels.SupplierContact(SanfBox.Domain.Channels.ContactKind.Email, "orders@sample-supplier.example"),
+                new SanfBox.Domain.Channels.SupplierContact(SanfBox.Domain.Channels.ContactKind.Username, "@kidsworldstore"),
+            ],
+            DateTimeOffset.UtcNow,
+            "https://sample-supplier.example/contact",
+            cancellationToken);
+
+        // No words, no compose link: the plain link is already there for typing in the chat itself.
+        var plain = await _owner.GetFromJsonAsync<ContactView>($"/api/suppliers/{id}/contacts", cancellationToken);
+        Assert.All(plain!.Contacts, contact => Assert.Null(contact.Compose));
+
+        // The words are the person's own, and they survive the link: a newline, an ampersand and a question mark in a message
+        // are encoded rather than ending the link early. The trunk zero is still turned into the country code, because the
+        // compose link is built from the same rule the plain one is.
+        var words = "عايز ٤ كراتين\nالسعر كام & التسليم إمتى؟";
+        var typed = Uri.EscapeDataString(words);
+        var read = await _owner.GetFromJsonAsync<ContactView>($"/api/suppliers/{id}/contacts?text={typed}", cancellationToken);
+        Assert.NotNull(read);
+
+        var phone = Assert.Single(read!.Contacts, contact => contact.Kind == "Phone");
+        Assert.Equal($"https://wa.me/201278706667?text={typed}", phone.Compose);
+        Assert.Equal("https://wa.me/201278706667", phone.Link);
+
+        var email = Assert.Single(read.Contacts, contact => contact.Kind == "Email");
+        Assert.Equal($"mailto:orders@sample-supplier.example?body={typed}", email.Compose);
+
+        // A username opens nothing, so it composes nothing either - a box that opens no chat is worse than no box.
+        var username = Assert.Single(read.Contacts, contact => contact.Kind == "Username");
+        Assert.Null(username.Compose);
+    }
+
+    [Fact]
     public async Task APriceRevisionIsAppendedAndTheNewestIsCurrent()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -1248,7 +1290,7 @@ internal sealed record ContactView(
     string? Source,
     IReadOnlyList<ContactRow> Contacts);
 
-internal sealed record ContactRow(string Kind, string Value, string? Link);
+internal sealed record ContactRow(string Kind, string Value, string? Link, string? Compose);
 
 /// <summary>The results answer as the screen reads it, including how many offers carry no product at all.</summary>
 internal sealed record ResultsView(int Cap, bool More, int Unlinked, IReadOnlyList<ResultRowView> Rows);

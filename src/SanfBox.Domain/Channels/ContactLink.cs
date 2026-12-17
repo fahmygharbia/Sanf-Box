@@ -50,6 +50,39 @@ public static class ContactLink
         return digits is null ? null : "https://wa.me/" + digits;
     }
 
+    /// <summary>
+    /// The link a stored contact opens with the words already in it, so a message can be written here rather than only
+    /// copied. WhatsApp takes them in <c>text</c>, a mail takes them in <c>body</c>; a website is not a message box and
+    /// produces no compose link at all. The words are the person's own - nothing is added to them, not a greeting and not a
+    /// signature - and a blank message is no compose link either, because the plain link already opens the chat to type in.
+    /// </summary>
+    public static string? Compose(SupplierContact contact, string? message)
+    {
+        ArgumentNullException.ThrowIfNull(contact);
+
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return null;
+        }
+
+        var link = For(contact);
+        if (link is null)
+        {
+            return null;
+        }
+
+        // One encoding for the words, so a newline, an ampersand or a question mark in a person's message cannot end the
+        // link early or turn the rest of it into something else.
+        var words = Uri.EscapeDataString(message.Trim());
+
+        return contact.Kind switch
+        {
+            ContactKind.Phone or ContactKind.WhatsApp => link + "?text=" + words,
+            ContactKind.Email => link + "?body=" + words,
+            _ => null,
+        };
+    }
+
     /// <summary>A mailto link for a stored address, or null when the value is not an address.</summary>
     public static string? Email(string? value)
     {

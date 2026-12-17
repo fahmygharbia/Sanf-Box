@@ -1485,6 +1485,41 @@ select {
   font-size: 14px;
 }
 
+/* The message a person writes to a supplier: a box, then one link per contact that can take it. The words never leave this
+   screen as a send - the link carries them into the supplier's own chat or mail, and the person presses send there. */
+.compose {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.compose textarea {
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+
+.compose-send {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.compose-send a.ghost {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 /* The card's two actions sit on one line, the link first and the download beside it. */
 .supplier-actions {
   display: flex;
