@@ -275,17 +275,80 @@ export class ImportPage implements OnInit {
     });
   }
 
-  /** What the commit button says it will do, in the operator's words rather than a count on its own. */
+  /**
+   * What the commit will do, in the operator's words. `rows` is the number the API will save - it already excludes the rows it
+   * refused - so the sentence never subtracts twice, which is what it did while the table showed one number and the sentence
+   * another.
+   */
   protected commitSentence(): string {
     const outcome = this.outcome();
     if (!outcome) {
       return '';
     }
 
-    const rows = this.arabicDigits(outcome.rows - outcome.rowFaults.length);
-    return outcome.rowFaults.length > 0
-      ? `هيتحفظ ${rows} صف، و${this.arabicDigits(outcome.rowFaults.length)} صف فيه مشكلة ومش هيتحفظ.`
-      : `هيتحفظ ${rows} صف.`;
+    const saved = this.arabicDigits(outcome.rows);
+    const refused = this.refusedRows().length;
+    return refused > 0
+      ? `هيتحفظ ${saved} صف، و${this.arabicDigits(refused)} صف مش هيتحفظ لأن فيه مشكلة.`
+      : `هيتحفظ ${saved} صف.`;
+  }
+
+  /** The file's line numbers the API refused, one entry each however many faults a row carries. */
+  protected refusedRows(): number[] {
+    const outcome = this.outcome();
+    return outcome ? [...new Set(outcome.rowFaults.map((fault) => fault.row))].sort((left, right) => left - right) : [];
+  }
+
+  /**
+   * The table's rows: the ones that will be saved, and the ones that will not, in file order.
+   *
+   * The API drops a refused row from the preview rather than sending it with a fault, so a table built from the preview alone
+   * could never show the reason the sentence was counting - it promised a row it would refuse and never said which. A refused
+   * row is added here by its line number with its reasons, and its values are left blank because the API does not send a row
+   * it will not save.
+   */
+  protected tableRows(): {
+    row: number;
+    title: string | null;
+    sku: string | null;
+    unitPrice: string | null;
+    cartonPrice: string | null;
+    unit: string | null;
+    problems: string[];
+    refused: boolean;
+  }[] {
+    const outcome = this.outcome();
+    if (!outcome) {
+      return [];
+    }
+
+    const saved = outcome.preview.map((row) => ({
+      row: row.row,
+      title: row.title,
+      sku: row.sku,
+      unitPrice: row.unitPrice,
+      cartonPrice: row.cartonPrice,
+      unit: row.unit,
+      problems: [] as string[],
+      refused: false,
+    }));
+
+    // A row the API both previewed and refused would be listed twice; the preview wins, because it carries the values.
+    const previewed = new Set(outcome.preview.map((row) => row.row));
+    const refused = this.refusedRows().filter((number) => !previewed.has(number)).map((number) => ({
+      row: number,
+      title: null,
+      sku: null,
+      unitPrice: null,
+      cartonPrice: null,
+      unit: null,
+      problems: outcome.rowFaults
+        .filter((fault) => fault.row === number)
+        .map((fault) => `${this.fieldLabel(fault.field)}: ${fault.detail}`),
+      refused: true,
+    }));
+
+    return [...saved, ...refused].sort((left, right) => left.row - right.row);
   }
 
   protected fieldLabel(field: string): string {

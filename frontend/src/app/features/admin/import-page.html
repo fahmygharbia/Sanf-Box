@@ -60,7 +60,7 @@
       }
 
       <p class="hint">
-        {{ arabicDigits(outcome.rows) }} صف · {{ arabicDigits(outcome.rowFaults.length) }} فيهم مشكلة ·
+        {{ arabicDigits(outcome.rows) }} صف هيتحفظ · {{ arabicDigits(refusedRows().length) }} مش هيتحفظ ·
         {{ arabicDigits(outcome.committed) }} اتحفظ · {{ stateLabel(outcome.state) }}
       </p>
 
@@ -78,19 +78,17 @@
             </tr>
           </thead>
           <tbody>
-            @for (row of outcome.preview; track row.row) {
-              <tr>
+            @for (row of tableRows(); track row.row) {
+              <tr [class.refused]="row.refused">
                 <td>{{ arabicDigits(row.row) }}</td>
-                <td>{{ row.title || '—' }}</td>
+                <td>{{ row.title || (row.refused ? 'الصف ده مش هيتحفظ' : '—') }}</td>
                 <td dir="ltr">{{ row.sku || '—' }}</td>
                 <td dir="ltr">{{ row.unitPrice || '—' }}</td>
                 <td dir="ltr">{{ row.cartonPrice || '—' }}</td>
                 <td>{{ row.unit || '—' }}</td>
                 <td>
-                  @for (fault of outcome.rowFaults; track fault.row + fault.code) {
-                    @if (fault.row === row.row) {
-                      <span class="fault">{{ fieldLabel(fault.field) }}: {{ fault.detail }}</span>
-                    }
+                  @for (problem of row.problems; track problem) {
+                    <span class="fault">{{ problem }}</span>
                   }
                 </td>
               </tr>
@@ -215,7 +213,7 @@
                 <th>المصدر</th>
                 <th>الحالة</th>
                 <th>صفوف</th>
-                <th>مشاكل</th>
+                <th title="كل مشكلة في الملف: مشاكل الصفوف ومشاكل الملف نفسه">مشاكل</th>
                 <th>اتحفظ</th>
                 <th>امتى</th>
               </tr>

@@ -48,7 +48,7 @@ const main = async () => {
     kind: 'website',
     value: 'https://sample-supplier.example/',
     title: 'مورد تجريبي للعرض',
-    tags: ['capture'],
+    tags: ['العناية الشخصية'],
   });
 
   const supplierId = supplier?.id ?? supplier?.Id;

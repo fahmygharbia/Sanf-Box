@@ -1528,6 +1528,13 @@ select {
   grid-column: 1 / -1;
 }
 
+/* A refused row is in the table so the operator can see which line and why, and it is marked so it cannot be mistaken for one
+   that will be saved. */
+.import-table tr.refused td {
+  color: var(--muted);
+  font-style: italic;
+}
+
 .import-history {
   margin-top: 22px;
   border-top: 1px solid var(--line);
@@ -1659,13 +1666,19 @@ select {
 }
 
 /* The card's two actions sit on one line, the link first and the download beside it. */
+/* The card is narrower at 1440 than at 768 - the sidebar takes its width - so a single row of three put تواصل on a line of
+   its own at the wider viewport, which reads as a worse layout for more room. Two rows at every width instead: the link
+   across the top, the two buttons beside each other, each filling its cell. */
 .supplier-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 8px;
   width: 100%;
+}
+
+.supplier-actions .supplier-link {
+  grid-column: 1 / -1;
 }
 
 .supplier-download {

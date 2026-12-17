@@ -37,7 +37,16 @@ const routes = [
   { name: 'suppliers', path: '/suppliers' },
   // The merchant's card lives on the website tab: /suppliers opens the channels tab, so every capture so far photographed
   // an empty screen while the card, its contacts panel and the message box beside it were never looked at.
-  { name: 'suppliers-website', path: '/suppliers?kind=website' },
+  {
+    name: 'suppliers-website',
+    path: '/suppliers?kind=website',
+    // The card alone stops at a button. Opening its contacts panel is what puts the numbers, the message box and the send
+    // links in the picture - the part of this screen a merchant actually uses.
+    act: async (page) => {
+      await page.getByRole('button', { name: 'تواصل' }).first().click();
+      await page.waitForSelector('.compose', { timeout: 20000 });
+    },
+  },
   { name: 'admin', path: '/admin' },
   { name: 'admin-directory', path: '/admin/directory' },
   { name: 'admin-access', path: '/admin/access' },
