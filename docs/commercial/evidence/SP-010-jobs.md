@@ -240,6 +240,15 @@ per-field freshness on stored offers; and the cleanup of stale entries. None of 
 here yet - they are the rules the scheduler will use, written and tested first because they decide how often money is
 spent on reads.
 
+## Which sources a pass may read
+
+That rule lived inside the host, where nothing could test it. It is now `RefreshTargetList.From(entries, now)`, a function
+over directory entries: a hidden supplier contributes nothing, a denied source is not a target at all (the directory has
+already decided, and a pass would only restate it), a paused source is a target marked paused so the operator sees the
+difference between "switched off" and "never listed", a source kind the channel reader cannot read is skipped, a handle that
+cannot be parsed is skipped, and every channel of a supplier is its own target. `RefreshTargets` in the host now only holds
+the directory lookup. Tests: `RefreshTargetListTests`, seven cases, one per rule.
+
 ## The failure record, and what the day's ceiling counts
 
 Two states the pass could decide but the wiring could not reach, both now closed without a schema change.
