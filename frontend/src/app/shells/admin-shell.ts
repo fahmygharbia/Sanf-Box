@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
 import { ShellHeader } from './shell-header';
-import { adminLinks } from './shell-links';
+import { ShellSidebar } from './shell-sidebar';
+import { adminGroups } from './shell-links';
 
 /**
  * The admin console: its own header and its own navigation, and it is only reachable by an admin because the route that
@@ -10,15 +11,18 @@ import { adminLinks } from './shell-links';
  */
 @Component({
   selector: 'app-admin-shell',
-  imports: [RouterOutlet, ShellHeader],
+  imports: [RouterOutlet, ShellHeader, ShellSidebar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-shell-header [links]="links" chip="الإدارة" [signedIn]="true" />
-    <main>
-      <router-outlet />
-    </main>
+    <app-shell-header chip="الإدارة" [signedIn]="true" />
+    <div class="shell-body">
+      <app-shell-sidebar [groups]="groups" label="الإدارة" />
+      <main>
+        <router-outlet />
+      </main>
+    </div>
   `,
 })
 export class AdminShell {
-  protected readonly links = adminLinks();
+  protected readonly groups = adminGroups();
 }

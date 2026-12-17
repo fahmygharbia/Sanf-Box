@@ -3,7 +3,8 @@ import { RouterOutlet } from '@angular/router';
 
 import { Auth } from '../core/auth';
 import { ShellHeader } from './shell-header';
-import { traderLinks } from './shell-links';
+import { ShellSidebar } from './shell-sidebar';
+import { traderGroups } from './shell-links';
 
 /**
  * The trader's workspace: the extraction screen and the supplier list. Its navigation is the trader's own and never carries
@@ -11,19 +12,22 @@ import { traderLinks } from './shell-links';
  */
 @Component({
   selector: 'app-trader-shell',
-  imports: [RouterOutlet, ShellHeader],
+  imports: [RouterOutlet, ShellHeader, ShellSidebar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-shell-header [links]="links" [chip]="chip()" [signedIn]="true" />
-    <main>
-      <router-outlet />
-    </main>
+    <app-shell-header [chip]="chip()" [signedIn]="true" />
+    <div class="shell-body">
+      <app-shell-sidebar [groups]="groups" label="مساحة العمل" />
+      <main>
+        <router-outlet />
+      </main>
+    </div>
   `,
 })
 export class TraderShell {
   private readonly auth = inject(Auth);
 
-  protected readonly links = traderLinks();
+  protected readonly groups = traderGroups();
 
   /** The account chip: who is working, as the header of a workspace should say. */
   protected chip(): string | null {

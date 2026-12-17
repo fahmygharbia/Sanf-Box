@@ -83,6 +83,68 @@ body {
   font-size: 14px;
 }
 
+/* A workspace shell: the header on top, then the shell's own navigation beside the screen it belongs to. The reference draws
+   the sidebar at a fixed width and sticky, so a long screen scrolls under a navigation that stays put. */
+.shell-body {
+  display: grid;
+  grid-template-columns: 218px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.shell-body main {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.aside {
+  position: sticky;
+  top: 82px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 12px;
+}
+
+.aside h3 {
+  margin: 8px 12px 4px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.aside a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 13px;
+  border-radius: 9px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.aside a:hover {
+  background: color-mix(in srgb, var(--brand) 8%, transparent);
+}
+
+.aside a.active {
+  background: color-mix(in srgb, var(--brand) 14%, transparent);
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.aside .nav-glyph {
+  flex: none;
+}
+
 main {
   max-width: 900px;
   margin: 0 auto;
@@ -1731,3 +1793,31 @@ button.ghost.danger-text {
     animation-duration: 2.4s;
   }
 }
+
+@media (max-width: 760px) {
+  .shell-body {
+    display: block;
+    padding: 12px;
+  }
+
+  /* The reference turns the sidebar into a strip that scrolls sideways, so a phone keeps every destination reachable without
+     a menu that hides them. The group headings go: on a strip they are noise, and the screens they name are still there. */
+  .aside {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 6px;
+    padding: 6px;
+    margin-bottom: 14px;
+  }
+
+  .aside h3 {
+    display: none;
+  }
+
+  .aside a {
+    white-space: nowrap;
+    padding: 8px 11px;
+  }
+}
+

@@ -8,27 +8,62 @@ export interface NavLink {
   matches: string[];
 }
 
+/** A titled group of destinations in a sidebar. A group with no screens in it is never rendered. */
+export interface NavGroup {
+  /** The heading above the group, or null for a single ungrouped list. */
+  label: string | null;
+  links: NavLink[];
+}
+
 /**
  * What a trader's own workspace offers. Only screens that exist: a sidebar of six destinations that lead nowhere is worse
  * than a short one that does, and the reference's other items arrive with SP-011's screens.
  */
-export function traderLinks(): NavLink[] {
+export function traderGroups(): NavGroup[] {
   return [
-    { path: '/', label: 'استخراج المنتجات', glyph: 'extract', matches: ['/'] },
-    { path: '/suppliers', label: 'الموردين', glyph: 'suppliers', matches: ['/suppliers'] },
+    {
+      label: null,
+      links: [
+        { path: '/', label: 'استخراج المنتجات', glyph: 'extract', matches: ['/'] },
+        { path: '/suppliers', label: 'الموردين', glyph: 'suppliers', matches: ['/suppliers'] },
+      ],
+    },
   ];
 }
 
-/** The admin console's own screens. Never shown to a trader, and never appended to a trader's navigation. */
-export function adminLinks(): NavLink[] {
+/**
+ * The admin console, grouped the way UX-EXPERIENCE.md names it: the supplier side, the work queue and the cache, the people,
+ * and the settings. A group holds only screens that exist, so the console is honest about how much of it is built.
+ */
+export function adminGroups(): NavGroup[] {
   return [
-    { path: '/admin', label: 'المفاتيح', glyph: 'keys', matches: ['/admin'] },
-    { path: '/admin/directory', label: 'الدليل', glyph: 'suppliers', matches: ['/admin/directory'] },
-    { path: '/admin/suppliers', label: 'موردين الإدارة', glyph: 'suppliers', matches: ['/admin/suppliers'] },
-    { path: '/admin/access', label: 'الصلاحيات', glyph: 'access', matches: ['/admin/access'] },
-    { path: '/admin/email', label: 'الإيميل', glyph: 'email', matches: ['/admin/email', '/admin/email/template'] },
-    { path: '/admin/jobs', label: 'المهام', glyph: 'jobs', matches: ['/admin/jobs'] },
-    { path: '/admin/cache', label: 'الكاش', glyph: 'cache', matches: ['/admin/cache'] },
+    {
+      label: 'الموردون والمصادر',
+      links: [
+        { path: '/admin/directory', label: 'الدليل', glyph: 'suppliers', matches: ['/admin/directory'] },
+        { path: '/admin/suppliers', label: 'موردين الإدارة', glyph: 'suppliers', matches: ['/admin/suppliers'] },
+      ],
+    },
+    {
+      label: 'المهام والكاش',
+      links: [
+        { path: '/admin/jobs', label: 'المهام', glyph: 'jobs', matches: ['/admin/jobs'] },
+        { path: '/admin/cache', label: 'الكاش', glyph: 'cache', matches: ['/admin/cache'] },
+      ],
+    },
+    {
+      label: 'العملاء والصلاحيات',
+      links: [
+        { path: '/admin/access', label: 'الصلاحيات', glyph: 'access', matches: ['/admin/access'] },
+      ],
+    },
+    {
+      label: 'الإعدادات',
+      links: [
+        { path: '/admin', label: 'المفاتيح', glyph: 'keys', matches: ['/admin'] },
+        { path: '/admin/email', label: 'الإيميل', glyph: 'email', matches: ['/admin/email', '/admin/email/template'] },
+      ],
+    },
   ];
 }
 

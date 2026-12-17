@@ -12,7 +12,7 @@ import { ShellHeader } from './shell-header';
   imports: [RouterOutlet, ShellHeader],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-shell-header [links]="[]" [chip]="null" [signedIn]="false" [tag]="null" />
+    <app-shell-header [chip]="null" [signedIn]="false" [tag]="null" />
     <main>
       <router-outlet />
     </main>

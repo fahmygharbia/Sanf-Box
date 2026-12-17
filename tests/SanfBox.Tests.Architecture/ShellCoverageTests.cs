@@ -66,6 +66,50 @@ public sealed class ShellCoverageTests
     }
 
     /// <summary>
+    /// The reason the shells exist: a trader's navigation must not carry an admin's screens, and neither may offer a
+    /// destination that is not a screen. A link added to the wrong list is how the mixed bar comes back, one item at a time.
+    /// </summary>
+    [Fact]
+    public void NoShellOffersAnotherShellsScreen()
+    {
+        var links = File.ReadAllText(System.IO.Path.Combine(RepositoryRoot(), "frontend", "src", "app", "shells", "shell-links.ts"));
+        var trader = Section(links, "export function traderGroups", "export function adminGroups");
+        var admin = Section(links, "export function adminGroups", "export function activePath");
+        var screens = LeafRoutes().Select(route => "/" + route.Path).ToHashSet(StringComparer.Ordinal);
+
+        var traderPaths = LinkPaths(trader);
+        var adminPaths = LinkPaths(admin);
+
+        Assert.True(traderPaths.Count > 0 && adminPaths.Count > 0, "no links were found, so this check proved nothing");
+
+        Assert.True(
+            traderPaths.All(path => !path.StartsWith("/admin", StringComparison.Ordinal)),
+            "a trader's navigation offers an admin screen: " + string.Join(", ", traderPaths.Where(path => path.StartsWith("/admin", StringComparison.Ordinal))));
+
+        Assert.True(
+            adminPaths.All(path => path.StartsWith("/admin", StringComparison.Ordinal)),
+            "the admin console offers a screen outside it: " + string.Join(", ", adminPaths.Where(path => !path.StartsWith("/admin", StringComparison.Ordinal))));
+
+        var nowhere = traderPaths.Concat(adminPaths).Where(path => !screens.Contains(path)).ToList();
+        Assert.True(
+            nowhere.Count == 0,
+            "navigation that leads to no screen:" + Environment.NewLine + string.Join(Environment.NewLine, nowhere.Select(path => "  " + path)));
+    }
+
+    private static List<string> LinkPaths(string section) =>
+        Regex.Matches(section, @"path:\s*'(?<path>[^']*)'")
+            .Select(match => match.Groups["path"].Value)
+            .ToList();
+
+    private static string Section(string text, string from, string to)
+    {
+        var start = text.IndexOf(from, StringComparison.Ordinal);
+        var end = text.IndexOf(to, StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start, "the navigation lists are not where this check expects them");
+        return text[start..end];
+    }
+
+    /// <summary>
     /// The screens, with the shell that claims them and the URL a person types. A leaf is a route that loads a component;
     /// a parent is a shell, and its path is the prefix its children are relative to - which is why the full path is built
     /// here rather than compared as written, so /suppliers and /admin/suppliers stay two different screens.
