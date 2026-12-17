@@ -73,24 +73,12 @@ body {
   flex-shrink: 0;
 }
 
-/* The v7 mark, drawn from the approved SVG at 28px. Its fills are the asset's own: brand green in light, mint in dark. */
-.brand .mark {
+/* The bar lockup at its own size: 112x28, drawn from the SVG so nothing is scaled. */
+.brand .lockup {
   display: block;
   flex: none;
-  width: 28px;
+  width: 112px;
   height: 28px;
-  fill: #0d654f;
-}
-
-:root[data-theme='dark'] .brand .mark {
-  fill: #65c7a7;
-}
-
-/* The name is text beside the mark, not part of a lockup crop, so it can be smaller than the mark and stay sharp. */
-.brand .wordmark {
-  font-size: 15px;
-  font-weight: 700;
-  white-space: nowrap;
 }
 
 .brand .tag {

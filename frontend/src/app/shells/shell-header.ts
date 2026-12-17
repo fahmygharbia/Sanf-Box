@@ -23,6 +23,14 @@ export class ShellHeader {
   /** Whether sign-out belongs in this shell. */
   readonly signedIn = input(false);
 
+  /**
+   * The bar lockup for the current theme: the light and dark files are separate drawings, so the app's own theme decides
+   * which one, not the operating system's colour scheme.
+   */
+  protected lockup(): string {
+    return this.theme.isDark() ? 'sanfbox-lockup-bar-28-dark.svg' : 'sanfbox-lockup-bar-28.svg';
+  }
+
   /** The line beside the mark, when the shell wants one. */
   readonly tag = input<string | null>('ملف المنتجات من قناة أو متجر');
 }
