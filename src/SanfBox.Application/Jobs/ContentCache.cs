@@ -17,6 +17,12 @@ public enum CacheKind
     Artifact,
 
     /// <summary>
+    /// The posts a source used to list and a later complete reading no longer does. Kept as a reading of its own kind so the
+    /// evidence of a withdrawal sits beside the readings it was drawn from, and expires with them.
+    /// </summary>
+    Withdrawn,
+
+    /// <summary>
     /// The record of a read that failed: how many times in a row, when it last happened, and why. It is a cache entry
     /// rather than a column because it is keyed by exactly the identity of the reading it stands in for, and because a
     /// failure older than the retention window no longer decides anything - the longest backoff is an hour.

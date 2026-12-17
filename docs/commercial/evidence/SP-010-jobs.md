@@ -460,3 +460,21 @@ target carries no failure state: the source is read once in total and the second
 `AFailureIsCountedUpASuccessSetsItBackToZeroAndNeitherCountsAsARead`, and
 `CountingTodaysReadingsIsWhatTheDailyCeilingIsMeasuredFrom` (database, both engines: a media entry stored today does not
 change the count).
+
+## A post that disappears from a source
+
+A fresh read is compared with the reading it replaces. `WithdrawnPosts.FactsOf` reads the facts out of a stored payload -
+whether the read claims the whole history, its coverage, and the post ids it holds - and `WithdrawnPosts.Between` answers
+which posts the previous reading held and the new one does not. Both readings must be complete: a read that stopped at a
+ceiling, or one that failed part of the way, withdraws nothing, because a source we did not finish reading says nothing about
+what was taken down. `RefreshRunner` does the comparison before it stores the new reading and records the result as a cache
+entry of kind `Withdrawn`, so the evidence sits beside the readings it came from and expires with them, and the pass result
+carries the count.
+
+`WithdrawnPostsTests` covers the comparison, the two reads that must produce nothing, a missing reading, a payload that is not
+a reading, and the runner itself: two real passes through `RefreshRunner`, the second returning one of the two posts, with the
+missing one recorded. Weakening the completeness rule to "always complete" fails the capped and partial cases (checked: the
+mutation compiled and both tests failed).
+
+What this does not do yet: no build path supplies the `withdrawn` input that `OfferValidation` already accepts, so a
+withdrawn post is recorded and not yet used to reject its rows.

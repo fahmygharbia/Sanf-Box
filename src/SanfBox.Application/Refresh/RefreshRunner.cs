@@ -7,7 +7,7 @@ namespace SanfBox.Application.Refresh;
 /// plan asks for timings and a hit ratio: a pass that reads ten sources in forty seconds and one that takes four minutes
 /// look identical in a count, and the difference is what tells an operator whether the schedule fits the day.
 /// </summary>
-public sealed record RefreshResult(string Source, bool Fetched, string? Payload, string? Failure, TimeSpan Duration = default);
+public sealed record RefreshResult(string Source, bool Fetched, string? Payload, string? Failure, TimeSpan Duration = default, int Withdrawn = 0);
 
 /// <summary>
 /// Runs one pass: takes the decisions from <see cref="RefreshWork"/>, fetches only what was decided, and writes each
@@ -97,6 +97,17 @@ public sealed class RefreshRunner
                     .ClearFailureAsync(item.Source, account, scope, version, window, config, cancellationToken)
                     .ConfigureAwait(false);
 
+                // What the previous reading held and this one does not, recorded before the new reading replaces it: a post
+                // that disappeared from a complete read is the only evidence of a withdrawal this product has, and a partial
+                // read establishes nothing.
+                var previous = await _cache
+                    .ReadAsync(item.Source, account, scope, version, window, config, CacheKind.Observations, cancellationToken)
+                    .ConfigureAwait(false);
+
+                var withdrawn = WithdrawnPosts.Between(
+                    WithdrawnPosts.FactsOf(previous?.Payload),
+                    WithdrawnPosts.FactsOf(payload));
+
                 await _cache
                     .WriteAsync(
                         item.Source,
@@ -111,7 +122,24 @@ public sealed class RefreshRunner
                         cancellationToken: cancellationToken)
                     .ConfigureAwait(false);
 
-                results.Add(new RefreshResult(item.Source, Fetched: true, payload, null, _clock.GetElapsedTime(started)));
+                if (withdrawn.Count > 0)
+                {
+                    await _cache
+                        .WriteAsync(
+                            item.Source,
+                            account,
+                            scope,
+                            version,
+                            window,
+                            config,
+                            System.Text.Json.JsonSerializer.Serialize(withdrawn),
+                            _clock.GetUtcNow(),
+                            CacheKind.Withdrawn,
+                            cancellationToken: cancellationToken)
+                        .ConfigureAwait(false);
+                }
+
+                results.Add(new RefreshResult(item.Source, Fetched: true, payload, null, _clock.GetElapsedTime(started), withdrawn.Count));
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
