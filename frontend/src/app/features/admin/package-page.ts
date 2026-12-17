@@ -55,10 +55,10 @@ export class PackagePage implements OnInit {
   protected rowProblems(row: ResultRow): string[] {
     const problems: string[] = [];
     if (row.price === null) {
-      problems.push('السعر مش مسجل، فمش هيتحمل');
+      problems.push('السعر ناقص');
     }
     if (!row.unit) {
-      problems.push('الوحدة مش مسجلة');
+      problems.push('الوحدة ناقصة');
     }
     if (!row.source) {
       problems.push('المصدر مش مسجل');
