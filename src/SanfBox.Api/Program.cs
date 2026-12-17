@@ -251,6 +251,10 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
 
     // The contacts a page published, stored with the reading that found them: a contact on a screen has to be traceable to
     // the reading that produced it, which is the same rule the results table keeps.
+    builder.Services.AddSingleton<SanfBox.Application.Packaging.IPackageDraftStore>(sp => new SanfBox.Infrastructure.Persistence.EfPackageDrafts(
+        sp.GetRequiredService<Func<SanfBox.Infrastructure.Persistence.SanfBoxDbContext>>(),
+        sp.GetRequiredService<TimeProvider>()));
+
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierContactStore>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierContactStore(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierDirectory>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierDirectory(
@@ -2307,6 +2311,91 @@ app.MapGet("/api/directory/{id}/audit", async (
 // The results screen's own route: the account's offers, narrowed by what the filters say, one page at a time, with where each
 // row's numbers came from and when that reading was taken travelling with the row. It answers whether there was more, so the
 // screen can say so and offer to narrow instead of showing a short list as if it were the whole catalogue.
+// A package draft: the intention, before anything is written. It carries no rows and no prices - those are read from the
+// catalogue when the package is built, through the same query the preview uses - so a draft cannot go stale about a price it
+// never held. Admin-only, like the rest of the console, and scoped to the account that made it.
+app.MapPost("/api/packages/drafts", async (
+    PackageDraftModel body,
+    [FromServices] SanfBox.Application.Packaging.IPackageDraftStore? drafts,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (drafts is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var formats = SanfBox.Domain.Packaging.PackageFormats.Normalise(body.Formats);
+    if (formats is null)
+    {
+        return Results.BadRequest(new
+        {
+            error = $"اختار صيغة واحدة على الأقل من: {string.Join("، ", SanfBox.Domain.Packaging.PackageFormats.Known)}.",
+        });
+    }
+
+    if (body.RowCap is <= 0)
+    {
+        return Results.BadRequest(new { error = "عدد الصفوف لازم يكون أكبر من صفر، أو سيبه فاضي." });
+    }
+
+    var draft = await drafts
+        .CreateAsync(account, string.IsNullOrWhiteSpace(body.SupplierId) ? null : body.SupplierId, formats, body.RowCap, cancellationToken)
+        .ConfigureAwait(false);
+
+    return Results.Ok(PackageDraftView(draft));
+}).RequireAuthorization("Admin");
+
+app.MapGet("/api/packages/drafts", async (
+    [FromServices] SanfBox.Application.Packaging.IPackageDraftStore? drafts,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (drafts is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var all = await drafts.ListAsync(account, cancellationToken).ConfigureAwait(false);
+    return Results.Ok(all.Select(PackageDraftView));
+}).RequireAuthorization("Admin");
+
+app.MapGet("/api/packages/drafts/{id}", async (
+    string id,
+    [FromServices] SanfBox.Application.Packaging.IPackageDraftStore? drafts,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (drafts is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    // Another account's draft is not found, not refused: the store never reaches it.
+    var draft = await drafts.FindAsync(account, id, cancellationToken).ConfigureAwait(false);
+    return draft is null
+        ? Results.NotFound(new { error = "الباقة دي مش موجودة." })
+        : Results.Ok(PackageDraftView(draft));
+}).RequireAuthorization("Admin");
+
 app.MapGet("/api/catalogue/results", async (
     string? supplier,
     string? category,
@@ -3017,6 +3106,16 @@ app.MapGet("/api/imports", async (
 }).RequireAuthorization();
 
 /// <summary>What the screen gets for a preview or a commit: the record, the mapping, the rows and every fault.</summary>
+static object PackageDraftView(SanfBox.Domain.Packaging.PackageDraft draft) => new
+{
+    id = draft.Id,
+    supplierId = draft.SupplierId,
+    formats = draft.Formats,
+    rowCap = draft.RowCap,
+    version = draft.Version,
+    createdAt = draft.CreatedAt,
+};
+
 static object ImportView(SanfBox.Application.Importing.ImportOutcome outcome) => new
 {
     id = outcome.Run?.Id,
@@ -3212,6 +3311,8 @@ internal sealed record ResetModel(string? Token, string? Password);
 internal sealed record EmailProviderModel(string? Kind, string? Name, string? Host, int? Port, string? UserName, string? Secret, string? FromAddress, bool? IsActive);
 
 internal sealed record OperatorActionModel(string? RowKey, string? Kind, string? Field, string? OldValue, string? NewValue, string? Reason, string? Evidence);
+
+internal sealed record PackageDraftModel(string? SupplierId, string[]? Formats, int? RowCap);
 
 internal sealed record SettingsModel(int? TableSampleSize, bool? CountEmptySearches, bool? LocalOnly, bool? GeminiEnabled, bool? CloudflareEnabled, int? SupplierCacheHours);
 

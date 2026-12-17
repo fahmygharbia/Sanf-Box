@@ -798,6 +798,46 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                     b.ToTable("Packs", (string)null);
                 });
 
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.PackageDraftRow", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("AccountId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Formats")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int?>("RowCap")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SupplierId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "CreatedAt");
+
+                    b.HasIndex("AccountId", "SupplierId", "Version")
+                        .IsUnique()
+                        .HasFilter("[SupplierId] IS NOT NULL");
+
+                    b.ToTable("PackageDrafts", (string)null);
+                });
+
             modelBuilder.Entity("SanfBox.Infrastructure.Persistence.PasswordResetToken", b =>
                 {
                     b.Property<string>("Id")

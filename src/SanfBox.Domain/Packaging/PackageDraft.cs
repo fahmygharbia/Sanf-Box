@@ -1,0 +1,48 @@
+namespace SanfBox.Domain.Packaging;
+
+/// <summary>
+/// A package being prepared, before anything is written: which supplier it is for, which formats it will be delivered in, how
+/// many rows it may carry, and the version it is at.
+///
+/// It is a record of an intention rather than a file. A draft carries no rows and no prices - those are read from the catalogue
+/// when the package is built, through the same query the preview uses - so a draft cannot go stale about a price it never held.
+/// </summary>
+public sealed record PackageDraft(
+    string Id,
+    string AccountId,
+    string? SupplierId,
+    IReadOnlyList<string> Formats,
+    int? RowCap,
+    int Version,
+    DateTimeOffset CreatedAt);
+
+/// <summary>
+/// The formats a package can be delivered in, and the one rule that reads them: a format this product cannot write is refused
+/// rather than stored and ignored, and the same format named twice is stored once, in the order the product lists them.
+/// </summary>
+public static class PackageFormats
+{
+    /// <summary>Every format the exporters can write, in the order a package lists them.</summary>
+    public static readonly IReadOnlyList<string> Known = ["pdf", "docx", "xlsx"];
+
+    /// <summary>
+    /// The formats a request asked for, normalised: lower case, known ones only, each once, in the product's own order. Null when
+    /// nothing usable is left - a draft with no formats is a draft that can deliver nothing, and that is a refusal rather than an
+    /// empty record.
+    /// </summary>
+    public static IReadOnlyList<string>? Normalise(IEnumerable<string?>? requested)
+    {
+        if (requested is null)
+        {
+            return null;
+        }
+
+        var wanted = requested
+            .Where(format => !string.IsNullOrWhiteSpace(format))
+            .Select(format => format!.Trim().ToLowerInvariant())
+            .ToHashSet(StringComparer.Ordinal);
+
+        var known = Known.Where(wanted.Contains).ToList();
+        return known.Count == 0 ? null : known;
+    }
+}

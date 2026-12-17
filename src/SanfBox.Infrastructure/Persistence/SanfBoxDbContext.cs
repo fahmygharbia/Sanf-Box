@@ -72,6 +72,8 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<ProductPictureRow> ProductPictures => Set<ProductPictureRow>();
 
+    public DbSet<PackageDraftRow> PackageDrafts => Set<PackageDraftRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -385,6 +387,24 @@ public abstract class SanfBoxDbContext : DbContext
             // Deleting a product must not remove bytes another product still points at, so the picture's own lookups go through
             // the stored path as well as the product.
             picture.HasIndex(row => row.StoredPath);
+        });
+
+        modelBuilder.Entity<PackageDraftRow>(draft =>
+        {
+            draft.ToTable("PackageDrafts");
+            draft.HasKey(row => row.Id);
+            draft.Property(row => row.Id).HasMaxLength(64);
+            draft.Property(row => row.AccountId).HasMaxLength(64).IsRequired();
+            draft.Property(row => row.SupplierId).HasMaxLength(64);
+            draft.Property(row => row.Formats).HasMaxLength(64).IsRequired();
+            draft.Property(row => row.CreatedAt).IsRequired();
+
+            // A draft is found by its account and its id, and listed newest first for one account; both go through this index.
+            draft.HasIndex(row => new { row.AccountId, row.CreatedAt });
+
+            // A version is per account and supplier, so a package that was sent can be pointed at by the number it carried. The
+            // database holds that, not the store's read-then-write: two drafts made at once must not both be version one.
+            draft.HasIndex(row => new { row.AccountId, row.SupplierId, row.Version }).IsUnique();
         });
 
         modelBuilder.Entity<CatalogueVariantRow>(variant =>

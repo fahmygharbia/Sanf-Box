@@ -797,6 +797,45 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                     b.ToTable("Packs", (string)null);
                 });
 
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.PackageDraftRow", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("AccountId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Formats")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int?>("RowCap")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SupplierId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "CreatedAt");
+
+                    b.HasIndex("AccountId", "SupplierId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("PackageDrafts", (string)null);
+                });
+
             modelBuilder.Entity("SanfBox.Infrastructure.Persistence.PasswordResetToken", b =>
                 {
                     b.Property<string>("Id")

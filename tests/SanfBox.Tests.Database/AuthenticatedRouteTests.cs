@@ -20,6 +20,8 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     private const string OwnerPassword = "owner-password-1";
     private const string SecondEmail = "second@example.com";
     private const string SecondPassword = "second-password-1";
+    private const string OtherAdminEmail = "other-admin@example.com";
+    private const string OtherAdminPassword = "other-admin-password-1";
 
     /// <summary>
     /// The upload ceiling this fixture gives the app, so an oversize upload can be tested with a body of a few
@@ -34,6 +36,7 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     private string _connection = string.Empty;
     private HttpClient _owner = null!;
     private HttpClient _second = null!;
+    private HttpClient _otherAdmin = null!;
 
     public async ValueTask InitializeAsync()
     {
@@ -79,6 +82,20 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
             await _second.PostAsJsonAsync("/api/auth/sign-in", new { email = SecondEmail, password = SecondPassword }, cancellationToken),
             HttpStatusCode.OK,
             "the second account signs in for the first time");
+
+        // A second admin: the console's routes answer for the account that is signed in, so proving that one admin cannot reach
+        // another's record needs two accounts that are both allowed in.
+        await ExpectAsync(
+            await _owner.PostAsJsonAsync("/api/accounts", new { email = OtherAdminEmail, role = "Admin", allowance = 5 }, cancellationToken),
+            HttpStatusCode.OK,
+            "the owner allows a second admin");
+
+        _otherAdmin = _factory.CreateClient();
+        _otherAdmin.DefaultRequestHeaders.Add(ClientHeader, ClientValue);
+        await ExpectAsync(
+            await _otherAdmin.PostAsJsonAsync("/api/auth/sign-in", new { email = OtherAdminEmail, password = OtherAdminPassword }, cancellationToken),
+            HttpStatusCode.OK,
+            "the second admin signs in for the first time");
     }
 
     public async ValueTask DisposeAsync()
@@ -1293,6 +1310,72 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     private sealed record DirectoryRow(string Id);
 
     private sealed record AuditRow(string Actor, string? Reason);
+
+    [Fact]
+    public async Task APackageDraftWithNoUsableFormatIsRefusedAndNothingIsStored()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var before = await _owner.GetFromJsonAsync<List<DraftView>>("/api/packages/drafts", cancellationToken);
+
+        var refused = await _owner.PostAsJsonAsync(
+            "/api/packages/drafts",
+            new { formats = new[] { "zip", "  " } },
+            cancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        var after = await _owner.GetFromJsonAsync<List<DraftView>>("/api/packages/drafts", cancellationToken);
+        Assert.Equal(before!.Count, after!.Count);
+    }
+
+    [Fact]
+    public async Task APackageDraftWithARowCeilingOfZeroIsRefused()
+    {
+        var refused = await _owner.PostAsJsonAsync(
+            "/api/packages/drafts",
+            new { formats = new[] { "pdf" }, rowCap = 0 },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+    }
+
+    [Fact]
+    public async Task APackageDraftKeepsTheProductsOrderWhateverOrderItWasAskedFor()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var made = await _owner.PostAsJsonAsync(
+            "/api/packages/drafts",
+            new { formats = new[] { "XLSX", "pdf", "pdf" }, rowCap = 500 },
+            cancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, made.StatusCode);
+        var draft = await made.Content.ReadFromJsonAsync<DraftView>(cancellationToken);
+        Assert.Equal(new[] { "pdf", "xlsx" }, draft!.Formats);
+        Assert.Equal(500, draft.RowCap);
+        Assert.Equal(1, draft.Version);
+    }
+
+    [Fact]
+    public async Task AnotherAdminsDraftIsNotFoundAndNotInTheirList()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var made = await _owner.PostAsJsonAsync(
+            "/api/packages/drafts",
+            new { supplierId = "supplier-one-account", formats = new[] { "pdf" } },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, made.StatusCode);
+        var draft = await made.Content.ReadFromJsonAsync<DraftView>(cancellationToken);
+
+        var reached = await _otherAdmin.GetAsync($"/api/packages/drafts/{draft!.Id}", cancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, reached.StatusCode);
+
+        var theirList = await _otherAdmin.GetFromJsonAsync<List<DraftView>>("/api/packages/drafts", cancellationToken);
+        Assert.DoesNotContain(theirList!, row => row.Id == draft.Id);
+
+        var mine = await _owner.GetFromJsonAsync<List<DraftView>>("/api/packages/drafts", cancellationToken);
+        Assert.Contains(mine!, row => row.Id == draft.Id);
+    }
 }
 
 /// <summary>
@@ -1354,3 +1437,6 @@ internal sealed record ContactRow(string Kind, string Value, string? Link, strin
 internal sealed record ResultsView(int Cap, bool More, int Unlinked, IReadOnlyList<ResultRowView> Rows);
 
 internal sealed record ResultRowView(string OfferId, string SupplierId, string? Title, string? Sku, string? Unit, decimal? Price, DateTimeOffset? ReadAt, string? Source);
+
+/// <summary>A package draft as the screen reads it back: the intention, the version it is at, and nothing about rows or prices.</summary>
+internal sealed record DraftView(string Id, string? SupplierId, string[] Formats, int? RowCap, int Version);
