@@ -305,6 +305,25 @@ answered contributes exactly zero. Two refreshes against one hit must read 2.0. 
 deliberately wrong implementation: a hardcoded ratio of 1.0 fails the test (expected 2, actual 1) and a hit carrying a
 fabricated five-second duration fails it too (expected ten seconds, actual fifteen).
 
+## What the real-store run found in the store reader
+
+Pointing the product's own CLI at a real public shop (chubbiesshorts.com, Shopify, free path only) built a 294-product,
+99-page pack with 292 images and zero prices. Three defects, all fixed here:
+
+- `offers` was read only when it is a JSON object. Shopify emits the schema.org array form, so every product landed with no
+  price and nothing was even rejected. The reader now takes the object form or the array, and the first offer that states a
+  price - an array may lead with a variant that states none.
+- A missing currency was defaulted to EGP, which would put Egyptian pounds on a foreign shop's figure. The amount is kept and
+  the currency is null, which is what `Money` models it for.
+- Only `/sitemap.xml`, `/sitemap_index.xml` and `/sitemap-products.xml` were read and an index was never followed, so
+  allbirds.com and glossier.com read as empty shops - the index shape is the normal one. One level of index is followed now,
+  up to eight child sitemaps, and `SourceNotice` carries how many sitemaps were opened and whether the cap stopped the read.
+
+Tests: `CustomStoreJsonLdTests`, four cases - the array form yields price and currency, an array leading with an unpriced
+offer still finds the priced one, a price with no currency keeps its amount with no currency, and an index is followed one
+level with the sitemap count recorded. The fixtures use invented product data in the real shapes; the repository is public, so
+no supplier content is committed.
+
 ## Which sources a pass may read
 
 That rule lived inside the host, where nothing could test it. It is now `RefreshTargetList.From(entries, now)`, a function

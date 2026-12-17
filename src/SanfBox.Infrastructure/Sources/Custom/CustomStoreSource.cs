@@ -15,6 +15,12 @@ public sealed partial class CustomStoreSource : IStoreSource
 {
     private const int MaxProducts = 300;
 
+    /// <summary>
+    /// How many child sitemaps one index may point us at. A shop with thousands of products splits them across many files;
+    /// following all of them is a crawl nobody asked for, so the read follows a few and says when the cap stopped it.
+    /// </summary>
+    private const int MaxChildSitemaps = 8;
+
     private readonly IStoreHttp _http;
 
     public CustomStoreSource(IStoreHttp http) => _http = http;
@@ -25,7 +31,7 @@ public sealed partial class CustomStoreSource : IStoreSource
     {
         ArgumentNullException.ThrowIfNull(address);
 
-        var urls = await ProductUrlsAsync(address, cancellationToken).ConfigureAwait(false);
+        var (urls, sitemapsRead, sitemapCapReached) = await ProductUrlsAsync(address, cancellationToken).ConfigureAwait(false);
         if (urls.Count == 0)
         {
             // No product page anywhere in the shop's sitemaps is a shop we could not read, not an empty catalogue.
@@ -79,12 +85,35 @@ public sealed partial class CustomStoreSource : IStoreSource
             Title = title,
             Products = products,
             PagesRead = urls.Count,
-            Notice = SourceNotice.For(urls.Count, products.Count, MaxProducts, MaxProducts, ranOut: !capped, pageFailed: pageFailed, detail: "صفحة منتج مش رجعت"),
+            Notice = (sitemapCapReached
+                    ? SourceNotice.Partial(
+                        SourceStopReason.PageCap,
+                        urls.Count,
+                        products.Count,
+                        MaxProducts,
+                        detail: $"اتقريت {sitemapsRead} خرائط موقع من أصل أكتر، والحد هو اللي وقّفنا")
+                    : SourceNotice.For(
+                        urls.Count,
+                        products.Count,
+                        MaxProducts,
+                        MaxProducts,
+                        ranOut: !capped,
+                        pageFailed: pageFailed,
+                        detail: "صفحة منتج مش رجعت"))
+                with
+            {
+                // How many sitemaps the read had to open, and whether the child cap ended it: a shop behind an index is
+                // read through several files, and a reviewer needs to see that rather than guess it.
+                SitemapsRead = sitemapsRead,
+                SitemapCapReached = sitemapCapReached,
+            },
             AgentDirectedNote = note,
         };
     }
 
-    private async Task<List<string>> ProductUrlsAsync(StoreAddress address, CancellationToken cancellationToken)
+    private async Task<(List<string> Urls, int SitemapsRead, bool SitemapCapReached)> ProductUrlsAsync(
+        StoreAddress address,
+        CancellationToken cancellationToken)
     {
         foreach (var path in new[] { "/sitemap.xml", "/sitemap_index.xml", "/sitemap-products.xml" })
         {
@@ -94,20 +123,70 @@ public sealed partial class CustomStoreSource : IStoreSource
                 continue;
             }
 
-            var found = Location().Matches(response.Body)
+            var locations = Location().Matches(response.Body)
                 .Select(match => match.Groups[1].Value.Trim())
+                .ToList();
+
+            var found = locations
                 .Where(IsProductLike)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
             if (found.Count > 0)
             {
-                return found;
+                return (found, 1, false);
+            }
+
+            // No product pages here, but sitemaps: this is an index, which is the shape most shops use. Follow one level of
+            // it, because a shop whose products live behind an index is not an empty shop.
+            var children = locations
+                .Where(IsSitemapLike)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (children.Count == 0)
+            {
+                continue;
+            }
+
+            var products = new List<string>();
+            var read = 1;
+            var capReached = false;
+
+            foreach (var child in children)
+            {
+                if (read > MaxChildSitemaps)
+                {
+                    capReached = true;
+                    break;
+                }
+
+                read++;
+
+                var childResponse = await _http.GetAsync(child, null, cancellationToken).ConfigureAwait(false);
+                if (childResponse is not { IsSuccess: true })
+                {
+                    continue;
+                }
+
+                products.AddRange(Location().Matches(childResponse.Body)
+                    .Select(match => match.Groups[1].Value.Trim())
+                    .Where(IsProductLike));
+            }
+
+            var distinct = products.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (distinct.Count > 0)
+            {
+                return (distinct, read, capReached);
             }
         }
 
-        return [];
+        return ([], 0, false);
     }
+
+    /// <summary>A child of a sitemap index: another sitemap, whatever it is called.</summary>
+    private static bool IsSitemapLike(string url) =>
+        url.Contains("sitemap", StringComparison.OrdinalIgnoreCase) && url.EndsWith(".xml", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsProductLike(string url) =>
         url.Contains("/p/", StringComparison.OrdinalIgnoreCase)
@@ -141,10 +220,7 @@ public sealed partial class CustomStoreSource : IStoreSource
                         continue;
                     }
 
-                    var offers = node.TryGetProperty("offers", out var offer) ? offer : default;
-                    var price = offers.ValueKind == JsonValueKind.Object ? Decimal(offers, "price") : null;
-                    var currency = offers.ValueKind == JsonValueKind.Object ? Text(offers, "currency") ?? Text(offers, "priceCurrency") : null;
-                    var availability = offers.ValueKind == JsonValueKind.Object ? Text(offers, "availability") : null;
+                    var (price, currency, availability) = Offer(node);
 
                     return (new StoreProduct
                     {
@@ -153,7 +229,9 @@ public sealed partial class CustomStoreSource : IStoreSource
                         Name = Text(node, "name"),
                         Sku = Text(node, "sku"),
                         Quantity = null,
-                        Price = price is null ? null : new Money(price.Value, currency ?? "EGP"),
+                        // A price with no currency keeps its amount and carries no currency: Money allows a null one for
+                        // exactly this case, and labelling it EGP would put Egyptian pounds on a dollar figure.
+                        Price = price is null ? null : new Money(price.Value, currency),
                         ImageUrl = Image(node),
                         Category = Text(node, "category"),
                         Availability = availability is null ? null : availability.Contains("InStock", StringComparison.OrdinalIgnoreCase) ? "متوفر" : "غير متوفر",
@@ -163,6 +241,39 @@ public sealed partial class CustomStoreSource : IStoreSource
         }
 
         return (null, malformed);
+    }
+
+    /// <summary>
+    /// The offer's price, currency and availability. `offers` is an object on some shops and an array on others - the array
+    /// is the schema.org form Shopify emits, and reading only the object form is what left every product on a real shop with
+    /// no price at all. An array may lead with a variant that states no price, so the first offer that states one is taken.
+    /// </summary>
+    private static (decimal? Price, string? Currency, string? Availability) Offer(JsonElement node)
+    {
+        if (!node.TryGetProperty("offers", out var offers))
+        {
+            return (null, null, null);
+        }
+
+        var candidates = offers.ValueKind switch
+        {
+            JsonValueKind.Object => [offers],
+            JsonValueKind.Array => offers.EnumerateArray().Where(offer => offer.ValueKind == JsonValueKind.Object).ToArray(),
+            _ => [],
+        };
+
+        foreach (var offer in candidates)
+        {
+            var price = Decimal(offer, "price") ?? Decimal(offer, "lowPrice");
+            if (price is not null)
+            {
+                return (price, Text(offer, "priceCurrency") ?? Text(offer, "currency"), Text(offer, "availability"));
+            }
+        }
+
+        // No offer states a price, so there is no price; the availability still travels.
+        var stating = candidates.FirstOrDefault(offer => Text(offer, "availability") is not null);
+        return (null, null, stating.ValueKind == JsonValueKind.Object ? Text(stating, "availability") : null);
     }
 
     private static IEnumerable<JsonElement> Nodes(JsonElement root)

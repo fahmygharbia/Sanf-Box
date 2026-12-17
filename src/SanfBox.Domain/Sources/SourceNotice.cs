@@ -44,7 +44,9 @@ public sealed record SourceNotice(
     int ProductsRead,
     int PageCap,
     int? ProductCap = null,
-    string? Detail = null)
+    string? Detail = null,
+    int? SitemapsRead = null,
+    bool SitemapCapReached = false)
 {
     /// <summary>True only when the source itself ran out. Nothing else may be presented as the full catalogue.</summary>
     public bool ClaimsFullHistory => Completeness == SourceCompleteness.Complete && StoppedBecause == SourceStopReason.RanOut;
