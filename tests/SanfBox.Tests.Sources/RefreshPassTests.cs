@@ -24,6 +24,21 @@ public sealed class RefreshPassTests
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
+    /// <summary>
+    /// A clock that moves five seconds on every timestamp it hands out, so the duration of a read is exactly five seconds and
+    /// the test asserts a number the implementation has to compute rather than one it could be written to return.
+    /// </summary>
+    private sealed class Ticking : TimeProvider
+    {
+        private long _ticks;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => _ticks += TimeSpan.TicksPerSecond * 5;
+    }
+
 
 
     private sealed class Memory : IContentCache
@@ -73,8 +88,6 @@ public sealed class RefreshPassTests
 
         public List<string> Reads { get; } = [];
 
-        /// <summary>How long a read takes, so a test about timings has something to measure.</summary>
-        public TimeSpan Delay { get; init; }
 
         public string Name => "stub";
 
@@ -95,15 +108,7 @@ public sealed class RefreshPassTests
 
             state.Notice = SourceNotice.Complete(pages: 1, products: 1, pageCap: 20);
             yield return new ChannelPost(handle, 1, Now.AddDays(-1), "شامبو", []);
-
-            if (Delay > TimeSpan.Zero)
-            {
-                await Task.Delay(Delay);
-            }
-            else
-            {
-                await Task.Yield();
-            }
+            await Task.Yield();
         }
     }
 
@@ -308,28 +313,31 @@ public sealed class RefreshPassTests
     }
 
     /// <summary>
-    /// The pass reports what it spent and what the cache answered: one read of five seconds, one source served from the
-    /// cache, so one refresh per hit.
+    /// The pass reports what it spent and what the cache answered, and the numbers are ones a fabricated value would miss.
+    /// The clock moves five seconds per timestamp, so two reads must add up to ten seconds and the source the cache answered
+    /// must add nothing; two refreshes against one hit must read 2.0, not the 1.0 a hardcoded ratio would give.
     /// </summary>
     [Fact]
     public async Task APassReportsItsTimingsAndItsHitsAgainstItsRefreshes()
     {
         var store = new Memory();
-        var source = new Stub { Delay = TimeSpan.FromMilliseconds(20) };
-        var reads = new ReadingCache(store, FreshnessPolicy.Default, new Clock());
-        var pass = PassOver(store, source);
+        var source = new Stub();
+        var clock = new Ticking();
+        var reads = new ReadingCache(store, FreshnessPolicy.Default, clock);
+        var pass = PassOver(store, source, clock: clock);
 
         await RunLikeTheProduct(pass, reads, [Target("shopa")]);
 
-        var second = await RunLikeTheProduct(pass, reads, [Target("shopa"), Target("shopb")]);
+        var second = await RunLikeTheProduct(pass, reads, [Target("shopa"), Target("shopb"), Target("shopc")]);
 
-        Assert.Equal(1, second.Refreshed);
+        Assert.Equal(2, second.Refreshed);
         Assert.Equal(1, second.Hits);
-        Assert.Equal(1.0, second.RefreshToHitRatio);
-        // The read took real time, so it is timed; the source the cache answered was not timed at all.
-        Assert.True(
-            second.Elapsed >= TimeSpan.FromMilliseconds(10),
-            "elapsed " + second.Elapsed + ": " + string.Join(" | ", second.Sources.Select(item => item.Source + "=" + item.Decision + "/" + item.Stored + "/" + item.Duration)));
+        Assert.Equal(2.0, second.RefreshToHitRatio);
+
+        // Two reads at five seconds each; the hit contributes exactly nothing.
+        Assert.Equal(TimeSpan.FromSeconds(10), second.Elapsed);
+        Assert.Equal(TimeSpan.FromSeconds(5), second.Sources.Single(item => item.Source == "shopb").Duration);
+        Assert.Equal(TimeSpan.FromSeconds(5), second.Sources.Single(item => item.Source == "shopc").Duration);
         Assert.Equal(TimeSpan.Zero, second.Sources.Single(item => item.Source == "shopa").Duration);
     }
 

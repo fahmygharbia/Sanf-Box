@@ -249,8 +249,11 @@ counts hits (sources the cache answered inside their minimum age) against refres
 hit, and zero when nothing was refreshed, which is a real answer for a pass of pure hits rather than an error. The worker's
 log line carries the refreshed count, the hits, the failures, the cleanup count, the elapsed milliseconds and the ratio;
 `POST /api/refresh` returns the same numbers, with a duration per source. Test:
-`APassReportsItsTimingsAndItsHitsAgainstItsRefreshes` - a read that takes time is timed, the source the cache answered has a
-zero duration, and the pass reports one refresh per hit.
+`APassReportsItsTimingsAndItsHitsAgainstItsRefreshes`. It drives the pass's clock: every timestamp it hands out is five
+seconds later than the last, so two reads must add up to exactly ten seconds, each read is five, and the source the cache
+answered contributes exactly zero. Two refreshes against one hit must read 2.0. Both numbers were checked against a
+deliberately wrong implementation: a hardcoded ratio of 1.0 fails the test (expected 2, actual 1) and a hit carrying a
+fabricated five-second duration fails it too (expected ten seconds, actual fifteen).
 
 ## Which sources a pass may read
 
