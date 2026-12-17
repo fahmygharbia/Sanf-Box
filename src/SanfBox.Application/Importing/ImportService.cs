@@ -166,13 +166,15 @@ public sealed class ImportService
                 && !string.IsNullOrWhiteSpace(draft.Sku)
                 && string.Equals(offer.SourceSku, draft.Sku, StringComparison.OrdinalIgnoreCase));
 
+            // A minimum order the file never had a column for is the validator's floor, not the supplier's word.
+            var minimumOrderSource = preview.Map.HasField(ImportField.MinimumOrder) ? FieldSource.Text : FieldSource.None;
             var tiers = Tiers(draft);
             if (tiers.Count == 0)
             {
                 // Nothing to price: the row becomes an offer with no revision rather than a made-up price of zero.
                 if (match is null)
                 {
-                    await _offers.SaveOfferAsync(OfferOf(Guid.NewGuid().ToString("N"), accountId, supplierId, draft, []), cancellationToken).ConfigureAwait(false);
+                    await _offers.SaveOfferAsync(OfferOf(Guid.NewGuid().ToString("N"), accountId, supplierId, draft, [], minimumOrderSource), cancellationToken).ConfigureAwait(false);
                     written++;
                 }
 
@@ -189,13 +191,13 @@ public sealed class ImportService
 
             if (match is null)
             {
-                await _offers.SaveOfferAsync(OfferOf(Guid.NewGuid().ToString("N"), accountId, supplierId, draft, [revision]), cancellationToken).ConfigureAwait(false);
+                await _offers.SaveOfferAsync(OfferOf(Guid.NewGuid().ToString("N"), accountId, supplierId, draft, [revision], minimumOrderSource), cancellationToken).ConfigureAwait(false);
                 written++;
                 continue;
             }
 
             // An offer that already exists keeps its history: this import appends a revision and never rewrites one.
-            await _offers.SaveOfferAsync(OfferOf(match.OfferId, accountId, supplierId, draft, [revision]), cancellationToken).ConfigureAwait(false);
+            await _offers.SaveOfferAsync(OfferOf(match.OfferId, accountId, supplierId, draft, [revision], minimumOrderSource), cancellationToken).ConfigureAwait(false);
             written++;
         }
 
@@ -274,7 +276,13 @@ public sealed class ImportService
 
         await _offers.SaveBatchAsync(
             accountId,
-            [new ProductWithOffer(product, OfferOf(offerId, accountId, input.SupplierId!, draft, RevisionOf(draft, now, "manual:" + offerId)), evidence)],
+            [new ProductWithOffer(product, OfferOf(
+                offerId,
+                accountId,
+                input.SupplierId!,
+                draft,
+                RevisionOf(draft, now, "manual:" + offerId),
+                string.IsNullOrWhiteSpace(input.MinimumOrder) ? FieldSource.None : FieldSource.Text), evidence)],
             cancellationToken).ConfigureAwait(false);
 
         return new ManualProductResult(productId, offerId, faults, rowFaults);
@@ -445,7 +453,13 @@ public sealed class ImportService
         return tiers.Count == 0 ? [] : [new OfferPriceRevision(Guid.NewGuid().ToString("N"), tiers, now, now, FieldSource.Manual, reference)];
     }
 
-    private static SupplierOffer OfferOf(string offerId, string accountId, string supplierId, ImportDraft draft, IReadOnlyList<OfferPriceRevision> revisions) =>
+    private static SupplierOffer OfferOf(
+        string offerId,
+        string accountId,
+        string supplierId,
+        ImportDraft draft,
+        IReadOnlyList<OfferPriceRevision> revisions,
+        FieldSource minimumOrderSource = FieldSource.None) =>
         new(
             offerId,
             accountId,
@@ -457,7 +471,8 @@ public sealed class ImportService
             draft.MinimumOrder,
             StockState.Unknown,
             null,
-            revisions);
+            revisions,
+            minimumOrderSource: minimumOrderSource);
 
     private static IReadOnlyList<PriceTier> Tiers(ImportDraft draft)
     {

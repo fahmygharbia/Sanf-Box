@@ -14,9 +14,14 @@ public sealed class EfOfferStore : IOfferStore
 {
     private readonly Func<SanfBoxDbContext> _contexts;
     private readonly TimeProvider _clock;
-    private readonly IOfferFieldFreshness? _freshness;
+    private readonly IOfferFieldFreshness _freshness;
 
-    public EfOfferStore(Func<SanfBoxDbContext> contexts, TimeProvider clock, IOfferFieldFreshness? freshness = null)
+    /// <summary>
+    /// The freshness writer is a required argument, not an optional one: when it defaulted to null the composition root
+    /// silently built a store that recorded nothing, and every offer read back an empty field list while every test that
+    /// constructed the store by hand passed. A store that cannot be built without its writer cannot be wired wrong.
+    /// </summary>
+    public EfOfferStore(Func<SanfBoxDbContext> contexts, TimeProvider clock, IOfferFieldFreshness freshness)
     {
         ArgumentNullException.ThrowIfNull(clock);
         _contexts = contexts;
@@ -124,6 +129,14 @@ public sealed class EfOfferStore : IOfferStore
             if (transaction is not null)
             {
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            // The batch is a second write path - a manual product and a batch of pictures both come through it - and a row
+            // with no freshness beside it reads as nothing ever read. Recorded after the commit so a batch that rolls back
+            // leaves no reading behind.
+            foreach (var item in batch)
+            {
+                await RecordFreshnessAsync(item.Offer, cancellationToken).ConfigureAwait(false);
             }
         }
         catch
@@ -300,11 +313,6 @@ public sealed class EfOfferStore : IOfferStore
     /// </summary>
     private async Task RecordFreshnessAsync(SupplierOffer offer, CancellationToken cancellationToken)
     {
-        if (_freshness is null)
-        {
-            return;
-        }
-
         foreach (var reading in OfferFieldReadings.Of(offer, _clock.GetUtcNow()))
         {
             await _freshness.RecordAsync(reading, cancellationToken).ConfigureAwait(false);

@@ -303,22 +303,30 @@ key. There is one `FreshnessState` in the product, in the domain, with Fresh, St
 with overlapping members, and "this field is now expired" parsed as Unknown through the refresh one, which is the wrong
 direction.
 
-The table has both a writer and a reader, and they share one identity. The writer is `EfOfferStore.SaveOfferAsync`, the one
-place an offer is written: it records `price`, `minimumOrder`, `carton`, `stock` and `tier` under `offer.OfferId` - the same
-string `FindOfferAsync` and `/api/catalogue/offers/{id}` hand back - with the observation time where the offer states a value
-and no observation where it does not, so a field the offer does not state reads back Unknown instead of a date somebody
-guessed. It used to record under `product.ExternalId` in `BuildStorePackHandler`, which is a different string from the offer id,
-so every row it wrote was unreachable through the offers API; that writer is gone, and the pack path now records nothing at all,
-because building a pack saves no offer and an offer id is what a freshness row is keyed on.
+The table has both a writer and a reader, and they share one identity. The writer is the offer store, on both of its write
+paths - `SaveOfferAsync` and, after its commit, `SaveBatchAsync`, which a manual product entry and a batch of pictures both come
+through: each records `price`, `minimumOrder`, `carton`, `stock` and `tier` under `offer.OfferId`, the same string
+`FindOfferAsync` and `/api/catalogue/offers/{id}` hand back, with the observation time where the offer states a value and no
+observation where it does not, so a field the offer does not state reads back Unknown instead of a date somebody guessed. The
+writer is a required constructor argument, not an optional one: when it defaulted to null the composition root built a store
+that recorded nothing and every offer read back an empty list while every test that constructed the store by hand passed, which
+is what happened twice. Removing the argument from `Program.cs` is now a compile error (checked: CS7036), and
+`CatalogueCompositionTests` asks the host for `IOfferStore` and saves through it, so a writer the host does not pass fails
+there. The first writer recorded under `product.ExternalId` in `BuildStorePackHandler`, a different string from the offer id, so
+every row it wrote was unreachable through the offers API; it is gone, and the pack path records nothing at all, because
+building a pack saves no offer and an offer id is what a freshness row is keyed on.
 
 Which fields each path can establish: a store adapter reads `price`, the shop's stock count (`StoreProduct.Quantity`) and its
 availability words from a post, and establishes nothing about minimum order, carton quantity or tier, because shops do not
 publish them; the import path establishes price, minimum order, carton quantity and stock from the supplier's own row. The
-freshness table records whichever of those the saved offer actually carries, which is why a store-read pack shows no
-minimum-order or carton reading rather than a default. Which fields count as stated, and when each was observed, is
+freshness table records whichever of those the saved offer actually carries. Two of those fields need care rather than a null
+check: the minimum order is never null, because a sale is at least one thing and the validator substitutes that floor when a
+file has no minimum-order column, so `SupplierOffer.MinimumOrderSource` says whether anything stated one and an unstated
+minimum order records no observation; and a tier is a quantity break, not a second price kind, so a unit price beside a carton
+price records no tier while a band starting above one or ending anywhere does. Which fields count as stated, and when each was observed, is
 `OfferFieldReadings.Of` - a rule kept out of the store so it is testable without a database; `OfferFieldReadingsTests` states
-it in three cases, one of which fails when the rule is mutated to observe a carton the offer does not state (checked: the
-mutation compiled and the test failed). `AnOffersFieldsAreFreshUnderTheIdTheOffersApiHandsBack` and
+it case by case, including an unstated minimum order and a unit price beside a carton price, and one of them fails when the rule
+is mutated to observe a carton the offer does not state (checked: the mutation compiled and the test failed). `AnOffersFieldsAreFreshUnderTheIdTheOffersApiHandsBack` and
 `AFieldTheOfferDoesNotStateIsUnknownRatherThanStale` then prove the rows land under that id and read back Fresh and Unknown
 respectively, on both engines in the Database job (skipped without a live database, which is the local case).
 The reader is `GET /api/catalogue/offers/{id}/freshness`, which returns each field's state, observation and last check. It resolves the account and answers 404 for an offer that is not this account's, the same way `/api/catalogue/offers/{id}` does.

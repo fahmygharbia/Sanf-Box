@@ -29,7 +29,8 @@ public sealed record SupplierOffer
         StockState stockState,
         int? stockQuantity,
         IReadOnlyList<OfferPriceRevision> prices,
-        DateTimeOffset? sourceUpdatedAt = null)
+        DateTimeOffset? sourceUpdatedAt = null,
+        FieldSource minimumOrderSource = FieldSource.None)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(offerId);
         ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
@@ -63,6 +64,7 @@ public sealed record SupplierOffer
         StockQuantity = stockState == StockState.Known ? stockQuantity : null;
         Prices = prices;
         SourceUpdatedAt = sourceUpdatedAt;
+        MinimumOrderSource = minimumOrderSource;
     }
 
     public string OfferId { get; }
@@ -92,6 +94,13 @@ public sealed record SupplierOffer
 
     /// <summary>When the source said it last changed. Null is not "now".</summary>
     public DateTimeOffset? SourceUpdatedAt { get; }
+
+    /// <summary>
+    /// Where the minimum order came from, and <see cref="FieldSource.None"/> when nothing stated one. The quantity itself is
+    /// never null - a sale is at least one thing - so this is the only way to tell "the file said 1" from "the file said
+    /// nothing and 1 is the floor". Without it a fresh reading gets recorded for a minimum order nobody stated.
+    /// </summary>
+    public FieldSource MinimumOrderSource { get; }
 
     /// <summary>True when this offer belongs to the account asking. The one scope rule, in one place.</summary>
     public bool IsVisibleTo(string accountId) => string.Equals(AccountId, accountId, StringComparison.Ordinal);

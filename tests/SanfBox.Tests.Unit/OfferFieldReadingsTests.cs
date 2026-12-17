@@ -23,7 +23,7 @@ public sealed class OfferFieldReadingsTests
     [Fact]
     public void AFieldTheOfferStatesIsObservedNow()
     {
-        var offer = new SupplierOffer("offer-1", "account-a", "supplier-1", "SKU-1", null, "carton of 12", 12, 6, StockState.Known, 5, [Revision(TwoTiers)]);
+        var offer = new SupplierOffer("offer-1", "account-a", "supplier-1", "SKU-1", null, "carton of 12", 12, 6, StockState.Known, 5, [Revision(TwoTiers)], minimumOrderSource: FieldSource.Text);
 
         var readings = OfferFieldReadings.Of(offer, Now).ToDictionary(reading => reading.Field, StringComparer.Ordinal);
 
@@ -44,12 +44,43 @@ public sealed class OfferFieldReadingsTests
 
         var readings = OfferFieldReadings.Of(offer, Now).ToDictionary(reading => reading.Field, StringComparer.Ordinal);
 
-        Assert.Equal(Now, readings["minimumOrder"].ObservedAt);
+        Assert.Null(readings["minimumOrder"].ObservedAt);
         Assert.Null(readings["price"].ObservedAt);
         Assert.Null(readings["carton"].ObservedAt);
         Assert.Null(readings["stock"].ObservedAt);
         Assert.Null(readings["tier"].ObservedAt);
         Assert.All(readings.Values, reading => Assert.Equal(FreshnessState.Unknown, reading.State));
+    }
+
+    [Fact]
+    public void AMinimumOrderNobodyStatedIsNotAReading()
+    {
+        // The quantity is never null - a sale is at least one thing - so a floor substituted by the validator would
+        // otherwise record a fresh reading of a minimum order no file ever had.
+        var offer = new SupplierOffer("offer-4", "account-a", "supplier-1", "SKU-4", null, null, null, 1, StockState.Unknown, null, []);
+
+        var readings = OfferFieldReadings.Of(offer, Now).ToDictionary(reading => reading.Field, StringComparer.Ordinal);
+
+        Assert.Equal(FieldSource.None, offer.MinimumOrderSource);
+        Assert.Null(readings["minimumOrder"].ObservedAt);
+    }
+
+    [Fact]
+    public void AUnitPriceBesideACartonPriceIsNotATierReading()
+    {
+        // Carton, wholesale, retail and online are ways to buy one thing, not quantity breaks: only a band that starts above
+        // one or ends anywhere is a tier.
+        var kinds = new[]
+        {
+            new PriceTier(PriceKind.Unit, new Money(12m, "EGP"), saleUnit: "piece"),
+            new PriceTier(PriceKind.Carton, new Money(120m, "EGP"), saleUnit: "carton"),
+        };
+        var offer = new SupplierOffer("offer-5", "account-a", "supplier-1", "SKU-5", null, null, null, 1, StockState.Unknown, null, [Revision(kinds)]);
+
+        var readings = OfferFieldReadings.Of(offer, Now).ToDictionary(reading => reading.Field, StringComparer.Ordinal);
+
+        Assert.Equal(Now.AddHours(-2), readings["price"].ObservedAt);
+        Assert.Null(readings["tier"].ObservedAt);
     }
 
     [Fact]

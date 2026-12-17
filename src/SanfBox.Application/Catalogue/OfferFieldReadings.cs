@@ -10,7 +10,9 @@ namespace SanfBox.Application.Catalogue;
 /// A store adapter can establish price, the shop's stock count and its availability words, and nothing about minimum order,
 /// carton quantity or tier, because shops do not publish them; an imported supplier row establishes price, minimum order,
 /// carton quantity and stock. The list here is whatever the offer in hand carries, so both shapes are recorded honestly
-/// rather than a missing field being written as a default.
+/// rather than a missing field being written as a default - which is why the minimum order needs
+/// <see cref="SupplierOffer.MinimumOrderSource"/>: the quantity is never null, and one substituted by the validator is not a
+/// reading.
 /// </summary>
 public static class OfferFieldReadings
 {
@@ -21,13 +23,17 @@ public static class OfferFieldReadings
 
         var latest = offer.Prices.Count == 0 ? null : offer.Prices.MaxBy(revision => revision.ObservedAt);
 
-        // A tier is only a reading when the offer states more than one price for the same unit.
-        var tiered = latest is { Tiers.Count: > 1 };
+        // A tier is a quantity break, not a second price kind: a unit price beside a carton price is two ways to buy one
+        // thing, while a price at 1+ and another at 12+ is a tier. Only a stated quantity range makes one.
+        // A minimum quantity of one is the default every tier carries, so it says nothing; a band that starts above one or
+        // ends anywhere is a break in the price by quantity.
+        var tiered = latest is { Tiers: var tiers }
+            && tiers.Any(tier => tier.MinimumQuantity > 1 || tier.MaximumQuantity is not null);
 
         return
         [
             Row("price", latest?.ObservedAt),
-            Row("minimumOrder", now),
+            Row("minimumOrder", offer.MinimumOrderSource == FieldSource.None ? null : now),
             Row("carton", offer.UnitsPerCarton is null ? null : now),
             Row("stock", offer.StockQuantity is null ? null : now),
             Row("tier", tiered ? latest!.ObservedAt : null),

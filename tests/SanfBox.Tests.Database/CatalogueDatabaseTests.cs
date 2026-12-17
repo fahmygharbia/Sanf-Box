@@ -19,7 +19,7 @@ public abstract class CatalogueDatabaseTests : LiveDatabaseTests
     private const string Account = "account-a";
     private const string Other = "account-b";
 
-    private EfOfferStore Store() => new(Context, TimeProvider.System);
+    private EfOfferStore Store() => new(Context, TimeProvider.System, new EfOfferFieldFreshness(Context, FreshnessPolicy.Default, TimeProvider.System));
 
     private static SupplierOffer Offer(params OfferPriceRevision[] revisions) =>
         new(
@@ -34,7 +34,8 @@ public abstract class CatalogueDatabaseTests : LiveDatabaseTests
             StockState.Known,
             5,
             revisions,
-            Now.AddDays(-1));
+            Now.AddDays(-1),
+            FieldSource.Text);
 
     private static OfferPriceRevision Revision() =>
         new(
@@ -140,7 +141,7 @@ public abstract class CatalogueDatabaseTests : LiveDatabaseTests
         var states = await freshness.ReadAsync("offer-2", cancellationToken).ConfigureAwait(true);
         var byField = states.ToDictionary(state => state.Field, state => state.State, StringComparer.Ordinal);
 
-        Assert.Equal(FreshnessState.Fresh, byField["minimumOrder"]);
+        Assert.Equal(FreshnessState.Unknown, byField["minimumOrder"]);
         Assert.Equal(FreshnessState.Unknown, byField["price"]);
         Assert.Equal(FreshnessState.Unknown, byField["carton"]);
         Assert.Equal(FreshnessState.Unknown, byField["stock"]);

@@ -188,9 +188,12 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierStore>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierStore(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
         sp.GetRequiredService<TimeProvider>()));
+    // The store carries the freshness writer: every offer written here records how fresh its fields are, under the id the
+    // offers API hands back. Omitting it used to be possible and left the table empty in the running host.
     builder.Services.AddSingleton<SanfBox.Application.Catalogue.IOfferStore>(sp => new SanfBox.Infrastructure.Persistence.EfOfferStore(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
-        sp.GetRequiredService<TimeProvider>()));
+        sp.GetRequiredService<TimeProvider>(),
+        sp.GetRequiredService<SanfBox.Application.Catalogue.IOfferFieldFreshness>()));
     // Importing: one reader per kind of file, the bytes kept between preview and commit, and the PDF read by a child
     // process rather than in this one.
     builder.Services.AddSingleton(sp => new SanfBox.Infrastructure.Importing.PdfWorkerOptions
