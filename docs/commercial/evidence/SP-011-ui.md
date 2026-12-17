@@ -102,3 +102,20 @@ the app and forwarded `/api` to the API (502 with the reason when none was runni
 itself has never run, so no capture exists, and the two things it can still fail on are named rather than assumed: whether
 the seeded supplier address is accepted by `StoreAddress`, and whether the API's own migration at startup finishes before
 the wait gives up. Both fail loudly in the job's log.
+
+## What the first capture run proved, and what it changed
+
+The Screens job's first run produced 42 captures - seven routes at 390, 768 and 1440 px in light and dark, Arabic only - and
+three of its findings are now fixed on the branch, not described:
+
+- The light and dark halves were pixel-identical. `ThemeService` reads `localStorage['sanfbox-theme']` and defaults to dark,
+  and the capture only set Playwright's `colorScheme`, so both passes were the app's dark default. The capture now seeds the
+  stored preference before the app boots, and it hashes every file and fails if a light/dark pair is identical - a job that
+  can quietly produce one theme twice will do it again.
+- At 390 px the admin directory rendered an empty screen: `styles.css` hid `.table-wrap` below 900 px with no alternative,
+  and that page is a table and nothing else. The rule now leaves the wrapper scrollable instead of hiding it, which covers
+  all five places that use it. A card layout per table is SP-011's responsive work; this change only stops the screen from
+  being blank.
+- The customer's extract screen carried a paragraph about Tesseract and the UB Mannheim installer, plus a settings key. That
+  is implementation text on a customer screen; it now says in one plain sentence that the local reader is unavailable on
+  this machine and points to the cloud reader or an admin.

@@ -24,24 +24,12 @@ jobs:
     env:
       DOTNET_NOLOGO: "true"
       DOTNET_CLI_TELEMETRY_OPTOUT: "true"
-      # A throwaway for a container that lives for one job, exactly as the Database job does it.
-      MSSQL_SA_PASSWORD: "Sanf!Ci2026Pass"
       SANF_SEED_EMAIL: "owner@example.com"
-      SANF_SEED_PASSWORD: "owner-password-1"
       SANF_CAPTURE_API: "http://127.0.0.1:5210"
       SANF_CAPTURE_BASE: "http://127.0.0.1:4300"
-    services:
-      sqlserver:
-        image: mcr.microsoft.com/mssql/server:2022-latest
-        env:
-          ACCEPT_EULA: "Y"
-          MSSQL_PID: Developer
-          MSSQL_SA_PASSWORD: "Sanf!Ci2026Pass"
-        ports:
-          - 1433:1433
-        options: >-
-          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P $MSSQL_SA_PASSWORD -C -Q 'SELECT 1' -b"
-          --health-interval 10s --health-timeout 5s --health-retries 30 --health-start-period 30s
+    # No service block: a service's environment is written in this file, and this job needs a database password that is
+    # not. SQL Server is started by a step instead, with a password generated there and masked, so the workflow carries
+    # no credential at all - which is what a secret scanner is right to insist on, fake or not.
     steps:
       - uses: actions/checkout@v7
 
@@ -55,13 +43,30 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Mask the CI password
-        run: echo "::add-mask::$MSSQL_SA_PASSWORD"
+      # SQL Server refuses a password without three of uppercase, lowercase, digits and symbols, so the generated one
+      # keeps the random body and appends one of each class rather than hoping a random draw covered them.
+      - name: Start SQL Server with a password nobody typed
+        run: |
+          password="$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 20)Aa1"
+          echo "::add-mask::$password"
+          echo "SA_PASSWORD=$password" >> "$GITHUB_ENV"
+          docker run -d --name sqlserver -p 1433:1433 \
+            -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e MSSQL_SA_PASSWORD="$password" \
+            mcr.microsoft.com/mssql/server:2022-latest
+          for attempt in $(seq 1 60); do
+            if docker exec sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$password" -C -b -Q "SELECT 1" > /dev/null 2>&1; then
+              echo "SQL Server answered on attempt ${attempt}"
+              exit 0
+            fi
+            sleep 3
+          done
+          docker logs sqlserver
+          exit 1
 
       - name: Create the capture database
         run: |
-          docker exec ${{ job.services.sqlserver.id }} /opt/mssql-tools18/bin/sqlcmd \
-            -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b \
+          docker exec sqlserver /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$SA_PASSWORD" -C -b \
             -Q "IF DB_ID('sanf_capture') IS NULL CREATE DATABASE sanf_capture;"
 
       - name: Build the API
@@ -71,16 +76,17 @@ jobs:
 
       # The API is the product's own, pointed at the service above. It migrates on start, which is the same path a
       # deployment takes, and the step waits for its health route rather than for a sleep to end.
+      # The key that seals stored provider credentials is generated here too: a literal one in a workflow is a secret to
+      # every scanner, and a real deployment supplies its own.
       - name: Start the API
-        env:
-          ASPNETCORE_URLS: "http://127.0.0.1:5210"
-          ConnectionStrings__SanfBox: "Server=127.0.0.1,1433;Database=sanf_capture;User Id=sa;Password=${{ env.MSSQL_SA_PASSWORD }};TrustServerCertificate=True;Encrypt=False"
-          Security__MasterKey: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
-          Accounts__OwnerEmail: "owner@example.com"
-          Database__AutoMigrate: "true"
-          Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
-          Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command: Warning
         run: |
+          export ASPNETCORE_URLS="http://127.0.0.1:5210"
+          export ConnectionStrings__SanfBox="Server=127.0.0.1,1433;Database=sanf_capture;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True;Encrypt=False"
+          export Security__MasterKey="$(openssl rand -base64 32)"
+          export Accounts__OwnerEmail="$SANF_SEED_EMAIL"
+          export Database__AutoMigrate="true"
+          export Logging__LogLevel__Microsoft.EntityFrameworkCore="Warning"
+          export Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command="Warning"
           nohup dotnet run --project src/SanfBox.Api --configuration Release --no-build > api.log 2>&1 &
           for attempt in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:5210/api/health > /dev/null; then
@@ -121,6 +127,12 @@ jobs:
           done
           cat serve.log
           exit 1
+
+      - name: Choose the seeded owner's password
+        run: |
+          password="$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          echo "SANF_SEED_PASSWORD=$password" >> "$GITHUB_ENV"
 
       - name: Seed sanitized data
         run: node frontend/e2e/seed.mjs

@@ -386,8 +386,11 @@ td a {
     display: none;
   }
 
+  /* A table used to be hidden here, which left the admin directory - a table and nothing else - an empty screen on a
+     phone. The wrapper scrolls horizontally already, so the rows stay reachable; a card layout per table is SP-011's
+     work, not a reason to show nothing. */
   .table-wrap {
-    display: none;
+    -webkit-overflow-scrolling: touch;
   }
 
   .products {

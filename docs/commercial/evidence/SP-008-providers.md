@@ -221,3 +221,12 @@ are messy, the stronger tiers buy accuracy. Both hydrogen and flash-lite have a 
 pilot on the free path could run on hydrogen at no charge - but that is the owner's call, in one line, and this file is where
 it is recorded when he makes it.
 
+## Test data: real, but never in the repository
+
+Real supplier data is allowed for testing and must never reach the public repository. A benchmark corpus lives outside the
+tree - a gitignored local directory, or a directory fetched at run time into a temporary path - and nothing real is
+committed: no supplier name, handle, price or image. The capture job keeps using the synthetic seed only.
+
+Real data comes from storefronts, not from Telegram channels: Telegram's terms forbid using its content to evaluate models,
+and a website the tool actually reads is the better test of the tool. A supplier who gives written permission for their own
+channel is a separate and acceptable route.
