@@ -25,18 +25,22 @@
       <span>الوحدة</span>
       <input type="text" [ngModel]="unit()" (ngModelChange)="unit.set($event)" placeholder="كرتونة، قطعة…" />
     </label>
-    <label class="price">
-      <span>السعر من</span>
-      <input type="number" inputmode="decimal" min="0" placeholder="من" [ngModel]="minPrice()" (ngModelChange)="minPrice.set($event)" />
-    </label>
-    <label class="price">
-      <span>السعر لـ</span>
-      <input type="number" inputmode="decimal" min="0" placeholder="إلى" [ngModel]="maxPrice()" (ngModelChange)="maxPrice.set($event)" />
-    </label>
-    <button class="primary" type="button" (click)="search()" [disabled]="loading()">
-      {{ loading() ? 'بنبحث…' : 'دوّر' }}
-    </button>
-    <button class="ghost" type="button" (click)="clear()" [disabled]="loading()">امسح الفلاتر</button>
+    <!-- The price range and the two buttons are one item, so a range can never be split across two rows with the grid
+         between its halves: you type the low bound and the high bound stays beside it. -->
+    <div class="range-actions">
+      <label class="price">
+        <span>السعر من</span>
+        <input type="number" inputmode="decimal" min="0" placeholder="من" [ngModel]="minPrice()" (ngModelChange)="minPrice.set($event)" />
+      </label>
+      <label class="price">
+        <span>السعر لـ</span>
+        <input type="number" inputmode="decimal" min="0" placeholder="إلى" [ngModel]="maxPrice()" (ngModelChange)="maxPrice.set($event)" />
+      </label>
+      <button class="primary" type="button" (click)="search()" [disabled]="loading()">
+        {{ loading() ? 'بنبحث…' : 'دوّر' }}
+      </button>
+      <button class="ghost" type="button" (click)="clear()" [disabled]="loading()">امسح الفلاتر</button>
+    </div>
   </div>
 
   @if (error()) {

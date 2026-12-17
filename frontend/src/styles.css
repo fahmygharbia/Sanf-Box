@@ -154,11 +154,21 @@ body {
   flex: none;
 }
 
-/* A price range is two short fields, not two more text fields: they must not take a whole row each on a narrow screen. */
+/* A price range and the buttons that act on the filters are one item of the line, so the two halves of the range can never
+   be separated by the grid: the low bound and the high bound sit beside each other, with the buttons after them. */
+.filterline .range-actions,
+.row .range-actions {
+  display: flex;
+  align-items: end;
+  gap: 9px;
+  flex: none;
+  flex-wrap: nowrap;
+}
+
 .filterline label.price,
 .row label.price {
   min-width: 96px;
-  flex: 0 1 110px;
+  flex: none;
 }
 
 /* A workspace shell: the header on top, then the shell's own navigation beside the screen it belongs to. The reference draws
