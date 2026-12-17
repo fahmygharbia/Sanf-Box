@@ -211,12 +211,13 @@ stored; a failed fetch is counted as a failure. The day's count comes from the c
 it is the record of what was read rather than a second tally that could disagree. Cleanup rides with the pass: readings older
 than `Refresh:RetentionDays` are removed and counted in the same report. The route `POST /api/refresh` is admin-only and
 returns that per-source report; the worker is off unless `Refresh:Enabled` is true, and when it is off it logs that once and
-calls nothing. Tests: `RefreshPassTests`, eleven cases - the switch off meaning the reader is never called, a run ceiling of
+calls nothing. Tests: `RefreshPassTests`, twelve cases - the switch off meaning the reader is never called, a run ceiling of
 one fetching once and reporting two over budget, a target inside its backoff waiting with its retry time, a paused target
 never read, a failed fetch counted as a failure rather than a refresh, the day ceiling counted from reads already made, an
 old reading removed and counted by the same pass, a failure recorded by one pass making the next one wait without the target
 saying so, the failure count going up and back to zero without either counting as a read, a failure recorded by one path
-making the other path's pass wait, and a reading stored by one path spending the other path's day.
+making the other path's pass wait, a reading stored by one path spending the other path's day, and the pass reporting its
+timings with one refresh per hit.
 
 `ChannelRefresh` puts the three together for one channel - the plan decides, the reader reads, the cache keeps it - so a
 caller does not have to hold them in the right order, because that order is the rule. Tests: `ChannelRefreshTests`, three
@@ -239,6 +240,17 @@ separate from artifacts; the admin TTL and schedule configuration; the source pr
 per-field freshness on stored offers; and the cleanup of stale entries. None of it exists, and nothing calls either object
 here yet - they are the rules the scheduler will use, written and tested first because they decide how often money is
 spent on reads.
+
+## What a pass spent, and what the cache answered
+
+The plan asks for timings and hit and refresh ratios to be logged. Each fetch is now timed with the pass's clock, so a
+source the cache answered carries no duration and a source that was read carries the real one; the report adds them up and
+counts hits (sources the cache answered inside their minimum age) against refreshes. `RefreshToHitRatio` is refreshes per
+hit, and zero when nothing was refreshed, which is a real answer for a pass of pure hits rather than an error. The worker's
+log line carries the refreshed count, the hits, the failures, the cleanup count, the elapsed milliseconds and the ratio;
+`POST /api/refresh` returns the same numbers, with a duration per source. Test:
+`APassReportsItsTimingsAndItsHitsAgainstItsRefreshes` - a read that takes time is timed, the source the cache answered has a
+zero duration, and the pass reports one refresh per hit.
 
 ## Which sources a pass may read
 

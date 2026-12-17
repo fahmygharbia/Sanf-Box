@@ -893,14 +893,18 @@ app.MapPost("/api/refresh", async (
     {
         enabled = report.Enabled,
         refreshed = report.Refreshed,
+        hits = report.Hits,
         failed = report.Failed,
         cleaned = report.Cleaned,
+        elapsedMs = (long)report.Elapsed.TotalMilliseconds,
+        refreshToHitRatio = Math.Round(report.RefreshToHitRatio, 2),
         count = report.Sources.Count,
         sources = report.Sources.Select(source => new
         {
             source = source.Source,
             decision = source.Decision.ToString(),
             refreshed = source.Refreshed,
+            durationMs = (long)source.Duration.TotalMilliseconds,
             reason = source.Reason,
             retryAt = source.RetryAt,
         }),

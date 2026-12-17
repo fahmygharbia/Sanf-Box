@@ -5,9 +5,22 @@ namespace SanfBox.Application.Refresh;
 
 /// <summary>One source and what the pass did about it. <see cref="Reason"/> is filled for everything that was not stored,
 /// because "nothing happened" and "nothing was due" and "the switch is off" look identical without it.</summary>
-public sealed record RefreshSourceReport(string Source, SourceRefresh Decision, string? Reason, DateTimeOffset? RetryAt, bool Stored)
+public sealed record RefreshSourceReport(
+    string Source,
+    SourceRefresh Decision,
+    string? Reason,
+    DateTimeOffset? RetryAt,
+    bool Stored,
+    TimeSpan Duration = default)
 {
     public bool Refreshed => Stored;
+
+    /// <summary>
+    /// A source the pass did not read because the cache already had it, inside its minimum age. It is the other half of
+    /// the ratio the plan asks to be logged: hits are reads that were not paid for, and a pass that never hits is reading
+    /// the same sources over and over.
+    /// </summary>
+    public bool Hit => Decision == SourceRefresh.NotDue;
 }
 
 /// <summary>
@@ -21,6 +34,18 @@ public sealed record RefreshReport(
     int Cleaned = 0)
 {
     public int Refreshed => Sources.Count(source => source.Stored);
+
+    /// <summary>Sources the cache already answered, so nothing was read.</summary>
+    public int Hits => Sources.Count(source => source.Hit);
+
+    /// <summary>
+    /// Refreshes per hit: how much of a pass was paid for against how much the cache answered. Zero when nothing was
+    /// refreshed, which is a real answer (a pass of pure hits), so it is not treated as an error.
+    /// </summary>
+    public double RefreshToHitRatio => Hits == 0 ? Refreshed : (double)Refreshed / Hits;
+
+    /// <summary>How long the reads in this pass took, added up.</summary>
+    public TimeSpan Elapsed => Sources.Aggregate(TimeSpan.Zero, (total, source) => total + source.Duration);
 
     public int Failed => Sources.Count(source => source.Reason is { Length: > 0 } && !source.Stored && source.Decision == SourceRefresh.Refresh);
 }
@@ -149,8 +174,8 @@ public sealed class RefreshPass
             .ConfigureAwait(false);
 
         var reports = plan.Zip(fetched, (item, result) => result.Failure is { Length: > 0 }
-                ? new RefreshSourceReport(item.Source, item.Decision, "فشلت القراءة: " + result.Failure, item.RetryAt, Stored: false)
-                : new RefreshSourceReport(item.Source, item.Decision, Say(item.Decision), item.RetryAt, result.Fetched))
+                ? new RefreshSourceReport(item.Source, item.Decision, "فشلت القراءة: " + result.Failure, item.RetryAt, Stored: false, result.Duration)
+                : new RefreshSourceReport(item.Source, item.Decision, Say(item.Decision), item.RetryAt, result.Fetched, result.Duration))
             .ToList();
 
         // Cleanup rides along with the pass rather than being a separate chore somebody has to remember.

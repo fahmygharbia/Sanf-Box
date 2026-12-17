@@ -24,6 +24,8 @@ public sealed class RefreshPassTests
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
+
+
     private sealed class Memory : IContentCache
     {
         public Dictionary<string, CachedEntry> Entries { get; } = new(StringComparer.Ordinal);
@@ -71,6 +73,9 @@ public sealed class RefreshPassTests
 
         public List<string> Reads { get; } = [];
 
+        /// <summary>How long a read takes, so a test about timings has something to measure.</summary>
+        public TimeSpan Delay { get; init; }
+
         public string Name => "stub";
 
         public Task<ChannelLookup> ResolveAsync(ChannelHandle handle, CancellationToken cancellationToken) =>
@@ -90,7 +95,15 @@ public sealed class RefreshPassTests
 
             state.Notice = SourceNotice.Complete(pages: 1, products: 1, pageCap: 20);
             yield return new ChannelPost(handle, 1, Now.AddDays(-1), "شامبو", []);
-            await Task.Yield();
+
+            if (Delay > TimeSpan.Zero)
+            {
+                await Task.Delay(Delay);
+            }
+            else
+            {
+                await Task.Yield();
+            }
         }
     }
 
@@ -106,15 +119,22 @@ public sealed class RefreshPassTests
     /// One pass over a given store: what a second path into the pass would hold. Two of these over one store are the route
     /// and the worker, and anything the first records the second must plan from.
     /// </summary>
-    private static RefreshPass PassOver(Memory store, Stub source, bool enabled = true, int perRun = 20, int perDay = 100)
+    private static RefreshPass PassOver(
+        Memory store,
+        Stub source,
+        bool enabled = true,
+        int perRun = 20,
+        int perDay = 100,
+        TimeProvider? clock = null)
     {
-        var cache = new ReadingCache(store, FreshnessPolicy.Default, new Clock());
+        clock ??= new Clock();
+        var cache = new ReadingCache(store, FreshnessPolicy.Default, clock);
         var rules = new SourceRefreshRules(new RefreshPolicy(TimeSpan.FromHours(12), perRun, perDay), FailureBackoff.Default);
-        var work = new RefreshWork(cache, rules, new Clock());
-        var runner = new RefreshRunner(cache, new SingleFlight(), new Clock());
+        var work = new RefreshWork(cache, rules, clock);
+        var runner = new RefreshRunner(cache, new SingleFlight(), clock);
         var options = new RefreshOptions { Enabled = enabled };
 
-        return new RefreshPass(work, runner, new ChannelReading(source), cache, options, new Clock());
+        return new RefreshPass(work, runner, new ChannelReading(source), cache, options, clock);
     }
 
     private static Task<RefreshReport> Run(RefreshPass pass, IReadOnlyList<RefreshTarget> targets, int refreshesToday = 0) =>
@@ -285,6 +305,32 @@ public sealed class RefreshPassTests
         Assert.Equal(0, worker.Refreshed);
         // The one read the route made is the one the day's ceiling is counted from.
         Assert.Equal(1, await reads.ReadsSinceAsync(new DateTimeOffset(Now.UtcDateTime.Date, TimeSpan.Zero), TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>
+    /// The pass reports what it spent and what the cache answered: one read of five seconds, one source served from the
+    /// cache, so one refresh per hit.
+    /// </summary>
+    [Fact]
+    public async Task APassReportsItsTimingsAndItsHitsAgainstItsRefreshes()
+    {
+        var store = new Memory();
+        var source = new Stub { Delay = TimeSpan.FromMilliseconds(20) };
+        var reads = new ReadingCache(store, FreshnessPolicy.Default, new Clock());
+        var pass = PassOver(store, source);
+
+        await RunLikeTheProduct(pass, reads, [Target("shopa")]);
+
+        var second = await RunLikeTheProduct(pass, reads, [Target("shopa"), Target("shopb")]);
+
+        Assert.Equal(1, second.Refreshed);
+        Assert.Equal(1, second.Hits);
+        Assert.Equal(1.0, second.RefreshToHitRatio);
+        // The read took real time, so it is timed; the source the cache answered was not timed at all.
+        Assert.True(
+            second.Elapsed >= TimeSpan.FromMilliseconds(10),
+            "elapsed " + second.Elapsed + ": " + string.Join(" | ", second.Sources.Select(item => item.Source + "=" + item.Decision + "/" + item.Stored + "/" + item.Duration)));
+        Assert.Equal(TimeSpan.Zero, second.Sources.Single(item => item.Source == "shopa").Duration);
     }
 
     [Fact]

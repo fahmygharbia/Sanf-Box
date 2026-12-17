@@ -2,8 +2,12 @@ using SanfBox.Application.Jobs;
 
 namespace SanfBox.Application.Refresh;
 
-/// <summary>What one source's fetch produced, or why it produced nothing.</summary>
-public sealed record RefreshResult(string Source, bool Fetched, string? Payload, string? Failure);
+/// <summary>
+/// What one source's fetch produced, or why it produced nothing, and how long it took. The duration is here because the
+/// plan asks for timings and a hit ratio: a pass that reads ten sources in forty seconds and one that takes four minutes
+/// look identical in a count, and the difference is what tells an operator whether the schedule fits the day.
+/// </summary>
+public sealed record RefreshResult(string Source, bool Fetched, string? Payload, string? Failure, TimeSpan Duration = default);
 
 /// <summary>
 /// Runs one pass: takes the decisions from <see cref="RefreshWork"/>, fetches only what was decided, and writes each
@@ -54,6 +58,8 @@ public sealed class RefreshRunner
                 continue;
             }
 
+            var started = _clock.GetTimestamp();
+
             try
             {
                 // The candidate carries only what the fetch needs; the age and the pause are the plan's business.
@@ -80,7 +86,7 @@ public sealed class RefreshRunner
                         cancellationToken: cancellationToken)
                     .ConfigureAwait(false);
 
-                results.Add(new RefreshResult(item.Source, Fetched: true, payload, null));
+                results.Add(new RefreshResult(item.Source, Fetched: true, payload, null, _clock.GetElapsedTime(started)));
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
@@ -91,7 +97,7 @@ public sealed class RefreshRunner
                     .ConfigureAwait(false);
 
                 // The reason travels with the source: the next pass needs it for the backoff, and a person needs to see it.
-                results.Add(new RefreshResult(item.Source, Fetched: false, null, error.Message));
+                results.Add(new RefreshResult(item.Source, Fetched: false, null, error.Message, _clock.GetElapsedTime(started)));
             }
         }
 

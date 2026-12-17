@@ -54,11 +54,15 @@ public sealed class RefreshWorker : BackgroundService
                     .ConfigureAwait(false);
 
                 _logger.LogInformation(
-                    "Periodic refresh: {Refreshed} of {Sources} sources read, {Failed} failed, {Cleaned} old readings removed.",
+                    "Periodic refresh: {Refreshed} of {Sources} sources read, {Hits} served from cache, {Failed} failed, "
+                        + "{Cleaned} old readings removed in {Elapsed} ms, {Ratio} refreshes per hit.",
                     report.Refreshed,
                     report.Sources.Count,
+                    report.Hits,
                     report.Failed,
-                    report.Cleaned);
+                    report.Cleaned,
+                    (long)report.Elapsed.TotalMilliseconds,
+                    Math.Round(report.RefreshToHitRatio, 2));
             }
             catch (OperationCanceledException)
             {
