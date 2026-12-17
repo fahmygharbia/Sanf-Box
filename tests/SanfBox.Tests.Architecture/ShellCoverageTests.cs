@@ -66,6 +66,88 @@ public sealed class ShellCoverageTests
     }
 
     /// <summary>
+    /// The defect this check exists for: `/` rendered a shell with an empty outlet, and every test passed. The router takes
+    /// the first parent whose path matches the empty URL and activates it even when none of its children match, so two
+    /// empty-path shells are an ambiguity the compiler cannot see - and a shell that claims the empty path without a screen
+    /// for it is a header drawn around nothing.
+    /// </summary>
+    [Fact]
+    public void TheEmptyPathBelongsToOneShellAndThatShellHasAScreenForIt()
+    {
+        var parents = ShellParents();
+
+        Assert.True(parents.Count > 0, "no shell parents were found, so this check proved nothing");
+
+        var empty = parents.Where(parent => parent.Path.Length == 0).ToList();
+        Assert.True(empty.Count > 0, "no shell owns the empty path, so the index route has no shell");
+
+        // The router takes the first parent whose path matches the empty URL and activates it even when none of its children
+        // match, so the first empty-path shell is the one that owns `/` and it must have a screen there. A second one is fine
+        // only if it has no screen for the empty path, because that screen could never be reached.
+        Assert.True(
+            empty[0].Children.Contains(string.Empty),
+            "the first shell claiming the empty path has no screen for it, so / renders " + empty[0].Shell + " around an empty outlet");
+
+        var unreachable = empty.Skip(1).Where(parent => parent.Children.Contains(string.Empty)).Select(parent => parent.Shell).ToList();
+        Assert.True(
+            unreachable.Count == 0,
+            "a later shell also claims a screen for the empty path, which can never render: " + string.Join(", ", unreachable));
+
+        var shared = parents
+            .Where(parent => parent.Path.Length > 0)
+            .GroupBy(parent => parent.Path, StringComparer.Ordinal)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .ToList();
+        Assert.True(
+            shared.Count == 0,
+            "paths claimed by more than one shell: " + string.Join(", ", shared.Select(path => "'" + path + "'")));
+    }
+
+    /// <summary>The shell parents: their path, the shell that mounts them, and the child paths they declare.</summary>
+    private static List<(string Path, string Shell, List<string> Children)> ShellParents()
+    {
+        var text = File.ReadAllText(System.IO.Path.Combine(RepositoryRoot(), "frontend", "src", "app", "app.routes.ts"));
+        var matches = RoutePath.Matches(text);
+        var parents = new List<(string, string, List<string>)>();
+
+        for (var index = 0; index < matches.Count; index++)
+        {
+            var start = matches[index].Index + matches[index].Length;
+            var end = index + 1 < matches.Count ? matches[index + 1].Index : text.Length;
+            var block = text[start..end];
+
+            if (!block.Contains("component:", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var shell = ShellField.Match(block);
+            var children = new List<string>();
+
+            // Everything up to the next parent belongs to this one.
+            for (var child = index + 1; child < matches.Count; child++)
+            {
+                var childEnd = child + 1 < matches.Count ? matches[child + 1].Index : text.Length;
+                var childBlock = text[(matches[child].Index + matches[child].Length)..childEnd];
+                if (childBlock.Contains("component:", StringComparison.Ordinal))
+                {
+                    break;
+                }
+
+                if (childBlock.Contains("loadComponent", StringComparison.Ordinal))
+                {
+                    children.Add(matches[child].Groups["path"].Value);
+                }
+            }
+
+            parents.Add((matches[index].Groups["path"].Value, shell.Success ? shell.Groups["shell"].Value : "unknown", children));
+        }
+
+        return parents;
+    }
+
+    /// <summary>
     /// The reason the shells exist: a trader's navigation must not carry an admin's screens, and neither may offer a
     /// destination that is not a screen. A link added to the wrong list is how the mixed bar comes back, one item at a time.
     /// </summary>

@@ -12,8 +12,34 @@ import { TraderShell } from './shells/trader-shell';
  *
  * Every leaf carries `data: { shell }` and ShellCoverageTests fails the build if a route belongs to no shell, to two, or is
  * missing from the capture list.
+ *
+ * The order of the two empty-path shells is not cosmetic. For `/`, the router takes the first parent whose path matches the
+ * empty URL, and if that parent has no child for the empty path it still activates the parent - which is a shell drawn around
+ * nothing. The trader shell therefore comes first, because it owns `/`, and the public shell's children all have their own
+ * paths. ShellCoverageTests holds that rule from both ends.
  */
 export const routes: Routes = [
+  {
+    path: '',
+    component: TraderShell,
+    canActivate: [signedIn],
+    data: { shell: 'trader' },
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        canActivate: [signedIn],
+        data: { shell: 'trader' },
+        loadComponent: () => import('./features/pack/pack-page').then((module) => module.PackPage),
+      },
+      {
+        path: 'suppliers',
+        canActivate: [signedIn],
+        data: { shell: 'trader' },
+        loadComponent: () => import('./features/suppliers/suppliers-page').then((module) => module.SuppliersPage),
+      },
+    ],
+  },
   {
     path: '',
     component: PublicShell,
@@ -33,27 +59,6 @@ export const routes: Routes = [
         path: 'reset',
         data: { shell: 'public' },
         loadComponent: () => import('./features/reset/reset-page').then((module) => module.ResetPage),
-      },
-    ],
-  },
-  {
-    path: '',
-    component: TraderShell,
-    canActivate: [signedIn],
-    data: { shell: 'trader' },
-    children: [
-      {
-        path: '',
-        pathMatch: 'full',
-        canActivate: [signedIn],
-        data: { shell: 'trader' },
-        loadComponent: () => import('./features/pack/pack-page').then((module) => module.PackPage),
-      },
-      {
-        path: 'suppliers',
-        canActivate: [signedIn],
-        data: { shell: 'trader' },
-        loadComponent: () => import('./features/suppliers/suppliers-page').then((module) => module.SuppliersPage),
       },
     ],
   },

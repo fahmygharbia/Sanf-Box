@@ -79,6 +79,18 @@ const main = async () => {
         for (const route of routes) {
           await page.goto(`${base}${route.path}`, { waitUntil: 'networkidle' });
           await page.waitForTimeout(300);
+
+          // A shell can render around an empty outlet: the header draws, the page looks built, and the screen inside it is
+          // nothing. That shipped once, on `/`, and every test passed. So a capture that finds no text inside the shell's
+          // outlet fails the job and names the route instead of quietly producing a picture of a header.
+          const rendered = await page.evaluate(() => {
+            const outlet = document.querySelector('main');
+            return { text: (outlet?.innerText ?? '').trim().length, shell: document.querySelector('app-public-shell, app-trader-shell, app-admin-shell')?.tagName ?? null };
+          });
+          if (rendered.text === 0) {
+            throw new Error(`${route.name} (${route.path}) rendered no content inside its shell at ${width}px ${scheme}: the shell drew ${rendered.shell ?? 'nothing'} and the outlet was empty`);
+          }
+
           const file = path.join(out, `${route.name}-${width}-${scheme}.png`);
           await page.screenshot({ path: file, fullPage: true });
           digests.set(`${route.name}-${width}-${scheme}`, createHash('sha256').update(await readFile(file)).digest('hex'));
