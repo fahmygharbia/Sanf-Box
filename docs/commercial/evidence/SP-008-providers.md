@@ -186,3 +186,22 @@ the confirmation carries its date and sources, and a reader handed an unconfirme
 mutation-checked: dropping the refusal fails the reader test, and dropping an id from the confirmed set fails the catalogue
 test.
 
+## The model choice is a spend decision, and here is the table
+
+Read from Google's pricing and deprecation pages on 17 December 2026
+(https://ai.google.dev/gemini-api/docs/pricing and https://ai.google.dev/gemini-api/docs/deprecations). Prices are per million
+tokens, paid tier, USD.
+
+| Model id | Input | Output (incl. thinking) | Free tier | Status on that date |
+| --- | --- | --- | --- | --- |
+| `gemini-3.5-flash-lite` | $0.30 | $2.50 | Free of charge | No shutdown date announced |
+| `gemini-4-hydrogen` | $1.50 | $7.50 | Free of charge | Current |
+| `gemini-4-neon` | $3.00 | $15.00 | Not available | Current |
+| `gemini-4-carbon` | $4.00 | $20.00 | Not available | Current |
+
+The default stays `gemini-4-hydrogen` until the owner chooses. For extracting a few fields from a product image the cheap tier
+is probably enough and `gemini-3.5-flash-lite` is six times cheaper on input and eight times on output; for a shop whose images
+are messy, the stronger tiers buy accuracy. Both hydrogen and flash-lite have a free tier, and carbon and neon do not, so a
+pilot on the free path could run on hydrogen at no charge - but that is the owner's call, in one line, and this file is where
+it is recorded when he makes it.
+
