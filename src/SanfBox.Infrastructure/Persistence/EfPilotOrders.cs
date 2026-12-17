@@ -71,6 +71,20 @@ public sealed class EfPilotOrders : IPilotOrderStore
         return row is null ? null : ToOrder(row);
     }
 
+    public async Task<PilotOrder?> FindByGrantAsync(string token, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(token);
+
+        await using var context = _contexts();
+
+        var row = await context.PilotOrders
+            .AsNoTracking()
+            .FirstOrDefaultAsync(candidate => candidate.GrantToken == token, cancellationToken)
+            .ConfigureAwait(false);
+
+        return row is null ? null : ToOrder(row);
+    }
+
     public async Task<IReadOnlyList<PilotOrder>> ListAsync(string accountId, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(accountId);

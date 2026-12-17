@@ -2693,6 +2693,51 @@ app.MapPost("/api/orders/{reference}/refund", async (
     return Results.Ok(PilotOrderViews.Of(order, now));
 }).RequireAuthorization("Admin");
 
+// Handing the buyer their link. The token is issued once, when the operator is ready to deliver, and the link it makes works once.
+app.MapPost("/api/orders/{reference}/grant", async (
+    string reference,
+    [FromServices] SanfBox.Application.Publishing.IPilotOrderStore? orders,
+    TimeProvider clock,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (orders is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var order = await orders.FindAsync(reference, cancellationToken).ConfigureAwait(false);
+    if (order is null || order.AccountId != account)
+    {
+        return Results.NotFound(new { error = "الأوردر ده مش موجود." });
+    }
+
+    var now = clock.GetUtcNow();
+    try
+    {
+        order = order.IssueGrant(Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture), now);
+    }
+    catch (InvalidOperationException error)
+    {
+        return Results.Conflict(new { error = error.Message });
+    }
+
+    await orders.SaveAsync(order, cancellationToken).ConfigureAwait(false);
+    return Results.Ok(new
+    {
+        reference = order.Reference,
+        downloadUrl = $"/api/orders/download/{order.GrantToken}",
+        issuedAt = order.GrantIssuedAt,
+        expiresAt = order.DownloadExpiresAt,
+    });
+}).RequireAuthorization("Admin");
+
 app.MapGet("/api/orders", async (
     [FromServices] SanfBox.Application.Publishing.IPilotOrderStore? orders,
     TimeProvider clock,

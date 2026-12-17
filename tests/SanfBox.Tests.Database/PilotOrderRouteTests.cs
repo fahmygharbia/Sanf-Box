@@ -196,6 +196,32 @@ public sealed class PilotOrderRouteTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TheBuyersLinkIsIssuedOnceAndOnlyForAPaidOrder()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var reference = await PlaceAsync();
+
+        // Nothing is delivered for an order nobody paid.
+        var tooEarly = await _owner.PostAsync($"/api/orders/{reference}/grant", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.Conflict, tooEarly.StatusCode);
+
+        await _owner.PostAsJsonAsync(
+            $"/api/orders/{reference}/confirm",
+            new { settlementReference = "bank-7781", amount = 4200m, verifiedBy = "operator@sanfbox" },
+            cancellationToken);
+
+        var issued = await _owner.PostAsync($"/api/orders/{reference}/grant", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, issued.StatusCode);
+        var link = await issued.Content.ReadFromJsonAsync<GrantAnswer>(cancellationToken);
+        Assert.StartsWith("/api/orders/download/", link!.DownloadUrl, StringComparison.Ordinal);
+        Assert.NotNull(link.ExpiresAt);
+
+        // One link per order: a second one would be a second delivery.
+        var again = await _owner.PostAsync($"/api/orders/{reference}/grant", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+    }
+
+    [Fact]
     public async Task AStrangerCanDoNoneOfIt()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -235,6 +261,9 @@ internal sealed record OrderAnswer(
     RefundAnswer? Refund);
 
 internal sealed record OrderListAnswer(List<OrderAnswer> Orders);
+
+/// <summary>The grant route's answer: the buyer's link and when it closes.</summary>
+internal sealed record GrantAnswer(string Reference, string DownloadUrl, DateTimeOffset? IssuedAt, DateTimeOffset? ExpiresAt);
 
 internal sealed record SettlementAnswer(string Reference, decimal Amount, string VerifiedBy, DateTimeOffset VerifiedAt);
 

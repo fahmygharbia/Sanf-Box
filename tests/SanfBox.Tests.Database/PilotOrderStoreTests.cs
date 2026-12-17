@@ -135,6 +135,19 @@ public abstract class PilotOrderStoreTests : LiveDatabaseTests
     }
 
     [Fact]
+    public async Task ADownloadTokenFindsItsOrderAndATokenNobodyIssuedFindsNothing()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var paid = Placed.AddHours(2);
+        var order = NewOrder().Confirm(new Settlement("bank-7781", 4200m, "operator", paid), paid).IssueGrant("grant-token-9", paid);
+        await Store().SaveAsync(order, cancellationToken);
+
+        var found = await Store().FindByGrantAsync("grant-token-9", cancellationToken);
+        Assert.Equal(order.Reference, found!.Reference);
+        Assert.Null(await Store().FindByGrantAsync("grant-token-nobody-issued", cancellationToken));
+    }
+
+    [Fact]
     public async Task OneAccountsOrdersAreItsOwnAndTheDayCountIsEverybodys()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

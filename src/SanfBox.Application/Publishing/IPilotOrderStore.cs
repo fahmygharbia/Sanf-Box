@@ -14,6 +14,12 @@ public interface IPilotOrderStore
     /// <summary>The order with that reference, or null when nothing carries it.</summary>
     Task<PilotOrder?> FindAsync(string reference, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The order a download token belongs to, or null when no order carries it. The buyer has no account, so the token is the only
+    /// thing a download request arrives with.
+    /// </summary>
+    Task<PilotOrder?> FindByGrantAsync(string token, CancellationToken cancellationToken);
+
     /// <summary>One account's orders, newest first.</summary>
     Task<IReadOnlyList<PilotOrder>> ListAsync(string accountId, CancellationToken cancellationToken);
 
