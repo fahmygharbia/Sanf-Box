@@ -1,0 +1,133 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using SanfBox.Application.Publishing;
+using SanfBox.Domain.Publishing;
+using SanfBox.Infrastructure.Persistence;
+
+namespace SanfBox.Tests.Database;
+
+/// <summary>
+/// The publishing routes over HTTP: a draft is published, the link answers with no account at all, withdrawing it kills it at once,
+/// and a link whose window has closed answers the same as a withdrawn one. The leak assertion runs over the body the public route
+/// actually returns, which is the only place it can be checked for real.
+/// </summary>
+[Collection("live-database")]
+public sealed class PublicationRouteTests : IAsyncLifetime
+{
+    private const string OwnerEmail = "owner@example.com";
+    private const string OwnerPassword = "owner-password-1";
+    private const string ClientHeader = "X-Sanf-Client";
+    private const string ClientValue = "web";
+
+    private WebApplicationFactory<Program>? _factory;
+    private string _connection = string.Empty;
+    private HttpClient _owner = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        _connection = LiveDatabase.SqlServer();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var options = new DbContextOptionsBuilder<SqlServerSanfBoxDbContext>().UseSqlServer(_connection).Options;
+        await using (var context = new SqlServerSanfBoxDbContext(options))
+        {
+            await context.Database.EnsureDeletedAsync(cancellationToken);
+            await context.Database.MigrateAsync(cancellationToken);
+        }
+
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ConnectionStrings:SanfBox", _connection);
+            builder.UseSetting("Security:MasterKey", Convert.ToBase64String(new byte[32]));
+            builder.UseSetting("Accounts:OwnerEmail", OwnerEmail);
+            builder.UseSetting("Database:AutoMigrate", "false");
+        });
+
+        _owner = _factory.CreateClient();
+        _owner.DefaultRequestHeaders.Add(ClientHeader, ClientValue);
+
+        var signedIn = await _owner.PostAsJsonAsync("/api/auth/sign-in", new { email = OwnerEmail, password = OwnerPassword }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, signedIn.StatusCode);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _factory?.Dispose();
+
+        if (!string.IsNullOrWhiteSpace(_connection))
+        {
+            Microsoft.Data.SqlClient.SqlConnection.ClearAllPools();
+            var options = new DbContextOptionsBuilder<SqlServerSanfBoxDbContext>().UseSqlServer(_connection).Options;
+            await using var context = new SqlServerSanfBoxDbContext(options);
+            await context.Database.EnsureDeletedAsync(CancellationToken.None);
+        }
+    }
+
+    private async Task<string> PublishAsync()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var draft = await _owner.PostAsJsonAsync("/api/packages/drafts", new { formats = new[] { "pdf" } }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
+        var id = (await draft.Content.ReadFromJsonAsync<DraftView>(cancellationToken))!.Id;
+
+        var published = await _owner.PostAsync($"/api/packages/drafts/{id}/publish", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+        var answer = await published.Content.ReadFromJsonAsync<PublishedAnswer>(cancellationToken);
+        Assert.False(string.IsNullOrWhiteSpace(answer!.Token));
+        return answer.Token;
+    }
+
+    [Fact]
+    public async Task APublishedLinkOpensWithNoAccountAndDiesTheMomentItIsWithdrawn()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var token = await PublishAsync();
+
+        using var stranger = _factory!.CreateClient();
+        var opened = await stranger.GetAsync($"/api/published/{token}", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, opened.StatusCode);
+
+        var body = await opened.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("supplierTitle", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("t.me", body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("sourceReference", body, StringComparison.OrdinalIgnoreCase);
+
+        var withdrawn = await _owner.PostAsync($"/api/publications/{token}/unpublish", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, withdrawn.StatusCode);
+
+        var afterWithdrawal = await stranger.GetAsync($"/api/published/{token}", cancellationToken);
+        Assert.Equal(HttpStatusCode.Gone, afterWithdrawal.StatusCode);
+    }
+
+    [Fact]
+    public async Task ALinkWhoseWindowHasClosedAnswersAsGone()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var store = _factory!.Services.GetRequiredService<IPublicationStore>();
+        var closed = Publication.Publish("token-closed", "account-1", "draft-1", version: 1, DateTimeOffset.UtcNow.AddDays(-30));
+
+        await store.SaveAsync(closed, "{\"supplierTitle\":\"مورد\",\"rows\":[]}", cancellationToken);
+
+        using var stranger = _factory.CreateClient();
+        var answer = await stranger.GetAsync("/api/published/token-closed", cancellationToken);
+
+        Assert.Equal(HttpStatusCode.Gone, answer.StatusCode);
+    }
+
+    [Fact]
+    public async Task ATokenNobodyPublishedAnswersAsNotFound()
+    {
+        using var stranger = _factory!.CreateClient();
+
+        var answer = await stranger.GetAsync("/api/published/token-never-published", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NotFound, answer.StatusCode);
+    }
+}
+
+/// <summary>The publish route's answer: the link, its version and when it closes.</summary>
+internal sealed record PublishedAnswer(string Token, int Version, DateTimeOffset PublishedAt, DateTimeOffset ExpiresAt, string Url);
