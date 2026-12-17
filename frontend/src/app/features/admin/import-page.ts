@@ -193,6 +193,15 @@ export class ImportPage implements OnInit {
     });
   }
 
+  /**
+   * The one rule for a fault's sentence, on every path: a row fault reads "the field's word: the reason" and a file fault is
+   * its own sentence. The word comes from the server with the fault, so no path has to know a payload's vocabulary - and a path
+   * that printed only the reason would be the same defect as one that printed the raw key.
+   */
+  private faultSentence(fault: { fieldLabel: string; detail: string }): string {
+    return `${fault.fieldLabel}: ${fault.detail}`;
+  }
+
   /** One field of the typed product, so the form does not need a signal per input. */
   protected setField(field: keyof ManualDraft, value: string): void {
     this.draft.set({ ...this.draft(), [field]: value });
@@ -231,7 +240,7 @@ export class ImportPage implements OnInit {
           this.productError.set(body?.error ?? 'المنتج مش اتسجل.');
           this.productFaults.set([
             ...(body?.faults ?? []).map((fault) => fault.detail),
-            ...(body?.rowFaults ?? []).map((fault) => `${fault.fieldLabel}: ${fault.detail}`),
+            ...(body?.rowFaults ?? []).map((fault) => this.faultSentence(fault)),
           ]);
           this.savingProduct.set(false);
         },
@@ -258,7 +267,10 @@ export class ImportPage implements OnInit {
     this.imports.createFromPictures(this.supplierId(), this.batch()).subscribe({
       next: (outcome) => {
         this.batchNote.set(`اتعمل ${this.arabicDigits(outcome.committed)} منتج من ${this.arabicDigits(outcome.rows)} صورة.`);
-        this.batchFaults.set([...outcome.faults.map((fault) => fault.detail), ...outcome.rowFaults.map((fault) => `${fault.detail}`)]);
+        this.batchFaults.set([
+          ...outcome.faults.map((fault) => fault.detail),
+          ...outcome.rowFaults.map((fault) => this.faultSentence(fault)),
+        ]);
         this.sendingBatch.set(false);
         this.batch.set([]);
         this.loadRuns();
@@ -268,7 +280,7 @@ export class ImportPage implements OnInit {
         this.batchError.set(body?.error ?? 'الصور مش اترفعت.');
         this.batchFaults.set([
           ...(body?.faults ?? []).map((fault) => fault.detail),
-          ...(body?.rowFaults ?? []).map((fault) => `${fault.fieldLabel}: ${fault.detail}`),
+          ...(body?.rowFaults ?? []).map((fault) => this.faultSentence(fault)),
         ]);
         this.sendingBatch.set(false);
       },
@@ -344,7 +356,7 @@ export class ImportPage implements OnInit {
       unit: null,
       problems: outcome.rowFaults
         .filter((fault) => fault.row === number)
-        .map((fault) => `${fault.fieldLabel}: ${fault.detail}`),
+        .map((fault) => this.faultSentence(fault)),
       refused: true,
     }));
 

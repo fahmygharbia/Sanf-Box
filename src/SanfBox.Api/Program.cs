@@ -2901,7 +2901,16 @@ app.MapPost("/api/imports/products", async (
         {
             error = "المنتج مش اتسجل.",
             faults = result.Faults.Select(fault => new { code = fault.Code, detail = fault.Detail }),
-            rowFaults = result.RowFaults.Select(fault => new { row = fault.Row, field = fault.Field, code = fault.Code, detail = fault.Detail }),
+            // The third path that can return a row fault, and it carries the same label: a screen prints what it is given,
+            // so a path that forgets one renders "undefined" where a word belongs.
+            rowFaults = result.RowFaults.Select(fault => new
+            {
+                row = fault.Row,
+                field = fault.Field,
+                fieldLabel = SanfBox.Domain.Importing.ImportFieldLabels.For(fault.Field),
+                code = fault.Code,
+                detail = fault.Detail,
+            }),
         });
 }).RequireAuthorization().DisableAntiforgery();
 

@@ -1043,6 +1043,60 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         await ExpectAsync(hidden, HttpStatusCode.BadRequest, "a build of the hidden supplier on its port");
     }
 
+    /// <summary>
+    /// Every path that can answer with a row fault carries the word for its field. Three of them exist - an import outcome, a
+    /// picture batch and a typed product - and a screen prints what it is given, so one path that forgets the label renders
+    /// "undefined" where a word belongs. This drives all three rather than the two that were remembered.
+    /// </summary>
+    [Fact]
+    public async Task EveryFaultPathNamesItsFieldInWords()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var supplier = await NewSupplierAsync("labelled");
+
+        // 1. An import outcome: a row with no name.
+        using var csv = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes("اسم المنتج,السعر\n,55\n")), "file", "nameless.csv" },
+            { new StringContent(supplier), "supplierId" },
+        };
+
+        var preview = await _owner.PostAsync("/api/imports", csv, cancellationToken);
+        await ExpectAsync(preview, HttpStatusCode.OK, "a preview with a refused row");
+        var previewBody = await preview.Content.ReadFromJsonAsync<ImportPreviewRow>(cancellationToken);
+        var previewFault = Assert.Single(previewBody!.RowFaults ?? []);
+        Assert.Equal("الاسم", previewFault.FieldLabel);
+
+        // 2. A typed product: a price that is not a number.
+        using var product = new MultipartFormDataContent
+        {
+            { new StringContent("شامبو"), "title" },
+            { new StringContent("مش رقم"), "unitPrice" },
+            { new StringContent(supplier), "supplierId" },
+        };
+
+        var refused = await _owner.PostAsync("/api/imports/products", product, cancellationToken);
+        await ExpectAsync(refused, HttpStatusCode.BadRequest, "a typed product with a price that is not a number");
+        var refusedBody = await refused.Content.ReadFromJsonAsync<ManualProductAnswer>(cancellationToken);
+        var productFault = Assert.Single(refusedBody!.RowFaults ?? []);
+        Assert.Equal("سعر الوحدة", productFault.FieldLabel);
+
+        // 3. A picture batch: a file that is not a picture.
+        using var pictures = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes("not an image")), "files", "notes.png" },
+            { new StringContent(supplier), "supplierId" },
+        };
+
+        var batch = await _owner.PostAsync("/api/imports/pictures", pictures, cancellationToken);
+        await ExpectAsync(batch, HttpStatusCode.BadRequest, "a batch of one file that is not a picture");
+        var batchBody = await batch.Content.ReadFromJsonAsync<ManualProductAnswer>(cancellationToken);
+        var batchFault = Assert.Single(batchBody!.RowFaults ?? []);
+        Assert.Equal("الصورة", batchFault.FieldLabel);
+    }
+
+    private sealed record ManualProductAnswer(string? Error, List<ImportFaultRow>? Faults, List<ImportRowFaultRow>? RowFaults);
+
     [Fact]
     public async Task AnImportPreviewAnswersWithItsColumnsRowsAndFaults()
     {
@@ -1065,7 +1119,11 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         var rowFaults = preview.RowFaults ?? [];
         var columns = preview.Columns ?? [];
         Assert.Equal(1, preview.Rows);
-        Assert.Equal("missing-title", Assert.Single(rowFaults).Code);
+        var missingTitle = Assert.Single(rowFaults);
+        Assert.Equal("missing-title", missingTitle.Code);
+        // The word for the field travels with the fault: the screen prints what it is given, so a path that forgets the label
+        // renders "undefined" where a word belongs.
+        Assert.Equal("الاسم", missingTitle.FieldLabel);
         Assert.Contains(columns, column => column.Field == "Title");
         Assert.Contains(columns, column => column.Field == "UnitPrice");
 
@@ -1199,7 +1257,7 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
 
     private sealed record ImportFaultRow(string Code, string Detail);
 
-    private sealed record ImportRowFaultRow(int Row, string Field, string Code, string Detail);
+    private sealed record ImportRowFaultRow(int Row, string Field, string? FieldLabel, string Code, string Detail);
 
     private sealed record ImportListRow(string Id, string Source, string FileName, string State);
 
