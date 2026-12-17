@@ -43,7 +43,10 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px 20px;
+  /* A 56px bar, sized around the 28px mark rather than around its padding: the mark is the identity, and it needs the height
+     to keep the scoop it is drawn with. */
+  min-height: 56px;
+  padding: 0 20px;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
   position: sticky;
@@ -70,12 +73,28 @@ body {
   flex-shrink: 0;
 }
 
-/* The v7 lockup, at its own size: the file is a 2x crop of 176x44, so it sits at 88x22 and the bar's own padding places
-   it. Nothing here recolours or re-cuts it. */
-.brand .lockup {
+/* The v7 mark, drawn from the approved SVG at 28px. Its fills are the asset's own: brand green in light, mint in dark. */
+.brand .mark {
   display: block;
-  width: 88px;
-  height: 22px;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  fill: #0d654f;
+}
+
+:root[data-theme='dark'] .brand .mark {
+  fill: #65c7a7;
+}
+
+/* The name is text beside the mark, not part of a lockup crop, so it can be smaller than the mark and stay sharp. */
+.brand .wordmark {
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.brand .tag {
+  font-size: 13px;
 }
 
 .tag {
@@ -104,7 +123,7 @@ body {
 
 .aside {
   position: sticky;
-  top: 82px;
+  top: 76px;
   display: flex;
   flex-direction: column;
   gap: 2px;

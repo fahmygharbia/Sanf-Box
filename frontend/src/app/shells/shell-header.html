@@ -1,8 +1,12 @@
 <header class="bar">
   <div class="brand">
-    <!-- The lockup carries the mark and the wordmark, at its own 2x size (176x44 -> 88x22). The theme decides which file,
-         because the app's toggle sets data-theme and no media query can follow it. -->
-    <img class="lockup" [src]="lockup()" width="88" height="22" alt="Sanf Box" />
+    <!-- The mark from the approved v7 SVG, not a 2x PNG: at 28px a scaled-down raster softens the scoop until the mark reads
+         as a plain dome. The fills are the asset's own - brand green in light, mint in dark - keyed to the app's data-theme
+         rather than a media query, so the header follows the theme the person chose in the app. -->
+    <svg class="mark" viewBox="0 0 100 100" width="28" height="28" role="img" aria-label="Sanf Box">
+      <path d="M0,36 A36,36 0 0 1 36,0 H53.668 A13,13 0 0 1 66.525,14.918 A48,48 0 0 0 92.754,65.042 A13,13 0 0 1 100,76.699 V70 A30,30 0 0 1 70,100 H30 A30,30 0 0 1 0,70 Z" />
+    </svg>
+    <span class="wordmark">Sanf Box</span>
     @if (tag()) {
       <span class="tag">{{ tag() }}</span>
     }
