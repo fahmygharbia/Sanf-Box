@@ -2592,7 +2592,7 @@ app.MapPost("/api/orders", async (
     SanfBox.Domain.Publishing.PilotOrder order;
     try
     {
-        order = SanfBox.Domain.Publishing.PilotOrder.Place(account, draft.Id, draft.Version, amount, currency, now, sequence);
+        order = SanfBox.Domain.Publishing.PilotOrder.Place(account, draft.Id, draft.Version, amount, currency, now, sequence, request.PackId);
     }
     catch (ArgumentException error)
     {
@@ -2757,6 +2757,7 @@ app.MapPost("/api/orders/{reference}/refund", async (
 app.MapPost("/api/orders/{reference}/grant", async (
     string reference,
     [FromServices] SanfBox.Application.Publishing.IPilotOrderStore? orders,
+    PackStore? packs,
     TimeProvider clock,
     HttpContext http,
     CancellationToken cancellationToken) =>
@@ -2779,6 +2780,25 @@ app.MapPost("/api/orders/{reference}/grant", async (
     }
 
     var now = clock.GetUtcNow();
+
+    // The buyer receives the pack the order was sold from, not a rebuild from a catalogue that may have moved since. The file is
+    // attached before the link exists, so a link is never handed over for a delivery that cannot happen - and if the pack is not in
+    // this session, nothing is spent: no file, no token, and the operator rebuilds and issues again.
+    if (!order.HasFile)
+    {
+        var built = order.PackId is { Length: > 0 } packId ? packs?.TryFile(packId, SanfBox.Application.Ports.PackFormat.Xlsx, account) : null;
+        if (built is null)
+        {
+            return Results.Conflict(new
+            {
+                error = "ملف الباقة مش موجود في الجلسة دي، فمفيش حاجة تتبعت. استخرج الباقة تاني من شاشة الباقات، وبعدها ابعت اللينك.",
+            });
+        }
+
+        order = order.AttachFile(built.Value.Name, "xlsx", built.Value.Bytes, now);
+        await orders.SaveAsync(order, cancellationToken).ConfigureAwait(false);
+    }
+
     try
     {
         order = order.IssueGrant(Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture), now);
@@ -3895,7 +3915,7 @@ internal sealed record SettingsModel(int? TableSampleSize, bool? CountEmptySearc
 internal sealed record EmailTemplateModel(string? Subject, string? Body, string? ButtonLabel);
 
 /// <summary>Placing a pilot order: the package, the amount, and the currency it is quoted in.</summary>
-internal sealed record PlaceOrderModel(string? DraftId, decimal? Amount, string? Currency);
+internal sealed record PlaceOrderModel(string? DraftId, decimal? Amount, string? Currency, string? PackId = null);
 
 /// <summary>Confirming one: what a person saw on a statement, and who looked.</summary>
 internal sealed record ConfirmOrderModel(string? SettlementReference, decimal? Amount, string? VerifiedBy);

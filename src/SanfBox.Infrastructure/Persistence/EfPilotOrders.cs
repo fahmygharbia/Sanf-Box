@@ -62,6 +62,7 @@ public sealed class EfPilotOrders : IPilotOrderStore
         row.GrantToken = order.GrantToken;
         row.GrantIssuedAt = order.GrantIssuedAt;
         row.GrantUsedAt = order.GrantUsedAt;
+        row.PackId = order.PackId;
         row.DeliveredFileName = order.DeliveredFileName;
         row.DeliveredFormat = order.DeliveredFormat;
         row.DeliveredAttachedAt = order.DeliveredAttachedAt;
@@ -156,5 +157,6 @@ public sealed class EfPilotOrders : IPilotOrderStore
         row.DeliveredFileName,
         row.DeliveredFormat,
         row.DeliveredBytes,
-        row.DeliveredAttachedAt);
+        row.DeliveredAttachedAt,
+        row.PackId);
 }

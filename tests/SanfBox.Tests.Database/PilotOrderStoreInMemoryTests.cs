@@ -88,6 +88,20 @@ public sealed class PilotOrderStoreInMemoryTests
     }
 
     [Fact]
+    public async Task ThePackAnOrderWasSoldFromIsRemembered()
+    {
+        var store = NewStore();
+        var cancellationToken = Xunit.TestContext.Current.CancellationToken;
+        var order = PilotOrder.Place("account-1", "draft-1", 2, 4200m, "EGP", Placed, 1, packId: "pack-abc123");
+
+        await store.SaveAsync(order, cancellationToken);
+        var found = await store.FindAsync(order.Reference, cancellationToken);
+
+        // The file a buyer receives is that pack's, so which pack the order was sold from has to survive the round trip.
+        Assert.Equal("pack-abc123", found!.PackId);
+    }
+
+    [Fact]
     public async Task AGivenBackOrderKeepsTheSaleAndTheReason()
     {
         var store = NewStore();

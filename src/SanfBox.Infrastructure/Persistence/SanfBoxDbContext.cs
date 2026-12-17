@@ -413,6 +413,7 @@ public abstract class SanfBoxDbContext : DbContext
             order.Property(row => row.RefundReason).HasMaxLength(512);
 
             order.Property(row => row.GrantToken).HasMaxLength(64);
+            order.Property(row => row.PackId).HasMaxLength(64);
             order.Property(row => row.DeliveredFileName).HasMaxLength(256);
             order.Property(row => row.DeliveredFormat).HasMaxLength(16);
 

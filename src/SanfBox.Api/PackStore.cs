@@ -165,6 +165,34 @@ public sealed class PackStore
         return Results.File(bytes, PackFileFacts.ContentType(format), name);
     }
 
+    /// <summary>
+    /// The built file's bytes and the name it should arrive with, for something that is not an HTTP response - a delivered order,
+    /// for instance. Fails closed: a pack this session does not hold, or one built for another account, yields null rather than
+    /// somebody else's file.
+    /// </summary>
+    public (byte[] Bytes, string Name)? TryFile(string id, PackFormat format, string? accountId)
+    {
+        if (!_packs.TryGetValue(id, out var pack))
+        {
+            return null;
+        }
+
+        if (pack.AccountId is not { Length: > 0 } owner || !string.Equals(owner, accountId, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var stem = pack.Name[..^PackFileFacts.Extension(PackFormat.Docx).Length];
+        var bytes = format switch
+        {
+            PackFormat.Pdf => pack.Pdf,
+            PackFormat.Xlsx => pack.Xlsx,
+            _ => pack.Docx,
+        };
+
+        return (bytes, stem + PackFileFacts.Extension(format));
+    }
+
     public IResult File(string id, PackFormat format)
     {
         if (!_packs.TryGetValue(id, out var pack))

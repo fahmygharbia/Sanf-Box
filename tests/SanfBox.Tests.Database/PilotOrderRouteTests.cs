@@ -211,6 +211,17 @@ public sealed class PilotOrderRouteTests : IAsyncLifetime
             new { settlementReference = "bank-7781", amount = 4200m, verifiedBy = "operator@sanfbox" },
             cancellationToken);
 
+        // A link is only handed over for a delivery that can happen: with no built pack in the session, issuing refuses and spends
+        // nothing - no token, no file.
+        var withoutFile = await _owner.PostAsync($"/api/orders/{reference}/grant", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.Conflict, withoutFile.StatusCode);
+
+        var store = _factory!.Services.GetRequiredService<SanfBox.Application.Publishing.IPilotOrderStore>();
+        var unpaid = await store.FindAsync(reference, cancellationToken);
+        await store.SaveAsync(
+            unpaid!.AttachFile("package.xlsx", "xlsx", [1, 2, 3], DateTimeOffset.UtcNow),
+            cancellationToken);
+
         var issued = await _owner.PostAsync($"/api/orders/{reference}/grant", content: null, cancellationToken);
         Assert.Equal(HttpStatusCode.OK, issued.StatusCode);
         var link = await issued.Content.ReadFromJsonAsync<GrantAnswer>(cancellationToken);

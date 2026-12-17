@@ -53,7 +53,8 @@ public sealed record PilotOrder(
     string? DeliveredFileName = null,
     string? DeliveredFormat = null,
     byte[]? DeliveredBytes = null,
-    DateTimeOffset? DeliveredAttachedAt = null)
+    DateTimeOffset? DeliveredAttachedAt = null,
+    string? PackId = null)
 {
     /// <summary>How long a buyer keeps a bought package: thirty days from confirmation. Not the sample's window.</summary>
     public static int DownloadWindowDays => 30;
@@ -68,7 +69,7 @@ public sealed record PilotOrder(
         return $"SFB-{placedAt:yyyyMMdd}-{sequence:D4}";
     }
 
-    public static PilotOrder Place(string accountId, string draftId, int version, decimal amount, string currency, DateTimeOffset now, int sequence)
+    public static PilotOrder Place(string accountId, string draftId, int version, decimal amount, string currency, DateTimeOffset now, int sequence, string? packId = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
         ArgumentException.ThrowIfNullOrWhiteSpace(draftId);
@@ -80,7 +81,7 @@ public sealed record PilotOrder(
             throw new ArgumentException($"A currency is three letters, and '{currency}' is not one.", nameof(currency));
         }
 
-        return new PilotOrder(ReferenceFor(now, sequence), accountId, draftId, version, amount, currency.Trim().ToUpperInvariant(), now);
+        return new PilotOrder(ReferenceFor(now, sequence), accountId, draftId, version, amount, currency.Trim().ToUpperInvariant(), now, PackId: packId);
     }
 
     /// <summary>The day a buyer's download stops working. Empty until the order is confirmed, because an unpaid order delivers nothing.</summary>

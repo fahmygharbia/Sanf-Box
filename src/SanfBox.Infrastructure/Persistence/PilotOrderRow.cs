@@ -53,6 +53,9 @@ public sealed class PilotOrderRow
     /// <summary>When the grant was spent. A download happens once, and this is the record of it.</summary>
     public DateTimeOffset? GrantUsedAt { get; set; }
 
+    /// <summary>The built pack the order was sold from: the file the buyer receives is that pack's, not one rebuilt from a catalogue that may have moved.</summary>
+    public string? PackId { get; set; }
+
     /// <summary>The file the buyer paid for, stored as it was written rather than rebuilt when the link opens.</summary>
     public string? DeliveredFileName { get; set; }
 

@@ -937,6 +937,10 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                     b.Property<DateTimeOffset?>("GrantUsedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("PackId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<DateTimeOffset>("PlacedAt")
                         .HasColumnType("datetimeoffset");
 
