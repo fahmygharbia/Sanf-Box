@@ -33,9 +33,11 @@
                 </ul>
               </td>
               <td class="muted">اتضاف {{ dateOnly(row.createdAt) }}</td>
-              <td class="actions">
+              <td>
+                <div class="actions">
                 <button class="ghost" type="button" (click)="openEdit(row)">عدّل</button>
                 <button class="ghost" type="button" (click)="askRemove(row)">شيل</button>
+                </div>
               </td>
             </tr>
           }

@@ -55,7 +55,8 @@
                   </ul>
                 }
               </td>
-              <td class="actions">
+              <td>
+                <div class="actions">
                 @if (row.visibility === 'Visible') {
                   <button class="ghost" type="button" (click)="askVisibility(row, 'Hidden')">اقفله</button>
                 } @else {
@@ -73,6 +74,7 @@
                   }
                 }
                 <button class="ghost" type="button" (click)="openTrail(row)">السجل</button>
+                </div>
               </td>
             </tr>
           }

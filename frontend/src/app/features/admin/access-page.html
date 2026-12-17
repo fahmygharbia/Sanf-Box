@@ -168,7 +168,8 @@
               <td>
                 <span class="status" [class.off]="!row.isActive">{{ row.isActive ? 'مسموح' : 'ملغي' }}</span>
               </td>
-              <td class="attempts">
+              <td>
+                <div class="attempts">
                 <span class="muted">من {{ arabicDigits(row.used) }}</span>
                 @if (row.role === 'Owner') {
                   <span class="ghost-static">بلا حد</span>
@@ -181,9 +182,11 @@
                     [attr.aria-label]="'محاولات ' + row.email"
                   />
                 }
+                </div>
               </td>
               <td class="muted">{{ row.createdAt ? 'اتضاف ' + dateOnly(row.createdAt) : '—' }}</td>
-              <td class="actions">
+              <td>
+                <div class="actions">
                 @if (row.role === 'Owner') {
                   <span class="ghost-static">مالك الحساب</span>
                 } @else {
@@ -195,6 +198,7 @@
                   }
                   <button class="ghost danger-text" type="button" (click)="askRow('delete', row)">احذف</button>
                 }
+                </div>
               </td>
             </tr>
           }
