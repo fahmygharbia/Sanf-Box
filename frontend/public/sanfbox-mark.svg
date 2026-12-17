@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <!-- Sanf Box symbol. Two closed subpaths, circular arcs only.
+       body inset 10.215, body side 89.785, piece side 50.269, corner radius 23.387,
+       body scoop 50.242, piece scoop 50.317, gap 14.446 in a 100 unit box. -->
+  <path fill="#0D654F" d="M0,33.602 A23.387,23.387 0 0 1 23.387,10.215 H39.543 A50.242,50.242 0 0 0 89.785,60.457 V76.613 A23.387,23.387 0 0 1 66.398,100 H23.387 A23.387,23.387 0 0 1 0,76.613 Z M49.731,0 H76.613 A23.387,23.387 0 0 1 100,23.387 V50.269 A50.317,50.317 0 0 1 49.731,0 Z"/>
+</svg>
