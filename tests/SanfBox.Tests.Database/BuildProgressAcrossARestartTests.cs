@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using SanfBox.Application.Jobs;
 using SanfBox.Infrastructure.Persistence;
 
 namespace SanfBox.Tests.Database;
@@ -177,6 +178,56 @@ public sealed class BuildProgressAcrossARestartTests : IAsyncLifetime
         var after = await queue.FindAsync(jobId, cancellationToken);
         Assert.Equal("Running", after!.Status);
         Assert.Equal("another-process", after.LeaseOwner);
+    }
+
+    [Fact]
+    public async Task ABuildSubmittedOverHttpIsRunByTheWorkerAndItsResultIsReadable()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var host = await HostAsync(cancellationToken);
+
+        // The route is a submitter now: it writes the job and answers with its id, and nothing in the request runs the build.
+        var submitted = await host.PostAsJsonAsync(
+            "/api/packs",
+            new { store = "https://sample-supplier.example/", days = 7 },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Accepted, submitted.StatusCode);
+        var accepted = await submitted.Content.ReadFromJsonAsync<AcceptedBuild>(cancellationToken);
+        Assert.NotNull(accepted);
+
+        // The source cannot be read, so the build ends quickly and ends badly - the case where a generic sentence would hide
+        // the reason from the Jobs page.
+        var options = new DbContextOptionsBuilder<SqlServerSanfBoxDbContext>().UseSqlServer(_connection).Options;
+        var queue = new EfJobQueue(() => new SqlServerSanfBoxDbContext(options), TimeProvider.System);
+
+        JobRecord? finished = null;
+        for (var attempt = 0; attempt < 90; attempt++)
+        {
+            var job = await queue.FindAsync(accepted!.BuildId, cancellationToken);
+            if (job is not null && (job.Status == "Done" || job.Status == "Failed"))
+            {
+                finished = job;
+                break;
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+        }
+
+        Assert.NotNull(finished);
+        Assert.Equal("Failed", finished!.Status);
+
+        // The row carries the build's own sentence, not the catch-all the worker writes when something throws outside the
+        // build's own guard - that distinction is what makes the Jobs page useful.
+        Assert.False(string.IsNullOrWhiteSpace(finished.LastError));
+        Assert.DoesNotContain("البناء وقف:", finished.LastError);
+
+        // And the screen reads the same sentence off the poll route, so what a person sees and what the row says cannot drift.
+        var polled = await host.GetAsync($"/api/packs/progress/{accepted!.BuildId}", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, polled.StatusCode);
+        var view = await polled.Content.ReadFromJsonAsync<ProgressView>(cancellationToken);
+        Assert.NotNull(view);
+        Assert.True(view!.Finished, "a settled job must read as finished");
+        Assert.Equal(finished.LastError, view.Error);
     }
 
     private sealed record AcceptedBuild(string BuildId, string Status);

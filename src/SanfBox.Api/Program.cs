@@ -1599,31 +1599,38 @@ app.MapPost("/api/packs", async (
         // The build is a job before it is work: the id the screen polls is the job's own id, so the queue's row is the record
         // a restart leaves behind and the progress route can answer from it when the in-memory registry has nothing.
         var queue = services.GetService<SanfBox.Application.Jobs.IJobQueue>();
-        var id = queue is null
-            ? null
-            : await queue
-                .EnqueueAsync(
-                    "build",
-                    string.IsNullOrWhiteSpace(request.Store) ? (request.Channel ?? string.Empty) : request.Store!,
-                    accountId,
-                    System.Text.Json.JsonSerializer.Serialize(request),
-                    cancellationToken)
-                .ConfigureAwait(false);
 
-        id = jobs.Start(new SanfBox.Api.BuildJobs.BuildRequest(
-            request.Channel,
-            request.Store,
-            windowDays,
-            maxPosts,
-            request.ReadPictures ?? true,
-            request.Force ?? false,
-            id ?? request.BuildId,
-            accountId));
+        // No queue, no worker: a deployment without a database has nothing that could ever lease this job, so the request runs
+        // the build itself exactly as it always did. This is the only place a build still starts inside a request, and it is the
+        // one case where the alternative is a build that never runs.
+        if (queue is null)
+        {
+            var started = jobs.Start(new SanfBox.Api.BuildJobs.BuildRequest(
+                request.Channel,
+                request.Store,
+                windowDays,
+                maxPosts,
+                request.ReadPictures ?? true,
+                request.Force ?? false,
+                request.BuildId,
+                accountId));
 
-        // The process that runs the build holds its job, so the row says who is working on it and when the lease runs out.
-        await jobs.ClaimAsync(id, cancellationToken).ConfigureAwait(false);
+            requestLog.LogInformation("Build {BuildId} accepted and started in this process (no queue configured)", started);
+            return Results.Json(new { buildId = started, status = "running" }, statusCode: StatusCodes.Status202Accepted);
+        }
 
-        requestLog.LogInformation("Build {BuildId} accepted and started", id);
+        // With a queue the request is a submitter: it writes the job and answers with its id. The worker leases it, runs it, and
+        // settles it, so a restart mid-build leaves work that comes back instead of work that is lost.
+        var id = await queue
+            .EnqueueAsync(
+                "build",
+                string.IsNullOrWhiteSpace(request.Store) ? (request.Channel ?? string.Empty) : request.Store!,
+                accountId,
+                System.Text.Json.JsonSerializer.Serialize(request),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        requestLog.LogInformation("Build {BuildId} accepted and queued for the worker", id);
         return Results.Json(new { buildId = id, status = "running" }, statusCode: StatusCodes.Status202Accepted);
     }
     catch (Exception error)
