@@ -2450,7 +2450,7 @@ app.MapGet("/api/catalogue/compare", async (
 // individual download the plan allows; there is no route that lists or bundles them.
 app.MapGet("/api/catalogue/offers/{id}/picture", async (
     string id,
-    bool? download,
+    string? download,
     [FromServices] SanfBox.Application.Catalogue.IProductPictureReader? pictures,
     HttpContext http,
     CancellationToken cancellationToken) =>
@@ -2472,7 +2472,12 @@ app.MapGet("/api/catalogue/offers/{id}/picture", async (
         return Results.NotFound(new { error = "مفيش صورة محفوظة للصف ده." });
     }
 
-    return download is true
+    // The screen's own download link sends `?download=1`, and a bool parameter refuses "1" with a 400 - which is how this
+    // route's download button was broken until the HTTP test asked for it. The flag is read as a word, so both spellings work.
+    var asDownload = string.Equals(download?.Trim(), "1", StringComparison.Ordinal)
+        || string.Equals(download?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+
+    return asDownload
         ? Results.File(picture.Content, picture.ContentType, picture.FileName)
         : Results.File(picture.Content, picture.ContentType);
 }).RequireAuthorization().WithName("OfferPicture");
