@@ -2757,6 +2757,7 @@ app.MapPost("/api/orders/{reference}/refund", async (
 app.MapPost("/api/orders/{reference}/grant", async (
     string reference,
     [FromServices] SanfBox.Application.Publishing.IPilotOrderStore? orders,
+    [FromServices] IConfiguration configuration,
     PackStore? packs,
     TimeProvider clock,
     HttpContext http,
@@ -2771,6 +2772,18 @@ app.MapPost("/api/orders/{reference}/grant", async (
     if (account is null)
     {
         return Results.Unauthorized();
+    }
+
+    // The buyer's page prints where the money goes and who to contact. Neither may be invented, so a link is not issued while either
+    // is unset: the refusal names the setting rather than showing a placeholder a buyer might act on.
+    var settings = PilotSettings.FromConfiguration(configuration);
+    if (!settings.IsReady)
+    {
+        return Results.Conflict(new
+        {
+            error = $"صفحة المشتري مينفعش تتنشر قبل ما تحدد: {string.Join(" و", settings.Missing)}. حددهم في إعدادات الباقات وبعدها ابعت اللينك.",
+            missing = settings.Missing,
+        });
     }
 
     var order = await orders.FindAsync(reference, cancellationToken).ConfigureAwait(false);

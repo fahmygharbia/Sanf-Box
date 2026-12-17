@@ -40,6 +40,11 @@ public sealed class PilotOrderRouteTests : IAsyncLifetime
             builder.UseSetting("Security:MasterKey", Convert.ToBase64String(new byte[32]));
             builder.UseSetting("Accounts:OwnerEmail", OwnerEmail);
             builder.UseSetting("Database:AutoMigrate", "false");
+
+            // The buyer's page prints where the money goes and who to contact, and a link is not issued while either is unset. The
+            // tests set both the way the owner's configuration would, so what they exercise is the delivery rather than the refusal.
+            builder.UseSetting(SanfBox.Api.PilotSettings.MoneyDestinationKey, "بنك مصر — حساب 1234");
+            builder.UseSetting(SanfBox.Api.PilotSettings.SupportAddressKey, "help@example.com");
         });
 
         _owner = _factory.CreateClient();
