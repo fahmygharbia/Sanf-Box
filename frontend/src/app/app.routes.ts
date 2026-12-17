@@ -1,70 +1,118 @@
 import { Routes } from '@angular/router';
 
 import { adminOnly, signedIn } from './core/guard';
+import { AdminShell } from './shells/admin-shell';
+import { PublicShell } from './shells/public-shell';
+import { TraderShell } from './shells/trader-shell';
 
+/**
+ * Three surfaces, not one bar with everything appended. Each parent is a shell that owns its own header, navigation and
+ * access rules; the children are the screens that already existed, at the same paths, with their own guards still on them so
+ * a direct URL is refused exactly as before.
+ *
+ * Every leaf carries `data: { shell }` and ShellCoverageTests fails the build if a route belongs to no shell, to two, or is
+ * missing from the capture list.
+ */
 export const routes: Routes = [
   {
-    path: 'login',
-    loadComponent: () => import('./features/login/login-page').then((module) => module.LoginPage),
+    path: '',
+    component: PublicShell,
+    data: { shell: 'public' },
+    children: [
+      {
+        path: 'login',
+        data: { shell: 'public' },
+        loadComponent: () => import('./features/login/login-page').then((module) => module.LoginPage),
+      },
+      {
+        path: 'forgot',
+        data: { shell: 'public' },
+        loadComponent: () => import('./features/reset/forgot-page').then((module) => module.ForgotPage),
+      },
+      {
+        path: 'reset',
+        data: { shell: 'public' },
+        loadComponent: () => import('./features/reset/reset-page').then((module) => module.ResetPage),
+      },
+    ],
   },
   {
     path: '',
-    pathMatch: 'full',
+    component: TraderShell,
     canActivate: [signedIn],
-    loadComponent: () => import('./features/pack/pack-page').then((module) => module.PackPage),
-  },
-  {
-    path: 'forgot',
-    loadComponent: () => import('./features/reset/forgot-page').then((module) => module.ForgotPage),
-  },
-  {
-    path: 'reset',
-    loadComponent: () => import('./features/reset/reset-page').then((module) => module.ResetPage),
-  },
-  {
-    path: 'suppliers',
-    canActivate: [signedIn],
-    loadComponent: () => import('./features/suppliers/suppliers-page').then((module) => module.SuppliersPage),
-  },
-  {
-    path: 'admin/email/template',
-    canActivate: [signedIn, adminOnly],
-    loadComponent: () => import('./features/admin/template-page').then((module) => module.TemplatePage),
-  },
-  {
-    path: 'admin/email',
-    canActivate: [signedIn, adminOnly],
-    loadComponent: () => import('./features/admin/email-page').then((module) => module.EmailPage),
-  },
-  {
-    path: 'admin/suppliers',
-    canActivate: [signedIn, adminOnly],
-    loadComponent: () => import('./features/admin/suppliers-admin-page').then((module) => module.SuppliersAdminPage),
+    data: { shell: 'trader' },
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        canActivate: [signedIn],
+        data: { shell: 'trader' },
+        loadComponent: () => import('./features/pack/pack-page').then((module) => module.PackPage),
+      },
+      {
+        path: 'suppliers',
+        canActivate: [signedIn],
+        data: { shell: 'trader' },
+        loadComponent: () => import('./features/suppliers/suppliers-page').then((module) => module.SuppliersPage),
+      },
+    ],
   },
   {
     path: 'admin',
+    component: AdminShell,
     canActivate: [signedIn, adminOnly],
-    loadComponent: () => import('./features/admin/admin-page').then((module) => module.AdminPage),
-  },
-  {
-    path: 'admin/directory',
-    canActivate: [signedIn, adminOnly],
-    loadComponent: () => import('./features/admin/directory-page').then((module) => module.DirectoryPage),
-  },
-  {
-    path: 'admin/cache',
-    canActivate: [signedIn, adminOnly],
-    loadComponent: () => import('./features/admin/cache-page').then((module) => module.CachePage),
-  },
-  {
-    path: 'admin/jobs',
-    canActivate: [signedIn, adminOnly],
-    loadComponent: () => import('./features/admin/jobs-page').then((module) => module.JobsPage),
-  },
-  {
-    path: 'admin/access',
-    canActivate: [signedIn, adminOnly],
-    loadComponent: () => import('./features/admin/access-page').then((module) => module.AccessPage),
+    data: { shell: 'admin' },
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        canActivate: [signedIn, adminOnly],
+        data: { shell: 'admin' },
+        loadComponent: () => import('./features/admin/admin-page').then((module) => module.AdminPage),
+      },
+      {
+        path: 'directory',
+        canActivate: [signedIn, adminOnly],
+        data: { shell: 'admin' },
+        loadComponent: () => import('./features/admin/directory-page').then((module) => module.DirectoryPage),
+      },
+      {
+        path: 'suppliers',
+        canActivate: [signedIn, adminOnly],
+        data: { shell: 'admin' },
+        loadComponent: () => import('./features/admin/suppliers-admin-page').then((module) => module.SuppliersAdminPage),
+      },
+      {
+        path: 'access',
+        canActivate: [signedIn, adminOnly],
+        data: { shell: 'admin' },
+        loadComponent: () => import('./features/admin/access-page').then((module) => module.AccessPage),
+      },
+      {
+        path: 'email',
+        canActivate: [signedIn, adminOnly],
+        data: { shell: 'admin' },
+        loadComponent: () => import('./features/admin/email-page').then((module) => module.EmailPage),
+      },
+      {
+        path: 'email/template',
+        canActivate: [signedIn, adminOnly],
+        data: { shell: 'admin' },
+        loadComponent: () => import('./features/admin/template-page').then((module) => module.TemplatePage),
+      },
+      {
+        path: 'jobs',
+        canActivate: [signedIn, adminOnly],
+        data: { shell: 'admin' },
+        loadComponent: () => import('./features/admin/jobs-page').then((module) => module.JobsPage),
+      },
+      {
+        path: 'cache',
+        canActivate: [signedIn, adminOnly],
+        data: { shell: 'admin' },
+        loadComponent: () => import('./features/admin/cache-page').then((module) => module.CachePage),
+      },
+    ],
   },
   { path: '**', redirectTo: '' },
 ];

@@ -37,6 +37,10 @@ const routes = [
   { name: 'admin-cache', path: '/admin/cache' },
   { name: 'admin-email', path: '/admin/email' },
   { name: 'login', path: '/login', anonymous: true },
+  { name: 'forgot', path: '/forgot', anonymous: true },
+  { name: 'reset', path: '/reset', anonymous: true },
+  { name: 'admin-suppliers', path: '/admin/suppliers' },
+  { name: 'admin-email-template', path: '/admin/email/template' },
 ];
 
 const widths = [390, 768, 1440];
