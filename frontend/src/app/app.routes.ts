@@ -52,6 +52,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/admin/directory-page').then((module) => module.DirectoryPage),
   },
   {
+    path: 'admin/cache',
+    canActivate: [signedIn, adminOnly],
+    loadComponent: () => import('./features/admin/cache-page').then((module) => module.CachePage),
+  },
+  {
     path: 'admin/jobs',
     canActivate: [signedIn, adminOnly],
     loadComponent: () => import('./features/admin/jobs-page').then((module) => module.JobsPage),

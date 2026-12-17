@@ -9,7 +9,7 @@ interface NavLink {
   path: string;
   label: string;
   /** The glyph the frames put before the label. */
-  glyph: 'extract' | 'suppliers' | 'keys' | 'access' | 'email' | 'jobs';
+  glyph: 'extract' | 'suppliers' | 'keys' | 'access' | 'email' | 'jobs' | 'cache';
   /** Every route this item stands for, so a sub-screen never leaves the bar with nothing active. */
   matches: string[];
 }
@@ -61,6 +61,11 @@ interface NavLink {
                 @case ('jobs') {
                   <path d="M4 6h16M4 12h10M4 18h7" />
                   <circle cx="18" cy="17" r="3" />
+                }
+                @case ('cache') {
+                  <path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z" />
+                  <path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7" />
+                  <path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
                 }
                 @case ('email') {
                   <rect x="3" y="6" width="18" height="12" rx="2" />
@@ -142,6 +147,7 @@ export class App implements OnInit {
       links.push({ path: '/admin/access', label: 'الصلاحيات', glyph: 'access', matches: ['/admin/access'] });
       links.push({ path: '/admin/email', label: 'الإيميل', glyph: 'email', matches: ['/admin/email'] });
       links.push({ path: '/admin/jobs', label: 'المهام', glyph: 'jobs', matches: ['/admin/jobs'] });
+      links.push({ path: '/admin/cache', label: 'الكاش', glyph: 'cache', matches: ['/admin/cache'] });
     }
 
     return links;

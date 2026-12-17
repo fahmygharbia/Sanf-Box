@@ -331,6 +331,75 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         await ExpectAsync(settings, HttpStatusCode.Forbidden, "a second account changing settings");
     }
 
+    /// <summary>
+    /// The cache screen reads three numbers and writes one, so the route has to answer all three or the screen cannot say
+    /// where the number in force came from. The save is the whole settings row, which is what the route takes, and the
+    /// value it refuses is refused with a sentence rather than stored.
+    /// </summary>
+    [Fact]
+    public async Task TheCacheHoursAreTheNumberInForceAndOnlyAnAdminCanChangeThem()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var before = await _owner.GetFromJsonAsync<SettingsView>("/api/settings", cancellationToken);
+        Assert.NotNull(before);
+
+        // Nobody has chosen yet, so the configured default is what the build obeys - and the screen can say so.
+        Assert.Null(before!.SupplierCacheHours);
+        Assert.Equal(before.SupplierCacheHoursDefault, before.SupplierCacheHoursInForce);
+        Assert.True(before.CacheHoursRange.Min >= 1);
+        Assert.True(before.CacheHoursRange.Max > before.CacheHoursRange.Min);
+
+        // His own number, written through the route the page uses: the whole row goes back, one field changed.
+        var saved = await _owner.PutAsJsonAsync(
+            "/api/settings",
+            new
+            {
+                tableSampleSize = before.TableSampleSize,
+                countEmptySearches = before.CountEmptySearches,
+                localOnly = before.LocalOnly,
+                geminiEnabled = before.GeminiEnabled,
+                cloudflareEnabled = before.CloudflareEnabled,
+                supplierCacheHours = 2,
+            },
+            cancellationToken);
+        await ExpectAsync(saved, HttpStatusCode.OK, "the owner sets the cache hours");
+
+        var after = await _owner.GetFromJsonAsync<SettingsView>("/api/settings", cancellationToken);
+        Assert.NotNull(after);
+        Assert.Equal(2, after!.SupplierCacheHours);
+        Assert.Equal(2, after.SupplierCacheHoursInForce);
+
+        // A number outside the range is refused, and the stored value is what it was: a refused save must not half-apply.
+        var refusedValue = await _owner.PutAsJsonAsync(
+            "/api/settings",
+            new
+            {
+                tableSampleSize = before.TableSampleSize,
+                countEmptySearches = before.CountEmptySearches,
+                localOnly = before.LocalOnly,
+                geminiEnabled = before.GeminiEnabled,
+                cloudflareEnabled = before.CloudflareEnabled,
+                supplierCacheHours = 0,
+            },
+            cancellationToken);
+        await ExpectAsync(refusedValue, HttpStatusCode.BadRequest, "a cache window of zero hours");
+
+        var stillTwo = await _owner.GetFromJsonAsync<SettingsView>("/api/settings", cancellationToken);
+        Assert.Equal(2, stillTwo!.SupplierCacheHoursInForce);
+
+        // Emptying the cache is the other half of this screen, and it is admin-only for the same reason: it changes what
+        // every other person's next build does.
+        await ExpectAsync(
+            await _second.DeleteAsync("/api/cache", cancellationToken),
+            HttpStatusCode.Forbidden,
+            "a second account emptying the cache");
+        await ExpectAsync(
+            await _owner.DeleteAsync("/api/cache", cancellationToken),
+            HttpStatusCode.OK,
+            "the owner emptying the cache");
+    }
+
     [Fact]
     public async Task AnOfferSavedThroughTheApiComesBackForItsOwner()
     {
@@ -943,6 +1012,19 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     private sealed record ImportListRow(string Id, string Source, string FileName, string State);
 
     private sealed record ManualProductRow(string? ProductId, string? OfferId);
+
+    private sealed record SettingsView(
+        int TableSampleSize,
+        bool CountEmptySearches,
+        bool LocalOnly,
+        bool GeminiEnabled,
+        bool CloudflareEnabled,
+        int? SupplierCacheHours,
+        int SupplierCacheHoursDefault,
+        int SupplierCacheHoursInForce,
+        CacheHoursRange CacheHoursRange);
+
+    private sealed record CacheHoursRange(int Min, int Max);
 
     private sealed record SupplierRow(string Id);
 

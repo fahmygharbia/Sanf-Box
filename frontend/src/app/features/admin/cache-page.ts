@@ -1,0 +1,147 @@
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+
+import { CacheApi, CacheEntry } from '../../core/cache';
+import { SettingsApi, SettingsView } from '../../core/settings';
+import { ApiError } from '../../core/models';
+import { stamp } from '../../core/format';
+
+/**
+ * The cache screen: what is stored, how long we keep serving it, and one button that empties it.
+ *
+ * The number on this page is the one the build obeys, and the page says where it came from - his own value, or the default
+ * this deployment was configured with - so nobody has to guess which of the two is running. Emptying the cache is the only
+ * action here that costs him anything, so the question before it says what it costs rather than asking whether he is sure.
+ */
+@Component({
+  selector: 'app-cache-page',
+  imports: [FormsModule],
+  templateUrl: './cache-page.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CachePage implements OnInit {
+  private readonly cache = inject(CacheApi);
+  private readonly settingsApi = inject(SettingsApi);
+
+  protected readonly stamp = stamp;
+  protected readonly entries = signal<CacheEntry[]>([]);
+  protected readonly settings = signal<SettingsView | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly error = signal('');
+  protected readonly notice = signal('');
+  protected readonly saving = signal(false);
+  protected readonly clearing = signal(false);
+  protected readonly asking = signal(false);
+  protected readonly draft = signal<number | null>(null);
+
+  /** What the page says about the number in force: the value, and whose it is. */
+  protected readonly inForce = computed(() => {
+    const current = this.settings();
+    if (current === null) {
+      return '';
+    }
+
+    const source = current.supplierCacheHours === null
+      ? `الافتراضي المضبوط في النظام (${current.supplierCacheHoursDefault} ساعة)`
+      : 'القيمة اللي أنت ظبطتها';
+
+    return `${current.supplierCacheHoursInForce} ساعة، ${source}`;
+  });
+
+  protected readonly totalBytes = computed(() =>
+    this.entries().reduce((sum, entry) => sum + entry.bytes, 0));
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  protected load(): void {
+    this.loading.set(true);
+    this.error.set('');
+    this.notice.set('');
+
+    this.settingsApi.get().subscribe({
+      next: (current) => {
+        this.settings.set(current);
+        this.draft.set(current.supplierCacheHours);
+      },
+      error: (failure: { error?: ApiError }) => {
+        this.error.set(failure?.error?.error ?? 'مش قادرين نقرا الإعدادات دلوقتي.');
+        this.loading.set(false);
+        return;
+      },
+    });
+
+    this.cache.list().subscribe({
+      next: (entries) => {
+        this.entries.set(entries);
+        this.loading.set(false);
+      },
+      error: (failure: { error?: ApiError }) => {
+        this.error.set(failure?.error?.error ?? 'مش قادرين نقرا الكاش دلوقتي.');
+        this.loading.set(false);
+      },
+    });
+  }
+
+  /** Saves the number he typed, or clears his override when he leaves it empty and the default takes over again. */
+  protected save(): void {
+    const current = this.settings();
+    if (current === null) {
+      return;
+    }
+
+    const typed = this.draft();
+    this.saving.set(true);
+    this.error.set('');
+    this.notice.set('');
+
+    this.settingsApi
+      .save({
+        tableSampleSize: current.tableSampleSize,
+        countEmptySearches: current.countEmptySearches,
+        localOnly: current.localOnly,
+        geminiEnabled: current.geminiEnabled,
+        cloudflareEnabled: current.cloudflareEnabled,
+        supplierCacheHours: typed === null || Number.isNaN(typed) ? null : Number(typed),
+      })
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.load();
+          this.notice.set('اتحفظ. البناء الجاي هيمشي على الرقم ده.');
+        },
+        error: (failure: { error?: ApiError }) => {
+          this.saving.set(false);
+          this.error.set(failure?.error?.error ?? 'مش قادرين نحفظ الرقم ده.');
+        },
+      });
+  }
+
+  protected askToClear(): void {
+    this.asking.set(true);
+    this.notice.set('');
+  }
+
+  protected cancelClear(): void {
+    this.asking.set(false);
+  }
+
+  protected clear(): void {
+    this.clearing.set(true);
+    this.error.set('');
+    this.asking.set(false);
+
+    this.cache.clear().subscribe({
+      next: (answer) => {
+        this.clearing.set(false);
+        this.notice.set(`اتمسح ${answer.cleared} ملف محفوظ. البناء الجاي للمصادر دي هيقرا المصدر من الأول.`);
+        this.load();
+      },
+      error: (failure: { error?: ApiError }) => {
+        this.clearing.set(false);
+        this.error.set(failure?.error?.error ?? 'مش قادرين نمسح الكاش دلوقتي.');
+      },
+    });
+  }
+}

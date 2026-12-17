@@ -1,0 +1,107 @@
+<section class="card">
+  <h1>الكاش</h1>
+  <p class="hint">
+    الملفات اللي اتبنت قبل كده ومحفوظة عندنا، عشان البناء الجاي لنفس المصدر ميقريش المصدر تاني. الصفحة دي للمشرفين بس.
+  </p>
+
+  <div class="actions">
+    <button class="ghost" type="button" (click)="load()" [disabled]="loading()">حدّث</button>
+  </div>
+
+  @if (error()) {
+    <div class="state warn" role="alert">
+      <p class="hint">{{ error() }}</p>
+      <button class="ghost" type="button" (click)="load()">حاول تاني</button>
+    </div>
+  }
+
+  @if (notice()) {
+    <p class="state ok" role="status">{{ notice() }}</p>
+  }
+
+  @if (settings(); as current) {
+    <h2>مدة استخدام الملفات المحفوظة</h2>
+    <p class="hint">
+      البناء بيستخدم الملف المحفوظ طول المدة دي، وبعدها بيقرا المصدر من الأول.
+      الرقم الشغال دلوقتي: <strong>{{ inForce() }}</strong>.
+    </p>
+
+    <div class="row">
+      <label>
+        <span>مدة جديدة بالساعات</span>
+        <input
+          type="number"
+          [min]="current.cacheHoursRange.min"
+          [max]="current.cacheHoursRange.max"
+          [ngModel]="draft()"
+          (ngModelChange)="draft.set($event)"
+          placeholder="من {{ current.cacheHoursRange.min }} لـ {{ current.cacheHoursRange.max }}" />
+      </label>
+      <button class="primary" type="button" (click)="save()" [disabled]="saving()">
+        {{ saving() ? 'بنحفظ…' : 'احفظ المدة' }}
+      </button>
+    </div>
+    <p class="hint">
+      سيب الخانة فاضية لو عايز ترجع للافتراضي ({{ current.supplierCacheHoursDefault }} ساعة).
+    </p>
+  }
+
+  <h2>اللي محفوظ دلوقتي</h2>
+
+  @if (loading()) {
+    <p class="hint">بنقرا الكاش…</p>
+  } @else if (entries().length === 0) {
+    <p class="hint empty">مفيش حاجة محفوظة دلوقتي: كل بناء بيقرا مصدره من الأول.</p>
+  } @else {
+    <p class="hint">{{ entries().length }} ملف محفوظ، إجمالي {{ (totalBytes() / 1048576).toFixed(1) }} ميجابايت.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>المصدر</th>
+            <th>النوع</th>
+            <th>اتبنى إمتى</th>
+            <th>المنتجات</th>
+            <th>القارئ</th>
+            <th>الحجم</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (entry of entries(); track entry.id) {
+            <tr>
+              <td class="mono">{{ entry.source }}</td>
+              <td>{{ entry.kind }}</td>
+              <td>{{ stamp(entry.builtAt) }}</td>
+              <td>{{ entry.products }}</td>
+              <td>{{ entry.reader }}</td>
+              <td>{{ (entry.bytes / 1048576).toFixed(1) }} م.ب</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <h2>مسح الكاش</h2>
+  @if (!asking()) {
+    <p class="hint">
+      المسح بيشيل كل الملفات المحفوظة. أول بناء لكل مصدر بعد كده هيقرا المصدر من الأول تاني.
+    </p>
+    <button class="ghost" type="button" (click)="askToClear()" [disabled]="clearing() || entries().length === 0">
+      امسح الكاش
+    </button>
+  } @else {
+    <div class="state warn" role="alertdialog">
+      <p>
+        لو مسحت الكاش، أول بناء للمصادر دي هيرجع يقرا المصدر من الأول ويصرف قراءة حقيقية.
+        تكمل؟
+      </p>
+      <div class="actions">
+        <button class="primary" type="button" (click)="clear()" [disabled]="clearing()">
+          {{ clearing() ? 'بنمسح…' : 'أيوه، امسح' }}
+        </button>
+        <button class="ghost" type="button" (click)="cancelClear()" [disabled]="clearing()">لأ، سيبه</button>
+      </div>
+    </div>
+  }
+</section>
