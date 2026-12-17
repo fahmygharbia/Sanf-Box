@@ -59,10 +59,28 @@
         </ul>
       }
 
-      <p class="hint">
-        {{ arabicDigits(outcome.rows) }} صف هيتحفظ · {{ arabicDigits(refusedRows().length) }} مش هيتحفظ ·
-        {{ arabicDigits(outcome.committed) }} اتحفظ · {{ stateLabel(outcome.state) }}
-      </p>
+      <!-- Each fact on its own line with the word that says what it is. A row of counts and a state separated by dots read
+           as one half-sentence, and the operator could not tell which number was which. -->
+      <dl class="facts">
+        <div>
+          <dt>هيتحفظ</dt>
+          <dd>{{ arabicDigits(outcome.rows) }} صف</dd>
+        </div>
+        @if (refusedRows().length > 0) {
+          <div>
+            <dt>مش هيتحفظ</dt>
+            <dd>{{ arabicDigits(refusedRows().length) }} صف</dd>
+          </div>
+        }
+        <div>
+          <dt>اتحفظ فعلاً</dt>
+          <dd>{{ arabicDigits(outcome.committed) }} صف</dd>
+        </div>
+        <div>
+          <dt>حالة الاستيراد</dt>
+          <dd>{{ stateLabel(outcome.state) }}</dd>
+        </div>
+      </dl>
 
       <app-table-wrap>
         <table class="pack-table import-table">

@@ -351,28 +351,37 @@ export class ImportPage implements OnInit {
     return [...saved, ...refused].sort((left, right) => left.row - right.row);
   }
 
+  /**
+   * The API names a field with its own key - cartonPrice, minimumOrder - and printing that key put an English identifier in
+   * the middle of an Arabic sentence. The key is matched case-insensitively, and anything this screen does not know is called
+   * a field rather than shown raw: the reason beside it already says what is wrong, and a payload's vocabulary is not
+   * something a merchant should have to read.
+   */
   protected fieldLabel(field: string): string {
-    switch (field) {
-      case 'Title':
+    switch ((field ?? '').toLowerCase()) {
+      case 'title':
         return 'الاسم';
-      case 'Sku':
+      case 'sku':
         return 'الكود';
-      case 'Category':
+      case 'category':
         return 'التصنيف';
-      case 'UnitPrice':
+      case 'unitprice':
         return 'سعر الوحدة';
-      case 'CartonPrice':
+      case 'cartonprice':
         return 'سعر الكرتونة';
-      case 'Currency':
+      case 'currency':
         return 'العملة';
-      case 'Unit':
+      case 'unit':
         return 'الوحدة';
-      case 'UnitsPerCarton':
+      case 'unitspercarton':
         return 'الكرتونة كام';
-      case 'MinimumOrder':
+      case 'minimumorder':
         return 'أقل طلب';
+      case 'imagerereference':
+      case 'imagereference':
+        return 'الصورة';
       default:
-        return field;
+        return 'حقل';
     }
   }
 

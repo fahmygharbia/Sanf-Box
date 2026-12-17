@@ -1556,6 +1556,39 @@ select {
   grid-column: 1 / -1;
 }
 
+/* The facts of an import: a label and its value, side by side, one pair at a time. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.facts div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 96px;
+}
+
+/* The state's own words are longer than a count, so its pair gets the room rather than wrapping into a column of letters. */
+.facts div:last-child {
+  min-width: 150px;
+}
+
+.facts dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-size: 14px;
+}
+
 /* A refused row is in the table so the operator can see which line and why, and it is marked so it cannot be mistaken for one
    that will be saved. */
 .import-table tr.refused td {
