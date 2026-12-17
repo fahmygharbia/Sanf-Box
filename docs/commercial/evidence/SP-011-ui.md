@@ -54,16 +54,35 @@ in this repository has ever rendered the app and looked at it.
 5. Runtime evidence: screenshots at ~390, 768 and 1440 px, both languages, each explicit theme and the system preference,
    of the surfaces the document names. Sanitized captures only: no real supplier data, and nothing labelled as mock.
 
-## What the screenshots need that this machine does not have
+## Where the captures will come from: a CI job, against a real database
 
-Rendering the app for evidence needs two things this box lacks: a browser automation package (none installed) and a
-running API, which needs a database (`src/SanfBox.Api/Program.cs` answers 503 without `ConnectionStrings:SanfBox` and the
-master key). There is no database and no container runtime here, so the runtime-evidence step cannot be completed on this
-machine as it stands. The options, for the owner's or main's decision rather than mine:
+Decided by main, not by me: the captures are produced in CI, in a job that has the database, and kept as workflow run
+artifacts. Never committed to the repository, sanitized seed data only - no real supplier handle, product, price or image.
 
-- render against the API in the CI Database job, which does have a database, and publish the captures as build artifacts;
-- or install a browser automation package in `frontend/` and serve a sanitized, realistic fixture through the app's own
-  data layer for the captures, keeping every screen's real components and styling.
+What the workflow already has, and what it needs:
 
-Either way the captures are evidence of a rendered screen, not of a passing Angular build, which is what the document
-requires. No capture exists yet and this file claims none.
+- Runners: `ubuntu-latest` for every job in `.github/workflows/ci.yml`, so a headless Chromium is available once Playwright
+  installs it with its system dependencies (`npx playwright install --with-deps chromium`). Nothing in this repository needs
+  a desktop or a display.
+- Database: the `database` job already runs a SQL Server 2022 service (`.github/workflows/ci.yml:113-115`) and a PostgreSQL
+  16 service, and passes their connection strings as `SANF_TEST_SQLSERVER` / `SANF_TEST_POSTGRES`. A capture job reuses that
+  service definition, applies the migrations and starts the API against it with `Database:AutoMigrate` or an explicit
+  `dotnet ef database update`.
+- Two servers, not one: the API does not serve the screen - `Program.cs` maps `/` to a redirect to `/swagger` and registers no
+  static files or fallback - so the job runs the API on 127.0.0.1:5210 and the frontend dev server on 4200, which proxies
+  `/api` and `/hubs` to 5210 (`frontend/proxy.conf.json`). Both are loopback inside the runner.
+- Sanitized seed: the job creates the owner account the API expects (`Accounts:OwnerEmail`, `Security:MasterKey`) and posts
+  its own supplier and offers through the API, so the screens render data the repository invented and labelled as its own,
+  never a real supplier's.
+
+Two things to settle before the job is written, because they change what the captures prove:
+
+1. A development build served by the dev server is not the built application. The document asks for evidence of the app as it
+   ships, so the stronger form is `npm run build` and a static server for `dist/web/browser` with the same `/api` proxy, and
+   the capture job should do that rather than `ng serve`.
+2. Today the application has one language, hard-coded Arabic with `dir="rtl"`, and one shell. A capture run added now would
+   record that, which is honest but is not the AR/EN x three-widths x themes grid the document requires. The grid is only
+   completable as the SP-011 work itself lands, so the job should capture whatever surfaces exist at each commit and the
+   evidence file should say which grid cells are still empty.
+
+No capture exists yet and this file claims none.
