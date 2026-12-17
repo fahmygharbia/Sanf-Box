@@ -25,13 +25,13 @@
       <span>الوحدة</span>
       <input type="text" [ngModel]="unit()" (ngModelChange)="unit.set($event)" placeholder="كرتونة، قطعة…" />
     </label>
-    <label>
-      <span>من سعر</span>
-      <input type="number" [ngModel]="minPrice()" (ngModelChange)="minPrice.set($event)" />
+    <label class="price">
+      <span>السعر من</span>
+      <input type="number" inputmode="decimal" min="0" placeholder="من" [ngModel]="minPrice()" (ngModelChange)="minPrice.set($event)" />
     </label>
-    <label>
-      <span>لـ سعر</span>
-      <input type="number" [ngModel]="maxPrice()" (ngModelChange)="maxPrice.set($event)" />
+    <label class="price">
+      <span>السعر لـ</span>
+      <input type="number" inputmode="decimal" min="0" placeholder="إلى" [ngModel]="maxPrice()" (ngModelChange)="maxPrice.set($event)" />
     </label>
     <button class="primary" type="button" (click)="search()" [disabled]="loading()">
       {{ loading() ? 'بنبحث…' : 'دوّر' }}
@@ -56,7 +56,7 @@
     @if (more()) {
       <div class="state" role="status">
         <p>
-          في نتائج أكتر من {{ cap() }} اللي معروضين. ضيّق الفلاتر (المورد، التصنيف، أو السعر) عشان تشوف اللي محتاجه.
+          في أكتر من {{ cap() }} نتيجة، وده اللي معروض منها. ضيّق الفلاتر (المورد، التصنيف، أو السعر) عشان تشوف اللي محتاجه.
         </p>
       </div>
     }

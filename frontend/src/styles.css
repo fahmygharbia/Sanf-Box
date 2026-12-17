@@ -154,6 +154,13 @@ body {
   flex: none;
 }
 
+/* A price range is two short fields, not two more text fields: they must not take a whole row each on a narrow screen. */
+.filterline label.price,
+.row label.price {
+  min-width: 96px;
+  flex: 0 1 110px;
+}
+
 /* A workspace shell: the header on top, then the shell's own navigation beside the screen it belongs to. The reference draws
    the sidebar at a fixed width and sticky, so a long screen scrolls under a navigation that stays put. */
 .shell-body {
