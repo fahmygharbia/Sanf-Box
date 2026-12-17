@@ -145,11 +145,25 @@ public sealed class EfPackCacheStore : IPackCacheStore
                 row.ProductCount,
                 row.ImageCount,
                 ReaderOf(row.SummaryJson),
-                row.DocxBytes,
-                row.PdfBytes,
+                // The stored blob is empty on a real build - the bytes live on disk and the row keeps the path - so a size taken from the
+                // blob alone reads zero for every pack the product actually built. The file's own length is the truth when there is one.
+                SizeOf(row.DocxBytes, row.DocxPath),
+                SizeOf(row.PdfBytes, row.PdfPath),
                 row.SummaryJson,
                 row.AccountId)),
         ];
+    }
+
+    /// <summary>A cached file's size: the file's own length when the path is still there, the stored blob's length otherwise.</summary>
+    private static int SizeOf(int storedBytes, string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return storedBytes;
+        }
+
+        var file = new FileInfo(path);
+        return file.Exists ? (int)Math.Min(file.Length, int.MaxValue) : storedBytes;
     }
 
     public async Task<int> ClearAsync(CancellationToken cancellationToken)

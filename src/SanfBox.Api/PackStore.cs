@@ -146,12 +146,11 @@ public sealed class PackStore
                 statusCode: 404);
         }
 
-        var files = _files ?? SanfBox.Infrastructure.Storage.PackFileStore.BesideApp();
         var bytes = format switch
         {
-            PackFormat.Pdf => files.Read(pdfPath) ?? (pdf.Length > 0 ? pdf : null),
-            PackFormat.Xlsx => files.Read(xlsxPath),
-            _ => files.Read(docxPath) ?? (docx.Length > 0 ? docx : null),
+            PackFormat.Pdf => ReadCached(PackFormat.Pdf, pdf, pdfPath),
+            PackFormat.Xlsx => ReadCached(PackFormat.Xlsx, [], xlsxPath),
+            _ => ReadCached(PackFormat.Docx, docx, docxPath),
         };
 
         if (bytes is null)
@@ -191,6 +190,17 @@ public sealed class PackStore
         };
 
         return (bytes, stem + PackFileFacts.Extension(format));
+    }
+
+    /// <summary>
+    /// One cached file's bytes, read the way every download reads them: the path on disk first, the stored blob only when the path is gone.
+    /// One reader for both the single-file download and the consolidated bundle, because two ways of reading pack bytes is how a bundle of
+    /// empty documents ships looking like a success.
+    /// </summary>
+    public byte[]? ReadCached(PackFormat format, byte[] blob, string? path)
+    {
+        var files = _files ?? SanfBox.Infrastructure.Storage.PackFileStore.BesideApp();
+        return files.Read(path) ?? (blob.Length > 0 ? blob : null);
     }
 
     /// <summary>

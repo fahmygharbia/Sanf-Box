@@ -3755,6 +3755,7 @@ app.MapGet("/api/catalogue/products", async (
 // The consolidated bundle: every supplier this account has built, in one archive, each keeping its own manifest rather than dissolving
 // into one flat list. Two suppliers can both have a file called pack.docx, and a checksum with no supplier against it settles nothing.
 app.MapGet("/api/packs/bundle.zip", async (
+    PackStore store,
     [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache,
     [FromServices] SanfBox.Application.Settings.IAccountUsageStore? usage,
     [FromServices] IConfiguration configuration,
@@ -3818,10 +3819,22 @@ app.MapGet("/api/packs/bundle.zip", async (
         // The same naming rule the individual download uses: the supplier and the day, never "pack.docx". A buyer
         // who unzips the consolidated bundle has to tell one supplier's file from another's by its name.
         var title = SupplierTitleOf(summary.SummaryJson) ?? summary.Value;
+        // Read through the store's one reader, the same one the single-file download uses. The cache row keeps paths and deliberately
+        // stores no blobs, so reading `entry.Docx` here put zero-byte documents in the bundle while the same pack's individual download
+        // served real bytes - a defect that looked like success.
+        var docxBytes = store.ReadCached(PackFormat.Docx, entry.Docx, entry.DocxPath);
+        var pdfBytes = store.ReadCached(PackFormat.Pdf, entry.Pdf, entry.PdfPath);
+        if (docxBytes is null || pdfBytes is null)
+        {
+            return Results.Json(
+                new { error = "فيه باك في الحزمة ملفاته مش موجودة على السيرفر. استخرجه تاني وبعدها اعمل الحزمة." },
+                statusCode: 409);
+        }
+
         var documents = new List<(string Name, string Format, byte[] Bytes)>
         {
-            (PackFileName.For(title, summary.BuiltAt, "docx"), "docx", entry.Docx),
-            (PackFileName.For(title, summary.BuiltAt, "pdf"), "pdf", entry.Pdf),
+            (PackFileName.For(title, summary.BuiltAt, "docx"), "docx", docxBytes),
+            (PackFileName.For(title, summary.BuiltAt, "pdf"), "pdf", pdfBytes),
         };
 
         var packManifest = SanfBox.Domain.Exporting.PackManifest.For(

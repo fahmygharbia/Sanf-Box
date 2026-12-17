@@ -269,10 +269,16 @@ public sealed class ConsolidatedBundleRouteTests : IAsyncLifetime
         return await context.PackageDrafts.AsNoTracking().Select(row => row.AccountId).FirstAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// A cached pack as a real build leaves it: the bytes written to the file store, the paths recorded on the row, and the blobs empty -
+    /// because that is what the store does, and a seed that carried the bytes on the row would hide exactly the defect this suite exists to
+    /// catch, a bundle of empty documents that looks like a success.
+    /// </summary>
     private async Task SeedAsync(string accountId, string supplier, string title, byte[] docx, byte[] pdf, DateTimeOffset builtAt)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var cache = _factory!.Services.GetRequiredService<SanfBox.Application.Suppliers.IPackCacheStore>();
+        var files = _factory.Services.GetRequiredService<SanfBox.Infrastructure.Storage.PackFileStore>();
 
         await cache.SaveAsync(
             new SanfBox.Application.Suppliers.PackCacheEntry(
@@ -284,9 +290,11 @@ public sealed class ConsolidatedBundleRouteTests : IAsyncLifetime
                 ProductCount: 3,
                 ImageCount: 0,
                 SummaryJson: System.Text.Json.JsonSerializer.Serialize(new { supplier = new { title } }),
-                Docx: docx,
-                Pdf: pdf,
-                BuiltAt: builtAt),
+                Docx: [],
+                Pdf: [],
+                BuiltAt: builtAt,
+                DocxPath: files.Save(docx, "docx"),
+                PdfPath: files.Save(pdf, "pdf")),
             cancellationToken);
     }
 
@@ -362,7 +370,15 @@ public sealed class ConsolidatedBundleRouteTests : IAsyncLifetime
             await stream.CopyToAsync(firstBytes, cancellationToken);
         }
 
-        Assert.Equal(new byte[] { 1, 1, 1 }, firstBytes.ToArray());
+        // The comparison a buyer cares about: the bytes inside the bundle are the bytes the same pack's individual download serves. While the
+        // bundle was built from the cache row's blobs - which the store deliberately keeps empty - this assertion is what would have failed,
+        // with an empty document in the archive against a real one on the download.
+        var single = await _owner.GetAsync("/api/packs/pack-@supplier-one/pack.docx", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, single.StatusCode);
+        var singleBytes = await single.Content.ReadAsByteArrayAsync(cancellationToken);
+
+        Assert.NotEmpty(singleBytes);
+        Assert.Equal(singleBytes, firstBytes.ToArray());
     }
 }
 
