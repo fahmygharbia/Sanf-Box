@@ -3672,10 +3672,13 @@ app.MapGet("/api/packs/bundle.zip", async (
             continue;
         }
 
+        // The same naming rule the individual download uses: the supplier and the day, never "pack.docx". A buyer
+        // who unzips the consolidated bundle has to tell one supplier's file from another's by its name.
+        var title = SupplierTitleOf(summary.SummaryJson) ?? summary.Value;
         var documents = new List<(string Name, string Format, byte[] Bytes)>
         {
-            ("pack.docx", "docx", entry.Docx),
-            ("pack.pdf", "pdf", entry.Pdf),
+            (PackFileName.For(title, summary.BuiltAt, "docx"), "docx", entry.Docx),
+            (PackFileName.For(title, summary.BuiltAt, "pdf"), "pdf", entry.Pdf),
         };
 
         packs.Add(SanfBox.Domain.Exporting.PackManifest.For(
@@ -4120,6 +4123,24 @@ return 0;
 
 
 static string? AccountOf(HttpContext http) => http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+/// <summary>The supplier's title out of a cached summary, so a file is named the way its own download would name it.</summary>
+static string? SupplierTitleOf(string? summaryJson)
+{
+    if (string.IsNullOrWhiteSpace(summaryJson))
+    {
+        return null;
+    }
+
+    try
+    {
+        return System.Text.Json.Nodes.JsonNode.Parse(summaryJson)?["supplier"]?["title"]?.GetValue<string>();
+    }
+    catch (System.Text.Json.JsonException)
+    {
+        return null;
+    }
+}
 
 static object OfferView(SanfBox.Domain.Catalogue.SupplierOffer offer) => new
 {

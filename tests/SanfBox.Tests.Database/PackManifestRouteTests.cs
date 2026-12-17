@@ -159,19 +159,30 @@ public sealed class PackManifestRouteTests : IAsyncLifetime
             System.IO.Compression.ZipArchiveMode.Read);
 
         // The manifest travels inside the archive, so a checksum never arrives separately from what it describes.
-        Assert.Equal(
-            ["manifest.json", "pack.docx", "pack.pdf", "pack.xlsx"],
-            archive.Entries.Select(entry => entry.FullName).ToArray());
+        Assert.Equal("manifest.json", archive.Entries[0].FullName);
 
-        // And the bytes inside are the bytes the individual downloads serve, not a re-render.
+        // A file inside the archive is named exactly as its own download names it - the supplier and the day, not "pack.docx". That is
+        // the buyer's contract: unzipping produces what downloading each file would have produced, so the names come from the download
+        // rather than from a second rule written here.
         foreach (var format in new[] { "docx", "pdf", "xlsx" })
         {
             var download = await _owner.GetAsync($"/api/packs/{id}/pack.{format}", cancellationToken);
+            Assert.Equal(HttpStatusCode.OK, download.StatusCode);
             var served = await download.Content.ReadAsByteArrayAsync(cancellationToken);
 
-            using var entry = archive.GetEntry($"pack.{format}")!.Open();
+            var name = download.Content.Headers.ContentDisposition?.FileNameStar
+                ?? download.Content.Headers.ContentDisposition?.FileName?.Trim('"');
+            Assert.False(string.IsNullOrWhiteSpace(name));
+            Assert.EndsWith($".{format}", name, StringComparison.OrdinalIgnoreCase);
+
+            var entry = archive.GetEntry(name!);
+            Assert.NotNull(entry);
             using var buffer = new MemoryStream();
-            await entry.CopyToAsync(buffer, cancellationToken);
+            using (var stream = entry!.Open())
+            {
+                await stream.CopyToAsync(buffer, cancellationToken);
+            }
+
             Assert.Equal(served, buffer.ToArray());
         }
     }
@@ -190,6 +201,140 @@ public sealed class PackManifestRouteTests : IAsyncLifetime
         // The pack was built for account-1 and this owner is a different account, so the id answers as if it did not exist.
         var other = await _owner.GetAsync($"/api/packs/{id}/manifest", cancellationToken);
         Assert.Equal(HttpStatusCode.NotFound, other.StatusCode);
+    }
+}
+
+/// <summary>
+/// The consolidated bundle over HTTP, which is the only test that can back the isolation claim: two suppliers this account built, with the
+/// same file name in both, and one supplier built by another account that must not appear - not as a folder, and not inside the manifest.
+/// </summary>
+[Collection("live-database")]
+public sealed class ConsolidatedBundleRouteTests : IAsyncLifetime
+{
+    private const string OwnerEmail = "owner@example.com";
+    private const string OwnerPassword = "owner-password-1";
+
+    private WebApplicationFactory<Program>? _factory;
+    private string _connection = string.Empty;
+    private HttpClient _owner = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        _connection = LiveDatabase.SqlServer();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var options = new DbContextOptionsBuilder<SqlServerSanfBoxDbContext>().UseSqlServer(_connection).Options;
+        await using (var context = new SqlServerSanfBoxDbContext(options))
+        {
+            await context.Database.EnsureDeletedAsync(cancellationToken);
+            await context.Database.MigrateAsync(cancellationToken);
+        }
+
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ConnectionStrings:SanfBox", _connection);
+            builder.UseSetting("Security:MasterKey", Convert.ToBase64String(new byte[32]));
+            builder.UseSetting("Accounts:OwnerEmail", OwnerEmail);
+            builder.UseSetting("Database:AutoMigrate", "false");
+        });
+
+        _owner = _factory.CreateClient();
+        _owner.DefaultRequestHeaders.Add("X-Sanf-Client", "web");
+
+        var signedIn = await _owner.PostAsJsonAsync("/api/auth/sign-in", new { email = OwnerEmail, password = OwnerPassword }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, signedIn.StatusCode);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _factory?.Dispose();
+
+        if (!string.IsNullOrWhiteSpace(_connection))
+        {
+            Microsoft.Data.SqlClient.SqlConnection.ClearAllPools();
+            var options = new DbContextOptionsBuilder<SqlServerSanfBoxDbContext>().UseSqlServer(_connection).Options;
+            await using var context = new SqlServerSanfBoxDbContext(options);
+            await context.Database.EnsureDeletedAsync(CancellationToken.None);
+        }
+    }
+
+    private async Task<string> OwnerAccountAsync()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var draft = await _owner.PostAsJsonAsync("/api/packages/drafts", new { formats = new[] { "pdf" } }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
+
+        var options = new DbContextOptionsBuilder<SqlServerSanfBoxDbContext>().UseSqlServer(_connection).Options;
+        await using var context = new SqlServerSanfBoxDbContext(options);
+        return await context.PackageDrafts.AsNoTracking().Select(row => row.AccountId).FirstAsync(cancellationToken);
+    }
+
+    private async Task SeedAsync(string accountId, string supplier, string title, byte[] docx, byte[] pdf, DateTimeOffset builtAt)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var cache = _factory!.Services.GetRequiredService<SanfBox.Application.Suppliers.IPackCacheStore>();
+
+        await cache.SaveAsync(
+            new SanfBox.Application.Suppliers.PackCacheEntry(
+                "pack-" + supplier,
+                accountId,
+                SanfBox.Application.Suppliers.SupplierKind.TelegramChannel,
+                supplier,
+                Signal: null,
+                ProductCount: 3,
+                SummaryJson: System.Text.Json.JsonSerializer.Serialize(new { supplier = new { title } }),
+                Docx: docx,
+                Pdf: pdf,
+                BuiltAt: builtAt),
+            cancellationToken);
+    }
+
+    [Fact]
+    public async Task OnlyThisAccountsSuppliersAreInItAndTwoSameNameFilesStayDistinct()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var account = await OwnerAccountAsync();
+        var builtAt = new DateTimeOffset(2026, 12, 17, 18, 0, 0, TimeSpan.FromHours(2));
+
+        await SeedAsync(account, "@supplier-one", "مورد أ", [1, 1, 1], [2, 2, 2], builtAt);
+        await SeedAsync(account, "@supplier-two", "مورد ب", [3, 3, 3], [4, 4, 4], builtAt);
+        await SeedAsync("another-account", "@supplier-three", "مورد ج", [9, 9, 9], [9, 9, 9], builtAt);
+
+        var answer = await _owner.GetAsync("/api/packs/bundle.zip", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+
+        using var archive = new System.IO.Compression.ZipArchive(
+            new MemoryStream(await answer.Content.ReadAsByteArrayAsync(cancellationToken)),
+            System.IO.Compression.ZipArchiveMode.Read);
+
+        var names = archive.Entries.Select(entry => entry.FullName).ToArray();
+
+        // The other account's supplier is not in the archive at all - not as a folder, and not inside the manifest.
+        Assert.DoesNotContain(names, name => name.StartsWith("@supplier-three", StringComparison.Ordinal));
+        using (var manifest = new StreamReader(archive.GetEntry("manifest.json")!.Open()))
+        {
+            var json = await manifest.ReadToEndAsync(cancellationToken);
+            Assert.DoesNotContain("@supplier-three", json, StringComparison.Ordinal);
+            Assert.DoesNotContain("مورد ج", json, StringComparison.Ordinal);
+            Assert.Contains("مورد أ", json, StringComparison.Ordinal);
+            Assert.Contains("مورد ب", json, StringComparison.Ordinal);
+        }
+
+        // Two suppliers, each with its own folder, and the same file name in both - which is why the folders exist.
+        Assert.Contains("@supplier-one/", string.Join(',', names), StringComparison.Ordinal);
+        Assert.Contains("@supplier-two/", string.Join(',', names), StringComparison.Ordinal);
+
+        var first = archive.Entries.Single(entry => entry.FullName.StartsWith("@supplier-one/", StringComparison.Ordinal) && entry.FullName.EndsWith(".docx", StringComparison.Ordinal));
+        var second = archive.Entries.Single(entry => entry.FullName.StartsWith("@supplier-two/", StringComparison.Ordinal) && entry.FullName.EndsWith(".docx", StringComparison.Ordinal));
+        Assert.NotEqual(first.FullName, second.FullName);
+
+        using var firstBytes = new MemoryStream();
+        using (var stream = first.Open())
+        {
+            await stream.CopyToAsync(firstBytes, cancellationToken);
+        }
+
+        Assert.Equal(new byte[] { 1, 1, 1 }, firstBytes.ToArray());
     }
 }
 
