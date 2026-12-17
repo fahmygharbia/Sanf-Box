@@ -138,3 +138,16 @@ export interface BuildProgress {
   error: string | null;
   startedAt: string;
 }
+
+/** One job as the queue lists it: what it is, where it got to, and why it stopped if it did. */
+export interface JobRow {
+  id: string;
+  kind: string;
+  source: string;
+  status: string;
+  leaseOwner: string | null;
+  leaseExpiresAt: string | null;
+  attempts: number;
+  progress: string | null;
+  lastError: string | null;
+}

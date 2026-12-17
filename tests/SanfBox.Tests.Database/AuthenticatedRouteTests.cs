@@ -354,6 +354,29 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TheJobsQueueIsAdminOnlyAndShapedForTheScreen()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        // The screen reads count and jobs[]. It also depends on every field being there: a missing one renders as an
+        // empty cell that looks like "nothing happened" rather than "the API did not send it".
+        var answer = await _owner.GetFromJsonAsync<JobsView>("/api/jobs?limit=5", cancellationToken);
+        Assert.NotNull(answer);
+        Assert.True(answer!.Count >= 0);
+
+        foreach (var job in answer.Jobs)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(job.Id));
+            Assert.False(string.IsNullOrWhiteSpace(job.Kind));
+            Assert.False(string.IsNullOrWhiteSpace(job.Status));
+        }
+
+        // A signed-in account that is not an admin gets nothing: the queue spans every account's work.
+        var refused = await _second.GetAsync("/api/jobs", cancellationToken);
+        await ExpectAsync(refused, HttpStatusCode.Forbidden, "a non-admin reading the job queue");
+    }
+
+    [Fact]
     public async Task AppendingAPriceThroughTheApiKeepsTheMinimumOrderFresh()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -949,3 +972,18 @@ internal sealed record CatalogueFreshnessView(string Offer, IReadOnlyList<Catalo
 
 /// <summary>One field's freshness as the catalogue route returns it.</summary>
 internal sealed record CatalogueFreshnessRow(string Field, string State, DateTimeOffset? ObservedAt, DateTimeOffset LastCheckedAt);
+
+/// <summary>The job queue's answer as the admin screen reads it.</summary>
+internal sealed record JobsView(int Count, IReadOnlyList<JobView> Jobs);
+
+/// <summary>One job as the queue route returns it.</summary>
+internal sealed record JobView(
+    string Id,
+    string Kind,
+    string Source,
+    string Status,
+    string? LeaseOwner,
+    DateTimeOffset? LeaseExpiresAt,
+    int Attempts,
+    string? Progress,
+    string? LastError);

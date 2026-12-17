@@ -9,7 +9,7 @@ interface NavLink {
   path: string;
   label: string;
   /** The glyph the frames put before the label. */
-  glyph: 'extract' | 'suppliers' | 'keys' | 'access' | 'email';
+  glyph: 'extract' | 'suppliers' | 'keys' | 'access' | 'email' | 'jobs';
   /** Every route this item stands for, so a sub-screen never leaves the bar with nothing active. */
   matches: string[];
 }
@@ -51,6 +51,10 @@ interface NavLink {
                   <path d="M3.5 20c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5" />
                   <path d="M17 8v6" />
                   <path d="M14.5 11.5h5" />
+                }
+                @case ('jobs') {
+                  <path d="M4 6h16M4 12h10M4 18h7" />
+                  <circle cx="18" cy="17" r="3" />
                 }
                 @case ('email') {
                   <rect x="3" y="6" width="18" height="12" rx="2" />
@@ -120,6 +124,7 @@ export class App implements OnInit {
       links.push({ path: '/admin/directory', label: 'الدليل', glyph: 'suppliers', matches: ['/admin/directory'] });
       links.push({ path: '/admin/access', label: 'الصلاحيات', glyph: 'access', matches: ['/admin/access'] });
       links.push({ path: '/admin/email', label: 'الإيميل', glyph: 'email', matches: ['/admin/email'] });
+      links.push({ path: '/admin/jobs', label: 'المهام', glyph: 'jobs', matches: ['/admin/jobs'] });
     }
 
     return links;
