@@ -68,3 +68,36 @@ public sealed class PackManifestTests
         Assert.Equal("اتقرأ جزء من المصدر.", manifest.Limitations[0]);
     }
 }
+
+/// <summary>
+/// The consolidated bundle's manifest: several suppliers issued together, each keeping its own manifest rather than dissolving into one
+/// flat list - two suppliers can both have a file called pack.xlsx, and a checksum with no supplier against it settles no argument.
+/// </summary>
+public sealed class ConsolidatedManifestTests
+{
+    private static readonly DateTimeOffset Issued = new(2026, 12, 17, 18, 0, 0, TimeSpan.FromHours(2));
+
+    private static PackManifest Pack(string supplier, string file, byte[] bytes) => PackManifest.For(
+        "pack-" + supplier,
+        supplier,
+        version: null,
+        Issued,
+        [PackManifest.Entry(file, "xlsx", bytes)],
+        []);
+
+    [Fact]
+    public void EveryPackKeepsItsOwnManifestAndEveryFileKeepsItsSupplier()
+    {
+        var consolidated = ConsolidatedManifest.For(
+            [Pack("مورد أ", "pack.xlsx", [1]), Pack("مورد ب", "pack.xlsx", [2])],
+            Issued);
+
+        Assert.Equal(2, consolidated.Packs.Count);
+        Assert.Equal(2, consolidated.AllFiles.Count);
+        Assert.Equal(["مورد أ", "مورد ب"], consolidated.AllFiles.Select(entry => entry.Supplier).ToArray());
+
+        // The same file name in two packs is two different files, and the checksums say so.
+        Assert.NotEqual(consolidated.AllFiles[0].File.Sha256, consolidated.AllFiles[1].File.Sha256);
+        Assert.Equal(ExportDates.Generated(Issued, ExportDates.Zone), consolidated.IssuedOn);
+    }
+}

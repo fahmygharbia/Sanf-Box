@@ -3633,6 +3633,79 @@ app.MapGet("/api/catalogue/products", async (
 // The manifest of an issued pack: every file with its size and its SHA-256, the supplier, the version and the day it was built. It is
 // what turns "we sent you a pack" into "this is the pack we sent" - without it, a buyer and an operator arguing about a file have
 // nothing to compare.
+// The consolidated bundle: every supplier this account has built, in one archive, each keeping its own manifest rather than dissolving
+// into one flat list. Two suppliers can both have a file called pack.docx, and a checksum with no supplier against it settles nothing.
+app.MapGet("/api/packs/bundle.zip", async (
+    [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache,
+    TimeProvider clock,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (cache is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var summaries = SanfBox.Application.Suppliers.PackCacheList.ForAccount(
+        await cache.ListAsync(cancellationToken).ConfigureAwait(false),
+        account);
+
+    if (summaries.Count == 0)
+    {
+        return Results.NotFound(new { error = "مفيش باكات متبنية تتحط في الحزمة." });
+    }
+
+    var packs = new List<SanfBox.Domain.Exporting.PackManifest>();
+    var files = new List<(string Name, byte[] Bytes)>();
+
+    foreach (var summary in summaries)
+    {
+        var entry = await cache.FindAsync(summary.Kind, summary.Value, account, cancellationToken).ConfigureAwait(false);
+        if (entry is null)
+        {
+            continue;
+        }
+
+        var documents = new List<(string Name, string Format, byte[] Bytes)>
+        {
+            ("pack.docx", "docx", entry.Docx),
+            ("pack.pdf", "pdf", entry.Pdf),
+        };
+
+        packs.Add(SanfBox.Domain.Exporting.PackManifest.For(
+            summary.Id,
+            summary.Value,
+            version: null,
+            summary.BuiltAt,
+            documents.Select(file => SanfBox.Domain.Exporting.PackManifest.Entry(file.Name, file.Format, file.Bytes)).ToList(),
+            limitations: []));
+
+        // One folder per supplier: the same file name in two folders is two files, and the manifest says which is which.
+        files.AddRange(documents.Select(file => ($"{summary.Value}/{file.Name}", file.Bytes)));
+    }
+
+    if (packs.Count == 0)
+    {
+        return Results.NotFound(new { error = "مفيش باكات متبنية تتحط في الحزمة." });
+    }
+
+    var consolidated = SanfBox.Domain.Exporting.ConsolidatedManifest.For(packs, clock.GetUtcNow());
+    var json = System.Text.Json.JsonSerializer.Serialize(
+        consolidated,
+        new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+
+    return Results.File(
+        SanfBox.Infrastructure.Documents.PackArchive.Zip(json, files),
+        "application/zip",
+        "sanfbox-bundle.zip");
+}).RequireAuthorization("Admin");
+
 // The pack as one file: the documents and the manifest that names them, zipped together, with the manifest inside so a checksum never
 // travels separately from what it describes.
 app.MapGet("/api/packs/{id}/pack.zip", (

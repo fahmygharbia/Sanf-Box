@@ -63,3 +63,24 @@ public sealed record PackManifest(
             limitations);
     }
 }
+
+/// <summary>
+/// Several suppliers' packs issued together. The consolidated bundle is the one an operator sends when a merchant asked for everything
+/// they stock: one archive, one manifest, and inside it each supplier's own manifest rather than one flat list - because a checksum
+/// with no supplier against it cannot be argued about usefully when two suppliers both have a "pack.xlsx".
+/// </summary>
+public sealed record ConsolidatedManifest(
+    string IssuedOn,
+    IReadOnlyList<PackManifest> Packs)
+{
+    public static ConsolidatedManifest For(IReadOnlyList<PackManifest> packs, DateTimeOffset issuedAt)
+    {
+        ArgumentNullException.ThrowIfNull(packs);
+
+        return new ConsolidatedManifest(ExportDates.Generated(issuedAt, ExportDates.Zone), packs);
+    }
+
+    /// <summary>Every file across every pack, with the supplier kept beside it. What a reader checks against when a file is disputed.</summary>
+    public IReadOnlyList<(string Supplier, ManifestEntry File)> AllFiles =>
+        [.. Packs.SelectMany(pack => pack.Files.Select(file => (pack.Supplier, file)))];
+}
