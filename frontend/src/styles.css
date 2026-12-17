@@ -1556,38 +1556,46 @@ select {
   grid-column: 1 / -1;
 }
 
-/* The package preview's table: six columns, and the product name is the one that needs the room. */
+/* The package preview's table: seven columns that have to fit the card, so the product name and the problem sentence are the
+   two that wrap and everything else is narrow. The first attempt left the seventh column unmeasured and the table outgrew the
+   card at 1440 - more width, a scrollbar. */
 .preview-table th:nth-child(1),
 .preview-table td:nth-child(1) {
-  width: 30%;
+  width: 24%;
   white-space: normal;
 }
 
 .preview-table th:nth-child(2),
 .preview-table td:nth-child(2) {
-  width: 12%;
+  width: 10%;
 }
 
 .preview-table th:nth-child(3),
 .preview-table td:nth-child(3) {
-  width: 10%;
+  width: 9%;
 }
 
 .preview-table th:nth-child(4),
 .preview-table td:nth-child(4) {
-  width: 14%;
+  width: 12%;
 }
 
 .preview-table th:nth-child(5),
 .preview-table td:nth-child(5) {
-  width: 20%;
+  width: 17%;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
 .preview-table th:nth-child(6),
 .preview-table td:nth-child(6) {
-  width: 14%;
+  width: 13%;
+  white-space: normal;
+}
+
+.preview-table th:nth-child(7),
+.preview-table td:nth-child(7) {
+  width: 15%;
   white-space: normal;
 }
 
@@ -1607,6 +1615,14 @@ select {
   flex-direction: column;
   gap: 2px;
   min-width: 96px;
+}
+
+/* A fact on one line: the label, then its value beside it. */
+.facts.inline div {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
 }
 
 /* The state's own words are longer than a count, so its pair gets the room rather than wrapping into a column of letters. */

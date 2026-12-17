@@ -23,21 +23,20 @@
   @if (loading()) {
     <p class="hint">بنجهز المعاينة…</p>
   } @else if (page(); as page) {
-    <dl class="facts">
+    <!-- Each fact is its label and its value on one line: a number that lands after a sentence is not a fact. -->
+    <dl class="facts inline">
       <div>
-        <dt>صفوف في المعاينة</dt>
+        <dt>الصفوف في المعاينة</dt>
         <dd>{{ arabicDigits(page.rows.length) }}</dd>
       </div>
       <div>
-        <dt>فيه أكتر</dt>
-        <dd>{{ page.more ? 'أيوه، الباقة أطول من كده' : 'لأ، دي كلها' }}</dd>
+        <dt>فيه أكتر؟</dt>
+        <dd>{{ page.more ? 'أيوه' : 'لأ' }}</dd>
       </div>
-      @if (page.unlinked && page.unlinked > 0) {
-        <div>
-          <dt>صفوف مش مربوطة بمنتج</dt>
-          <dd>{{ arabicDigits(page.unlinked) }}</dd>
-        </div>
-      }
+      <div>
+        <dt>صفوف مش مربوطة بمنتج</dt>
+        <dd>{{ arabicDigits(page.unlinked ?? 0) }}</dd>
+      </div>
     </dl>
 
     @if (page.rows.length === 0) {
@@ -53,17 +52,23 @@
               <th>السعر</th>
               <th>المصدر</th>
               <th>اتقرا</th>
+              <th>مشكلة</th>
             </tr>
           </thead>
           <tbody>
             @for (row of page.rows; track row.offerId) {
-              <tr>
+              <tr [class.refused]="blocked(row)">
                 <td>{{ row.title || '—' }}</td>
                 <td dir="ltr">{{ row.sku || '—' }}</td>
                 <td>{{ row.unit || '—' }}</td>
-                <td dir="ltr">{{ row.price === null ? '—' : row.price + ' ' + (row.currency || '') }}</td>
+                <td>{{ money(row.price, row.currency) }}</td>
                 <td dir="ltr">{{ row.source || '—' }}</td>
                 <td class="muted">{{ row.readAt ? stamp(row.readAt) : '—' }}</td>
+                <td>
+                  @for (problem of rowProblems(row); track problem) {
+                    <span class="fault">{{ problem }}</span>
+                  }
+                </td>
               </tr>
             }
           </tbody>

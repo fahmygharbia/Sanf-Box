@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { arabicDigits, stamp } from '../../core/format';
+import { arabicDigits, money, stamp } from '../../core/format';
 import { ApiError } from '../../core/models';
-import { ResultPage, ResultsApi } from '../../core/results';
+import { ResultPage, ResultRow, ResultsApi } from '../../core/results';
 import { Supplier, SuppliersApi } from '../../core/suppliers';
 import { TableWrap } from '../../core/table-wrap';
 
@@ -25,6 +25,7 @@ export class PackagePage implements OnInit {
   private readonly suppliersApi = inject(SuppliersApi);
 
   protected readonly arabicDigits = arabicDigits;
+  protected readonly money = money;
   protected readonly stamp = stamp;
 
   protected readonly suppliers = signal<Supplier[]>([]);
@@ -44,6 +45,33 @@ export class PackagePage implements OnInit {
       }),
       error: (failure: { error?: ApiError }) => this.error.set(failure?.error?.error ?? 'مقدرتش أقرا الموردين.'),
     });
+  }
+
+  /**
+   * What is missing from a row, in words. A row of dashes tells an operator nothing: it could be a row the package cannot carry
+   * or one whose reading simply did not publish a value, and those are different answers. A row without a price cannot be
+   * carried at all, so it is marked rather than quietly printed with a dash where the number belongs.
+   */
+  protected rowProblems(row: ResultRow): string[] {
+    const problems: string[] = [];
+    if (row.price === null) {
+      problems.push('السعر مش مسجل، فمش هيتحمل');
+    }
+    if (!row.unit) {
+      problems.push('الوحدة مش مسجلة');
+    }
+    if (!row.source) {
+      problems.push('المصدر مش مسجل');
+    }
+    if (!row.readAt) {
+      problems.push('مفيش تاريخ قراءة');
+    }
+    return problems;
+  }
+
+  /** A row the package cannot carry, marked so it cannot be read as an ordinary row. */
+  protected blocked(row: ResultRow): boolean {
+    return row.price === null;
   }
 
   protected preview(): void {

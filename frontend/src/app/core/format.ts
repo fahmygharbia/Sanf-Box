@@ -10,6 +10,22 @@ export const arabicDigits = (value: string | number | null | undefined): string 
 export const latinDigits = (value: string | null | undefined): string =>
   String(value ?? '').replace(/[٠-٩]/g, (digit) => String(ARABIC_INDIC.indexOf(digit)));
 
+/**
+ * A price as a merchant reads it: the digits in Arabic-Indic like every other number on these screens, and the currency as
+ * its Arabic mark rather than its ISO code - EGP is a code for a system, ج.م is what a person writes. An unknown code is left
+ * as it came rather than guessed at.
+ */
+export const money = (value: number | null | undefined, currency: string | null | undefined): string => {
+  if (value === null || value === undefined) {
+    return '—';
+  }
+
+  const amount = new Intl.NumberFormat('ar-EG', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(value);
+  const marks: Record<string, string> = { EGP: 'ج.م', USD: 'دولار', SAR: 'ر.س', AED: 'د.إ', EUR: 'يورو' };
+  const mark = currency ? marks[currency.toUpperCase()] ?? currency : '';
+  return mark ? `${amount} ${mark}` : amount;
+};
+
 export const orDash = (value: string | number | null | undefined): string =>
   value === null || value === undefined || value === '' ? '—' : String(value);
 
