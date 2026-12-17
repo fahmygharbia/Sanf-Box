@@ -63,16 +63,6 @@
     }
   }
 
-  @if (plan(); as path) {
-    <p class="hint mode">
-      @if (path.mode === 'vision') {
-        الطريقة: الموديل {{ path.model }} بيقرا الصور مع نص البوست. كل ملف منتجات بيستهلك من حصة الموديل.
-      } @else {
-        الطريقة: قراءة محلية للصور (OCR) والنص، من غير موديل ومن غير حصة.
-      }
-    </p>
-  }
-
   <button class="primary" type="submit" [disabled]="busy()">استخرج المنتجات</button>
   @if (busy()) {
     <div class="build-running" aria-live="polite">

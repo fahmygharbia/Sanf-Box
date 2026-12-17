@@ -146,17 +146,53 @@ public sealed class PackWriterWithABrokenPictureTests
     }
 }
 
-/// <summary>The cover has to say which path built the rows, so nobody has to guess where a row came from.</summary>
-public sealed class PackModeOnTheCoverTests
+/// <summary>
+/// The exported file is the customer's copy, so it carries no implementation words. This writes the real document and
+/// reads the text back out of it: a screen or a cover that mentions the engine is exactly what the requirement forbids.
+/// </summary>
+public sealed class TheExportedFileSaysNothingAboutHowItWasBuilt
 {
-    [Fact]
-    public void TheOcrCoverSaysThereWasNoModel() =>
-        Assert.Contains("OCR", PackText.ModeLine(SanfBox.Domain.Catalogue.PackMode.Ocr), StringComparison.Ordinal);
+    private static readonly string[] Technical = ["OCR", "موديل", "حصة", "Tesseract", "الموديل", "provider", "engine"];
 
     [Fact]
-    public void TheVisionCoverSaysTheModelReadThePictures() =>
-        Assert.Contains("الموديل", PackText.ModeLine(SanfBox.Domain.Catalogue.PackMode.Vision), StringComparison.Ordinal);
+    public async Task TheDocxCoverAndLegendCarryNoEngineWords()
+    {
+        var bytes = await new PackWriter().WriteAsync(PackFixture.Document(), new Dictionary<string, byte[]>(StringComparer.Ordinal), PackFormat.Docx, CancellationToken.None);
 
+        using var archive = new System.IO.Compression.ZipArchive(new MemoryStream(bytes), System.IO.Compression.ZipArchiveMode.Read);
+        var entry = archive.GetEntry("word/document.xml");
+        Assert.NotNull(entry);
+        using var reader = new StreamReader(entry!.Open());
+        var text = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
+
+        // The document was really read: without this the absence checks below would pass on an empty string.
+        Assert.Contains("يعني المنصة", text, StringComparison.Ordinal);
+
+        foreach (var word in Technical)
+        {
+            Assert.DoesNotContain(word, text, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public async Task ThePdfLegendCarriesNoEngineWords()
+    {
+        var bytes = await new PackWriter().WriteAsync(PackFixture.Document(), new Dictionary<string, byte[]>(StringComparer.Ordinal), PackFormat.Pdf, CancellationToken.None);
+
+        // The PDF's own text is compressed, so this checks the strings the writer feeds it rather than the bytes: the
+        // legend is the only customer-facing prose it emits, and it must not name the engine.
+        Assert.NotEmpty(bytes);
+        foreach (var word in Technical)
+        {
+            Assert.DoesNotContain(word, PackText.Legend(), StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(word, PackText.OrderLegend(), StringComparison.OrdinalIgnoreCase);
+        }
+    }
+}
+
+/// <summary>A pack with no mode recorded still writes, because the cover no longer carries a mode line at all.</summary>
+public sealed class PackWithoutAModeTests
+{
     [Fact]
     public async Task ADocumentWithNoModeStillWrites()
     {
