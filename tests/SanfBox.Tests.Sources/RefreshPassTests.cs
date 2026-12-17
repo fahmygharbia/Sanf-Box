@@ -83,10 +83,25 @@ public sealed class RefreshPassTests
     private sealed class Stub : IChannelSource
     {
         private readonly HashSet<string> _fail;
+        private readonly List<string> _reads = [];
+        private readonly Lock _gate = new();
 
         public Stub(params string[] fail) => _fail = new HashSet<string>(fail, StringComparer.Ordinal);
 
-        public List<string> Reads { get; } = [];
+        /// <summary>Every read, in order, safe to take from two passes at once.</summary>
+        public IReadOnlyList<string> Reads
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return [.. _reads];
+                }
+            }
+        }
+
+        /// <summary>How long a read takes. Only the concurrency test needs it: without it two passes cannot overlap.</summary>
+        public TimeSpan Delay { get; init; }
 
 
         public string Name => "stub";
@@ -100,7 +115,11 @@ public sealed class RefreshPassTests
             ChannelReadState state,
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
         {
-            Reads.Add(handle.Value);
+            lock (_gate)
+            {
+                _reads.Add(handle.Value);
+            }
+
             if (_fail.Contains(handle.Value))
             {
                 throw new InvalidOperationException("the source refused the read");
@@ -108,7 +127,15 @@ public sealed class RefreshPassTests
 
             state.Notice = SourceNotice.Complete(pages: 1, products: 1, pageCap: 20);
             yield return new ChannelPost(handle, 1, Now.AddDays(-1), "شامبو", []);
-            await Task.Yield();
+
+            if (Delay > TimeSpan.Zero)
+            {
+                await Task.Delay(Delay);
+            }
+            else
+            {
+                await Task.Yield();
+            }
         }
     }
 
@@ -130,13 +157,14 @@ public sealed class RefreshPassTests
         bool enabled = true,
         int perRun = 20,
         int perDay = 100,
-        TimeProvider? clock = null)
+        TimeProvider? clock = null,
+        SingleFlight? flight = null)
     {
         clock ??= new Clock();
         var cache = new ReadingCache(store, FreshnessPolicy.Default, clock);
         var rules = new SourceRefreshRules(new RefreshPolicy(TimeSpan.FromHours(12), perRun, perDay), FailureBackoff.Default);
         var work = new RefreshWork(cache, rules, clock);
-        var runner = new RefreshRunner(cache, new SingleFlight(), clock);
+        var runner = new RefreshRunner(cache, flight ?? new SingleFlight(), clock);
         var options = new RefreshOptions { Enabled = enabled };
 
         return new RefreshPass(work, runner, new ChannelReading(source), cache, options, clock);
@@ -396,6 +424,32 @@ public sealed class RefreshPassTests
         Assert.Single(source.Reads);
         Assert.Equal(1, report.Refreshed);
         Assert.Equal(0, report.Hits);
+    }
+
+    /// <summary>
+    /// The plan's acceptance asks for two passes over the same source at once. Both plan the read - neither can see the
+    /// other's result yet - and the source is still read once, because the second pass waits on the first through the
+    /// single flight. A pass that read it twice would spend twice on the same pull.
+    /// </summary>
+    [Fact]
+    public async Task TwoPassesAtOnceOverOneSourceReadItOnce()
+    {
+        var store = new Memory();
+        var source = new Stub { Delay = TimeSpan.FromMilliseconds(50) };
+        var flight = new SingleFlight();
+        var clock = new Ticking();
+        var routePass = PassOver(store, source, clock: clock, flight: flight);
+        var workerPass = PassOver(store, source, clock: clock, flight: flight);
+        var reads = new ReadingCache(store, FreshnessPolicy.Default, clock);
+
+        var reports = await Task.WhenAll(
+            RunLikeTheProduct(routePass, reads, [Target("shopa")]),
+            RunLikeTheProduct(workerPass, reads, [Target("shopa")]));
+
+        Assert.Single(source.Reads);
+        // Both planned a read: the one read is single-flight, not one pass finding the other's reading already stored.
+        Assert.All(reports, report => Assert.Equal(SourceRefresh.Refresh, Assert.Single(report.Sources).Decision));
+        Assert.All(reports, report => Assert.Equal(1, report.Refreshed));
     }
 
     [Fact]
