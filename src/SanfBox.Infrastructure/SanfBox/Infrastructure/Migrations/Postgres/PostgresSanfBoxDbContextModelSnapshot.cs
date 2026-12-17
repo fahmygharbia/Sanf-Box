@@ -63,6 +63,24 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                     b.ToTable("Accounts", (string)null);
                 });
 
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.AccountUsageRow", b =>
+                {
+                    b.Property<string>("AccountId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Window")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("integer");
+
+                    b.HasKey("AccountId", "Window");
+
+                    b.ToTable("AccountUsage", (string)null);
+                });
+
             modelBuilder.Entity("SanfBox.Infrastructure.Persistence.AppSettingsRow", b =>
                 {
                     b.Property<string>("Name")

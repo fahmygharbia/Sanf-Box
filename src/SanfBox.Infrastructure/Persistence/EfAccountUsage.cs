@@ -1,0 +1,82 @@
+using Microsoft.EntityFrameworkCore;
+using SanfBox.Application.Settings;
+
+namespace SanfBox.Infrastructure.Persistence;
+
+/// <summary>Usage counts in the product's own database.</summary>
+public sealed class EfAccountUsage : IAccountUsageStore
+{
+    private readonly Func<SanfBoxDbContext> _contexts;
+
+    public EfAccountUsage(Func<SanfBoxDbContext> contexts) => _contexts = contexts;
+
+    public async Task<bool> TryConsumeAsync(string accountId, string window, int limit, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(window);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        await using var context = _contexts();
+
+        // One statement, conditional on there being room: the increment and the refusal are the same act, so two requests arriving
+        // together cannot both read the same count and both decide there is room.
+        var taken = await context.AccountUsage
+            .Where(row => row.AccountId == accountId && row.Window == window && row.Count < limit)
+            .ExecuteUpdateAsync(
+                update => update.SetProperty(row => row.Count, row => row.Count + 1),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (taken == 1)
+        {
+            return true;
+        }
+
+        // No row yet for this window: the first use writes one. A racing insert loses on the key and falls back to the guarded update,
+        // which then tells the truth about whether there was room.
+        var exists = await context.AccountUsage
+            .AnyAsync(row => row.AccountId == accountId && row.Window == window, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (exists)
+        {
+            return false;
+        }
+
+        context.AccountUsage.Add(new AccountUsageRow { AccountId = accountId, Window = window, Count = 1 });
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            // Somebody else wrote the first use for this window first. Theirs counts; ours has to go through the guard.
+            context.ChangeTracker.Clear();
+            var retried = await context.AccountUsage
+                .Where(row => row.AccountId == accountId && row.Window == window && row.Count < limit)
+                .ExecuteUpdateAsync(
+                    update => update.SetProperty(row => row.Count, row => row.Count + 1),
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            return retried == 1;
+        }
+    }
+
+    public async Task<int> CountAsync(string accountId, string window, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(window);
+
+        await using var context = _contexts();
+
+        return await context.AccountUsage
+            .AsNoTracking()
+            .Where(row => row.AccountId == accountId && row.Window == window)
+            .Select(row => row.Count)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+}

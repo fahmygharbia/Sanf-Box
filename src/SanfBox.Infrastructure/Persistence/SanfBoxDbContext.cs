@@ -78,6 +78,8 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<PilotOrderRow> PilotOrders => Set<PilotOrderRow>();
 
+    public DbSet<AccountUsageRow> AccountUsage => Set<AccountUsageRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -391,6 +393,16 @@ public abstract class SanfBoxDbContext : DbContext
             // Deleting a product must not remove bytes another product still points at, so the picture's own lookups go through
             // the stored path as well as the product.
             picture.HasIndex(row => row.StoredPath);
+        });
+
+        modelBuilder.Entity<AccountUsageRow>(usage =>
+        {
+            usage.ToTable("AccountUsage");
+
+            // The account and the window together are the key: one row per account per hour, and the increment is a guarded update on it.
+            usage.HasKey(row => new { row.AccountId, row.Window });
+            usage.Property(row => row.AccountId).HasMaxLength(64);
+            usage.Property(row => row.Window).HasMaxLength(64);
         });
 
         modelBuilder.Entity<PilotOrderRow>(order =>

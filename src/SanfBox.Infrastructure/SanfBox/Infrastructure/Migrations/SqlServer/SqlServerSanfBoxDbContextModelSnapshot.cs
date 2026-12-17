@@ -63,6 +63,24 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                     b.ToTable("Accounts", (string)null);
                 });
 
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.AccountUsageRow", b =>
+                {
+                    b.Property<string>("AccountId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Window")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("Count")
+                        .HasColumnType("int");
+
+                    b.HasKey("AccountId", "Window");
+
+                    b.ToTable("AccountUsage", (string)null);
+                });
+
             modelBuilder.Entity("SanfBox.Infrastructure.Persistence.AppSettingsRow", b =>
                 {
                     b.Property<string>("Name")

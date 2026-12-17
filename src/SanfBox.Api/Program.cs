@@ -262,6 +262,9 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
     builder.Services.AddSingleton<SanfBox.Application.Publishing.IPublicationStore>(sp => new SanfBox.Infrastructure.Persistence.EfPublications(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
 
+    builder.Services.AddSingleton<SanfBox.Application.Settings.IAccountUsageStore>(sp => new SanfBox.Infrastructure.Persistence.EfAccountUsage(
+        () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
+
     builder.Services.AddSingleton<SanfBox.Application.Publishing.IPilotOrderStore>(sp => new SanfBox.Infrastructure.Persistence.EfPilotOrders(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
 
@@ -3664,6 +3667,8 @@ app.MapGet("/api/catalogue/products", async (
 // into one flat list. Two suppliers can both have a file called pack.docx, and a checksum with no supplier against it settles nothing.
 app.MapGet("/api/packs/bundle.zip", async (
     [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache,
+    [FromServices] SanfBox.Application.Settings.IAccountUsageStore? usage,
+    [FromServices] IConfiguration configuration,
     TimeProvider clock,
     HttpContext http,
     CancellationToken cancellationToken) =>
@@ -3677,6 +3682,22 @@ app.MapGet("/api/packs/bundle.zip", async (
     if (account is null)
     {
         return Results.Unauthorized();
+    }
+
+    var refused = await TakeExportSlotAsync(
+        http,
+        usage,
+        SanfBox.Application.Settings.AccountQuotas.For(
+            configuration.GetValue<int?>("Quotas:Sources"),
+            configuration.GetValue<int?>("Quotas:Rows"),
+            configuration.GetValue<int?>("Quotas:Images"),
+            configuration.GetValue<int?>("Quotas:ExportsPerHour"),
+            configuration.GetValue<int?>("Quotas:ParallelBuilds")).ExportsPerHour,
+        clock,
+        cancellationToken).ConfigureAwait(false);
+    if (refused is not null)
+    {
+        return refused;
     }
 
     var summaries = SanfBox.Application.Suppliers.PackCacheList.ForAccount(
@@ -3738,15 +3759,35 @@ app.MapGet("/api/packs/bundle.zip", async (
 
 // The pack as one file: the documents and the manifest that names them, zipped together, with the manifest inside so a checksum never
 // travels separately from what it describes.
-app.MapGet("/api/packs/{id}/pack.zip", (
+app.MapGet("/api/packs/{id}/pack.zip", async (
     string id,
     PackStore store,
-    HttpContext http) =>
+    [FromServices] SanfBox.Application.Settings.IAccountUsageStore? usage,
+    [FromServices] IConfiguration configuration,
+    TimeProvider clock,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
 {
     var account = AccountOf(http);
     if (account is null)
     {
         return Results.Unauthorized();
+    }
+
+    var refused = await TakeExportSlotAsync(
+        http,
+        usage,
+        SanfBox.Application.Settings.AccountQuotas.For(
+            configuration.GetValue<int?>("Quotas:Sources"),
+            configuration.GetValue<int?>("Quotas:Rows"),
+            configuration.GetValue<int?>("Quotas:Images"),
+            configuration.GetValue<int?>("Quotas:ExportsPerHour"),
+            configuration.GetValue<int?>("Quotas:ParallelBuilds")).ExportsPerHour,
+        clock,
+        cancellationToken).ConfigureAwait(false);
+    if (refused is not null)
+    {
+        return refused;
     }
 
     var facts = store.TryManifest(id, account);
@@ -4150,6 +4191,41 @@ return 0;
 
 
 static string? AccountOf(HttpContext http) => http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+/// <summary>
+/// Takes one export slot for this account, or answers the refusal. One function so every export route counts the same way and against the
+/// same window; a route that counted its own way would give an account two allowances.
+/// </summary>
+static async Task<IResult?> TakeExportSlotAsync(
+    HttpContext http,
+    SanfBox.Application.Settings.IAccountUsageStore? usage,
+    int limit,
+    TimeProvider clock,
+    CancellationToken cancellationToken)
+{
+    if (usage is null)
+    {
+        // No database means no counter, and an export that cannot be counted is refused rather than allowed: the limit is the point.
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var window = SanfBox.Application.Settings.AccountUsageWindow.Hour(
+        SanfBox.Application.Settings.AccountUsageWindow.ExportPrefix,
+        clock.GetUtcNow());
+
+    var allowed = await usage.TryConsumeAsync(account, window, limit, cancellationToken).ConfigureAwait(false);
+    return allowed
+        ? null
+        : Results.Json(
+            new { error = $"وصلت لحد التصدير في الساعة: {SanfBox.Domain.Exporting.ExportDates.Digits(limit.ToString(System.Globalization.CultureInfo.InvariantCulture))} مرة. جرّب بعد شوية." },
+            statusCode: 429);
+}
 
 /// <summary>The supplier's title out of a cached summary, so a file is named the way its own download would name it.</summary>
 static string? SupplierTitleOf(string? summaryJson)
