@@ -17,6 +17,23 @@ export interface Supplier {
   createdAt: string;
 }
 
+/** One contact a supplier published, with what the server makes of it: a link to open and a message to send. */
+export interface SupplierContactRow {
+  kind: string;
+  value: string;
+  link: string;
+  compose: string;
+}
+
+/** A supplier's contacts as the route answers them, including the state of never having been read. */
+export interface SupplierContacts {
+  supplierId: string;
+  state: string;
+  readAt: string | null;
+  source: string | null;
+  contacts: SupplierContactRow[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class SuppliersApi {
   private readonly http = inject(HttpClient);
@@ -28,6 +45,20 @@ export class SuppliersApi {
     }
 
     return this.http.get<Supplier[]>(`${API_BASE}/suppliers?${params.toString()}`);
+  }
+
+  /**
+   * What a supplier's page published as a business contact, with the link and the ready-to-send message the server composes. The kind is
+   * the server's; this only carries it.
+   */
+  contacts(id: string, text = ''): Observable<SupplierContacts> {
+    const params = new URLSearchParams();
+    if (text.trim()) {
+      params.set('text', text.trim());
+    }
+
+    const query = params.toString();
+    return this.http.get<SupplierContacts>(`${API_BASE}/suppliers/${id}/contacts${query ? `?${query}` : ''}`);
   }
 
   create(body: { kind: SupplierKind; value: string; title: string; tags: string[] }): Observable<Supplier> {

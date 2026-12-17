@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 
 import { dateOnly } from '../../core/format';
 import { ApiError } from '../../core/models';
-import { Supplier, SupplierKind, SuppliersApi } from '../../core/suppliers';
+import { Supplier, SupplierContactRow, SupplierKind, SuppliersApi } from '../../core/suppliers';
 import { TableWrap } from '../../core/table-wrap';
 
 /**
@@ -30,6 +30,13 @@ export class SuppliersAdminPage implements OnInit {
   protected readonly draftTitle = signal('');
   protected readonly draftValue = signal('');
   protected readonly draftTags = signal('');
+
+  protected readonly contactsOpen = signal(false);
+  protected readonly contactsFor = signal<Supplier | null>(null);
+  protected readonly contacts = signal<SupplierContactRow[]>([]);
+  protected readonly contactsState = signal('');
+  protected readonly contactsReadAt = signal<string | null>(null);
+  protected readonly copied = signal('');
 
   protected readonly removeOpen = signal(false);
   protected readonly removing = signal<Supplier | null>(null);
@@ -105,6 +112,62 @@ export class SuppliersAdminPage implements OnInit {
       },
       error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'المورد ماتحفظش.'),
     });
+  }
+
+  /**
+   * The contacts this supplier's page published. Nothing is invented here: a supplier never read answers with no contacts and says so,
+   * which is different from a supplier whose page carried none.
+   */
+  protected openContacts(supplier: Supplier): void {
+    this.contactsFor.set(supplier);
+    this.contacts.set([]);
+    this.contactsState.set('loading');
+    this.contactsReadAt.set(null);
+    this.copied.set('');
+    this.contactsOpen.set(true);
+
+    this.api.contacts(supplier.id).subscribe({
+      next: (answer) => {
+        this.contacts.set(answer.contacts);
+        this.contactsState.set(answer.state);
+        this.contactsReadAt.set(answer.readAt);
+      },
+      error: (error: { error?: ApiError }) => {
+        this.contactsState.set('failed');
+        this.error.set(error?.error?.error ?? 'مقدرتش أقرأ جهات الاتصال.');
+      },
+    });
+  }
+
+  protected closeContacts(): void {
+    this.contactsOpen.set(false);
+    this.contactsFor.set(null);
+  }
+
+  /** The kind in the operator's words. The value and the link are the server's. */
+  protected contactKind(kind: string): string {
+    switch (kind) {
+      case 'Phone':
+        return 'تليفون';
+      case 'WhatsApp':
+        return 'واتساب';
+      case 'Email':
+        return 'إيميل';
+      case 'Username':
+        return 'حساب';
+      case 'Website':
+        return 'موقع';
+      default:
+        return 'تاني';
+    }
+  }
+
+  /** The ready-to-send message, copied rather than opened: nothing is sent from here. */
+  protected copy(contact: SupplierContactRow): void {
+    navigator.clipboard?.writeText(contact.compose).then(
+      () => this.copied.set(contact.value),
+      () => this.copied.set(''),
+    );
   }
 
   protected askRemove(supplier: Supplier): void {

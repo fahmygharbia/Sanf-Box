@@ -2697,3 +2697,27 @@ app-order-page .pay-to dd {
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* A contact row wraps instead of widening the page: the value is a phone number or a handle in its own direction, and a row that cannot
+   wrap pushes the whole modal - and with it the page - past the viewport, which is what a screenshot caught. */
+.contact-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.contact-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.contact-list .contact-value {
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

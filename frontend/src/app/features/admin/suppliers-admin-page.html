@@ -36,6 +36,7 @@
               <td>
                 <div class="actions">
                 <button class="ghost" type="button" (click)="openEdit(row)">عدّل</button>
+                <button class="ghost" type="button" (click)="openContacts(row)">جهات الاتصال</button>
                 <button class="ghost" type="button" (click)="askRemove(row)">شيل</button>
                 </div>
               </td>
@@ -116,6 +117,42 @@
       <div class="modal-actions">
         <button class="danger" type="button" (click)="confirmRemove()">شيل المورد</button>
         <button class="ghost" type="button" (click)="cancelRemove()">سيبها</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (contactsOpen()) {
+  <div class="modal-backdrop" (click)="closeContacts()">
+    <div class="modal card" (click)="$event.stopPropagation()">
+      <h2>جهات الاتصال — {{ contactsFor()?.title }}</h2>
+
+      @if (contactsState() === 'loading') {
+        <p class="hint">بنقرا جهات الاتصال…</p>
+      } @else if (contactsState() === 'never-read') {
+        <p class="hint empty">المورد ده لسه ماتقراش، فمفيش جهات اتصال مسجلة. أول قراءة لصفحته هي اللي هتسجلها.</p>
+      } @else if (contacts().length === 0) {
+        <p class="hint empty">آخر قراءة لصفحة المورد مالقيتش جهة اتصال. مفيش حاجة مخترعة هنا.</p>
+      } @else {
+        <ul class="contact-list">
+          @for (contact of contacts(); track contact.kind + contact.value) {
+            <li>
+              <span class="badge">{{ contactKind(contact.kind) }}</span>
+              <span class="contact-value" dir="ltr">{{ contact.value }}</span>
+              <div class="actions">
+                <a class="ghost" [href]="contact.link" target="_blank" rel="noopener">افتح</a>
+                <button class="ghost" type="button" (click)="copy(contact)">
+                  {{ copied() === contact.value ? 'اتنسخت' : 'انسخ الرسالة' }}
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+        <p class="hint">الرسالة جاهزة للنسخ، ومفيش حاجة بتتبعت من هنا.</p>
+      }
+
+      <div class="actions">
+        <button class="ghost" type="button" (click)="closeContacts()">اقفل</button>
       </div>
     </div>
   </div>

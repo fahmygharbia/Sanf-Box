@@ -34,7 +34,7 @@
           <option value="">اختار نسخة</option>
           @for (draft of drafts(); track draft.id) {
             <option [value]="draft.id">
-              نسخة {{ draft.version }} — {{ draft.id.slice(0, 8) }}{{ draft.hasApprovedPrice ? ' — سعر معتمد: ' + draft.approvedPrice + ' ' + draft.approvedPriceCurrency : '' }}
+              نسخة {{ draft.version }} — {{ draft.id.slice(0, 8) }}{{ draft.hasApprovedPrice ? ' — سعر معتمد: ' + money(draft.approvedPrice, draft.approvedPriceCurrency) : '' }}
             </option>
           }
         </select>
