@@ -341,6 +341,63 @@ public sealed class RefreshPassTests
         Assert.Equal(TimeSpan.Zero, second.Sources.Single(item => item.Source == "shopa").Duration);
     }
 
+    /// <summary>
+    /// The plan's own acceptance asks that a warm cache costs no network. A second pass over a source that was just read
+    /// must not call the reader at all - not call it and throw the result away - and must report the source as a hit with
+    /// nothing spent on it.
+    /// </summary>
+    [Fact]
+    public async Task APassOverAWarmCacheNeverCallsTheReader()
+    {
+        var store = new Memory();
+        var source = new Stub();
+        var clock = new Ticking();
+        var reads = new ReadingCache(store, FreshnessPolicy.Default, clock);
+        var pass = PassOver(store, source, clock: clock);
+
+        await RunLikeTheProduct(pass, reads, [Target("shopa")]);
+        Assert.Single(source.Reads);
+
+        var second = await RunLikeTheProduct(pass, reads, [Target("shopa")]);
+
+        Assert.Single(source.Reads);
+        Assert.Equal(0, second.Refreshed);
+        Assert.Equal(1, second.Hits);
+        Assert.Equal(TimeSpan.Zero, second.Elapsed);
+    }
+
+    /// <summary>
+    /// A reading older than the fresh window is not a reason to skip a source: the pass reads it again. Without this the
+    /// pass could be "not reading anything" and the warm-cache test above would still pass.
+    /// </summary>
+    [Fact]
+    public async Task AReadingOlderThanTheFreshWindowIsReadAgain()
+    {
+        var store = new Memory();
+        var source = new Stub();
+        var clock = new Ticking();
+        var cache = new ReadingCache(store, FreshnessPolicy.Default, clock);
+        var pass = PassOver(store, source, clock: clock);
+
+        await cache.WriteAsync(
+            "shopa",
+            RefreshIdentity.Directory.Account,
+            RefreshIdentity.Directory.Scope,
+            RefreshIdentity.Directory.Version,
+            RefreshIdentity.Directory.Window,
+            RefreshIdentity.Directory.Config,
+            "قراءة قديمة",
+            Now.AddDays(-2),
+            CacheKind.Observations,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        var report = await RunLikeTheProduct(pass, cache, [Target("shopa")]);
+
+        Assert.Single(source.Reads);
+        Assert.Equal(1, report.Refreshed);
+        Assert.Equal(0, report.Hits);
+    }
+
     [Fact]
     public async Task TheDaysCeilingIsCountedFromTheReadsAlreadyMade()
     {
