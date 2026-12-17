@@ -17,7 +17,7 @@ public sealed class ProviderKeyRotationTests
     {
         var http = new FakeStoreHttp();
         var store = new RotatingCredentials("key-A", "key-B");
-        var reader = new GeminiVisionReader(http, new VisionOptions { GeminiModel = "gemini-x" }, store);
+        var reader = new GeminiVisionReader(http, new VisionOptions { GeminiModel = "gemini-4-hydrogen" }, store);
 
         await reader.ReadAsync(One, "شامبو", TestContext.Current.CancellationToken);
         await reader.ReadAsync(One, "شامبو", TestContext.Current.CancellationToken);
@@ -32,7 +32,7 @@ public sealed class ProviderKeyRotationTests
     {
         var http = new FakeStoreHttp();
         var store = new RotatingCredentials("key-A", null);
-        var reader = new GeminiVisionReader(http, new VisionOptions { GeminiModel = "gemini-x" }, store);
+        var reader = new GeminiVisionReader(http, new VisionOptions { GeminiModel = "gemini-4-hydrogen" }, store);
 
         await reader.ReadAsync(One, "شامبو", TestContext.Current.CancellationToken);
         var second = await reader.ReadAsync(One, "شامبو", TestContext.Current.CancellationToken);

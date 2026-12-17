@@ -163,3 +163,26 @@ Open: which model each provider should be pointed at is a spend and quality deci
 here rather than changed. The catalogue also needs a rule that refuses a model id it cannot confirm exists, so this cannot
 go stale silently again.
 
+## The model ids, set on 17 December 2026
+
+The catalogue used to name `gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-2.5-flash-lite` and `gemini-2.0-flash`, and
+`VisionOptions` defaulted to `gemini-2.5-flash`. Checked against Google's own model list on 17 December 2026
+(https://ai.google.dev/gemini-api/docs/models and https://ai.google.dev/gemini-api/docs/deprecations): the current family is
+Gemini 4, `gemini-2.5-flash` is deprecated with requests routed to a newer model, and `gemini-2.0-flash` is shut down. So the
+catalogue named ids that could not be called, and a benchmark on them would have measured a redirect or an error.
+
+What this build calls now, all confirmed on that date:
+- `gemini-4-carbon` - the strongest reasoning tier.
+- `gemini-4-neon` - the fast frontier tier.
+- `gemini-4-hydrogen` - the efficient everyday tier, and the default `VisionOptions` now uses.
+- `gemini-embedding-001` - the current embedding id, in place of `text-embedding-004`.
+- Cloudflare's three ids are unchanged and confirmed against its documentation on the same date.
+
+The rule that stops this going stale silently: `ModelConfirmation` carries the ids with the date they were checked and the
+URL they were read from, the catalogue offers only confirmed ids, and `GeminiVisionReader` refuses an unconfirmed id before
+it sends anything - so a stale configuration fails at the first call instead of costing a run. Tests:
+`ModelConfirmationTests` - every id the screen offers is confirmed, the five retired ids are neither confirmed nor offered,
+the confirmation carries its date and sources, and a reader handed an unconfirmed id refuses with that reason. Both were
+mutation-checked: dropping the refusal fails the reader test, and dropping an id from the confirmed set fails the catalogue
+test.
+

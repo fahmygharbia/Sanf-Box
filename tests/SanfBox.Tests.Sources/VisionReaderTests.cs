@@ -97,7 +97,7 @@ public sealed class VisionReaderTests
     {
         // No key in options at all: only the store has one, so a successful call proves the path.
         var http = new FakeStoreHttp().Answers(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=from-the-store",
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent?key=from-the-store",
             "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"{\\\"products\\\":[{\\\"name\\\":\\\"حلق\\\",\\\"confidence\\\":0.9}]}\"}]}}]}");
         var reader = new GeminiVisionReader(http, new VisionOptions(), new StubCredentials("from-the-store"));
 
@@ -112,7 +112,7 @@ public sealed class VisionReaderTests
     public async Task TheConfiguredKeyIsTheFallbackWhenTheStoreIsEmpty()
     {
         var http = new FakeStoreHttp().Answers(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=from-config",
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent?key=from-config",
             "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"{\\\"products\\\":[]}\"}]}}]}");
         var reader = new GeminiVisionReader(http, new VisionOptions { GeminiApiKey = "from-config" }, new StubCredentials(null));
 

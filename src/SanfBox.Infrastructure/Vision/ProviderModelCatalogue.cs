@@ -24,14 +24,17 @@ public sealed class ProviderModelCatalogue : IModelCatalogue
         _credentials = credentials;
     }
 
-    /// <summary>What Google's documentation names today, used only when the live list cannot be read.</summary>
+    /// <summary>
+    /// What Google's documentation names as current, used only when the live list cannot be read. Every id here is one
+    /// <see cref="ModelConfirmation"/> carries a date for: the 2.5 and 2.0 ids this list used to name are deprecated or shut
+    /// down, and a screen offering them would be offering calls that cannot work.
+    /// </summary>
     public static IReadOnlyList<ModelChoice> GeminiDocumented { get; } =
     [
-        new("gemini-2.5-flash", "Gemini 2.5 Flash", SupportsVision: true, ModelListSource.Documented),
-        new("gemini-2.5-pro", "Gemini 2.5 Pro", SupportsVision: true, ModelListSource.Documented),
-        new("gemini-2.5-flash-lite", "Gemini 2.5 Flash Lite", SupportsVision: true, ModelListSource.Documented),
-        new("gemini-2.0-flash", "Gemini 2.0 Flash", SupportsVision: true, ModelListSource.Documented),
-        new("text-embedding-004", "Text Embedding 004", SupportsVision: false, ModelListSource.Documented),
+        new("gemini-4-carbon", "Gemini 4 Carbon", SupportsVision: true, ModelListSource.Documented),
+        new("gemini-4-neon", "Gemini 4 Neon", SupportsVision: true, ModelListSource.Documented),
+        new("gemini-4-hydrogen", "Gemini 4 Hydrogen", SupportsVision: true, ModelListSource.Documented),
+        new("gemini-embedding-001", "Gemini Embedding 001", SupportsVision: false, ModelListSource.Documented),
     ];
 
     /// <summary>What Cloudflare's Workers AI documentation names today, until its catalogue is fetched.</summary>
@@ -48,13 +51,17 @@ public sealed class ProviderModelCatalogue : IModelCatalogue
 
         if (string.Equals(provider, "gemini", StringComparison.OrdinalIgnoreCase))
         {
+            // Only ids this build can confirm are offered: a live list that names something retired is still a list of
+            // models that cannot be called.
             var live = await GeminiAsync(cancellationToken).ConfigureAwait(false);
-            return live.Count > 0 ? live : GeminiDocumented;
+            var offered = live.Count > 0 ? live : GeminiDocumented;
+
+            return [.. offered.Where(choice => ModelConfirmation.IsConfirmed("gemini", choice.Id))];
         }
 
         if (string.Equals(provider, "cloudflare", StringComparison.OrdinalIgnoreCase))
         {
-            return CloudflareDocumented;
+            return [.. CloudflareDocumented.Where(choice => ModelConfirmation.IsConfirmed("cloudflare", choice.Id))];
         }
 
         return [];

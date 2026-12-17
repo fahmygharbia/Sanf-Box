@@ -10,7 +10,11 @@ public sealed class VisionOptions
 
     public string? GeminiApiKey { get; set; }
 
-    public string GeminiModel { get; set; } = "gemini-2.5-flash";
+    /// <summary>
+    /// The Gemini model to call. The default is the efficient tier of the current family; an id this build cannot confirm is
+    /// refused by the reader rather than called.
+    /// </summary>
+    public string GeminiModel { get; set; } = "gemini-4-hydrogen";
 
     public string? CloudflareAccountId { get; set; }
 

@@ -46,6 +46,14 @@ public sealed class GeminiVisionReader : IProductVisionReader
             return VisionReading.Failed(Name, "no Gemini key is configured");
         }
 
+        // A retired id must fail here, before anything is sent: a call to one measures a redirect or an error, not a model.
+        if (!ModelConfirmation.IsConfirmed("gemini", _options.GeminiModel))
+        {
+            return VisionReading.Failed(
+                Name,
+                $"the model id {_options.GeminiModel} is not one this build can confirm against Gemini's list (checked {ModelConfirmation.CheckedOn:yyyy-MM-dd}); pick one from the admin screen");
+        }
+
         var url = Endpoint + _options.GeminiModel + ":generateContent?key=" + Uri.EscapeDataString(key);
         var response = await _http.PostAsync(url, null, Body(images, postText), cancellationToken).ConfigureAwait(false);
 
