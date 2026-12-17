@@ -56,6 +56,29 @@ const main = async () => {
     throw new Error(`the supplier route answered without an id: ${JSON.stringify(supplier)}`);
   }
 
+  // A supplier a merchant can actually see. The route above proposes the supplier to the directory, and a proposed one is not
+  // visible, so /suppliers answered "no suppliers yet" in every capture run and the card a merchant lives in - its contacts
+  // panel and the message box beside it - was never rendered by the real API at all. Two calls put it there: the website
+  // source the directory reads, and the visibility change that shows it. Both are the admin routes, and the seeded owner is
+  // an admin, so this is the same path an operator takes rather than a back door.
+  try {
+    await call(`/api/directory/${supplierId}/sources`, {
+      kind: 'Website',
+      value: 'https://sample-supplier.example/',
+      status: 'Qualified',
+      reason: 'capture seed: the supplier card has to have a source',
+    });
+  } catch (failure) {
+    // A source the supplier already carries is not a failure of the seed: the route refuses a duplicate, and the directory
+    // shows the one that is there either way.
+    process.stdout.write(`source already present or refused: ${failure.message}\n`);
+  }
+
+  await call(`/api/directory/${supplierId}/visibility`, {
+    visibility: 'Visible',
+    reason: 'capture seed: the supplier card has to render',
+  });
+
   // Every offer names its product, because a product always has a name and the route refuses a write without one. The names
   // are invented like everything else here.
   const offers = [
