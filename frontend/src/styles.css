@@ -1155,6 +1155,18 @@ tbody tr.selected {
   min-width: 220px;
 }
 
+/* The attempts and actions columns were the other way round: one line each, and both wider than their column at every width,
+   so the text and the buttons painted over the column beside them. They wrap inside their own cell instead - widening the
+   columns only moves the same overflow to the next width down, and wrapping does not. */
+.access-table td:nth-child(4),
+.access-table td:nth-child(6) {
+  white-space: normal;
+}
+
+.access-table .actions {
+  flex-wrap: wrap;
+}
+
 .access-table td:nth-child(2) .muted,
 .access-table td:nth-child(2) .chip {
   display: inline-block;
