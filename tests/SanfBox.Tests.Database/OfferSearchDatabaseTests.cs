@@ -12,19 +12,21 @@ namespace SanfBox.Tests.Database;
 /// </summary>
 public abstract class OfferSearchDatabaseTests : LiveDatabaseTests
 {
-    private static readonly DateTimeOffset Now = new(2026, 12, 17, 9, 0, 0, TimeSpan.Zero);
+    internal static readonly DateTimeOffset Now = new(2026, 12, 17, 9, 0, 0, TimeSpan.Zero);
 
-    private const string Account = "account-a";
-    private const string Other = "account-b";
-    private const string SourceOne = "https://shop-one.example/p/1";
-    private const string SourceTwo = "https://shop-two.example/p/2";
+    internal const string Account = "account-a";
+    internal const string Other = "account-b";
+    internal const string SourceOne = "https://shop-one.example/p/1";
+    internal const string SourceTwo = "https://shop-two.example/p/2";
 
     private EfOfferStore Store() => new(Context, TimeProvider.System, new EfOfferFieldFreshness(Context, FreshnessPolicy.Default, TimeProvider.System));
 
     private static CatalogueProduct Product(string id, string account, string title, string category) =>
         new(id, account, "identity-" + id, title, false, category, null, [], Now.AddDays(-3));
 
-    private static SupplierOffer Offer(string id, string account, string supplier, string sku, string productId, decimal amount, DateTimeOffset observedAt, string source) =>
+    // No product id here on purpose: an offer does not name its product, the batch that saves the two together does. A
+    // parameter that looked like it linked them is what let the seed look right while every name filter found nothing.
+    private static SupplierOffer Offer(string id, string account, string supplier, string sku, decimal amount, DateTimeOffset observedAt, string source) =>
         new(
             id,
             account,
@@ -52,19 +54,29 @@ public abstract class OfferSearchDatabaseTests : LiveDatabaseTests
     /// Two offers of one account and one of another, seeded per test: every test starts from a schema the base class just
     /// created, so the seed is the only data that exists.
     /// </summary>
-    private async Task SeedAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Two offers of one account and one of another, seeded per test: every test starts from a schema the base class just
+    /// created, so the seed is the only data that exists.
+    ///
+    /// The product and the offer that prices it go in through the batch a build uses, because that is what links them: an
+    /// offer saved on its own carries no product, so a name or a category filter has nothing to narrow on and answers empty.
+    /// That is exactly how the name filter came back empty on both engines at once.
+    /// </summary>
+    internal static async Task SeedAsync(IOfferStore store, CancellationToken cancellationToken)
     {
-        var store = Store();
-
-        await store.SaveProductAsync(Product("product-1", Account, "شامبو", "عناية"), cancellationToken);
-        await store.SaveOfferAsync(Offer("offer-1", Account, "supplier-1", "SKU-77", "product-1", 12m, Now, SourceOne), cancellationToken);
-
-        await store.SaveProductAsync(Product("product-2", Account, "بلسم", "ملابس"), cancellationToken);
-        await store.SaveOfferAsync(Offer("offer-2", Account, "supplier-2", "SKU-99", "product-2", 50m, Now.AddDays(-1), SourceTwo), cancellationToken);
+        await store.SaveBatchAsync(
+            Account,
+            [
+                new ProductWithOffer(Product("product-1", Account, "شامبو", "عناية"), Offer("offer-1", Account, "supplier-1", "SKU-77", 12m, Now, SourceOne), []),
+                new ProductWithOffer(Product("product-2", Account, "بلسم", "ملابس"), Offer("offer-2", Account, "supplier-2", "SKU-99", 50m, Now.AddDays(-1), SourceTwo), []),
+            ],
+            cancellationToken).ConfigureAwait(false);
 
         // Another account's offer, identical in supplier and SKU, so a filter that forgot the account would still find it.
-        await store.SaveProductAsync(Product("product-3", Other, "شامبو", "عناية"), cancellationToken);
-        await store.SaveOfferAsync(Offer("offer-3", Other, "supplier-1", "SKU-77", "product-3", 12m, Now, "https://elsewhere.example/p/3"), cancellationToken);
+        await store.SaveBatchAsync(
+            Other,
+            [new ProductWithOffer(Product("product-3", Other, "شامبو", "عناية"), Offer("offer-3", Other, "supplier-1", "SKU-77", 12m, Now, "https://elsewhere.example/p/3"), [])],
+            cancellationToken).ConfigureAwait(false);
     }
 
     [Fact]
@@ -72,7 +84,7 @@ public abstract class OfferSearchDatabaseTests : LiveDatabaseTests
     {
         var store = Store();
         var cancellationToken = TestContext.Current.CancellationToken;
-        await SeedAsync(cancellationToken);
+        await SeedAsync(store, cancellationToken);
 
         var all = await store.SearchAsync(Account, new OfferSearch(), cancellationToken);
         Assert.Equal(2, all.Rows.Count);
@@ -111,7 +123,7 @@ public abstract class OfferSearchDatabaseTests : LiveDatabaseTests
     {
         var store = Store();
         var cancellationToken = TestContext.Current.CancellationToken;
-        await SeedAsync(cancellationToken);
+        await SeedAsync(store, cancellationToken);
 
         var mine = await store.SearchAsync(Account, new OfferSearch { Cap = OfferSearch.MaxCap }, cancellationToken);
         Assert.DoesNotContain(mine.Rows, row => row.OfferId == "offer-3");
@@ -128,7 +140,7 @@ public abstract class OfferSearchDatabaseTests : LiveDatabaseTests
     {
         var store = Store();
         var cancellationToken = TestContext.Current.CancellationToken;
-        await SeedAsync(cancellationToken);
+        await SeedAsync(store, cancellationToken);
 
         var page = await store.SearchAsync(Account, new OfferSearch { Cap = 1 }, cancellationToken);
 
@@ -142,7 +154,7 @@ public abstract class OfferSearchDatabaseTests : LiveDatabaseTests
     {
         var store = Store();
         var cancellationToken = TestContext.Current.CancellationToken;
-        await SeedAsync(cancellationToken);
+        await SeedAsync(store, cancellationToken);
 
         // Picked in this order, so the answer comes back in it: a column that moves is a column the person has to find again.
         var rows = await store.CompareAsync(Account, ["offer-2", "offer-1"], cancellationToken);
