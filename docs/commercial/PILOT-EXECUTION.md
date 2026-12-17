@@ -229,6 +229,9 @@ Every row above carries a notes section here, on the milestone it belongs to. Th
 - Fixed: the seeded offer now writes its unit the way a source writes it - "كرتونة ١٢" - because the value the package table used to break in half was never in the picture. A capture whose unit is the plain word proves the seed, not the column.
 - Open (main's call, it is a workflow change): the Screens job runs on changes under `frontend/**`, `src/SanfBox.Api/**` and its own file. A screen's words can now change in `src/SanfBox.Domain` or `src/SanfBox.Application` - the labels and vocabulary live on the server by rule - and no capture would run. Recommend adding both projects to that path list, or firing on every push to this branch, and accepting the extra runs.
 
+- Fixed (main's call): the Screens trigger now includes `src/SanfBox.Domain/**` and `src/SanfBox.Application/**`. Reason: by this product's own rule the words a screen prints live on the server, so a commit there can change what a screen says with nothing under `frontend` or the API touched - and the job would not run. A capture run on a public repository costs minutes; a screen that changes without a picture is the failure this gate exists to prevent.
+- Recorded because it will happen again: a background `git gc` left `.git/gc.log.lock` behind on the implementer's machine and `git commit` created the commit without moving the branch ref, so `git log` kept showing the old tip and a bundle was built from it. One line fixes it - remove the stale lock and point the branch at the commit with `git update-ref`, then verify tip, tree and parent before bundling. The rule that comes out of it: after every commit, read the tip back rather than trusting the commit's own output.
+
 ### SP-014 — One-off pilot order and controlled delivery
 - Open: nothing recorded yet.
 

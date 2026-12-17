@@ -8,9 +8,15 @@ on:
   push:
     branches:
       - execution/commercial-launch
+    # The words a screen prints live on the server by rule - field labels, the export's dates, every state name - so a commit
+    # under Domain or Application can change what a screen says with nothing under frontend or the API touched. Without those two
+    # paths a screen changed without a picture, which is the one failure this job exists to prevent. A capture run on a public
+    # repository costs minutes.
     paths:
       - "frontend/**"
       - "src/SanfBox.Api/**"
+      - "src/SanfBox.Domain/**"
+      - "src/SanfBox.Application/**"
       - ".github/workflows/screens.yml"
 
 permissions:

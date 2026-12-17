@@ -15,6 +15,10 @@ the milestone is claimed here.
 
 ## Why the digits are folded by hand
 
+This is the clearest example so far of a rule that lived in three places instead of one. The same build printed a day in ISO
+Latin digits, the same day as an Arabic month with no clock time, and a third form in the window line; a screen printed the same
+day in Arabic-Indic digits. One rule, called from every writer, is what makes those four renderings one.
+
 .NET formats the `ar-EG` culture with Latin digits, so every export written so far printed `17 ديسمبر 2026` while every screen
 printed `١٧ ديسمبر ٢٠٢٦`. The folding sits inside the rule rather than in each writer so a new writer cannot forget it.
 
