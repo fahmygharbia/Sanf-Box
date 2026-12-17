@@ -66,7 +66,7 @@ public sealed class PublicationRouteTests : IAsyncLifetime
         }
     }
 
-    private async Task<string> PublishAsync()
+    private async Task<PublishedAnswer> PublishAsync()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
@@ -78,17 +78,78 @@ public sealed class PublicationRouteTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, published.StatusCode);
         var answer = await published.Content.ReadFromJsonAsync<PublishedAnswer>(cancellationToken);
         Assert.False(string.IsNullOrWhiteSpace(answer!.Token));
-        return answer.Token;
+        return answer!;
+    }
+
+    private static HttpRequestMessage WithCode(string url, string? code)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, url);
+        if (code is not null)
+        {
+            request.Headers.Add("X-Sanf-Code", code);
+        }
+
+        return request;
+    }
+
+    [Fact]
+    public async Task ALinkAloneOpensNothingAndTheCodeFromTheOtherMessageDoes()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var published = await PublishAsync();
+
+        Assert.Equal(8, published.Code.Length);
+        using var stranger = _factory!.CreateClient();
+
+        // The link on its own, and a wrong code, answer the same thing: a refusal that does not say whether the publication exists.
+        var withoutCode = await stranger.SendAsync(WithCode($"/api/published/{published.Token}", null), cancellationToken);
+        var wrongCode = await stranger.SendAsync(WithCode($"/api/published/{published.Token}", "WRONG123"), cancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, withoutCode.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, wrongCode.StatusCode);
+        Assert.Equal(
+            await withoutCode.Content.ReadAsStringAsync(cancellationToken),
+            await wrongCode.Content.ReadAsStringAsync(cancellationToken));
+
+        var opened = await stranger.SendAsync(WithCode($"/api/published/{published.Token}", published.Code), cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, opened.StatusCode);
+        Assert.Contains("supplierTitle", await opened.Content.ReadAsStringAsync(cancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ARegeneratedCodeKillsTheOldOneAndTheWithdrawalStillWins()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var published = await PublishAsync();
+        using var stranger = _factory!.CreateClient();
+
+        var regenerated = await _owner.PostAsync($"/api/publications/{published.Token}/code", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, regenerated.StatusCode);
+        var replacement = await regenerated.Content.ReadFromJsonAsync<CodeAnswer>(cancellationToken);
+        Assert.NotEqual(published.Code, replacement!.Code);
+
+        var old = await stranger.SendAsync(WithCode($"/api/published/{published.Token}", published.Code), cancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, old.StatusCode);
+
+        var current = await stranger.SendAsync(WithCode($"/api/published/{published.Token}", replacement.Code), cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, current.StatusCode);
+
+        var withdrawn = await _owner.PostAsync($"/api/publications/{published.Token}/unpublish", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, withdrawn.StatusCode);
+
+        // A correct code does not resurrect a withdrawn link.
+        var after = await stranger.SendAsync(WithCode($"/api/published/{published.Token}", replacement.Code), cancellationToken);
+        Assert.Equal(HttpStatusCode.Gone, after.StatusCode);
     }
 
     [Fact]
     public async Task APublishedLinkOpensWithNoAccountAndDiesTheMomentItIsWithdrawn()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var token = await PublishAsync();
+        var published = await PublishAsync();
+        var token = published.Token;
 
         using var stranger = _factory!.CreateClient();
-        var opened = await stranger.GetAsync($"/api/published/{token}", cancellationToken);
+        var opened = await stranger.SendAsync(WithCode($"/api/published/{token}", published.Code), cancellationToken);
         Assert.Equal(HttpStatusCode.OK, opened.StatusCode);
 
         var body = await opened.Content.ReadAsStringAsync(cancellationToken);
@@ -99,7 +160,7 @@ public sealed class PublicationRouteTests : IAsyncLifetime
         var withdrawn = await _owner.PostAsync($"/api/publications/{token}/unpublish", content: null, cancellationToken);
         Assert.Equal(HttpStatusCode.OK, withdrawn.StatusCode);
 
-        var afterWithdrawal = await stranger.GetAsync($"/api/published/{token}", cancellationToken);
+        var afterWithdrawal = await stranger.SendAsync(WithCode($"/api/published/{token}", published.Code), cancellationToken);
         Assert.Equal(HttpStatusCode.Gone, afterWithdrawal.StatusCode);
     }
 
@@ -108,12 +169,14 @@ public sealed class PublicationRouteTests : IAsyncLifetime
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var store = _factory!.Services.GetRequiredService<IPublicationStore>();
-        var closed = Publication.Publish("token-closed", "account-1", "draft-1", version: 1, DateTimeOffset.UtcNow.AddDays(-30));
+        var closed = Publication
+            .Publish("token-closed", "account-1", "draft-1", version: 1, DateTimeOffset.UtcNow.AddDays(-30))
+            .WithCode("CODE2345", DateTimeOffset.UtcNow.AddDays(-30));
 
         await store.SaveAsync(closed, "{\"supplierTitle\":\"مورد\",\"rows\":[]}", cancellationToken);
 
         using var stranger = _factory.CreateClient();
-        var answer = await stranger.GetAsync("/api/published/token-closed", cancellationToken);
+        var answer = await stranger.SendAsync(WithCode("/api/published/token-closed", "CODE2345"), cancellationToken);
 
         Assert.Equal(HttpStatusCode.Gone, answer.StatusCode);
     }
@@ -130,4 +193,7 @@ public sealed class PublicationRouteTests : IAsyncLifetime
 }
 
 /// <summary>The publish route's answer: the link, its version and when it closes.</summary>
-internal sealed record PublishedAnswer(string Token, int Version, DateTimeOffset PublishedAt, DateTimeOffset ExpiresAt, string Url);
+internal sealed record PublishedAnswer(string Token, int Version, DateTimeOffset PublishedAt, DateTimeOffset ExpiresAt, string Url, string Code);
+
+/// <summary>The regenerate route's answer: the new code, shown once.</summary>
+internal sealed record CodeAnswer(string Token, string Code, DateTimeOffset IssuedAt);

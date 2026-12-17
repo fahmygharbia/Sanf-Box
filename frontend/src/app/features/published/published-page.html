@@ -68,7 +68,26 @@
       </app-table-wrap>
     }
   } @else {
-    <h1>الباقة دي مش متاحة</h1>
-    <p class="hint warn-text" role="alert">{{ message() }}</p>
+    <h1>الباقة دي محتاجة كود</h1>
+    <p class="hint">
+      اللينك لوحده مش بيفتح الباقة. اكتب الكود اللي وصلك في رسالة لوحده، وهو اللي بيفتحها.
+    </p>
+    @if (asked()) {
+      <p class="hint warn-text" role="alert">{{ message() }}</p>
+    }
+    <form class="code-form" (submit)="$event.preventDefault(); unlock()">
+      <label for="published-code">الكود</label>
+      <input
+        id="published-code"
+        name="code"
+        dir="ltr"
+        autocomplete="one-time-code"
+        inputmode="text"
+        maxlength="8"
+        [value]="code()"
+        (input)="code.set($any($event.target).value)"
+      />
+      <button type="submit" [disabled]="loading()">افتح الباقة</button>
+    </form>
   }
 </section>

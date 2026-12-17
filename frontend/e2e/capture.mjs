@@ -109,9 +109,21 @@ const routes = [
     countRows: '.preview-table tbody tr',
   },
   {
+    // The gate, photographed as a stranger meets it: the link alone shows a code box and nothing else.
+    name: 'published-locked',
+    path: '/p/:token',
+    anonymous: true,
+  },
+  {
+    // And the same link opened with the code that arrived separately, which is the state the merchant is meant to reach.
     name: 'published',
     path: '/p/:token',
     anonymous: true,
+    act: async (page) => {
+      await page.fill('#published-code', publishedCode);
+      await page.click('.code-form button[type=submit]');
+      await page.waitForTimeout(400);
+    },
   },
   {
     // The withdrawal, from the outside: the same link, after the route that ends it.
@@ -140,6 +152,11 @@ const routes = [
       await page.context().clearCookies();
       await page.reload({ waitUntil: 'networkidle' });
       await page.waitForTimeout(200);
+
+      // A withdrawn link answers only to somebody holding the code, so the pass enters it again to photograph the sentence.
+      await page.fill('#published-code', publishedCode);
+      await page.click('.code-form button[type=submit]');
+      await page.waitForTimeout(400);
     },
   },
 ];

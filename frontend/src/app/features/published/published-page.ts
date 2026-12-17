@@ -49,26 +49,46 @@ export class PublishedPage implements OnInit {
   protected readonly stamp = stamp;
 
   protected readonly payload = signal<PublishedPackage | null>(null);
-  protected readonly loading = signal(true);
+  protected readonly loading = signal(false);
   /** Empty while the link works; the server's own sentence when it does not. */
   protected readonly message = signal('');
+  /** What the merchant typed. The link alone opens nothing: the code arrives in a message of its own. */
+  protected readonly code = signal('');
+  /** True once a code has been sent, so the page can show the refusal above the box rather than a bare form. */
+  protected readonly asked = signal(false);
+
+  private readonly token = this.route.snapshot.paramMap.get('token') ?? '';
 
   ngOnInit(): void {
-    const token = this.route.snapshot.paramMap.get('token') ?? '';
-    this.http.get<PublishedPackage>(`/api/published/${encodeURIComponent(token)}`).subscribe({
-      next: (payload) => {
-        this.payload.set(payload);
-        this.loading.set(false);
-      },
-      error: (failure: HttpErrorResponse) => {
-        this.message.set(
-          failure?.error?.error ??
-            (failure.status === 404
-              ? 'اللينك ده مش موجود.'
-              : 'اللينك ده مش متاح دلوقتي. جرّب تاني بعد شوية.'),
-        );
-        this.loading.set(false);
-      },
-    });
+    // Nothing is asked of the server until a code is given. A page that fetched first would answer whether a publication exists to
+    // anybody holding the link, which is exactly what the gate is for.
+  }
+
+  protected unlock(): void {
+    const offered = this.code().trim().toUpperCase();
+    if (!offered || this.loading()) {
+      return;
+    }
+
+    this.loading.set(true);
+    this.http
+      .get<PublishedPackage>(`/api/published/${encodeURIComponent(this.token)}`, {
+        headers: { 'X-Sanf-Code': offered },
+      })
+      .subscribe({
+        next: (payload) => {
+          this.payload.set(payload);
+          this.loading.set(false);
+          this.asked.set(true);
+        },
+        error: (failure: HttpErrorResponse) => {
+          // The server's own sentence, which is the same one for a wrong code and for a link nobody published.
+          this.message.set(
+            failure?.error?.error ?? 'اللينك ده مش متاح دلوقتي. جرّب تاني بعد شوية.',
+          );
+          this.loading.set(false);
+          this.asked.set(true);
+        },
+      });
   }
 }

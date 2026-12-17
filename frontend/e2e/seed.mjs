@@ -119,10 +119,13 @@ const main = async () => {
   if (draftId) {
     const published = await call(`/api/packages/drafts/${draftId}/publish`, {});
     const token = published?.token ?? published?.Token;
-    if (token) {
+    const code = published?.code ?? published?.Code;
+    if (token && code) {
       const { writeFile } = await import('node:fs/promises');
       await writeFile('.capture-published-token', token, 'utf8');
-      process.stdout.write(`published a draft, token written for the capture pass\n`);
+      // The code travels separately from the link in real use; the capture pass is the operator, so it holds both.
+      await writeFile('.capture-published-code', code, 'utf8');
+      process.stdout.write(`published a draft, token and code written for the capture pass\n`);
     }
   }
 

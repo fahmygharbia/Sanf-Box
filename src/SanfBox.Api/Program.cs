@@ -2462,12 +2462,15 @@ app.MapPost("/api/packages/drafts/{id}/publish", async (
         title = supplier?.Title ?? title;
     }
 
+    // The link alone opens nothing: a code is issued here, returned once, and delivered by the operator in a message of its own. It
+    // is kept only as a hash, so it cannot be read back out of the database afterwards.
+    var accessCode = SanfBox.Domain.Publishing.Publication.NewCode();
     var publication = SanfBox.Domain.Publishing.Publication.Publish(
         Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture),
         account,
         draft.Id,
         draft.Version,
-        clock.GetUtcNow());
+        clock.GetUtcNow()).WithCode(accessCode, clock.GetUtcNow());
 
     var payload = SanfBox.Domain.Publishing.PublishedPackage.From(
         title,
@@ -2487,6 +2490,9 @@ app.MapPost("/api/packages/drafts/{id}/publish", async (
         publishedAt = publication.PublishedAt,
         expiresAt = publication.ExpiresAt,
         url = $"/p/{publication.Token}",
+
+        // Shown once, here, and never again: the operator copies it into a message separate from the link.
+        code = accessCode,
     });
 }).RequireAuthorization("Admin");
 
@@ -2738,6 +2744,37 @@ app.MapPost("/api/orders/{reference}/grant", async (
     });
 }).RequireAuthorization("Admin");
 
+// A new code, for a link whose code has been shared too widely. The old one stops working because only its hash was kept and this
+// replaces it - which is the whole reason the code is not stored in the clear.
+app.MapPost("/api/publications/{token}/code", async (
+    string token,
+    [FromServices] SanfBox.Application.Publishing.IPublicationStore? publications,
+    TimeProvider clock,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (publications is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var now = clock.GetUtcNow();
+    var code = SanfBox.Domain.Publishing.Publication.NewCode();
+    var replaced = await publications
+        .ReplaceCodeAsync(token, account, SanfBox.Domain.Publishing.Publication.HashCode(code), now, cancellationToken)
+        .ConfigureAwait(false);
+
+    return replaced
+        ? Results.Ok(new { token, code, issuedAt = now })
+        : Results.NotFound(new { error = "اللينك ده مش موجود." });
+}).RequireAuthorization("Admin");
+
 // The buyer's download. It arrives with the token and no account, because there is nothing to sign in to: the token is the whole of
 // the buyer's identity here. The file is the one stored with the order rather than one rebuilt now, and the grant is spent before
 // the bytes leave, so a link works once and the record says when.
@@ -2840,6 +2877,7 @@ app.MapGet("/api/published/{token}", async (
     string token,
     [FromServices] SanfBox.Application.Publishing.IPublicationStore? publications,
     TimeProvider clock,
+    HttpContext http,
     CancellationToken cancellationToken) =>
 {
     if (publications is null)
@@ -2848,12 +2886,22 @@ app.MapGet("/api/published/{token}", async (
     }
 
     var found = await publications.FindAsync(token, cancellationToken).ConfigureAwait(false);
+
+    // A token nobody published and a wrong code answer the same thing, in the same words and with the same status: a refusal must
+    // not tell somebody holding a link whether the publication behind it exists.
+    var refused = Results.NotFound(new { error = "اللينك ده مش موجود، أو الكود اللي دخّلته مش صح." });
     if (found is null)
     {
-        return Results.NotFound(new { error = "اللينك ده مش موجود." });
+        return refused;
     }
 
     var (publication, payloadJson) = found.Value;
+    var offered = http.Request.Headers["X-Sanf-Code"].ToString();
+    if (!publication.MatchesCode(offered))
+    {
+        return refused;
+    }
+
     return publication.StateAt(clock.GetUtcNow()) switch
     {
         SanfBox.Domain.Publishing.PublicationState.Live => Results.Content(payloadJson, "application/json; charset=utf-8"),
