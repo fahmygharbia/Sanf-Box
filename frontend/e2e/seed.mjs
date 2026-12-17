@@ -111,6 +111,21 @@ const main = async () => {
     });
   }
 
+  // A published package, so the capture pass can photograph the public page from the real route instead of a stand-in: the draft
+  // is published here, and the link's token is written beside the seed's own output for the capture script to read. The capture
+  // then opens it, photographs it, withdraws it and photographs it again - the whole lifecycle, from the outside.
+  const draft = await call('/api/packages/drafts', { supplierId, formats: ['pdf'], rowCap: 500 });
+  const draftId = draft?.id ?? draft?.Id;
+  if (draftId) {
+    const published = await call(`/api/packages/drafts/${draftId}/publish`, {});
+    const token = published?.token ?? published?.Token;
+    if (token) {
+      const { writeFile } = await import('node:fs/promises');
+      await writeFile('.capture-published-token', token, 'utf8');
+      process.stdout.write(`published a draft, token written for the capture pass\n`);
+    }
+  }
+
   process.stdout.write(`seeded supplier ${supplierId} with ${offers.length} offers\n`);
 };
 

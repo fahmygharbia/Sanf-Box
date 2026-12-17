@@ -111,6 +111,45 @@ const routes = [
 ];
 
 const widths = [390, 768, 1440];
+
+/**
+ * The token the seed published, if it published one. The public page and its withdrawal are only photographable from a real link,
+ * so the seed writes the token beside its output and this pass reads it. Without it - a local run with no seed - the two routes are
+ * skipped with a line saying so, rather than failing the job on something that was never there.
+ */
+const publishedToken = await readFile(path.join(repository, '.capture-published-token'), 'utf8')
+  .then((value) => value.trim())
+  .catch(() => '');
+if (!publishedToken) {
+  process.stdout.write('no published token: the public page and its withdrawal will not be photographed this run\n');
+}
+
+if (publishedToken) {
+  routes.push(
+    {
+      name: 'published',
+      path: `/p/${publishedToken}`,
+      anonymous: true,
+    },
+    {
+      // The withdrawal, from the outside: the same link, after the route that ends it. This is the state main asked for, reached
+      // the way a merchant would see it happen rather than by planting a backdated row.
+      name: 'published-withdrawn',
+      path: `/p/${publishedToken}`,
+      anonymous: true,
+      act: async (page) => {
+        const answer = await page.request.post(`${base}/api/publications/${publishedToken}/unpublish`, {
+          headers: { 'x-sanf-client': 'web' },
+        });
+        if (!answer.ok()) {
+          throw new Error(`the withdrawal answered ${answer.status()}: ${await answer.text()}`);
+        }
+        await page.reload({ waitUntil: 'networkidle' });
+        await page.waitForTimeout(200);
+      },
+    },
+  );
+}
 const schemes = ['light', 'dark'];
 
 /** A digest per file, so the light and dark passes can be compared rather than assumed different. */
@@ -146,7 +185,25 @@ const main = async () => {
         }
 
         const page = await context.newPage();
+
+        // A route marked anonymous is photographed the way a stranger meets it: the context's cookies are emptied before the page
+        // loads and the sign-in is repeated after, so the public page is never captured through the owner's own session and a
+        // page that only draws because the operator happens to be signed in cannot pass.
+        let signedIn = true;
         for (const route of routes) {
+          if (route.anonymous && signedIn) {
+            await context.clearCookies();
+            signedIn = false;
+          } else if (!route.anonymous && !signedIn) {
+            const again = await context.request.post(`${base}/api/auth/sign-in`, {
+              headers: { 'x-sanf-client': 'web' },
+              data: { email, password },
+            });
+            if (!again.ok()) {
+              throw new Error(`sign-in after an anonymous route answered ${again.status()}: ${await again.text()}`);
+            }
+            signedIn = true;
+          }
           await page.goto(`${base}${route.path}`, { waitUntil: 'networkidle' });
           await page.waitForTimeout(300);
 
