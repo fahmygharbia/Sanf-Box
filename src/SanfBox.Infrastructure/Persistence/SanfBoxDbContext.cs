@@ -76,6 +76,8 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<PublicationRow> Publications => Set<PublicationRow>();
 
+    public DbSet<PilotOrderRow> PilotOrders => Set<PilotOrderRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -389,6 +391,30 @@ public abstract class SanfBoxDbContext : DbContext
             // Deleting a product must not remove bytes another product still points at, so the picture's own lookups go through
             // the stored path as well as the product.
             picture.HasIndex(row => row.StoredPath);
+        });
+
+        modelBuilder.Entity<PilotOrderRow>(order =>
+        {
+            order.ToTable("PilotOrders");
+
+            // The reference is the key: a buyer quotes it, an operator looks it up by it, and it is built from the day and the
+            // order's place in that day, so it is unique without a second column to enforce it.
+            order.HasKey(row => row.Reference);
+            order.Property(row => row.Reference).HasMaxLength(32);
+            order.Property(row => row.AccountId).HasMaxLength(64).IsRequired();
+            order.Property(row => row.DraftId).HasMaxLength(64).IsRequired();
+            order.Property(row => row.Currency).HasMaxLength(3).IsRequired();
+            order.Property(row => row.State).HasMaxLength(16).IsRequired();
+            order.Property(row => row.Amount).HasPrecision(18, 2);
+            order.Property(row => row.SettlementAmount).HasPrecision(18, 2);
+            order.Property(row => row.RefundAmount).HasPrecision(18, 2);
+            order.Property(row => row.SettlementReference).HasMaxLength(128);
+            order.Property(row => row.SettlementVerifiedBy).HasMaxLength(128);
+            order.Property(row => row.RefundReason).HasMaxLength(512);
+
+            // An account's own orders, and the day count that builds the next reference.
+            order.HasIndex(row => row.AccountId);
+            order.HasIndex(row => row.PlacedAt);
         });
 
         modelBuilder.Entity<PublicationRow>(publication =>
