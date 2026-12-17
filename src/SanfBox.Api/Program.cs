@@ -2307,7 +2307,8 @@ app.MapPost("/api/catalogue/offers/{id}/prices", async (
             stored.StockState,
             stored.StockQuantity,
             [.. stored.Prices, revision],
-            stored.SourceUpdatedAt);
+            stored.SourceUpdatedAt,
+            stored.MinimumOrderSource);
 
         await offers.SaveOfferAsync(withRevision, cancellationToken).ConfigureAwait(false);
         var current = withRevision.CurrentPrice(DateTimeOffset.UtcNow);

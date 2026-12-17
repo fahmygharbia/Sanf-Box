@@ -354,6 +354,54 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AppendingAPriceThroughTheApiKeepsTheMinimumOrderFresh()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        // The whole route, not a hand-built equivalent: an operator types a minimum order, a price is appended afterwards,
+        // and the field has to still read as stated. The route rebuilds the offer from its stored row, so a source that is
+        // not on that row disappears here and nowhere else.
+        var created = await _owner.PostAsJsonAsync(
+            "/api/catalogue/offers",
+            new { supplierId = "supplier-1", sku = "SKU-MIN", saleUnit = "piece", minimumOrder = 12 },
+            cancellationToken);
+        await ExpectAsync(created, HttpStatusCode.OK, "saving an offer with a minimum order");
+        var offer = await created.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
+        Assert.NotNull(offer);
+
+        var before = await _owner.GetFromJsonAsync<List<CatalogueFreshnessRow>>($"/api/catalogue/offers/{offer!.Id}/freshness", cancellationToken);
+        var stated = Assert.Single(before!, row => row.Field == "minimumOrder");
+        Assert.NotNull(stated.ObservedAt);
+
+        var appended = await _owner.PostAsJsonAsync(
+            $"/api/catalogue/offers/{offer.Id}/prices",
+            new { tiers = new[] { new { kind = "Unit", amount = 13m, currency = "EGP" } } },
+            cancellationToken);
+        await ExpectAsync(appended, HttpStatusCode.OK, "appending a price");
+
+        var after = await _owner.GetFromJsonAsync<List<CatalogueFreshnessRow>>($"/api/catalogue/offers/{offer.Id}/freshness", cancellationToken);
+        var stillStated = Assert.Single(after!, row => row.Field == "minimumOrder");
+        Assert.NotNull(stillStated.ObservedAt);
+    }
+
+    [Fact]
+    public async Task AnOfferWithoutAMinimumOrderReadsUnknownForIt()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var created = await _owner.PostAsJsonAsync(
+            "/api/catalogue/offers",
+            new { supplierId = "supplier-1", sku = "SKU-NOMIN", saleUnit = "piece" },
+            cancellationToken);
+        await ExpectAsync(created, HttpStatusCode.OK, "saving an offer with no minimum order");
+        var offer = await created.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
+
+        var fields = await _owner.GetFromJsonAsync<List<CatalogueFreshnessRow>>($"/api/catalogue/offers/{offer!.Id}/freshness", cancellationToken);
+        var minimum = Assert.Single(fields!, row => row.Field == "minimumOrder");
+        Assert.Null(minimum.ObservedAt);
+    }
+
+    [Fact]
     public async Task AnOfferIsNotVisibleToAnotherAccount()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -892,3 +940,6 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
 
     private sealed record AuditRow(string Actor, string? Reason);
 }
+
+/// <summary>One field's freshness as the catalogue route returns it.</summary>
+internal sealed record CatalogueFreshnessRow(string Field, string State, DateTimeOffset? ObservedAt, DateTimeOffset LastCheckedAt);

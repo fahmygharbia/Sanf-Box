@@ -29,6 +29,46 @@ public sealed class ImportServiceTests
     private static Stream Csv(string text) => new MemoryStream(Encoding.UTF8.GetBytes(text));
 
     [Fact]
+    public async Task ARowWhoseMinimumOrderCellIsBlankRecordsNoReading()
+    {
+        // Import to freshness, through the real service: the file maps the column, this row leaves it empty. The offer gets
+        // the floor of one because a sale is at least one thing, and the reading says nobody stated it.
+        var (service, _, _, offers) = Build();
+        var csv = "name,price,minimum\nشامبو,40,\n";
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var preview = await service.PreviewAsync("account-a", "supplier-1", "prices.csv", Csv(csv), Limits, cancellationToken);
+        await service.CommitAsync("account-a", preview.Run!.Id, Limits, cancellationToken);
+
+        // The same header with a value in the cell is the companion test, so a blank cell here is a mapped column with an
+        // empty cell rather than an unmapped column.
+        var offer = Assert.Single(offers.Offers);
+        Assert.Equal(1, offer.MinimumOrderQuantity);
+        Assert.Equal(FieldSource.None, offer.MinimumOrderSource);
+
+        var minimum = Assert.Single(OfferFieldReadings.Of(offer, Now), reading => reading.Field == "minimumOrder");
+        Assert.Null(minimum.ObservedAt);
+    }
+
+    [Fact]
+    public async Task ARowThatStatesAMinimumOrderRecordsOne()
+    {
+        var (service, _, _, offers) = Build();
+        var csv = "name,price,minimum\nشامبو,40,12\n";
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var preview = await service.PreviewAsync("account-a", "supplier-1", "prices.csv", Csv(csv), Limits, cancellationToken);
+        await service.CommitAsync("account-a", preview.Run!.Id, Limits, cancellationToken);
+
+        var offer = Assert.Single(offers.Offers);
+        Assert.Equal(12, offer.MinimumOrderQuantity);
+        Assert.Equal(FieldSource.Text, offer.MinimumOrderSource);
+
+        var minimum = Assert.Single(OfferFieldReadings.Of(offer, Now), reading => reading.Field == "minimumOrder");
+        Assert.NotNull(minimum.ObservedAt);
+    }
+
+    [Fact]
     public async Task TheSameFileTwiceIsOneImportAndTheSecondAnswerSaysSo()
     {
         var (service, imports, files, _) = Build();

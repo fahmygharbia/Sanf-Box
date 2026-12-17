@@ -40,8 +40,8 @@ LTR/LTR switching do not exist.
 Assets: `frontend/src/assets/fonts/` holds the Cairo woff2 faces and `fonts.css`. No brand mark beyond the `SB` glyph in the
 header template, no product imagery, no reference-aligned asset set.
 
-Browser evidence: none. `docs/` holds no screenshot, and `frontend/node_modules` has no Playwright or Puppeteer, so nothing
-in this repository has ever rendered the app and looked at it.
+Browser evidence: none. `docs/` holds no screenshot, and `frontend/package.json` lists no browser automation package in its
+dependencies or scripts, so nothing in this repository has ever rendered the app and looked at it.
 
 ## The gap, in the order the document asks for it
 

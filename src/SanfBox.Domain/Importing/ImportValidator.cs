@@ -99,7 +99,7 @@ public static class ImportValidator
                 currency?.ToUpperInvariant(),
                 Text(row, map, ImportField.Unit),
                 unitsPerCarton,
-                minimum ?? 1,
+                minimum,
                 Text(row, map, ImportField.ImageReference)));
         }
 

@@ -95,7 +95,10 @@ public sealed class ImportValidatorTests
         Assert.Null(row.CartonPrice);
         Assert.Null(row.Currency);
         Assert.Equal("عناية", row.Category);
-        Assert.Equal(1, row.MinimumOrder);
+
+        // The cell was empty, so the row states no minimum order: the floor of one belongs where a minimum order is used,
+        // not here, or every blank cell records a reading of a quantity nobody wrote.
+        Assert.Null(row.MinimumOrder);
     }
 
     [Fact]
