@@ -1778,6 +1778,7 @@ app.MapPost("/api/suppliers/{id}/download", async (
     HttpContext http,
     [FromServices] SanfBox.Application.Accounts.IAccountStore? accounts,
     [FromServices] SanfBox.Application.Settings.IAccountUsageStore? usage,
+    [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache,
     [FromServices] IConfiguration configuration,
     TimeProvider clock,
     CancellationToken cancellationToken) =>
@@ -1795,7 +1796,7 @@ app.MapPost("/api/suppliers/{id}/download", async (
 
     try
     {
-        return await SupplierDownloadAsync(id, suppliers, channelHandler, storeHandler, store, services, http, accounts, cancellationToken).ConfigureAwait(false);
+        return await SupplierDownloadAsync(id, suppliers, channelHandler, storeHandler, store, services, http, accounts, cache, QuotasOf(configuration).Sources, cancellationToken).ConfigureAwait(false);
     }
     finally
     {
@@ -1817,6 +1818,8 @@ static async Task<IResult> SupplierDownloadAsync(
     IServiceProvider services,
     HttpContext http,
     SanfBox.Application.Accounts.IAccountStore? accounts,
+    SanfBox.Application.Suppliers.IPackCacheStore? cache,
+    int sourcesLimit,
     CancellationToken cancellationToken)
 {
     var supplier = await suppliers.FindAsync(id, cancellationToken).ConfigureAwait(false);
@@ -1826,6 +1829,18 @@ static async Task<IResult> SupplierDownloadAsync(
     }
 
     var isChannel = supplier.Kind == SanfBox.Application.Suppliers.SupplierKind.TelegramChannel;
+
+    // The source ceiling sees this build too, keyed exactly as the build keys its cache entry: the channel handle, or the shop's own
+    // address. A ceiling that only covered one of the two routes that start a build is a ceiling a merchant can step around.
+    // The supplier's own value is the string the build keys its cache entry with - the handle, or the shop's address - so the ceiling
+    // counts the same source the cache will record, rather than a second derivation of it.
+    var sourceValue = supplier.Value;
+    var builderAccount = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+    if (!string.IsNullOrWhiteSpace(sourceValue)
+        && await SourceCeilingAsync(cache, builderAccount ?? string.Empty, [sourceValue!], sourcesLimit, cancellationToken).ConfigureAwait(false) is { } sourceRefused)
+    {
+        return sourceRefused;
+    }
     var outcome = await PackBuild
         .RunAsync(
             isChannel ? supplier.Value : null,
