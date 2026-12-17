@@ -249,22 +249,27 @@ public sealed class PilotOrderRouteTests : IAsyncLifetime
             new { settlementReference = "bank-7781", amount = 4200m, verifiedBy = "operator@sanfbox" },
             cancellationToken);
 
-        var issued = await _owner.PostAsync($"/api/orders/{reference}/grant", content: null, cancellationToken);
-        var link = await issued.Content.ReadFromJsonAsync<GrantAnswer>(cancellationToken);
-
-        // A link with no file behind it delivers nothing, and says so rather than answering an empty file.
-        using var stranger = _factory!.CreateClient();
-        var beforeFile = await stranger.GetAsync(link!.DownloadUrl, cancellationToken);
-        Assert.Equal(HttpStatusCode.Gone, beforeFile.StatusCode);
+        // No file yet, so no link exists: issuing refuses rather than handing over a link that delivers nothing. This assertion is
+        // what the test was missing - it used to grant first and then expect the download to be gone, which was written before the
+        // route learned to refuse. With the grant refused there is no DownloadUrl, the GET went to the app root, and a 200 from the
+        // shell read as "the route served without a file". The route was right; the test was describing an older product.
+        var withoutFile = await _owner.PostAsync($"/api/orders/{reference}/grant", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.Conflict, withoutFile.StatusCode);
 
         // The file is written once, by the same writer the console uses, and kept with the order.
-        var store = _factory.Services.GetRequiredService<SanfBox.Application.Publishing.IPilotOrderStore>();
+        var store = _factory!.Services.GetRequiredService<SanfBox.Application.Publishing.IPilotOrderStore>();
         var order = await store.FindAsync(reference, cancellationToken);
         var bytes = new byte[] { 1, 2, 3, 4, 5 };
         await store.SaveAsync(
             order!.AttachFile("package.xlsx", "xlsx", bytes, DateTimeOffset.UtcNow),
             cancellationToken);
 
+        var issued = await _owner.PostAsync($"/api/orders/{reference}/grant", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, issued.StatusCode);
+        var link = await issued.Content.ReadFromJsonAsync<GrantAnswer>(cancellationToken);
+        Assert.False(string.IsNullOrWhiteSpace(link!.DownloadUrl));
+
+        using var stranger = _factory!.CreateClient();
         var first = await stranger.GetAsync(link.DownloadUrl, cancellationToken);
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(bytes, await first.Content.ReadAsByteArrayAsync(cancellationToken));
