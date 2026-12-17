@@ -77,6 +77,13 @@ public sealed class EfAccountUsage : IAccountUsageStore
         ArgumentException.ThrowIfNullOrWhiteSpace(window);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
 
+        // This is the only method that deletes a usage row, so it is confined to the window that is a held slot. An hour-bucketed export
+        // window is never reclaimed: deleting one of those rows would hand back exports nobody should have.
+        if (!string.Equals(window, AccountUsageWindow.Build, StringComparison.Ordinal))
+        {
+            throw new ArgumentException("Slots are reclaimed only in the build window.", nameof(window));
+        }
+
         await using var context = _contexts();
 
         // A holder that died between taking its slot and settling its build never releases it. Reclaiming by age is the only way that
