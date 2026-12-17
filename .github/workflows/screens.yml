@@ -103,6 +103,9 @@ jobs:
           # repository - so the screen can be photographed without anybody shipping a placeholder as if it were real.
           export Pilot__MoneyDestination="بنك تجريبي — حساب ٠٠٠١ (بيانات عرض)"
           export Pilot__SupportAddress="support@sample-supplier.example"
+          # The capture environment seeds one order whose payment was verified in the past, so the closed window is photographed
+          # rather than described. Absent everywhere else, which is what makes the route answer 404 there.
+          export Pilot__FixtureSeeding="capture-only"
           nohup dotnet run --project src/SanfBox.Api --configuration Release --no-build > api.log 2>&1 &
           for attempt in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:5210/api/health > /dev/null; then

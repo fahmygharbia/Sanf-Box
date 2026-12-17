@@ -146,6 +146,12 @@ const routes = [
     },
   },
   {
+    // A buyer whose thirty-day window has closed: the sentence nobody had looked at until this route existed.
+    name: 'order-closed',
+    path: '/o/:closed',
+    anonymous: true,
+  },
+  {
     // The same link once it has been withdrawn. This pass runs only after every live photograph is taken - a withdrawal is one
     // moment and cannot be undone, so a pass that withdrew at the first width would leave the wider widths with nothing live to
     // photograph, which is what happened: every 768 and 1440 public shot showed a dead link.
@@ -185,17 +191,29 @@ const publishedCode = await readFile(path.join(repository, '.capture-published-c
 const orderToken = await readFile(path.join(repository, '.capture-order-token'), 'utf8')
   .then((value) => value.trim())
   .catch(() => '');
+const closedOrderToken = await readFile(path.join(repository, '.capture-order-closed-token'), 'utf8')
+  .then((value) => value.trim())
+  .catch(() => '');
 if (!orderToken) {
   process.stdout.write('no buyer link: the buyer page will not be photographed this run\n');
 }
 
 const captureRoutes = routes
-  .filter((route) => (!route.path.includes(':token') || publishedToken) && (!route.path.includes(':order') || orderToken))
-  .map((route) =>
-    route.path.includes(':order')
+  .filter(
+    (route) =>
+      (!route.path.includes(':token') || publishedToken) &&
+      (!route.path.includes(':order') || orderToken) &&
+      (!route.path.includes(':closed') || closedOrderToken),
+  )
+  .map((route) => {
+    if (route.path.includes(':closed')) {
+      return { ...route, path: route.path.replace(':closed', closedOrderToken) };
+    }
+
+    return route.path.includes(':order')
       ? { ...route, path: route.path.replace(':order', orderToken) }
-      : { ...route, path: route.path.replace(':token', publishedToken) },
-  );
+      : { ...route, path: route.path.replace(':token', publishedToken) };
+  });
 const schemes = ['light', 'dark'];
 
 /** How many pictures this run wrote. */

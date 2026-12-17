@@ -30,4 +30,17 @@ public sealed record PilotSettings(string? MoneyDestination, string? SupportAddr
 
     /// <summary>Whether a buyer's page may exist at all.</summary>
     public bool IsReady => Missing.Count == 0;
+
+    /// <summary>
+    /// The setting that lets the capture environment seed an order whose payment was verified in the past, so the closed window can be
+    /// photographed. It is off unless the setting names it, and the route answers 404 rather than 403 when it is off - a route that can
+    /// rewrite when a payment happened is the most dangerous thing in this milestone, and it must not even announce that it exists.
+    /// </summary>
+    public const string FixtureSeedingKey = "Pilot:FixtureSeeding";
+
+    public static bool FixtureSeedingEnabled(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        return !string.IsNullOrWhiteSpace(configuration[FixtureSeedingKey]);
+    }
 }

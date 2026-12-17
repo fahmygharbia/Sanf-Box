@@ -2935,6 +2935,59 @@ app.MapPost("/api/orders/{reference}/file", async (
     return Results.Ok(PilotOrderViews.Of(order, now));
 }).RequireAuthorization("Admin").DisableAntiforgery();
 
+// The capture environment's seeding path, and nothing else's: an order whose payment was verified a given number of days ago, so the
+// closed window can be photographed rather than described. Off unless Pilot:FixtureSeeding is set, and 404 - not 403 - when it is
+// off, because a route that can rewrite when a payment happened must not announce that it exists.
+app.MapPost("/api/orders/fixture/backdated", async (
+    BackdatedOrderModel? body,
+    [FromServices] SanfBox.Application.Publishing.IPilotOrderStore? orders,
+    [FromServices] SanfBox.Application.Packaging.IPackageDraftStore? drafts,
+    [FromServices] IConfiguration configuration,
+    TimeProvider clock,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (!PilotSettings.FixtureSeedingEnabled(configuration))
+    {
+        return Results.NotFound();
+    }
+
+    if (orders is null || drafts is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    if (body?.DraftId is not { Length: > 0 } draftId || body.Amount is not { } amount || body.Currency is not { Length: > 0 } currency)
+    {
+        return Results.BadRequest(new { error = "الأوردر محتاج باقة وسعر وعملة." });
+    }
+
+    var days = body.DaysAgo is > 0 and <= 3650 ? body.DaysAgo.Value : 31;
+
+    var draft = await drafts.FindAsync(account, draftId, cancellationToken).ConfigureAwait(false);
+    if (draft is null)
+    {
+        return Results.NotFound(new { error = "الباقة دي مش موجودة." });
+    }
+
+    var now = clock.GetUtcNow();
+    var sequence = await orders.CountPlacedOnAsync(DateOnly.FromDateTime(now.UtcDateTime), cancellationToken).ConfigureAwait(false) + 1;
+    var order = SanfBox.Domain.Publishing.PilotOrder.Place(account, draft.Id, draft.Version, amount, currency, now, sequence);
+    var verifiedAt = now.AddDays(-days);
+    order = order.Confirm(
+        new SanfBox.Domain.Publishing.Settlement("FIXTURE-" + sequence.ToString(System.Globalization.CultureInfo.InvariantCulture), amount, "fixture", verifiedAt),
+        verifiedAt);
+
+    await orders.SaveAsync(order, cancellationToken).ConfigureAwait(false);
+    return Results.Ok(new { reference = order.Reference, confirmedAt = order.ConfirmedAt, downloadExpiresAt = order.DownloadExpiresAt });
+}).RequireAuthorization("Admin");
+
 // The buyer's page. It arrives with the token and no account, like the download itself, and it prints only what the order and the
 // configuration hold: the amount, whether the file is ready, the two values the owner set, and nothing invented between them.
 app.MapGet("/api/orders/page/{token}", async (
@@ -4123,3 +4176,6 @@ internal static class PilotOrderViews
 
 /// <summary>The price an operator approved for a package: an amount and the currency it is quoted in.</summary>
 internal sealed record PackagePriceModel(decimal? Amount, string? Currency);
+
+/// <summary>An order the capture environment seeds with its payment verified in the past, so a closed window can be photographed.</summary>
+internal sealed record BackdatedOrderModel(string? DraftId, decimal? Amount, string? Currency, int? DaysAgo);

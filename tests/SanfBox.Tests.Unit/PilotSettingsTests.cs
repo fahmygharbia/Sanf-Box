@@ -58,3 +58,28 @@ public sealed class PilotSettingsTests
         Assert.Empty(settings.Missing);
     }
 }
+
+/// <summary>
+/// The one setting that lets a route write a payment's moment in the past. It is the most dangerous switch in the milestone, so what is
+/// proved here is the default: absent, blank or whitespace means off.
+/// </summary>
+public sealed class FixtureSeedingTests
+{
+    private static bool Enabled(Dictionary<string, string?> values) =>
+        PilotSettings.FixtureSeedingEnabled(new ConfigurationBuilder().AddInMemoryCollection(values).Build());
+
+    [Fact]
+    public void TheSettingIsAbsentSoTheSeedingPathIsOff()
+    {
+        Assert.False(Enabled([]));
+        Assert.False(Enabled(new() { [PilotSettings.FixtureSeedingKey] = null }));
+        Assert.False(Enabled(new() { [PilotSettings.FixtureSeedingKey] = "" }));
+        Assert.False(Enabled(new() { [PilotSettings.FixtureSeedingKey] = "   " }));
+    }
+
+    [Fact]
+    public void OnlyASettingThatNamesItTurnsItOn()
+    {
+        Assert.True(Enabled(new() { [PilotSettings.FixtureSeedingKey] = "capture-only" }));
+    }
+}

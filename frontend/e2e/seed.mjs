@@ -163,6 +163,35 @@ const main = async () => {
         await writeFile('.capture-order-token', orderToken, 'utf8');
         process.stdout.write(`placed order ${reference} and wrote its buyer link for the capture pass\n`);
       }
+
+      // A second order whose payment was verified forty days ago, so its thirty-day window has closed. The seeding path exists only
+      // where the capture environment turns it on; where it is off the route answers 404 and this step would throw, which is the
+      // honest failure rather than a silently missing state.
+      const closed = await call('/api/orders/fixture/backdated', { draftId, amount: 4200, currency: 'EGP', daysAgo: 40 });
+      const closedReference = closed?.reference;
+      const closedDelivered = await fetch(`${api}/api/orders/${closedReference}/file`, {
+        method: 'POST',
+        headers: { 'x-sanf-client': 'web', ...(cookie ? { cookie } : {}) },
+        body: (() => {
+          const form = new FormData();
+          form.append(
+            'file',
+            new Blob([packBytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+            'sample-pack.xlsx',
+          );
+          return form;
+        })(),
+      });
+      if (!closedDelivered.ok) {
+        throw new Error(`delivering the closed order's pack answered ${closedDelivered.status}: ${await closedDelivered.text()}`);
+      }
+
+      const closedGrant = await call(`/api/orders/${closedReference}/grant`, {});
+      const closedToken = String(closedGrant?.downloadUrl ?? '').split('/').pop();
+      if (closedToken) {
+        await writeFile('.capture-order-closed-token', closedToken, 'utf8');
+        process.stdout.write(`seeded closed-window order ${closedReference} and wrote its link\n`);
+      }
     }
   }
 

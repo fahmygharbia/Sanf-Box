@@ -358,6 +358,25 @@ public sealed class PilotOrderRouteTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TheSeedingPathDoesNotExistUnlessASettingNamesIt()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var draft = await _owner.PostAsJsonAsync("/api/packages/drafts", new { formats = new[] { "pdf" } }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
+        var id = (await draft.Content.ReadFromJsonAsync<DraftAnswer>(cancellationToken))!.Id;
+
+        // This host sets neither Pilot setting beyond the two a buyer reads, so the backdated seeding path must answer as if it were
+        // never mapped - not 403, which would tell a stranger that a route that can rewrite a payment's moment exists.
+        var answer = await _owner.PostAsJsonAsync(
+            "/api/orders/fixture/backdated",
+            new { draftId = id, amount = 4200m, currency = "EGP", daysAgo = 40 },
+            cancellationToken);
+
+        Assert.Equal(HttpStatusCode.NotFound, answer.StatusCode);
+    }
+
+    [Fact]
     public async Task AStrangerCanDoNoneOfIt()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
