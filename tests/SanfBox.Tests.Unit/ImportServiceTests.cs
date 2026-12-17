@@ -28,6 +28,12 @@ public sealed class ImportServiceTests
 
     private static Stream Csv(string text) => new MemoryStream(Encoding.UTF8.GetBytes(text));
 
+    private static async Task CommitAsync(ImportService service, string supplierId, string csv, CancellationToken cancellationToken)
+    {
+        var preview = await service.PreviewAsync("account-a", supplierId, "prices.csv", Csv(csv), Limits, cancellationToken);
+        await service.CommitAsync("account-a", preview.Run!.Id, Limits, cancellationToken);
+    }
+
     [Fact]
     public async Task ARowWhoseMinimumOrderCellIsBlankRecordsNoReading()
     {
@@ -101,6 +107,50 @@ public sealed class ImportServiceTests
         Assert.NotNull(committed);
         Assert.Single(offers.Offers);
         Assert.Equal(55m, offers.Offers[0].Prices[0].Tiers[0].Price.Amount);
+    }
+
+    [Fact]
+    public async Task AnImportedRowLandsUnderAProductKeyedByItsSupplierAndItsName()
+    {
+        var (service, _, _, offers) = Build();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        // The same product name from two suppliers: two imports, two products, each carrying its own supplier.
+        await CommitAsync(service, "supplier-1", "name,sku,price\nشامبو جوز الهند,SKU-A,40\n", cancellationToken);
+        await CommitAsync(service, "supplier-2", "name,sku,price\nشامبو جوز الهند,SKU-B,45\n", cancellationToken);
+
+        Assert.Equal(2, offers.Products.Count);
+        Assert.Contains(offers.Products, product => product.IdentityKey == ProductIdentity.For("supplier-1", "شامبو جوز الهند"));
+        Assert.Contains(offers.Products, product => product.IdentityKey == ProductIdentity.For("supplier-2", "شامبو جوز الهند"));
+
+        var first = offers.Offers.Single(offer => offer.SupplierId == "supplier-1");
+        var second = offers.Offers.Single(offer => offer.SupplierId == "supplier-2");
+        Assert.NotEqual(offers.OfferProducts[first.OfferId], offers.OfferProducts[second.OfferId]);
+
+        // A third import of the same name for the same supplier reuses that supplier's product: a second row is a new price,
+        // not a second product.
+        await CommitAsync(service, "supplier-1", "name,sku,price\nشامبو جوز الهند,SKU-A,50\n", cancellationToken);
+
+        Assert.Equal(2, offers.Products.Count);
+        Assert.Equal(2, offers.OfferProducts.Count);
+        Assert.Equal(2, offers.Offers.Single(offer => offer.SupplierId == "supplier-1").Prices.Count);
+    }
+
+    [Fact]
+    public async Task AnImportedRowWithNoNameIsRefusedAndWritesNothing()
+    {
+        var (service, _, _, offers) = Build();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        // The refusal belongs where the row is read, before anything is written: a product always has a name.
+        var preview = await service.PreviewAsync("account-a", "supplier-1", "prices.csv", Csv("name,sku,price\n   ,SKU-X,40\n"), Limits, cancellationToken);
+        var fault = Assert.Single(preview.RowFaults);
+        Assert.Equal("missing-title", fault.Code);
+
+        await service.CommitAsync("account-a", preview.Run!.Id, Limits, cancellationToken);
+
+        Assert.Empty(offers.Offers);
+        Assert.Empty(offers.Products);
     }
 
     [Fact]
@@ -469,23 +519,38 @@ public sealed class ImportServiceTests
 
             foreach (var item in batch)
             {
+                Products.Add(item.Product);
                 Offers.Add(item.Offer);
+                OfferProducts[item.Offer.OfferId] = item.Product.ProductId;
                 Evidence.AddRange(item.Evidence);
             }
 
             return Task.CompletedTask;
         }
 
-        public Task SaveProductAsync(CatalogueProduct product, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task SaveProductAsync(CatalogueProduct product, CancellationToken cancellationToken)
+        {
+            Products.Add(product);
+            return Task.CompletedTask;
+        }
 
         public Task<CatalogueProduct?> FindProductAsync(string accountId, string productId, CancellationToken cancellationToken) =>
             Task.FromResult<CatalogueProduct?>(null);
 
         public Task<IReadOnlyList<CatalogueProduct>> ListProductsAsync(string accountId, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<CatalogueProduct>>([]);
+            Task.FromResult<IReadOnlyList<CatalogueProduct>>([.. Products.Where(product => product.AccountId == accountId)]);
 
-        public Task SaveOfferForProductAsync(string accountId, string productId, SanfBox.Domain.Catalogue.SupplierOffer offer, CancellationToken cancellationToken) =>
-            SaveOfferAsync(offer, cancellationToken);
+        public Task SaveOfferForProductAsync(string accountId, string productId, SanfBox.Domain.Catalogue.SupplierOffer offer, CancellationToken cancellationToken)
+        {
+            OfferProducts[offer.OfferId] = productId;
+            return SaveOfferAsync(offer, cancellationToken);
+        }
+
+        /// <summary>Every product written, so a test can say which product an offer landed under.</summary>
+        public List<CatalogueProduct> Products { get; } = [];
+
+        /// <summary>Which product each offer was written against.</summary>
+        public Dictionary<string, string> OfferProducts { get; } = new(StringComparer.Ordinal);
 
         public Task SaveOfferAsync(SupplierOffer offer, CancellationToken cancellationToken)
         {
