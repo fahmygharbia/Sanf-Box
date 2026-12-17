@@ -139,9 +139,15 @@ public static class PackText
             $"{stats.Products} منتج · {stats.PostsRead} بوست اتقرأ · {stats.DuplicatesCollapsed} بوست اتلم كتكرار · {CurrencyWord(document.Currency)}");
     }
 
+    /// <summary>
+    /// The days the package covers and when it was written. Both go through <see cref="SanfBox.Domain.Exporting.ExportDates"/>, so
+    /// this line and the two writers' headers cannot date the same build three different ways - they did: an ISO day here, a
+    /// Latin-digit header in the DOCX, an Arabic month in the PDF, and a hardcoded "UTC" that was true on the build machine and
+    /// nowhere else.
+    /// </summary>
     public static string WindowLine(SanfBoxDocument document) => string.Create(
         CultureInfo.InvariantCulture,
-        $"من {document.Window.From:yyyy-MM-dd} إلى {document.Window.To:yyyy-MM-dd} · اتبنى {document.GeneratedAt:yyyy-MM-dd HH:mm} UTC");
+        $"{SanfBox.Domain.Exporting.ExportDates.Window(document.Window.From, document.Window.To, SanfBox.Domain.Exporting.ExportDates.Zone)} · {SanfBox.Domain.Exporting.ExportDates.Generated(document.GeneratedAt, SanfBox.Domain.Exporting.ExportDates.Zone)}");
 
     public static string Legend() =>
         "«—» يعني المنصة نفسها مش بتنشر الحقل ده، ومش معناها صفر. "

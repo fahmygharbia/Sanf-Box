@@ -30,6 +30,30 @@ public sealed class PackWriterTests
         Assert.Contains("—", text, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The cover dates the build the way every other date on the file is dated. It used to print an ISO day in Latin digits
+    /// beside a hardcoded "UTC", the PDF printed an Arabic month with no clock time, and the window line printed a third form -
+    /// one build, three dates, two of them Latin. This reads the produced document back and requires the ISO form and the
+    /// hardcoded zone to be gone, and the generation to be labelled in words.
+    /// </summary>
+    [Fact]
+    public async Task TheCoverDatesTheBuildInWordsAndInTheZonesOwnTime()
+    {
+        var bytes = await new PackWriter().WriteAsync(PackFixture.Document(), NoPictures, PackFormat.Docx, CancellationToken.None);
+
+        using var stream = new MemoryStream(bytes);
+        using var package = WordprocessingDocument.Open(stream, false);
+        var text = package.MainDocumentPart!.Document!.Body!.InnerText;
+
+        Assert.Contains("آخر تحديث", text, StringComparison.Ordinal);
+
+        // The Arabic comma only appears between a day and a clock time, which is what the cover now carries; the ISO day it used
+        // to carry never had one. The hardcoded zone and the ISO form are what must be gone.
+        Assert.Contains("، ", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("UTC", text, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"\d{4}-\d{2}-\d{2}", text);
+    }
+
     [Fact]
     public async Task WritesAPdfWithTheArabicFontEmbedded()
     {

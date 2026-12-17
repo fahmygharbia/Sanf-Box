@@ -70,7 +70,7 @@ public sealed class DocxPackWriter
 
         body.AppendChild(LinkedParagraph(
             main,
-            PackText.SourcePrefix(document.Supplier) + PackText.ChannelUrl(document.Supplier) + "  ·  آخر تحديث " + document.GeneratedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            PackText.SourcePrefix(document.Supplier) + PackText.ChannelUrl(document.Supplier) + "  ·  آخر تحديث " + SanfBox.Domain.Exporting.ExportDates.At(document.GeneratedAt, SanfBox.Domain.Exporting.ExportDates.Zone),
             PackText.ChannelUrl(document.Supplier),
             15,
             center: true));
