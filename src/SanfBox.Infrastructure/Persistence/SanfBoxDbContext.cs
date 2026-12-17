@@ -70,6 +70,8 @@ public abstract class SanfBoxDbContext : DbContext
     /// <summary>One row per offer and field: the pair is the key, so a field has one state and no row means unknown.</summary>
     public DbSet<OfferFieldFreshnessRow> OfferFieldFreshness => Set<OfferFieldFreshnessRow>();
 
+    public DbSet<ProductPictureRow> ProductPictures => Set<ProductPictureRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -360,6 +362,29 @@ public abstract class SanfBoxDbContext : DbContext
             product.Property(row => row.ApprovedCategory).HasMaxLength(200);
             product.Property(row => row.FirstObservedAt).IsRequired();
             product.HasIndex(row => new { row.AccountId, row.IdentityKey }).IsUnique();
+        });
+
+        modelBuilder.Entity<ProductPictureRow>(picture =>
+        {
+            picture.ToTable("ProductPictures");
+            picture.HasKey(row => row.Id);
+            picture.Property(row => row.Id).HasMaxLength(64);
+            picture.Property(row => row.AccountId).HasMaxLength(64).IsRequired();
+            picture.Property(row => row.IdentityKey).HasMaxLength(400).IsRequired();
+            picture.Property(row => row.SourceUrl).HasMaxLength(2048).IsRequired();
+            picture.Property(row => row.StoredPath).HasMaxLength(400).IsRequired();
+            picture.Property(row => row.ContentType).HasMaxLength(100).IsRequired();
+            picture.Property(row => row.Digest).HasMaxLength(128).IsRequired();
+            picture.Property(row => row.ObservedAt).IsRequired();
+            picture.Property(row => row.StoredAt).IsRequired();
+
+            // One picture per product, and the account is part of it so the same product id in another account can never be
+            // served this row.
+            picture.HasIndex(row => new { row.AccountId, row.IdentityKey }).IsUnique();
+
+            // Deleting a product must not remove bytes another product still points at, so the picture's own lookups go through
+            // the stored path as well as the product.
+            picture.HasIndex(row => row.StoredPath);
         });
 
         modelBuilder.Entity<CatalogueVariantRow>(variant =>

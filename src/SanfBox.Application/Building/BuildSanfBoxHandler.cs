@@ -16,19 +16,22 @@ public sealed class BuildSanfBoxHandler
     private readonly IProductImageReader _reader;
     private readonly TimeProvider _clock;
     private readonly VisionPackBuilder? _vision;
+    private readonly SanfBox.Application.Catalogue.IProductPictures? _kept;
 
     public BuildSanfBoxHandler(
         IChannelSource source,
         IImageFetcher fetcher,
         IProductImageReader reader,
         TimeProvider clock,
-        VisionPackBuilder? vision = null)
+        VisionPackBuilder? vision = null,
+        SanfBox.Application.Catalogue.IProductPictures? kept = null)
     {
         _source = source;
         _fetcher = fetcher;
         _reader = reader;
         _clock = clock;
         _vision = vision;
+        _kept = kept;
     }
 
     public async Task<BuildPackResult> HandleAsync(
@@ -37,6 +40,9 @@ public sealed class BuildSanfBoxHandler
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        // What the account already keeps comes first: a picture whose address has not changed costs nothing to fetch.
+        var fetch = new PictureFetch(_fetcher, _kept, request.AccountId);
 
         progress?.Report(new PackProgress(PackStage.Resolving, 0, 1, "Reading the channel"));
 
@@ -91,7 +97,7 @@ public sealed class BuildSanfBoxHandler
         if (mode == PackMode.Vision && _vision is not null)
         {
             progress?.Report(new PackProgress(PackStage.ReadingPictures, 0, posts.Count, "Reading the posts as groups"));
-            var vision = await _vision.BuildAsync(posts, "EGP", cancellationToken).ConfigureAwait(false);
+            var vision = await _vision.BuildAsync(posts, "EGP", cancellationToken, request.AccountId).ConfigureAwait(false);
             var visionStats = new PackStats
             {
                 PostsRead = posts.Count,
@@ -177,7 +183,7 @@ public sealed class BuildSanfBoxHandler
             if (request.ReadPictures && candidate.ImageUrl is { } imageUrl)
             {
                 pictureAttempts++;
-                var bytes = await _fetcher.FetchAsync(imageUrl, cancellationToken).ConfigureAwait(false);
+                var bytes = await fetch.GetAsync(imageUrl, cancellationToken).ConfigureAwait(false);
                 if (bytes is null)
                 {
                     pictureFailures++;

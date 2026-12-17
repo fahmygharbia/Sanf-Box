@@ -36,20 +36,31 @@ public sealed class VisionPackBuilder
     private readonly IProductVisionReader _vision;
     private readonly IImageFetcher _fetcher;
     private readonly VisionOptions _options;
+    private readonly SanfBox.Application.Catalogue.IProductPictures? _kept;
 
-    public VisionPackBuilder(IProductVisionReader vision, IImageFetcher fetcher, VisionOptions options)
+    public VisionPackBuilder(
+        IProductVisionReader vision,
+        IImageFetcher fetcher,
+        VisionOptions options,
+        SanfBox.Application.Catalogue.IProductPictures? kept = null)
     {
         _vision = vision;
         _fetcher = fetcher;
         _options = options;
+        _kept = kept;
     }
 
     public async Task<VisionPack> BuildAsync(
         IReadOnlyList<ChannelPost> posts,
         string currency,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? accountId = null)
     {
         ArgumentNullException.ThrowIfNull(posts);
+
+        // The model path downloads the same pictures the local path does, so it asks what the account keeps before it asks the
+        // provider: an unchanged picture costs nothing here either.
+        var fetch = new PictureFetch(_fetcher, _kept, accountId);
 
         var ordered = posts.OrderBy(post => post.PublishedAt).ThenBy(post => post.Id).ToList();
         var groups = PostRunGrouper.Group(ordered);
@@ -73,7 +84,7 @@ public sealed class VisionPackBuilder
                 // who reposts the same photo does not pay for the same download twice.
                 var bytes = pictures.TryGetValue(photo.Url, out var already)
                     ? already
-                    : await _fetcher.FetchAsync(photo.Url, cancellationToken).ConfigureAwait(false);
+                    : await fetch.GetAsync(photo.Url, cancellationToken).ConfigureAwait(false);
                 if (bytes is null)
                 {
                     pictureFailures++;

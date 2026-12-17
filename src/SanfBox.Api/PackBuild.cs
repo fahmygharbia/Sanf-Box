@@ -94,7 +94,7 @@ internal static class PackBuild
             try
             {
                 var fromStore = await storeHandler
-                    .HandleAsync(new StorePackRequest(address, ReadPictures: readPictures), null, cancellationToken)
+                    .HandleAsync(new StorePackRequest(address, ReadPictures: readPictures) { AccountId = accountId }, null, cancellationToken)
                     .ConfigureAwait(false);
                 if (account is not null && TrialCounter.ShouldCharge(fromStore.Document.Products.Count, appSettings.CountEmptySearches))
                 {
@@ -107,6 +107,12 @@ internal static class PackBuild
                 }
 
                 var storeId = store.Save(fromStore, accountId);
+
+                if (SanfBox.Domain.Suppliers.SourceIdentity.TryWebsiteKey(address.Origin, out var storeSourceKey, out _))
+                {
+                    await KeepPicturesAsync(services, logger, accountId, fromStore, storeSourceKey, cancellationToken)
+                        .ConfigureAwait(false);
+                }
 
                 // The shop's own page is the reading that produced these contacts, so they are stored against the supplier
                 // that owns this address - when the directory knows it.
@@ -248,7 +254,7 @@ internal static class PackBuild
                 : channelHandler;
 
             built = await handler
-                .HandleAsync(new BuildPackRequest(handle, window, ReadPictures: readPictures) { Mode = plan.Mode }, sink, cancellationToken)
+                .HandleAsync(new BuildPackRequest(handle, window, ReadPictures: readPictures) { Mode = plan.Mode, AccountId = accountId }, sink, cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (PackBuildException error)
@@ -355,6 +361,9 @@ internal static class PackBuild
             // The channel's bio is the reading: its contacts are stored against the supplier that owns this handle.
             if (SanfBox.Domain.Suppliers.SourceIdentity.TryChannelKey(handle.Value, out var channelKey, out _))
             {
+                await KeepPicturesAsync(services, logger, accountId, built, channelKey, cancellationToken)
+                    .ConfigureAwait(false);
+
                 await RecordContactsAsync(
                     services,
                     logger,
@@ -520,6 +529,82 @@ internal static class PackBuild
     /// It never fails a build. The pack is already stored by the time this runs, and a contact that could not be recorded is
     /// worth a log line, not the loss of the person's result.
     /// </summary>
+    /// <summary>
+    /// Keeps each product's picture with the product, so the next build of the same source does not pull it again.
+    ///
+    /// The identity is the product's own - supplier plus name - which is the value the offer store writes on every product row,
+    /// so the viewer reaches these pictures through the product rather than through a build. A picture whose address has not
+    /// changed is not fetched again by the build itself; this only records what the build ended up with.
+    /// </summary>
+    private static async Task KeepPicturesAsync(
+        IServiceProvider services,
+        ILogger? logger,
+        string? accountId,
+        BuildPackResult built,
+        string sourceIdentityKey,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(accountId)
+            || services.GetService<SanfBox.Application.Catalogue.IProductPictures>() is not { } pictures
+            || services.GetService<SanfBox.Application.Suppliers.ISupplierDirectory>() is not { } directory)
+        {
+            return;
+        }
+
+        try
+        {
+            var supplier = await directory.FindBySourceAsync(sourceIdentityKey, cancellationToken).ConfigureAwait(false);
+            if (supplier is null)
+            {
+                // No supplier row, so no product row either: there is nothing for a picture to belong to yet.
+                return;
+            }
+
+            foreach (var product in built.Document.Products)
+            {
+                if (string.IsNullOrWhiteSpace(product.Name) || product.ImageUrl is not { Length: > 0 } url)
+                {
+                    continue;
+                }
+
+                if (!built.Pictures.TryGetValue(url, out var bytes) || bytes.Length == 0)
+                {
+                    continue;
+                }
+
+                await pictures.KeepAsync(
+                        accountId,
+                        SanfBox.Domain.Catalogue.ProductIdentity.For(supplier.SupplierId, product.Name),
+                        url,
+                        ContentTypeOf(url),
+                        bytes,
+                        product.PublishedAt,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            // A picture that could not be kept must not fail a build that produced its documents: the pack is the deliverable,
+            // the picture is what saves the next fetch. It is logged rather than swallowed silently.
+            logger?.LogWarning("Build {BuildId}: pictures were not kept - {Reason}", built.Document.Supplier.Handle.Value, error.Message);
+        }
+    }
+
+    /// <summary>What these bytes are, from the address they came from. A picture's type is the source's, not a guess.</summary>
+    private static string ContentTypeOf(string url)
+    {
+        var extension = System.IO.Path.GetExtension(url.Split('?')[0]).ToLowerInvariant();
+        return extension switch
+        {
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".webp" => "image/webp",
+            ".gif" => "image/gif",
+            _ => "application/octet-stream",
+        };
+    }
+
     private static async Task RecordContactsAsync(
         IServiceProvider services,
         ILogger? logger,

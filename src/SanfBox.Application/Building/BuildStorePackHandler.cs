@@ -9,7 +9,11 @@ using SanfBox.Domain.Sources;
 namespace SanfBox.Application.Building;
 
 /// <summary>What to read from a shop: its address, and whether the pictures come along.</summary>
-public sealed record StorePackRequest(StoreAddress Address, bool ReadPictures);
+public sealed record StorePackRequest(StoreAddress Address, bool ReadPictures)
+{
+    /// <summary>Whose build this is, so a picture already kept for the account is not fetched again.</summary>
+    public string? AccountId { get; init; }
+}
 
 /// <summary>
 /// Turns a shop's link into the same pack a channel produces. The products arrive already structured,
@@ -21,17 +25,20 @@ public sealed class BuildStorePackHandler
     private readonly IImageFetcher _fetcher;
     private readonly IPicturePreparer _pictures;
     private readonly TimeProvider _clock;
+    private readonly SanfBox.Application.Catalogue.IProductPictures? _kept;
 
     public BuildStorePackHandler(
         StoreSourceOrchestrator orchestrator,
         IImageFetcher fetcher,
         IPicturePreparer pictures,
-        TimeProvider clock)
+        TimeProvider clock,
+        SanfBox.Application.Catalogue.IProductPictures? kept = null)
     {
         _orchestrator = orchestrator;
         _fetcher = fetcher;
         _pictures = pictures;
         _clock = clock;
+        _kept = kept;
     }
 
     public async Task<BuildPackResult> HandleAsync(
@@ -69,6 +76,9 @@ public sealed class BuildStorePackHandler
         var pictureAttempts = 0;
         var pictureFailures = 0;
 
+        // What the account already keeps comes first: a picture whose address has not changed costs nothing to fetch.
+        var fetch = new PictureFetch(_fetcher, _kept, request.AccountId);
+
         // A shop can publish hundreds of pictures, so they come down a few at a time instead of one
         // after another. The pack itself is still built in the shop's own order.
         if (request.ReadPictures)
@@ -90,7 +100,7 @@ public sealed class BuildStorePackHandler
                 await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try
                 {
-                    var bytes = await _fetcher.FetchAsync(url, cancellationToken).ConfigureAwait(false);
+                    var bytes = await fetch.GetAsync(url, cancellationToken).ConfigureAwait(false);
                     if (bytes is null)
                     {
                         Interlocked.Increment(ref failures);

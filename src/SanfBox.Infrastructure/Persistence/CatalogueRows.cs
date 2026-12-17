@@ -162,3 +162,41 @@ public sealed class FieldEvidenceRow
         ObservedAt = evidence.ObservedAt,
     };
 }
+
+/// <summary>
+/// One product's picture, kept with the product rather than with a build: it is what the viewer reads, and it is what lets a
+/// build reuse the bytes instead of downloading them again. The row carries the address the bytes came from, because that
+/// address is the signal a build compares before it fetches anything.
+///
+/// Two products may hold the same picture, so the row points at a content-addressed path that it does not own alone.
+/// </summary>
+public sealed class ProductPictureRow
+{
+    public required string Id { get; set; }
+
+    public required string AccountId { get; set; }
+
+    /// <summary>
+    /// The product's own identity key - supplier and name - which is what the offer store writes on every product row. The
+    /// picture keys on it rather than on a product id because a build reads products before any product row exists, and the
+    /// identity is the same value on both sides.
+    /// </summary>
+    public required string IdentityKey { get; set; }
+
+    /// <summary>The address the bytes came from: the one thing that says whether a build has to fetch again.</summary>
+    public required string SourceUrl { get; set; }
+
+    /// <summary>The path in the file store. Content-addressed, so two products can point at the same one.</summary>
+    public required string StoredPath { get; set; }
+
+    public required string ContentType { get; set; }
+
+    public required string Digest { get; set; }
+
+    public int ByteSize { get; set; }
+
+    /// <summary>When the source was read for these bytes, not when the row was written.</summary>
+    public DateTimeOffset ObservedAt { get; set; }
+
+    public DateTimeOffset StoredAt { get; set; }
+}

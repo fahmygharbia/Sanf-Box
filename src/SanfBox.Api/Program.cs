@@ -237,9 +237,17 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
 
     // A product's picture, read through the offer that points at it and served one at a time: the plan allows an individual
     // download, not a dump of every picture an account holds.
+    // A product's picture is kept with the product, not with a build: it is what the viewer reads, and it is what lets a build
+    // reuse the bytes instead of downloading them again.
+    builder.Services.AddSingleton<SanfBox.Application.Catalogue.IProductPictures>(sp => new SanfBox.Infrastructure.Persistence.EfProductPictures(
+        () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
+        sp.GetRequiredService<SanfBox.Application.Importing.IImportFileStore>(),
+        sp.GetRequiredService<TimeProvider>()));
+
     builder.Services.AddSingleton<SanfBox.Application.Catalogue.IProductPictureReader>(sp => new SanfBox.Infrastructure.Persistence.EfProductPictureReader(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
-        sp.GetRequiredService<SanfBox.Application.Importing.IImportFileStore>()));
+        sp.GetRequiredService<SanfBox.Application.Importing.IImportFileStore>(),
+        sp.GetService<SanfBox.Application.Catalogue.IProductPictures>()));
 
     // The contacts a page published, stored with the reading that found them: a contact on a screen has to be traceable to
     // the reading that produced it, which is the same rule the results table keeps.
