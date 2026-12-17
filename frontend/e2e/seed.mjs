@@ -82,7 +82,9 @@ const main = async () => {
   // Every offer names its product, because a product always has a name and the route refuses a write without one. The names
   // are invented like everything else here.
   const offers = [
-    { sku: 'SB-1001', title: 'شامبو جوز الهند ٤٠٠ مل', saleUnit: 'كرتونة', unitsPerCarton: 12, minimumOrder: 12, stock: 'Known', stockQuantity: 40 },
+    // The unit carries its count the way a real post writes it - "كرتونة ١٢" - because that is the value the package table used
+    // to break in half, and a capture whose unit is the plain word cannot prove the column.
+    { sku: 'SB-1001', title: 'شامبو جوز الهند ٤٠٠ مل', saleUnit: 'كرتونة ١٢', unitsPerCarton: 12, minimumOrder: 12, stock: 'Known', stockQuantity: 40 },
     { sku: 'SB-1002', title: 'بلسم مرطب ٢٥٠ مل', saleUnit: 'كرتونة', unitsPerCarton: 24, minimumOrder: 6, stock: 'Known', stockQuantity: 18 },
     { sku: 'SB-1003', title: 'صابون زيت الزيتون', saleUnit: 'قطعة', unitsPerCarton: 1, minimumOrder: 1, stock: 'OutOfStock' },
     { sku: 'SB-1004', title: 'كريم يدين ١٠٠ مل', saleUnit: 'كرتونة', unitsPerCarton: 6, stock: 'Unknown' },

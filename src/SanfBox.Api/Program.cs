@@ -251,8 +251,10 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
 
     // The contacts a page published, stored with the reading that found them: a contact on a screen has to be traceable to
     // the reading that produced it, which is the same rule the results table keeps.
+    // The context factory every other store gets, built from the registered IDbContextFactory rather than resolved as a Func<>:
+    // resolving a Func<> from the container is a dependency nothing provides, and it fails on the first request, not at build.
     builder.Services.AddSingleton<SanfBox.Application.Packaging.IPackageDraftStore>(sp => new SanfBox.Infrastructure.Persistence.EfPackageDrafts(
-        sp.GetRequiredService<Func<SanfBox.Infrastructure.Persistence.SanfBoxDbContext>>(),
+        () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
         sp.GetRequiredService<TimeProvider>()));
 
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierContactStore>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierContactStore(
