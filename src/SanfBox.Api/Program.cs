@@ -3444,6 +3444,41 @@ app.MapGet("/api/catalogue/products", async (
     }));
 }).RequireAuthorization();
 
+// The builds this account can sell from. A pack belongs to the account that built it, and this is a list - so it answers only that
+// account's builds, through the one function that decides it, and a build with no recorded owner is never returned.
+app.MapGet("/api/packs/recent", async (
+    [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (cache is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var all = await cache.ListAsync(cancellationToken).ConfigureAwait(false);
+    var mine = SanfBox.Application.Suppliers.PackCacheList.ForAccount(all, account);
+    return Results.Ok(new
+    {
+        packs = mine.Select(pack => new
+        {
+            id = pack.Id,
+            kind = pack.Kind.ToString(),
+            value = pack.Value,
+            builtAt = pack.BuiltAt,
+            productCount = pack.ProductCount,
+            docxBytes = pack.DocxBytes,
+            pdfBytes = pack.PdfBytes,
+        }).ToList(),
+    });
+}).RequireAuthorization("Admin");
+
 app.MapGet("/api/packs/{id}/pack.docx", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, HttpContext http, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Docx, cache, AccountOf(http), cancellationToken)).RequireAuthorization();
 app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, HttpContext http, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Pdf, cache, AccountOf(http), cancellationToken)).RequireAuthorization();
 app.MapGet("/api/packs/{id}/pack.xlsx", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, HttpContext http, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Xlsx, cache, AccountOf(http), cancellationToken)).RequireAuthorization();

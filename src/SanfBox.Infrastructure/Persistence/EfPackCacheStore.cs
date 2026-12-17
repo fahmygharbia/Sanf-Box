@@ -123,6 +123,7 @@ public sealed class EfPackCacheStore : IPackCacheStore
                 cached.BuiltAt,
                 cached.ProductCount,
                 cached.SummaryJson,
+                cached.AccountId,
                 DocxBytes = cached.Docx.Length,
                 PdfBytes = cached.Pdf.Length,
                 DocxPath = cached.DocxPath,
@@ -143,7 +144,8 @@ public sealed class EfPackCacheStore : IPackCacheStore
                 ReaderOf(row.SummaryJson),
                 row.DocxBytes,
                 row.PdfBytes,
-                row.SummaryJson)),
+                row.SummaryJson,
+                row.AccountId)),
         ];
     }
 
