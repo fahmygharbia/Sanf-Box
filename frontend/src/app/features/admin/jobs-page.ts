@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { JobsApi } from '../../core/jobs';
 import { ApiError, JobRow } from '../../core/models';
 import { stamp } from '../../core/format';
+import { TableWrap } from '../../core/table-wrap';
 
 /**
  * The jobs screen: what the queue holds, where each job got to, and why one stopped. It reads the queue's own answer and
@@ -12,6 +13,7 @@ import { stamp } from '../../core/format';
 @Component({
   selector: 'app-jobs-page',
   templateUrl: './jobs-page.html',
+  imports: [TableWrap],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class JobsPage implements OnInit {

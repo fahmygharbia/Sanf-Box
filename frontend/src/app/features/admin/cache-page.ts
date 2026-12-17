@@ -5,6 +5,7 @@ import { CacheApi, CacheEntry } from '../../core/cache';
 import { SettingsApi, SettingsView } from '../../core/settings';
 import { ApiError } from '../../core/models';
 import { stamp } from '../../core/format';
+import { TableWrap } from '../../core/table-wrap';
 
 /**
  * The cache screen: what is stored, how long we keep serving it, and one button that empties it.
@@ -15,7 +16,7 @@ import { stamp } from '../../core/format';
  */
 @Component({
   selector: 'app-cache-page',
-  imports: [FormsModule],
+  imports: [FormsModule, TableWrap],
   templateUrl: './cache-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -54,7 +54,7 @@
     <p class="hint empty">كل بناء بيقرا مصدره من الأول.</p>
   } @else {
     <p class="hint">{{ entries().length }} ملف محفوظ، إجمالي {{ (totalBytes() / 1048576).toFixed(1) }} ميجابايت.</p>
-    <div class="table-wrap">
+    <app-table-wrap>
       <table>
         <thead>
           <tr>
@@ -79,7 +79,7 @@
           }
         </tbody>
       </table>
-    </div>
+    </app-table-wrap>
   }
 
   <h2>مسح الكاش</h2>

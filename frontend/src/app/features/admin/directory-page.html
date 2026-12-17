@@ -15,7 +15,7 @@
   @if (rows().length === 0) {
     <p class="hint empty">مفيش موردين في الدليل لسه.</p>
   } @else {
-    <div class="table-wrap">
+    <app-table-wrap>
       <table class="suppliers-table">
         <thead>
           <tr>
@@ -78,7 +78,7 @@
           }
         </tbody>
       </table>
-    </div>
+    </app-table-wrap>
   }
 
   @if (note()) {

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { dateOnly } from '../../core/format';
 import { ApiError } from '../../core/models';
 import { Supplier, SupplierKind, SuppliersApi } from '../../core/suppliers';
+import { TableWrap } from '../../core/table-wrap';
 
 /**
  * The admin suppliers screen: a button, a full table, and a modal for adding or editing. A form never
@@ -11,7 +12,7 @@ import { Supplier, SupplierKind, SuppliersApi } from '../../core/suppliers';
  */
 @Component({
   selector: 'app-suppliers-admin-page',
-  imports: [FormsModule],
+  imports: [FormsModule, TableWrap],
   templateUrl: './suppliers-admin-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

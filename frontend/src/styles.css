@@ -465,6 +465,12 @@ button[disabled] {
   mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 32px), transparent 100%);
 }
 
+/* The sentence the wrapper adds once more than the fade's own width is hidden. It sits here rather than on a screen because
+   six screens hold tables and only one of them used to say anything. */
+.table-cue {
+  margin: 8px 0 0;
+}
+
 /* The product picture: a small action beside the name, and a viewer that enlarges the picture in place rather than opening a new
    page - the row stays where it was, which is what a person comparing prices wants. */
 .product-cell {
@@ -1453,6 +1459,13 @@ select {
   color: var(--muted);
   /* A tag is one word: in a narrow card it was breaking between letters and reading as a column of loose characters. */
   white-space: nowrap;
+
+  /* A source is not always a handle. A store's link is one unbreakable string far wider than its column, and in a fixed-layout
+     table that string does not push the column wider - it spills over the next column. So a tag that is too long ends in an
+     ellipsis inside its own cell, and the whole value is on the tag's title. */
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .supplier-link {
@@ -2134,10 +2147,21 @@ button.ghost.danger-text {
 }
 
 @media (max-width: 900px) {
-  /* With the nav above the content the card is the page, so the results table can hold its columns in the width a tablet in
-     portrait actually has - no hidden columns, and the fade is left to the phones that genuinely cannot fit it. */
+  /* With the nav above the content the card is the page, so every table can hold its columns in the width a tablet in
+     portrait actually has - no hidden columns, and the fade is left to the phones that genuinely cannot fit it. The width
+     comes down for every table and not only the results one: at 768 the directory table was 25px wider than its box, which
+     bought a scrollbar and a sentence for a strip nobody can read, so it fits instead. 690 is the widest table the narrowest
+     tablet in portrait leaves room for, and the widest content in these tables still fits inside it - the price column keeps
+     its nowrap. */
+  .table-wrap table,
   .table-wrap table.results {
     min-width: 690px;
+  }
+
+  /* The accounts table keeps the minimum it chose: its six columns are one line each by design, and narrowing it to 690 does
+     not make it fit - it makes two of the columns overlap. So it scrolls at this width and the wrapper says so. */
+  .table-wrap table.access-table {
+    min-width: 760px;
   }
 }
 

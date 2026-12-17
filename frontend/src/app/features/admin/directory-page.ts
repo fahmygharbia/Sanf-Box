@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 
 import { DirectoryApi, DirectoryAudit, DirectoryEntry, DirectorySource, SourceStatus, Visibility } from '../../core/directory';
 import { ApiError } from '../../core/models';
+import { TableWrap } from '../../core/table-wrap';
 
 /**
  * The directory screen: every supplier, how visible it is, and every source it has with its state. Hiding a supplier
@@ -11,7 +12,7 @@ import { ApiError } from '../../core/models';
  */
 @Component({
   selector: 'app-directory-page',
-  imports: [FormsModule],
+  imports: [FormsModule, TableWrap],
   templateUrl: './directory-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

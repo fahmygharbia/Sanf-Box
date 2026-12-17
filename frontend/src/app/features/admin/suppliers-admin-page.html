@@ -6,7 +6,7 @@
   @if (rows().length === 0) {
     <p class="hint empty">مفيش موردين لسه. ضيف أول واحد من الزرار اللي فوق.</p>
   } @else {
-    <div class="table-wrap">
+    <app-table-wrap>
       <table class="suppliers-table">
         <thead>
           <tr>
@@ -41,7 +41,7 @@
           }
         </tbody>
       </table>
-    </div>
+    </app-table-wrap>
   }
 
   @if (note()) {

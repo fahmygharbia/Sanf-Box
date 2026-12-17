@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { ApiError } from '../../core/models';
 import { ResultFilters, ResultPage, ResultRow, ResultsApi, ComparePage } from '../../core/results';
 import { stamp } from '../../core/format';
+import { TableWrap } from '../../core/table-wrap';
 
 /**
  * The results screen: the account's own offers, narrowed by the filters above the table.
@@ -15,7 +16,7 @@ import { stamp } from '../../core/format';
  */
 @Component({
   selector: 'app-results-page',
-  imports: [FormsModule],
+  imports: [FormsModule, TableWrap],
   templateUrl: './results-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -28,19 +29,11 @@ export class ResultsPage implements OnInit {
   protected readonly cap = signal(0);
   protected readonly unlinked = signal(0);
 
-  /**
-   * Whether the table is wider than the box that holds it. A table that is silently cut at the card's edge looks broken, so
-   * the wrapper fades at the edge it is hiding and the screen says which way to drag. Measured, not assumed: at 1440 the table
-   * fits and nothing is shown.
-   */
-  protected readonly tableOverflows = signal(false);
-
   /** The row whose picture is open, whether it loaded, and whether it is enlarged. */
   protected readonly viewing = signal<ResultRow | null>(null);
   protected readonly pictureFailed = signal(false);
   protected readonly zoomed = signal(false);
 
-  @ViewChild('tableWrap') private tableWrap?: ElementRef<HTMLElement>;
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly searched = signal(false);
@@ -102,9 +95,6 @@ export class ResultsPage implements OnInit {
         this.unlinked.set(page?.unlinked ?? 0);
         this.searched.set(true);
         this.loading.set(false);
-
-        // After the rows are in the DOM, not before: the widths are only real once the table exists.
-        setTimeout(() => this.measureTable(), 0);
       },
       // The route answers its refusals as { error }: the screen shows that sentence when there is one.
       error: (failure: { error?: ApiError }) => {
@@ -144,12 +134,6 @@ export class ResultsPage implements OnInit {
   /** A picture that is not stored is a fact about the row, not an error: the panel says so. */
   protected pictureMissing(): void {
     this.pictureFailed.set(true);
-  }
-
-  @HostListener('window:resize')
-  protected measureTable(): void {
-    const element = this.tableWrap?.nativeElement;
-    this.tableOverflows.set(element ? element.scrollWidth > element.clientWidth + 1 : false);
   }
 
   /** A price as it should read, or the honest word for one the source did not state. */

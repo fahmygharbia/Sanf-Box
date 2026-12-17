@@ -157,7 +157,7 @@
     }
 
     <p class="hint sample-line">{{ sampleLine() }}</p>
-    <div class="table-wrap">
+    <app-table-wrap>
     <table class="pack-table">
       <thead>
         <tr>
@@ -194,7 +194,7 @@
         }
       </tbody>
     </table>
-    </div>
+    </app-table-wrap>
     <ul class="products">
       @for (product of visibleProducts(); track product.position) {
         <li class="product">

@@ -75,7 +75,7 @@
     @if (cacheRows().length === 0) {
       <p class="muted">مفيش حاجة محفوظة في الكاش دلوقتي.</p>
     } @else {
-      <div class="table-wrap">
+      <app-table-wrap>
         <table class="pack-table">
           <thead>
             <tr>
@@ -102,7 +102,7 @@
             }
           </tbody>
         </table>
-      </div>
+      </app-table-wrap>
       <button class="ghost danger" type="button" (click)="clearCache()">
         {{ confirmClear() ? 'متأكد؟ اضغط تاني وده هيفضي الكاش كله' : 'امسح الكاش كله' }}
       </button>
@@ -131,7 +131,7 @@
   @if (rows().length === 0) {
     <p class="hint empty">مفيش إيميلات مسموحة لسه. أول إيميل تضيفه هو اللي هيدخل.</p>
   } @else {
-    <div class="table-wrap">
+    <app-table-wrap>
       <table class="access-table">
         <thead>
           <tr>
@@ -200,7 +200,7 @@
           }
         </tbody>
       </table>
-    </div>
+    </app-table-wrap>
   }
 
   @if (note()) {

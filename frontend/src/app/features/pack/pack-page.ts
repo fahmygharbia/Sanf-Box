@@ -9,6 +9,7 @@ import { Auth } from '../../core/auth';
 import { BuildHub } from '../../core/build-hub';
 import { arabicDigits, latinDigits, orDash, statsLine } from '../../core/format';
 import { ApiError, BuildProgress, OcrReadiness, PackPlan, PackSummary } from '../../core/models';
+import { TableWrap } from '../../core/table-wrap';
 
 type Phase = 'idle' | 'building' | 'done' | 'failed';
 
@@ -18,7 +19,7 @@ const looksLikeStore = (value: string): boolean => /^(https?:\/\/)?[^\s@]+\.[a-z
 /** The pack screen: a channel or a shop in, a Word and a PDF out. */
 @Component({
   selector: 'app-pack-page',
-  imports: [FormsModule],
+  imports: [FormsModule, TableWrap],
   templateUrl: './pack-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
