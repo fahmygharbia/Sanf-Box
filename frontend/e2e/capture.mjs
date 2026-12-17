@@ -324,6 +324,32 @@ const captureRoute = async (page, route, width, scheme) => {
     throw new Error(`${route.name} at ${width}px ${scheme} asked for images it did not get: ${brokenImages.join(', ')}`);
   }
 
+  // A page wider than the viewport scrolls sideways, and in an RTL layout that reads as the whole screen shifted off its right edge. The
+  // measurement names the element that overflows, so the fix starts from the element rather than from the picture.
+  const overflow = await page.evaluate(() => {
+    const width = window.innerWidth;
+    const scrollWidth = document.documentElement.scrollWidth;
+    if (scrollWidth <= width + 1) {
+      return null;
+    }
+
+    const offender = [...document.querySelectorAll('body *')]
+      .map((element) => ({ element, box: element.getBoundingClientRect() }))
+      .find((entry) => entry.box.width > 0 && (entry.box.right > width + 1 || entry.box.left < -1));
+
+    const name = offender
+      ? `${offender.element.tagName.toLowerCase()}.${(offender.element.className || '').toString().trim().split(/\s+/).join('.')}`
+      : 'no single element';
+
+    return { width, scrollWidth, name };
+  });
+
+  if (overflow !== null) {
+    throw new Error(
+      `${route.name} at ${width}px ${scheme} is ${overflow.scrollWidth}px wide inside a ${overflow.width}px viewport; the widest offender is ${overflow.name}`,
+    );
+  }
+
   // A shell can render around an empty outlet: the header draws, the page looks built, and the screen inside it is nothing. That
   // shipped once, on `/`, and every test passed. So a capture that finds no text inside the shell's outlet fails the job and names
   // the route instead of quietly producing a picture of a header.

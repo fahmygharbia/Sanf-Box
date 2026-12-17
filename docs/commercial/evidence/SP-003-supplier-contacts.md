@@ -23,6 +23,17 @@ The first pass photographed a page that had been pushed sideways: the contact ro
 breaks anywhere, and the page stays inside its own width at 390. That was found by looking, and it is the second time tonight that a
 picture caught something no DOM read would have.
 
+## The 768 shot that looked like overflow
+
+The first 768 picture showed a blank band on the left, the app shifted right and the panel cut at the viewport edge. Measured in the live
+page, nothing overflows: `documentElement.scrollWidth` is 768 inside a 768 viewport, the backdrop spans 0-768 and the panel sits at
+124-644. The picture was the capture's fault, not the page's: it was taken with `fullPage: true`, and Chromium shifts and clips a
+`position: fixed` backdrop when it captures a page taller than the viewport. The panel shots are now viewport-only, which is what the panel
+is for, and every pass measures the page's width before it shoots.
+
+The capture job now fails a route that overflows, naming the element: `capture.mjs` compares `documentElement.scrollWidth` with the
+viewport after the route's steps and refuses the picture with the offender's tag and classes.
+
 ## What this does not prove
 
 - The panel shows what a supplier's page published; it does not add a contact by hand. An operator-typed contact is a further slice.
