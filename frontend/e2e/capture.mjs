@@ -56,6 +56,7 @@ const routes = [
   { name: 'admin-jobs', path: '/admin/jobs' },
   { name: 'admin-cache', path: '/admin/cache' },
   { name: 'admin-settings', path: '/admin/settings' },
+  { name: 'admin-package', path: '/admin/package' },
   {
     // The typed product, saved: the write and its sentence, not the empty form.
     name: 'admin-import-product',

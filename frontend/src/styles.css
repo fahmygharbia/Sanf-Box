@@ -1556,6 +1556,41 @@ select {
   grid-column: 1 / -1;
 }
 
+/* The package preview's table: six columns, and the product name is the one that needs the room. */
+.preview-table th:nth-child(1),
+.preview-table td:nth-child(1) {
+  width: 30%;
+  white-space: normal;
+}
+
+.preview-table th:nth-child(2),
+.preview-table td:nth-child(2) {
+  width: 12%;
+}
+
+.preview-table th:nth-child(3),
+.preview-table td:nth-child(3) {
+  width: 10%;
+}
+
+.preview-table th:nth-child(4),
+.preview-table td:nth-child(4) {
+  width: 14%;
+}
+
+.preview-table th:nth-child(5),
+.preview-table td:nth-child(5) {
+  width: 20%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.preview-table th:nth-child(6),
+.preview-table td:nth-child(6) {
+  width: 14%;
+  white-space: normal;
+}
+
 /* The facts of an import: a label and its value, side by side, one pair at a time. */
 .facts {
   display: flex;

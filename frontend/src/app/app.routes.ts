@@ -124,6 +124,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/cache-page').then((module) => module.CachePage),
       },
       {
+        path: 'package',
+        canActivate: [signedIn, adminOnly],
+        data: { shell: 'admin' },
+        loadComponent: () => import('./features/admin/package-page').then((module) => module.PackagePage),
+      },
+      {
         path: 'settings',
         canActivate: [signedIn, adminOnly],
         data: { shell: 'admin' },

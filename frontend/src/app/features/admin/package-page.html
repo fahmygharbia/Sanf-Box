@@ -1,0 +1,74 @@
+<section class="card package-page">
+  <h1>الباقة قبل البناء</h1>
+  <p class="hint">
+    دي الصفوف اللي هتدخل الباقة بالظبط، من نفس الاستعلام اللي شاشة النتائج بتقرا بيه - عشان المعاينة متختلفش عن اللي
+    البناء هيكتبه. الباقة نفسها لسه بتتبني من شاشة الاستخراج.
+  </p>
+
+  <div class="form-row">
+    <label>
+      <span>المورد</span>
+      <select [value]="supplierId()" (change)="supplierId.set($any($event.target).value); preview()">
+        <option value="">كل الموردين</option>
+        @for (supplier of suppliers(); track supplier.id) {
+          <option [value]="supplier.id">{{ supplier.title }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (error()) {
+    <p class="hint warn-text" role="alert">{{ error() }}</p>
+  }
+  @if (loading()) {
+    <p class="hint">بنجهز المعاينة…</p>
+  } @else if (page(); as page) {
+    <dl class="facts">
+      <div>
+        <dt>صفوف في المعاينة</dt>
+        <dd>{{ arabicDigits(page.rows.length) }}</dd>
+      </div>
+      <div>
+        <dt>فيه أكتر</dt>
+        <dd>{{ page.more ? 'أيوه، الباقة أطول من كده' : 'لأ، دي كلها' }}</dd>
+      </div>
+      @if (page.unlinked && page.unlinked > 0) {
+        <div>
+          <dt>صفوف مش مربوطة بمنتج</dt>
+          <dd>{{ arabicDigits(page.unlinked) }}</dd>
+        </div>
+      }
+    </dl>
+
+    @if (page.rows.length === 0) {
+      <p class="hint empty">مفيش صفوف لسه. الباقة بتتملى من قراءة مورد أو استيراد ملف.</p>
+    } @else {
+      <app-table-wrap>
+        <table class="pack-table preview-table">
+          <thead>
+            <tr>
+              <th>المنتج</th>
+              <th>الكود</th>
+              <th>الوحدة</th>
+              <th>السعر</th>
+              <th>المصدر</th>
+              <th>اتقرا</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of page.rows; track row.offerId) {
+              <tr>
+                <td>{{ row.title || '—' }}</td>
+                <td dir="ltr">{{ row.sku || '—' }}</td>
+                <td>{{ row.unit || '—' }}</td>
+                <td dir="ltr">{{ row.price === null ? '—' : row.price + ' ' + (row.currency || '') }}</td>
+                <td dir="ltr">{{ row.source || '—' }}</td>
+                <td class="muted">{{ row.readAt ? stamp(row.readAt) : '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </app-table-wrap>
+    }
+  }
+</section>

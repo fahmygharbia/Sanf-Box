@@ -185,7 +185,8 @@ Every row above carries a notes section here, on the milestone it belongs to. Th
 - Open: none recorded here yet.
 
 ### SP-013 — Minimal operator console and sale presentation
-- Open: package draft/preview/publish and the Arabic public sample page are not built.
+- Built since: the package's preview, at `/admin/package` - the rows a package would carry, read through the same query the results screen uses (`GET /api/catalogue/results`) so a preview cannot disagree with what a build writes, with the three facts an operator needs before spending a build: how many rows are in it, whether there are more than the page, and how many of the account's offers carry no product. Read at 1440 and 768 on the built screen: the facts strip, the rows with their source and reading date, no sideways scroll. It is in the admin nav under الموردون والمصادر and in the capture job's route list.
+- Open: the package's draft record (a versioned package with its formats, scope and date), publish/unpublish, and the Arabic public sample page are not built. Publishing is a disclosure and waits on the four answers recorded below; the draft record does not and is the next slice.
 - Open: no browser-level test drives the import writes against a real API - the implementer's box has no database - so the capture run is the only real drive, and its photographs are the evidence.
 - Decided (main, 17 December): the import page is three tabs with the panel in the address, rather than three panels stacked. Reason: three jobs open at once made the page a screen and a half of scrolling before an operator reached the history.
 - Decided (main, 17 December): a refused row is shown in the table with its line number and the route's reasons, its values blank. Reason: the API leaves a refused row out of the preview and reports it only in `rowFaults`, so a table built from the preview could never name the row the sentence was counting.
