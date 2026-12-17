@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import { chromium } from 'playwright';
+import { chromium, request } from 'playwright';
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -126,34 +126,15 @@ const routes = [
     },
   },
   {
-    // The withdrawal, from the outside: the same link, after the route that ends it.
+    // The same link once it has been withdrawn. This pass runs only after every live photograph is taken - a withdrawal is one
+    // moment and cannot be undone, so a pass that withdrew at the first width would leave the wider widths with nothing live to
+    // photograph, which is what happened: every 768 and 1440 public shot showed a dead link.
     name: 'published-withdrawn',
     path: '/p/:token',
     anonymous: true,
+    afterWithdrawal: true,
     act: async (page) => {
-      // Withdrawing is an admin route, and this page was loaded as a stranger: the session is restored for this one call and
-      // dropped again before the reload, so the second picture is a stranger's view of a withdrawn link rather than an
-      // operator's. A stranger cannot withdraw anything, which is what the 401 said.
-      const signIn = await page.request.post(`${base}/api/auth/sign-in`, {
-        headers: { 'x-sanf-client': 'web' },
-        data: { email, password },
-      });
-      if (!signIn.ok()) {
-        throw new Error(`sign-in before the withdrawal answered ${signIn.status()}: ${await signIn.text()}`);
-      }
-
-      const answer = await page.request.post(`${base}/api/publications/${publishedToken}/unpublish`, {
-        headers: { 'x-sanf-client': 'web' },
-      });
-      if (!answer.ok()) {
-        throw new Error(`the withdrawal answered ${answer.status()}: ${await answer.text()}`);
-      }
-
-      await page.context().clearCookies();
-      await page.reload({ waitUntil: 'networkidle' });
-      await page.waitForTimeout(200);
-
-      // A withdrawn link answers only to somebody holding the code, so the pass enters it again to photograph the sentence.
+      // A withdrawn link answers only to somebody holding the code, so the stranger enters it to photograph the sentence.
       await page.fill('#published-code', publishedCode);
       await page.click('.code-form button[type=submit]');
       await page.waitForTimeout(400);
@@ -180,100 +161,151 @@ const captureRoutes = routes
   .map((route) => ({ ...route, path: route.path.replace(':token', publishedToken) }));
 const schemes = ['light', 'dark'];
 
+/** How many pictures this run wrote. */
+let written = 0;
+
 /** A digest per file, so the light and dark passes can be compared rather than assumed different. */
 const digests = new Map();
 
 /** How many rows a screen showed, per route, width and scheme, for the screens where the count is the point. */
 const rowCounts = new Map();
 
+/**
+ * Withdraws the published link, once, through the API as the owner. It is a single moment - the record keeps the first one and
+ * there is no way back - so it happens between the two passes rather than inside a route.
+ */
+const withdrawOnce = async () => {
+  const api = await request.newContext({
+    baseURL: base,
+    extraHTTPHeaders: { 'x-sanf-client': 'web' },
+  });
+
+  try {
+    const signedIn = await api.post('/api/auth/sign-in', { data: { email, password } });
+    if (!signedIn.ok()) {
+      throw new Error(`sign-in before the withdrawal answered ${signedIn.status()}: ${await signedIn.text()}`);
+    }
+
+    const answer = await api.post(`/api/publications/${publishedToken}/unpublish`);
+    if (!answer.ok()) {
+      throw new Error(`the withdrawal answered ${answer.status()}: ${await answer.text()}`);
+    }
+  } finally {
+    await api.dispose();
+  }
+};
+
+
+/** One route, in one context: load it, run its steps, check the shell drew something, and shoot the viewport. */
+const captureRoute = async (page, route, width, scheme) => {
+  await page.goto(`${base}${route.path}`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(300);
+
+  // A route that carries steps runs them before the picture is taken, so the capture is of the state that matters rather than of
+  // the screen before anyone touched it.
+  if (route.act) {
+    await route.act(page);
+    await page.waitForTimeout(300);
+  }
+
+  // A shell can render around an empty outlet: the header draws, the page looks built, and the screen inside it is nothing. That
+  // shipped once, on `/`, and every test passed. So a capture that finds no text inside the shell's outlet fails the job and names
+  // the route instead of quietly producing a picture of a header.
+  const rendered = await page.evaluate(() => {
+    const outlet = document.querySelector('main');
+    return {
+      text: (outlet?.innerText ?? '').trim().length,
+      shell: document.querySelector('app-public-shell, app-trader-shell, app-admin-shell')?.tagName ?? null,
+    };
+  });
+  if (rendered.text === 0) {
+    throw new Error(
+      `${route.name} (${route.path}) rendered no content inside its shell at ${width}px ${scheme}: the shell drew ${rendered.shell ?? 'nothing'} and the outlet was empty`,
+    );
+  }
+
+  if (route.countRows) {
+    rowCounts.set(`${route.name}|${width}|${scheme}`, await page.locator(route.countRows).count());
+  }
+
+  // The whole page, without fullPage's resize. At phone width the full-page path re-lays the page out while it shoots and shifted
+  // the top bar off the right edge - the wordmark came back cut in the 390 capture while the DOM measured it inside the viewport,
+  // which cost a review cycle chasing a defect the browser had invented. Growing the viewport to the page's own height and
+  // shooting that keeps the whole page and leaves the layout alone.
+  const height = await page.evaluate(() => Math.ceil(document.documentElement.scrollHeight));
+  await page.setViewportSize({ width, height: Math.max(height, 900) });
+  await page.waitForTimeout(150);
+
+  const file = path.join(out, `${route.name}-${width}-${scheme}.png`);
+  await page.screenshot({ path: file });
+  digests.set(`${route.name}-${width}-${scheme}`, createHash('sha256').update(await readFile(file)).digest('hex'));
+  written += 1;
+  process.stdout.write(`${file}\n`);
+};
+
+/** Every route in the list, at every width and in both themes. */
+const captureAll = async (browser, list) => {
+  for (const scheme of schemes) {
+    for (const width of widths) {
+      const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme, locale: 'ar-EG' });
+
+      // The theme is the app's own stored preference, not the system's: ThemeService reads localStorage['sanfbox-theme'] and
+      // defaults to dark, so a pass that only sets Playwright's colorScheme produced dark twice.
+      await context.addInitScript(([key, value]) => localStorage.setItem(key, value), ['sanfbox-theme', scheme]);
+
+      // One sign-in per context, through the API, on the context's own cookie jar.
+      const answer = await context.request.post(`${base}/api/auth/sign-in`, {
+        headers: { 'x-sanf-client': 'web' },
+        data: { email, password },
+      });
+      if (!answer.ok()) {
+        throw new Error(`sign-in answered ${answer.status()}: ${await answer.text()}`);
+      }
+
+      const page = await context.newPage();
+
+      // A route marked anonymous is photographed the way a stranger meets it: the context's cookies are emptied before the page
+      // loads and the sign-in is repeated after, so the public page is never captured through the owner's own session and a page
+      // that only draws because the operator happens to be signed in cannot pass.
+      let signedIn = true;
+      for (const route of list) {
+        if (route.anonymous && signedIn) {
+          await context.clearCookies();
+          signedIn = false;
+        } else if (!route.anonymous && !signedIn) {
+          const again = await context.request.post(`${base}/api/auth/sign-in`, {
+            headers: { 'x-sanf-client': 'web' },
+            data: { email, password },
+          });
+          if (!again.ok()) {
+            throw new Error(`sign-in after an anonymous route answered ${again.status()}: ${await again.text()}`);
+          }
+          signedIn = true;
+        }
+
+        await captureRoute(page, route, width, scheme);
+      }
+
+      await context.close();
+    }
+  }
+};
+
 const main = async () => {
   await mkdir(out, { recursive: true });
   const browser = await chromium.launch();
-  let written = 0;
+
+  const liveRoutes = captureRoutes.filter((route) => !route.afterWithdrawal);
+  const withdrawnRoutes = captureRoutes.filter((route) => route.afterWithdrawal);
 
   try {
-    for (const scheme of schemes) {
-      for (const width of widths) {
-        const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme, locale: 'ar-EG' });
+    await captureAll(browser, liveRoutes);
 
-        // The theme is the app's own stored preference, not the system's: ThemeService reads localStorage['sanfbox-theme']
-        // and defaults to dark, so a pass that only sets Playwright's colorScheme produced dark twice.
-        await context.addInitScript(
-          ([key, value]) => localStorage.setItem(key, value),
-          ['sanfbox-theme', scheme],
-        );
-
-        // One sign-in per context, through the API, on the context's own cookie jar.
-        const answer = await context.request.post(`${base}/api/auth/sign-in`, {
-          headers: { 'x-sanf-client': 'web' },
-          data: { email, password },
-        });
-        if (!answer.ok()) {
-          throw new Error(`sign-in answered ${answer.status()}: ${await answer.text()}`);
-        }
-
-        const page = await context.newPage();
-
-        // A route marked anonymous is photographed the way a stranger meets it: the context's cookies are emptied before the page
-        // loads and the sign-in is repeated after, so the public page is never captured through the owner's own session and a
-        // page that only draws because the operator happens to be signed in cannot pass.
-        let signedIn = true;
-        for (const route of captureRoutes) {
-          if (route.anonymous && signedIn) {
-            await context.clearCookies();
-            signedIn = false;
-          } else if (!route.anonymous && !signedIn) {
-            const again = await context.request.post(`${base}/api/auth/sign-in`, {
-              headers: { 'x-sanf-client': 'web' },
-              data: { email, password },
-            });
-            if (!again.ok()) {
-              throw new Error(`sign-in after an anonymous route answered ${again.status()}: ${await again.text()}`);
-            }
-            signedIn = true;
-          }
-          await page.goto(`${base}${route.path}`, { waitUntil: 'networkidle' });
-          await page.waitForTimeout(300);
-
-          // A route that carries steps runs them before the picture is taken, so the capture is of the state that matters
-          // rather than of the screen before anyone touched it.
-          if (route.act) {
-            await route.act(page);
-            await page.waitForTimeout(300);
-          }
-
-          // A shell can render around an empty outlet: the header draws, the page looks built, and the screen inside it is
-          // nothing. That shipped once, on `/`, and every test passed. So a capture that finds no text inside the shell's
-          // outlet fails the job and names the route instead of quietly producing a picture of a header.
-          const rendered = await page.evaluate(() => {
-            const outlet = document.querySelector('main');
-            return { text: (outlet?.innerText ?? '').trim().length, shell: document.querySelector('app-public-shell, app-trader-shell, app-admin-shell')?.tagName ?? null };
-          });
-          if (rendered.text === 0) {
-            throw new Error(`${route.name} (${route.path}) rendered no content inside its shell at ${width}px ${scheme}: the shell drew ${rendered.shell ?? 'nothing'} and the outlet was empty`);
-          }
-
-          if (route.countRows) {
-            rowCounts.set(`${route.name}|${width}|${scheme}`, await page.locator(route.countRows).count());
-          }
-
-          // The whole page, without fullPage's resize. At phone width the full-page path re-lays the page out while it shoots and
-          // shifted the top bar off the right edge - the wordmark came back cut in the 390 capture while the DOM measured it inside
-          // the viewport, which cost a review cycle chasing a defect the browser had invented. Growing the viewport to the page's
-          // own height and shooting that keeps the whole page and leaves the layout alone.
-          const height = await page.evaluate(() => Math.ceil(document.documentElement.scrollHeight));
-          await page.setViewportSize({ width, height: Math.max(height, 900) });
-          await page.waitForTimeout(150);
-
-          const file = path.join(out, `${route.name}-${width}-${scheme}.png`);
-          await page.screenshot({ path: file });
-          digests.set(`${route.name}-${width}-${scheme}`, createHash('sha256').update(await readFile(file)).digest('hex'));
-          written++;
-          process.stdout.write(`${file}\n`);
-        }
-
-        await context.close();
-      }
+    // Every live photograph is taken before anything is withdrawn. Withdrawing is one moment and it cannot be undone, so a pass
+    // that withdrew inside the first width left the wider widths with a dead link and no live page anywhere in the artifact.
+    if (withdrawnRoutes.length > 0) {
+      await withdrawOnce();
+      await captureAll(browser, withdrawnRoutes);
     }
   } finally {
     await browser.close();
