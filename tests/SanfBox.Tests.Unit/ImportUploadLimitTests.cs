@@ -218,6 +218,9 @@ public sealed class ImportUploadLimitTests
         public Task<OfferSearchResult> SearchAsync(string accountId, OfferSearch search, CancellationToken cancellationToken) =>
             throw new NotSupportedException("the results search is driven against the real store");
 
+        public Task<IReadOnlyList<SanfBox.Application.Catalogue.OfferSearchRow>> CompareAsync(string accountId, IReadOnlyList<string> offerIds, CancellationToken cancellationToken) =>
+            throw new NotSupportedException("the comparison is driven against the real store");
+
         public Task<IReadOnlyList<SanfBox.Domain.Catalogue.OfferPriceRevision>> RevisionsAsync(string accountId, string offerId, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<SanfBox.Domain.Catalogue.OfferPriceRevision>>([]);
 
         public Task<IReadOnlyList<SanfBox.Domain.Catalogue.PriceTier>> TiersAsync(string accountId, string revisionId, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<SanfBox.Domain.Catalogue.PriceTier>>([]);

@@ -36,6 +36,13 @@ public interface IOfferStore
     /// </summary>
     Task<OfferSearchResult> SearchAsync(string accountId, OfferSearch search, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The rows a person picked, in the order they picked them, read through the account so an id belonging to someone else
+    /// is simply not there. The rows are the results row, so a comparison cannot show a price without the source it came
+    /// from and the date it was read.
+    /// </summary>
+    Task<IReadOnlyList<OfferSearchRow>> CompareAsync(string accountId, IReadOnlyList<string> offerIds, CancellationToken cancellationToken);
+
     /// <summary>The revisions of one offer, read through the offer so the account is always checked.</summary>
     Task<IReadOnlyList<OfferPriceRevision>> RevisionsAsync(string accountId, string offerId, CancellationToken cancellationToken);
 

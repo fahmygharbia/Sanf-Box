@@ -65,10 +65,29 @@
       </div>
     }
 
+    <!-- The selection lives over the table because the picking happens in it. Two rows is the fewest that compares and
+         four is where the columns stop being readable; the route enforces the same bound. -->
+    <div class="compare-bar" role="group" aria-label="المقارنة">
+      <p class="hint">اختار من صفّين لـ {{ maxCompare }} صفوف، وشوفهم جنب بعض بنفس الوحدة والقراءة والمصدر.</p>
+      <span class="count">{{ selected().length }} مختار</span>
+      <button class="primary" type="button" (click)="compare()" [disabled]="selected().length < 2 || comparing()">
+        {{ comparing() ? 'بنقارن…' : 'قارن المختار' }}
+      </button>
+      <button
+        class="ghost"
+        type="button"
+        (click)="clearSelection()"
+        [disabled]="selected().length === 0 && compared().length === 0 && missing().length === 0"
+      >
+        امسح الاختيار
+      </button>
+    </div>
+
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
+            <th scope="col" class="pick">مقارنة</th>
             <th>المنتج</th>
             <th>المورد</th>
             <th>الكود</th>
@@ -82,6 +101,15 @@
         <tbody>
           @for (row of rows(); track row.offerId) {
             <tr>
+              <td class="pick">
+                <input
+                  type="checkbox"
+                  [checked]="isSelected(row.offerId)"
+                  (change)="toggle(row.offerId)"
+                  [disabled]="!isSelected(row.offerId) && !canPick()"
+                  [attr.aria-label]="'اختار ' + (row.title || row.sku || row.offerId) + ' للمقارنة'"
+                />
+              </td>
               <td>{{ row.title || 'بدون اسم' }}</td>
               <td class="mono">{{ row.supplierId }}</td>
               <td class="mono">{{ row.sku || '—' }}</td>
@@ -109,5 +137,99 @@
         </tbody>
       </table>
     </div>
+
+    @if (compareError()) {
+      <div class="state warn" role="alert">
+        <p class="hint">{{ compareError() }}</p>
+      </div>
+    } @else if (compared().length > 0 || missing().length > 0) {
+      <!-- One column per picked row, one line per fact: the units and the reading dates line up, so two prices that are not
+           the same unit cannot be read as if they were. -->
+      <section class="compare" aria-label="المقارنة">
+        <h2>المقارنة</h2>
+        @if (missing().length > 0) {
+          <p class="hint warn" role="status">
+            {{ missing().length }} من الصفوف اللي اخترتها مش موجودة في حسابك، فمش في المقارنة.
+          </p>
+        }
+        @if (compared().length > 0) {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">البيان</th>
+                  @for (row of compared(); track row.offerId) {
+                    <th scope="col">
+                      <span class="col-title">{{ row.title || row.sku || row.offerId }}</span>
+                      <!-- The product is usually the same in both columns, so the column names its own supplier: a header
+                           that reads the same twice cannot be told apart, read aloud or looked at. -->
+                      <span class="col-owner mono">{{ row.supplierId }}</span>
+                    </th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">المورد</th>
+                  @for (row of compared(); track row.offerId) {
+                    <td class="mono">{{ row.supplierId }}</td>
+                  }
+                </tr>
+                <tr>
+                  <th scope="row">الكود</th>
+                  @for (row of compared(); track row.offerId) {
+                    <td class="mono">{{ row.sku || '—' }}</td>
+                  }
+                </tr>
+                <tr>
+                  <th scope="row">الوحدة</th>
+                  @for (row of compared(); track row.offerId) {
+                    <td>{{ row.unit || '—' }}</td>
+                  }
+                </tr>
+                <tr>
+                  <th scope="row">السعر</th>
+                  @for (row of compared(); track row.offerId) {
+                    <td>{{ price(row) }}</td>
+                  }
+                </tr>
+                <tr>
+                  <th scope="row">المخزون</th>
+                  @for (row of compared(); track row.offerId) {
+                    <td>
+                      @if (row.stock === 'Known' && row.stockQuantity !== null) {
+                        {{ row.stockQuantity }}
+                      } @else if (row.stock === 'Known') {
+                        متاح
+                      } @else {
+                        مش معروف
+                      }
+                    </td>
+                  }
+                </tr>
+                <tr>
+                  <th scope="row">القراءة</th>
+                  @for (row of compared(); track row.offerId) {
+                    <td>{{ readAt(row) }}</td>
+                  }
+                </tr>
+                <tr>
+                  <th scope="row">المصدر</th>
+                  @for (row of compared(); track row.offerId) {
+                    <td>
+                      @if (row.source) {
+                        <a [href]="row.source" target="_blank" rel="noopener noreferrer" dir="ltr">المصدر</a>
+                      } @else {
+                        مفيش لينك
+                      }
+                    </td>
+                  }
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
   }
 </section>

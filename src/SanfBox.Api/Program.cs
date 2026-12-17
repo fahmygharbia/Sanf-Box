@@ -2306,6 +2306,75 @@ app.MapGet("/api/catalogue/results", async (
     });
 }).RequireAuthorization().WithName("SearchOffers");
 
+// The comparison: the rows a person picked on the results screen, side by side. It answers with the same row shape as the
+// search, so a compared price always arrives with the source it was read from and the date it was read, and it is scoped the
+// same way: an id belonging to another account comes back as not found, which reads exactly like an id that never existed.
+app.MapGet("/api/catalogue/compare", async (
+    string? ids,
+    [FromServices] SanfBox.Application.Catalogue.IOfferStore? offers,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (offers is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var comparison = new SanfBox.Application.Catalogue.OfferComparison
+    {
+        OfferIds = (ids ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+    };
+
+    if (comparison.TooFew)
+    {
+        return Results.BadRequest(new { error = "اختار صفّين على الأقل عشان تقارنهم." });
+    }
+
+    if (comparison.TooMany)
+    {
+        return Results.BadRequest(new
+        {
+            error = $"المقارنة بتشيل {SanfBox.Application.Catalogue.OfferComparison.MaxRows} صفوف على الأكثر. امسح واحد أو اتنين وجرّب تاني.",
+        });
+    }
+
+    var selection = comparison.Selection;
+    var compared = await offers.CompareAsync(account, selection, cancellationToken).ConfigureAwait(false);
+    var found = compared.Select(row => row.OfferId).ToHashSet(StringComparer.Ordinal);
+
+    return Results.Ok(new
+    {
+        requested = selection.Count,
+        found = compared.Count,
+
+        // Named rather than dropped: a row that was picked and is not here has to be accounted for on the screen.
+        missing = selection.Where(id => !found.Contains(id)).ToArray(),
+        rows = compared.Select(row => new
+        {
+            offerId = row.OfferId,
+            supplierId = row.SupplierId,
+            productId = row.ProductId,
+            title = row.Title,
+            category = row.Category,
+            sku = row.SourceSku,
+            variant = row.VariantName,
+            unit = row.SaleUnit,
+            price = row.Price,
+            currency = row.Currency,
+            stock = row.Stock.ToString(),
+            stockQuantity = row.StockQuantity,
+            readAt = row.ReadAt,
+            source = row.SourceReference,
+        }),
+    });
+}).RequireAuthorization().WithName("CompareOffers");
+
 app.MapGet("/api/catalogue/offers", async (
     [FromServices] SanfBox.Application.Catalogue.IOfferStore? offers,
     HttpContext http,

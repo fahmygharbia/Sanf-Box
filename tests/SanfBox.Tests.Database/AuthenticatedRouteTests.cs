@@ -511,6 +511,69 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AComparisonOverHttpIsThePickedRowsAndNeverAnotherAccounts()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        // Saved through the routes the app uses, then compared through the route the screen calls.
+        var firstSaved = await _owner.PostAsJsonAsync(
+            "/api/catalogue/offers",
+            new { supplierId = "supplier-1", sku = "SKU-CMP-1", saleUnit = "carton" },
+            cancellationToken);
+        await ExpectAsync(firstSaved, HttpStatusCode.OK, "saving the first compared offer");
+        var first = await firstSaved.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
+
+        var secondSaved = await _owner.PostAsJsonAsync(
+            "/api/catalogue/offers",
+            new { supplierId = "supplier-2", sku = "SKU-CMP-2", saleUnit = "piece" },
+            cancellationToken);
+        await ExpectAsync(secondSaved, HttpStatusCode.OK, "saving the second compared offer");
+        var second = await secondSaved.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
+
+        var otherSaved = await _second.PostAsJsonAsync(
+            "/api/catalogue/offers",
+            new { supplierId = "supplier-1", sku = "SKU-CMP-3" },
+            cancellationToken);
+        await ExpectAsync(otherSaved, HttpStatusCode.OK, "the second account saving an offer");
+        var theirs = await otherSaved.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
+
+        var answer = await _owner.GetFromJsonAsync<CompareView>(
+            $"/api/catalogue/compare?ids={first!.Id},{second!.Id}",
+            cancellationToken);
+        Assert.NotNull(answer);
+        Assert.Equal(2, answer!.Requested);
+        Assert.Equal(2, answer.Found);
+        Assert.Empty(answer.Missing);
+        Assert.Equal(new[] { first.Id, second.Id }, answer.Rows.Select(row => row.OfferId));
+
+        // The unit and the reading travel with each column: two prices in different units must not read as comparable.
+        Assert.Equal("carton", answer.Rows[0].Unit);
+        Assert.Equal("piece", answer.Rows[1].Unit);
+        Assert.All(answer.Rows, row => Assert.False(string.IsNullOrWhiteSpace(row.SupplierId)));
+
+        // The other account's row, asked for by id: not found, and the answer does not say whether it exists at all.
+        var mixed = await _owner.GetFromJsonAsync<CompareView>(
+            $"/api/catalogue/compare?ids={first.Id},{theirs!.Id}",
+            cancellationToken);
+        Assert.Equal(1, mixed!.Found);
+        Assert.Equal(new[] { theirs.Id }, mixed.Missing);
+        Assert.Equal(new[] { first.Id }, mixed.Rows.Select(row => row.OfferId));
+
+        // One id is not a comparison; five is more than the screen can read.
+        var single = await _owner.GetAsync($"/api/catalogue/compare?ids={first.Id}", cancellationToken);
+        await ExpectAsync(single, HttpStatusCode.BadRequest, "a comparison of one row");
+
+        var tooMany = await _owner.GetAsync("/api/catalogue/compare?ids=a,b,c,d,e", cancellationToken);
+        await ExpectAsync(tooMany, HttpStatusCode.BadRequest, "a comparison of five rows");
+
+        // And nobody signed in at all gets nothing.
+        var anonymous = _factory!.CreateClient();
+        anonymous.DefaultRequestHeaders.Add(ClientHeader, ClientValue);
+        var refused = await anonymous.GetAsync($"/api/catalogue/compare?ids={first.Id},{second.Id}", cancellationToken);
+        await ExpectAsync(refused, HttpStatusCode.Unauthorized, "a comparison nobody signed in for");
+    }
+
+    [Fact]
     public async Task APriceRevisionIsAppendedAndTheNewestIsCurrent()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -1036,7 +1099,6 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         string? Stock,
         int? StockQuantity,
         List<CatalogueRevisionRow>? Revisions);
-
     private sealed record CatalogueRevisionRow(DateTimeOffset EffectiveAt, List<CatalogueTierRow>? Tiers);
 
     private sealed record CatalogueTierRow(string Kind, decimal Amount, string? Currency);
@@ -1069,3 +1131,23 @@ internal sealed record JobView(
     int Attempts,
     string? Progress,
     string? LastError);
+
+/// <summary>
+/// The comparison's answer as the results screen reads it: how many were asked for, how many came back, which ids did not,
+/// and one row per column. Missing is a field of its own because a picked row that is not there has to be accounted for on
+/// the screen rather than quietly dropped.
+/// </summary>
+internal sealed record CompareView(int Requested, int Found, string[] Missing, IReadOnlyList<CompareRow> Rows);
+
+/// <summary>One column of a comparison, carrying the same evidence the results row does.</summary>
+internal sealed record CompareRow(
+    string OfferId,
+    string SupplierId,
+    string? Title,
+    string? Sku,
+    string? Unit,
+    decimal? Price,
+    string? Currency,
+    string? Stock,
+    DateTimeOffset? ReadAt,
+    string? Source);

@@ -43,6 +43,17 @@ export interface ResultPage {
   rows: ResultRow[];
 }
 
+/**
+ * The comparison: the rows that were found, and the ids that were not. A row that was picked and is missing has to be
+ * reported rather than dropped, so the screen can say that the comparison is smaller than the selection.
+ */
+export interface ComparePage {
+  requested: number;
+  found: number;
+  missing: string[];
+  rows: ResultRow[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class ResultsApi {
   private readonly http = inject(HttpClient);
@@ -65,5 +76,11 @@ export class ResultsApi {
     add('maxPrice', filters.maxPrice ?? null);
 
     return this.http.get<ResultPage>(`${API_BASE}/catalogue/results`, { params });
+  }
+
+  /** The picked rows, side by side. The API refuses fewer than two and more than four, and says which ids were not found. */
+  compare(offerIds: string[]): Observable<ComparePage> {
+    const params = new HttpParams().set('ids', offerIds.join(','));
+    return this.http.get<ComparePage>(`${API_BASE}/catalogue/compare`, { params });
   }
 }

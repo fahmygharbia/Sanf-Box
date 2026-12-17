@@ -519,6 +519,9 @@ public sealed class ImportServiceTests
         public Task<OfferSearchResult> SearchAsync(string accountId, OfferSearch search, CancellationToken cancellationToken) =>
             throw new NotSupportedException("the results search is driven against the real store");
 
+        public Task<IReadOnlyList<OfferSearchRow>> CompareAsync(string accountId, IReadOnlyList<string> offerIds, CancellationToken cancellationToken) =>
+            throw new NotSupportedException("the comparison is driven against the real store");
+
         public Task<IReadOnlyList<OfferPriceRevision>> RevisionsAsync(string accountId, string offerId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<OfferPriceRevision>>(Offers.FirstOrDefault(offer => offer.OfferId == offerId)?.Prices ?? []);
 

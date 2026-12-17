@@ -423,6 +423,67 @@ button[disabled] {
   overflow-x: auto;
 }
 
+/* The comparison: a bar over the table for the picking, and a table of its own for the answer - one column per picked row,
+   one line per fact, so units and reading dates line up instead of being read across a row that means something else. */
+.compare-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 12px;
+}
+
+.compare-bar .hint {
+  margin: 0;
+  flex: 1 1 260px;
+}
+
+.compare-bar .count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.compare {
+  margin-top: 26px;
+}
+
+.compare h2 {
+  font-size: 18px;
+  margin: 0 0 10px;
+}
+
+.compare table {
+  min-width: 420px;
+}
+
+/* The picking column is as wide as a checkbox: under a fixed layout an equal share would spend a whole column of a narrow
+   table on it, and the eight columns that carry the numbers are the ones that need the room. */
+.table-wrap .pick {
+  width: 42px;
+}
+
+.compare thead th {
+  vertical-align: bottom;
+}
+
+.compare .col-title {
+  display: block;
+}
+
+.compare .col-owner {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+}
+
+.compare tbody th {
+  text-align: right;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
 table {
   width: 100%;
   min-width: 560px;

@@ -136,6 +136,34 @@ public abstract class OfferSearchDatabaseTests : LiveDatabaseTests
         Assert.True(page.More, "two offers matched and one was returned, so the answer has to say there is more");
         Assert.Equal(1, page.Cap);
     }
+
+    [Fact]
+    public async Task AComparisonIsThePickedRowsInTheirOrderAndOnlyThisAccounts()
+    {
+        var store = Store();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await SeedAsync(cancellationToken);
+
+        // Picked in this order, so the answer comes back in it: a column that moves is a column the person has to find again.
+        var rows = await store.CompareAsync(Account, ["offer-2", "offer-1"], cancellationToken);
+        Assert.Equal(["offer-2", "offer-1"], rows.Select(row => row.OfferId));
+
+        // The compared row is the results row, field for field: the two can never disagree about what a price comes with.
+        var searched = await store.SearchAsync(Account, new OfferSearch { Sku = "SKU-77" }, cancellationToken);
+        var searchedRow = Assert.Single(searched.Rows);
+        var comparedRow = Assert.Single(await store.CompareAsync(Account, ["offer-1"], cancellationToken));
+        Assert.Equal(searchedRow, comparedRow);
+        Assert.Equal(SourceOne, comparedRow.SourceReference);
+        Assert.Equal(Now, comparedRow.ReadAt);
+        Assert.False(string.IsNullOrWhiteSpace(comparedRow.SaleUnit));
+
+        // Another account's offer, asked for by its own id: it is not in the answer, and nothing says why.
+        var mixed = await store.CompareAsync(Account, ["offer-1", "offer-3"], cancellationToken);
+        Assert.Equal("offer-1", Assert.Single(mixed).OfferId);
+
+        // And the same id from its own account is found, so the exclusion above is the account's doing and not a bad id.
+        Assert.Equal("offer-3", Assert.Single(await store.CompareAsync(Other, ["offer-3"], cancellationToken)).OfferId);
+    }
 }
 
 /// <summary>The same checks against SQL Server.</summary>

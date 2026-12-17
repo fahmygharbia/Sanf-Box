@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 
 import { ApiError } from '../../core/models';
-import { ResultFilters, ResultPage, ResultRow, ResultsApi } from '../../core/results';
+import { ResultFilters, ResultPage, ResultRow, ResultsApi, ComparePage } from '../../core/results';
 import { stamp } from '../../core/format';
 
 /**
@@ -39,6 +39,18 @@ export class ResultsPage implements OnInit {
   protected readonly minPrice = signal<number | null>(null);
   protected readonly maxPrice = signal<number | null>(null);
 
+  /**
+   * How many rows a comparison takes: two is the fewest that compares, four is where the columns stop being readable. The
+   * API enforces the same bound, so this only keeps the screen from offering something the route will refuse.
+   */
+  protected readonly maxCompare = 4;
+
+  protected readonly selected = signal<string[]>([]);
+  protected readonly compared = signal<ResultRow[]>([]);
+  protected readonly missing = signal<string[]>([]);
+  protected readonly compareError = signal('');
+  protected readonly comparing = signal(false);
+
   /** Whether any filter is set, so the empty state can say which of the two empty cases this is. */
   protected readonly narrowed = computed(() => {
     const current = this.filters();
@@ -63,6 +75,9 @@ export class ResultsPage implements OnInit {
     this.filters.set(filters);
     this.loading.set(true);
     this.error.set('');
+
+    // A comparison belongs to the rows it was made from: a new search makes the old selection stale, so it goes with it.
+    this.clearSelection();
 
     this.api.search(filters).subscribe({
       next: (page: ResultPage) => {
@@ -104,5 +119,59 @@ export class ResultsPage implements OnInit {
   /** When the reading this row was taken from happened, or that there is none on record. */
   protected readAt(row: ResultRow): string {
     return row.readAt ? this.stamp(row.readAt) : 'مفيش قراءة مسجلة';
+  }
+
+  protected isSelected(offerId: string): boolean {
+    return this.selected().includes(offerId);
+  }
+
+  /** Whether another row may be added to the selection. */
+  protected canPick(): boolean {
+    return this.selected().length < this.maxCompare;
+  }
+
+  protected toggle(offerId: string): void {
+    const current = this.selected();
+    if (current.includes(offerId)) {
+      this.selected.set(current.filter((id) => id !== offerId));
+      return;
+    }
+
+    if (current.length >= this.maxCompare) {
+      return;
+    }
+
+    this.selected.set([...current, offerId]);
+  }
+
+  protected clearSelection(): void {
+    this.selected.set([]);
+    this.compared.set([]);
+    this.missing.set([]);
+    this.compareError.set('');
+  }
+
+  protected compare(): void {
+    const ids = this.selected();
+    if (ids.length < 2) {
+      return;
+    }
+
+    this.comparing.set(true);
+    this.compareError.set('');
+
+    this.api.compare(ids).subscribe({
+      next: (page: ComparePage) => {
+        this.compared.set(Array.isArray(page?.rows) ? page.rows : []);
+        this.missing.set(Array.isArray(page?.missing) ? page.missing : []);
+        this.comparing.set(false);
+      },
+      error: (failure: { error?: ApiError }) => {
+        this.compared.set([]);
+        this.missing.set([]);
+        this.compareError.set(failure?.error?.error ?? 'مش قادرين نعمل المقارنة دلوقتي.');
+        this.comparing.set(false);
+      },
+    });
   }
 }

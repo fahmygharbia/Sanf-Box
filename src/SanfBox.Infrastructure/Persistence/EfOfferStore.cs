@@ -424,6 +424,55 @@ public sealed class EfOfferStore : IOfferStore
             return new OfferSearchResult([], false, cap);
         }
 
+        var rows = await RowsForAsync(context, page, cancellationToken).ConfigureAwait(false);
+        return new OfferSearchResult(rows, more, cap);
+    }
+
+    /// <summary>
+    /// The comparison: the same row the results screen shows, for the ids the person picked, in their order. The account is
+    /// the first condition here too, so an id belonging to another account is not found rather than refused - the answer
+    /// must not say whether someone else has that row.
+    /// </summary>
+    public async Task<IReadOnlyList<OfferSearchRow>> CompareAsync(string accountId, IReadOnlyList<string> offerIds, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+        ArgumentNullException.ThrowIfNull(offerIds);
+
+        if (offerIds.Count == 0)
+        {
+            return [];
+        }
+
+        var wanted = offerIds.Distinct(StringComparer.Ordinal).ToList();
+        await using var context = _contexts();
+
+        var owned = await context.Offers
+            .AsNoTracking()
+            .Where(offer => offer.AccountId == accountId && wanted.Contains(offer.Id))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var rows = await RowsForAsync(context, owned, cancellationToken).ConfigureAwait(false);
+
+        // The person's order is the comparison's order: a column that moves is a column they have to find again.
+        var byId = rows.ToDictionary(row => row.OfferId, StringComparer.Ordinal);
+        return [.. wanted.Where(byId.ContainsKey).Select(id => byId[id])];
+    }
+
+    /// <summary>
+    /// One row shape for both the results page and the comparison, so the two can never disagree about what a row carries:
+    /// the numbers, where they were read from, and when.
+    /// </summary>
+    private static async Task<List<OfferSearchRow>> RowsForAsync(
+        SanfBoxDbContext context,
+        IReadOnlyList<OfferRow> page,
+        CancellationToken cancellationToken)
+    {
+        if (page.Count == 0)
+        {
+            return [];
+        }
+
         var ids = page.Select(offer => offer.Id).ToList();
         var revisions = await context.OfferPriceRevisions.AsNoTracking()
             .Where(revision => ids.Contains(revision.OfferId))
@@ -477,7 +526,7 @@ public sealed class EfOfferStore : IOfferStore
                 reading?.SourceReference));
         }
 
-        return new OfferSearchResult(rows, more, cap);
+        return rows;
     }
 
     public async Task<IReadOnlyList<SupplierOffer>> ListOffersAsync(string accountId, CancellationToken cancellationToken)
