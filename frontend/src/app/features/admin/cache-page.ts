@@ -41,11 +41,10 @@ export class CachePage implements OnInit {
       return '';
     }
 
-    const source = current.supplierCacheHours === null
-      ? `الافتراضي المضبوط في النظام (${current.supplierCacheHoursDefault} ساعة)`
-      : 'القيمة اللي أنت ظبطتها';
-
-    return `${current.supplierCacheHoursInForce} ساعة، ${source}`;
+    // One number and one source: the default is already stated under the field, so it is not repeated here.
+    return current.supplierCacheHours === null
+      ? `${current.supplierCacheHoursInForce} ساعة، وهو الافتراضي`
+      : `${current.supplierCacheHoursInForce} ساعة، وأنت اللي ظبطتها`;
   });
 
   protected readonly totalBytes = computed(() =>

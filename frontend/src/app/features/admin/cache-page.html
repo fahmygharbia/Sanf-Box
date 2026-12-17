@@ -23,7 +23,7 @@
     <h2>مدة استخدام الملفات المحفوظة</h2>
     <p class="hint">
       البناء بيستخدم الملف المحفوظ طول المدة دي، وبعدها بيقرا المصدر من الأول.
-      الرقم الشغال دلوقتي: <strong>{{ inForce() }}</strong>.
+      <strong>الشغال دلوقتي {{ inForce() }}</strong>
     </p>
 
     <div class="row">
@@ -51,7 +51,7 @@
   @if (loading()) {
     <p class="hint">بنقرا الكاش…</p>
   } @else if (entries().length === 0) {
-    <p class="hint empty">مفيش حاجة محفوظة دلوقتي: كل بناء بيقرا مصدره من الأول.</p>
+    <p class="hint empty">كل بناء بيقرا مصدره من الأول.</p>
   } @else {
     <p class="hint">{{ entries().length }} ملف محفوظ، إجمالي {{ (totalBytes() / 1048576).toFixed(1) }} ميجابايت.</p>
     <div class="table-wrap">
