@@ -62,6 +62,7 @@ public sealed class EfPackCacheStore : IPackCacheStore
         // The replaced row is overwritten rather than kept: one supplier, one cached pack.
         row.Signal = entry.Signal;
         row.ProductCount = entry.ProductCount;
+        row.ImageCount = entry.ImageCount;
         row.SummaryJson = entry.SummaryJson;
 
         // The bytes are on disk; the row carries the paths. A row that claims files it does not have is the
@@ -122,6 +123,7 @@ public sealed class EfPackCacheStore : IPackCacheStore
                 cached.Value,
                 cached.BuiltAt,
                 cached.ProductCount,
+                cached.ImageCount,
                 cached.SummaryJson,
                 cached.AccountId,
                 DocxBytes = cached.Docx.Length,
@@ -141,6 +143,7 @@ public sealed class EfPackCacheStore : IPackCacheStore
                 row.Value,
                 row.BuiltAt,
                 row.ProductCount,
+                row.ImageCount,
                 ReaderOf(row.SummaryJson),
                 row.DocxBytes,
                 row.PdfBytes,
@@ -178,5 +181,5 @@ public sealed class EfPackCacheStore : IPackCacheStore
     }
 
     private static PackCacheEntry ToRecord(PackCache row) =>
-        new(row.Id, row.AccountId, row.Kind, row.Value, row.Signal, row.ProductCount, row.SummaryJson, row.Docx, row.Pdf, row.BuiltAt, row.DocxPath, row.PdfPath, row.XlsxPath);
+        new(row.Id, row.AccountId, row.Kind, row.Value, row.Signal, row.ProductCount, row.ImageCount, row.SummaryJson, row.Docx, row.Pdf, row.BuiltAt, row.DocxPath, row.PdfPath, row.XlsxPath);
 }

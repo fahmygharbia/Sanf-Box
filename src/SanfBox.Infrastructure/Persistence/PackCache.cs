@@ -22,6 +22,9 @@ public sealed class PackCache
 
     public int ProductCount { get; set; }
 
+    /// <summary>How many pictures the built pack carries, so the image ceiling can be checked at the export.</summary>
+    public int ImageCount { get; set; }
+
     /// <summary>The summary the screen reads, so a cache hit still shows the rows.</summary>
     public required string SummaryJson { get; set; }
 

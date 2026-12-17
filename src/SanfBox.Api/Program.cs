@@ -1788,6 +1788,15 @@ app.MapPost("/api/suppliers/{id}/download", async (
         return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
     }
 
+    // The ceilings come first, in the same order as the form route: a refusal never holds a slot, rather than holding one and releasing it.
+    if (await suppliers.FindAsync(id, cancellationToken).ConfigureAwait(false) is { } supplierForCeilings
+        && AccountOf(http) is { } builderAccount
+        && !string.IsNullOrWhiteSpace(supplierForCeilings.Value)
+        && await SourceCeilingAsync(cache, builderAccount, [supplierForCeilings.Value], QuotasOf(configuration).Sources, cancellationToken).ConfigureAwait(false) is { } sourceRefused)
+    {
+        return sourceRefused;
+    }
+
     var buildRefused = await TakeBuildSlotAsync(http, usage, QuotasOf(configuration).ParallelBuilds, clock, cancellationToken).ConfigureAwait(false);
     if (buildRefused is not null)
     {
@@ -1801,9 +1810,9 @@ app.MapPost("/api/suppliers/{id}/download", async (
     finally
     {
         // This build runs inside the request, so its slot is given back when the request ends, however it ended.
-        if (usage is not null && AccountOf(http) is { } builderAccount)
+        if (usage is not null && AccountOf(http) is { } releasedAccount)
         {
-            await usage.ReleaseAsync(builderAccount, SanfBox.Application.Settings.AccountUsageWindow.Build, CancellationToken.None).ConfigureAwait(false);
+            await usage.ReleaseAsync(releasedAccount, SanfBox.Application.Settings.AccountUsageWindow.Build, CancellationToken.None).ConfigureAwait(false);
         }
     }
 }).RequireAuthorization();
@@ -1830,17 +1839,6 @@ static async Task<IResult> SupplierDownloadAsync(
 
     var isChannel = supplier.Kind == SanfBox.Application.Suppliers.SupplierKind.TelegramChannel;
 
-    // The source ceiling sees this build too, keyed exactly as the build keys its cache entry: the channel handle, or the shop's own
-    // address. A ceiling that only covered one of the two routes that start a build is a ceiling a merchant can step around.
-    // The supplier's own value is the string the build keys its cache entry with - the handle, or the shop's address - so the ceiling
-    // counts the same source the cache will record, rather than a second derivation of it.
-    var sourceValue = supplier.Value;
-    var builderAccount = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
-    if (!string.IsNullOrWhiteSpace(sourceValue)
-        && await SourceCeilingAsync(cache, builderAccount ?? string.Empty, [sourceValue!], sourcesLimit, cancellationToken).ConfigureAwait(false) is { } sourceRefused)
-    {
-        return sourceRefused;
-    }
     var outcome = await PackBuild
         .RunAsync(
             isChannel ? supplier.Value : null,
@@ -3790,6 +3788,11 @@ app.MapGet("/api/packs/bundle.zip", async (
         return bundleTooManyRows;
     }
 
+    if (await ImageCeilingAsync(cache, account, summaries.Select(summary => summary.Id).ToList(), QuotasOf(configuration).Images, cancellationToken).ConfigureAwait(false) is { } bundleTooManyImages)
+    {
+        return bundleTooManyImages;
+    }
+
     var refused = await TakeExportSlotAsync(
         http,
         usage,
@@ -3880,6 +3883,11 @@ app.MapGet("/api/packs/{id}/pack.zip", async (
     if (await RowCeilingAsync(cache, account, [id], QuotasOf(configuration).Rows, cancellationToken).ConfigureAwait(false) is { } tooManyRows)
     {
         return tooManyRows;
+    }
+
+    if (await ImageCeilingAsync(cache, account, [id], QuotasOf(configuration).Images, cancellationToken).ConfigureAwait(false) is { } tooManyImages)
+    {
+        return tooManyImages;
     }
 
     var refused = await TakeExportSlotAsync(
@@ -4374,6 +4382,40 @@ static async Task<IResult?> RowCeilingAsync(
 }
 
 /// <summary>
+/// The image ceiling: how many pictures one export may carry. Same rule as the row ceiling - counted from what the cache recorded at build
+/// time, checked before the slot is spent - because a picture is as much part of what the buyer receives as a row is.
+/// </summary>
+static async Task<IResult?> ImageCeilingAsync(
+    SanfBox.Application.Suppliers.IPackCacheStore? cache,
+    string accountId,
+    IReadOnlyList<string> packIds,
+    int limit,
+    CancellationToken cancellationToken)
+{
+    if (cache is null || packIds.Count == 0)
+    {
+        return null;
+    }
+
+    var summaries = SanfBox.Application.Suppliers.PackCacheList.ForAccount(
+        await cache.ListAsync(cancellationToken).ConfigureAwait(false),
+        accountId);
+
+    var images = summaries
+        .Where(summary => packIds.Contains(summary.Id, StringComparer.Ordinal))
+        .Sum(summary => summary.ImageCount);
+
+    if (images <= limit)
+    {
+        return null;
+    }
+
+    return Results.Json(
+        new { error = $"التصدير ده فيه {SanfBox.Domain.Exporting.ExportDates.Digits(images.ToString(System.Globalization.CultureInfo.InvariantCulture))} صورة، وحد الصور في الباقة {SanfBox.Domain.Exporting.ExportDates.Digits(limit.ToString(System.Globalization.CultureInfo.InvariantCulture))} صورة. ضيّق الفلتر أو صدّر من غير صور." },
+        statusCode: 429);
+}
+
+/// <summary>
 /// Takes one of this account's build slots, or answers the refusal. A build slot is not a per-hour count: it is held from the moment a
 /// build starts until it settles, which is what "two builds at once" means. The release lives at each settle path, named there.
 /// </summary>
@@ -4433,6 +4475,12 @@ static async Task<IResult> PackFileAsync(
         && await RowCeilingAsync(cache, account, [id], QuotasOf(configuration).Rows, cancellationToken).ConfigureAwait(false) is { } tooManyRows)
     {
         return tooManyRows;
+    }
+
+    if (AccountOf(http) is { } picturedAccount
+        && await ImageCeilingAsync(cache, picturedAccount, [id], QuotasOf(configuration).Images, cancellationToken).ConfigureAwait(false) is { } tooManyImages)
+    {
+        return tooManyImages;
     }
 
     var refused = await TakeExportSlotAsync(http, usage, ExportLimitOf(configuration), clock, cancellationToken).ConfigureAwait(false);

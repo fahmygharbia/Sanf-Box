@@ -17,6 +17,7 @@ public sealed class PackCacheListTests
         "@supplier" + id,
         Built,
         ProductCount: 12,
+        ImageCount: 4,
         Reader: "vision",
         DocxBytes: 100,
         PdfBytes: 200,

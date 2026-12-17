@@ -403,6 +403,7 @@ internal static class PackBuild
                                 handle.Value,
                                 signal,
                                 built.Document.Products.Count,
+                                built.Document.Products.Count(product => !string.IsNullOrWhiteSpace(product.ImageUrl)),
                                 System.Text.Json.JsonSerializer.Serialize(store.Summary(packId, built)),
                                 [],
                                 [],

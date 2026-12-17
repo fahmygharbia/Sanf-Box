@@ -282,6 +282,7 @@ public sealed class ConsolidatedBundleRouteTests : IAsyncLifetime
                 supplier,
                 Signal: null,
                 ProductCount: 3,
+                ImageCount: 0,
                 SummaryJson: System.Text.Json.JsonSerializer.Serialize(new { supplier = new { title } }),
                 Docx: docx,
                 Pdf: pdf,

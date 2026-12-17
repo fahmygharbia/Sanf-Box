@@ -30,6 +30,9 @@ public sealed class ArchiveLimitRouteTests : IAsyncLifetime
     /// <summary>Fewer rows than the seeded pack carries, so the row ceiling is what refuses rather than the export count.</summary>
     private const int RowsAllowed = 3;
 
+    /// <summary>Fewer pictures than the seeded pack carries, so the image ceiling is what refuses.</summary>
+    private const int ImagesAllowed = 2;
+
     private WebApplicationFactory<Program>? _factory;
     private string _connection = string.Empty;
     private HttpClient _owner = null!;
@@ -55,6 +58,7 @@ public sealed class ArchiveLimitRouteTests : IAsyncLifetime
             builder.UseSetting("Database:AutoMigrate", "false");
             builder.UseSetting("Quotas:ExportsPerHour", ExportsPerHour.ToString(System.Globalization.CultureInfo.InvariantCulture));
             builder.UseSetting("Quotas:Rows", RowsAllowed.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            builder.UseSetting("Quotas:Images", ImagesAllowed.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
             // The hour is the thing under test, so the clock is the test's rather than the machine's: a suite that waited for a real
             // hour boundary would be a suite nobody runs.
@@ -165,8 +169,26 @@ public sealed class ArchiveLimitRouteTests : IAsyncLifetime
         Assert.Equal(0, await UsageCountAsync(account, cancellationToken));
     }
 
+    [Fact]
+    public async Task AnExportPastTheImageCeilingIsRefusedAndTheCountComesFromTheBuild()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var account = await OwnerAccountAsync();
+
+        // One row, too many pictures: the row ceiling passes and the image ceiling is what refuses, so the two are not the same check.
+        await SeedCachedWithRowsAsync(account, "@supplier-pictures", "مورد صور", rows: 1, images: ImagesAllowed + 3);
+
+        var refused = await _owner.GetAsync("/api/packs/bundle.zip", cancellationToken);
+        Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+        var body = await refused.Content.ReadFromJsonAsync<ErrorAnswer>(cancellationToken);
+        Assert.Contains("حد الصور", body!.Error!, StringComparison.Ordinal);
+
+        // And the refusal left the hour's export allowance untouched, like the row ceiling's.
+        Assert.Equal(0, await UsageCountAsync(account, cancellationToken));
+    }
+
     /// <summary>A cached pack with a recorded row count, which is what the row ceiling reads.</summary>
-    private async Task SeedCachedWithRowsAsync(string accountId, string supplier, string title, int rows)
+    private async Task SeedCachedWithRowsAsync(string accountId, string supplier, string title, int rows, int images = 0)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var cache = _factory!.Services.GetRequiredService<SanfBox.Application.Suppliers.IPackCacheStore>();
@@ -179,6 +201,7 @@ public sealed class ArchiveLimitRouteTests : IAsyncLifetime
                 supplier,
                 Signal: null,
                 ProductCount: rows,
+                ImageCount: images,
                 SummaryJson: System.Text.Json.JsonSerializer.Serialize(new { supplier = new { title } }),
                 Docx: [1, 1, 1],
                 Pdf: [2, 2, 2],
@@ -246,6 +269,7 @@ public sealed class ArchiveLimitRouteTests : IAsyncLifetime
                 supplier,
                 Signal: null,
                 ProductCount: 3,
+                ImageCount: 0,
                 SummaryJson: System.Text.Json.JsonSerializer.Serialize(new { supplier = new { title } }),
                 Docx: docx,
                 Pdf: pdf,

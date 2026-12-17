@@ -127,6 +127,7 @@ public sealed class SourceCeilingRouteTests : IAsyncLifetime
                 supplier,
                 Signal: null,
                 ProductCount: 3,
+                ImageCount: 0,
                 SummaryJson: System.Text.Json.JsonSerializer.Serialize(new { supplier = new { title } }),
                 Docx: [1, 1, 1],
                 Pdf: [2, 2, 2],
