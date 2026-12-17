@@ -40,7 +40,7 @@ public sealed class PackStore
 
         // The day on the name is the day the pack was built, not the day someone opened the screen.
         var name = PackFileName.For(result.Document.Supplier.Title, result.Document.GeneratedAt, "docx");
-        _packs[id] = new BuiltPack(docx, pdf, xlsx, name, accountId);
+        _packs[id] = new BuiltPack(docx, pdf, xlsx, name, accountId, result.Document.Supplier.Title, result.Document.GeneratedAt);
         return id;
     }
 
@@ -193,6 +193,33 @@ public sealed class PackStore
         return (bytes, stem + PackFileFacts.Extension(format));
     }
 
+    /// <summary>
+    /// What a manifest needs about a built pack: who it is for, when it was built, and every file with its bytes. Fails closed the same
+    /// way the files do - a pack this session does not hold, or one built for another account, yields null.
+    /// </summary>
+    public (string Supplier, DateTimeOffset GeneratedAt, IReadOnlyList<(string Name, string Format, byte[] Bytes)> Files)? TryManifest(string id, string? accountId)
+    {
+        if (!_packs.TryGetValue(id, out var pack))
+        {
+            return null;
+        }
+
+        if (pack.AccountId is not { Length: > 0 } owner || !string.Equals(owner, accountId, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var stem = pack.Name[..^PackFileFacts.Extension(PackFormat.Docx).Length];
+        var files = new List<(string Name, string Format, byte[] Bytes)>
+        {
+            (stem + PackFileFacts.Extension(PackFormat.Docx), "docx", pack.Docx),
+            (stem + PackFileFacts.Extension(PackFormat.Pdf), "pdf", pack.Pdf),
+            (stem + PackFileFacts.Extension(PackFormat.Xlsx), "xlsx", pack.Xlsx),
+        };
+
+        return (pack.Supplier, pack.GeneratedAt, files);
+    }
+
     public IResult File(string id, PackFormat format)
     {
         if (!_packs.TryGetValue(id, out var pack))
@@ -243,5 +270,5 @@ public sealed class PackStore
 
     /// <summary>A pack that was built, and the account that asked for it. The account is what stops one person
     /// downloading another person's build by guessing an id.</summary>
-    private sealed record BuiltPack(byte[] Docx, byte[] Pdf, byte[] Xlsx, string Name, string? AccountId);
+    private sealed record BuiltPack(byte[] Docx, byte[] Pdf, byte[] Xlsx, string Name, string? AccountId, string Supplier, DateTimeOffset GeneratedAt);
 }

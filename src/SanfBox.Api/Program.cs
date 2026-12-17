@@ -3630,6 +3630,39 @@ app.MapGet("/api/catalogue/products", async (
 
 // The builds this account can sell from. A pack belongs to the account that built it, and this is a list - so it answers only that
 // account's builds, through the one function that decides it, and a build with no recorded owner is never returned.
+// The manifest of an issued pack: every file with its size and its SHA-256, the supplier, the version and the day it was built. It is
+// what turns "we sent you a pack" into "this is the pack we sent" - without it, a buyer and an operator arguing about a file have
+// nothing to compare.
+app.MapGet("/api/packs/{id}/manifest", (
+    string id,
+    PackStore store,
+    HttpContext http) =>
+{
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var facts = store.TryManifest(id, account);
+    if (facts is null)
+    {
+        return Results.Json(
+            new { error = "ملف الباك ده مش موجود في الجلسة دي — السيرفر اتعاد تشغيله. استخرجه تاني وهتلاقي البيان." },
+            statusCode: 404);
+    }
+
+    var manifest = SanfBox.Domain.Exporting.PackManifest.For(
+        id,
+        facts.Value.Supplier,
+        version: null,
+        facts.Value.GeneratedAt,
+        facts.Value.Files.Select(file => SanfBox.Domain.Exporting.PackManifest.Entry(file.Name, file.Format, file.Bytes)).ToList(),
+        limitations: []);
+
+    return Results.Ok(manifest);
+}).RequireAuthorization("Admin");
+
 app.MapGet("/api/packs/recent", async (
     [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache,
     HttpContext http,
