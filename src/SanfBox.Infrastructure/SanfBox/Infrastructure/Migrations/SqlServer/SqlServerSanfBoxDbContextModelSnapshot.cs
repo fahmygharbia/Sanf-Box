@@ -434,6 +434,9 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
+                    b.Property<string>("Payload")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("Progress")
                         .HasColumnType("int");
 

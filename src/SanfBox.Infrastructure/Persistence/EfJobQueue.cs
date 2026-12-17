@@ -20,7 +20,7 @@ public sealed class EfJobQueue : IJobQueue
         _clock = clock;
     }
 
-    public async Task<string> EnqueueAsync(string kind, string source, string? accountId, CancellationToken cancellationToken)
+    public async Task<string> EnqueueAsync(string kind, string source, string? accountId, string? payload, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(kind);
 
@@ -36,6 +36,7 @@ public sealed class EfJobQueue : IJobQueue
             Kind = kind,
             Source = source ?? string.Empty,
             AccountId = accountId,
+            Payload = payload,
             Status = "Queued",
             CreatedAt = now,
             UpdatedAt = now,
@@ -75,7 +76,7 @@ public sealed class EfJobQueue : IJobQueue
         return row is null ? null : ToRecord(row);
     }
 
-    public async Task<JobRecord?> LeaseNextAsync(string worker, DateTimeOffset now, TimeSpan lease, CancellationToken cancellationToken)
+    public async Task<JobRecord?> LeaseNextAsync(string worker, DateTimeOffset now, TimeSpan lease, string? kind, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(worker);
 
@@ -83,7 +84,9 @@ public sealed class EfJobQueue : IJobQueue
         var expires = now + lease;
 
         var claimed = await context.Database
-            .SqlQueryRaw<string>(Claim(context), worker, expires, now, "Queued", "Running")
+            // A null kind is passed as a parameter, not as a missing argument: the SQL asks ({5} IS NULL OR Kind = {5}), so one
+            // statement serves both "the oldest job of any kind" and "the oldest job of this kind".
+            .SqlQueryRaw<string>(Claim(context), worker, expires, now, "Queued", "Running", (object?)kind ?? DBNull.Value)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -228,7 +231,7 @@ public sealed class EfJobQueue : IJobQueue
                 UPDATE "Jobs" SET "Status" = {4}, "LeaseOwner" = {0}, "LeaseExpiresAt" = {1}, "Attempts" = "Attempts" + 1, "UpdatedAt" = {2}
                 WHERE "Id" = (
                     SELECT "Id" FROM "Jobs"
-                    WHERE "Status" = {3} OR ("Status" = {4} AND "LeaseExpiresAt" < {2})
+                    WHERE ({5} IS NULL OR "Kind" = {5}) AND ("Status" = {3} OR ("Status" = {4} AND "LeaseExpiresAt" < {2}))
                     ORDER BY "CreatedAt"
                     LIMIT 1
                     FOR UPDATE SKIP LOCKED)
@@ -246,7 +249,7 @@ public sealed class EfJobQueue : IJobQueue
             FROM (
                 SELECT TOP(1) [Id]
                 FROM [Jobs] WITH (UPDLOCK, READPAST, ROWLOCK)
-                WHERE [Status] = {3} OR ([Status] = {4} AND [LeaseExpiresAt] < {2})
+                WHERE ({5} IS NULL OR [Kind] = {5}) AND ([Status] = {3} OR ([Status] = {4} AND [LeaseExpiresAt] < {2}))
                 ORDER BY [CreatedAt]
             ) AS next
             WHERE [Jobs].[Id] = next.[Id]
@@ -254,5 +257,5 @@ public sealed class EfJobQueue : IJobQueue
     }
 
     private static JobRecord ToRecord(JobRow row) =>
-        new(row.Id, row.Kind, row.Source, row.AccountId, row.Status, row.LeaseOwner, row.LeaseExpiresAt, row.Attempts, row.Progress, row.LastError);
+        new(row.Id, row.Kind, row.Source, row.AccountId, row.Payload, row.Status, row.LeaseOwner, row.LeaseExpiresAt, row.Attempts, row.Progress, row.LastError);
 }

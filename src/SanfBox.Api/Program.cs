@@ -83,6 +83,16 @@ builder.Services.Configure<SanfBox.Api.Security.FeatureOptions>(
     builder.Configuration.GetSection(SanfBox.Api.Security.FeatureOptions.SectionName));
 builder.Services.AddSingleton<SanfBox.Api.Security.AuthRateLimiter>();
 builder.Services.AddSingleton<SanfBox.Api.AccountGateCache>();
+builder.Services.AddSingleton<SanfBox.Api.BuildJobRunner>();
+// The worker leases queued builds and runs them through the same runner the request path uses. With the request path still
+// claiming its own job (step 1), the two cannot run the same build: a claimed job is Running, and the worker only takes
+// Queued work or work whose lease has expired.
+builder.Services.AddHostedService(sp => new SanfBox.Api.BuildWorker(
+    sp.GetService<SanfBox.Application.Jobs.IJobQueue>(),
+    sp.GetRequiredService<SanfBox.Api.BuildJobRunner>().RunAsync,
+    sp.GetRequiredService<TimeProvider>(),
+    sp.GetRequiredService<ILogger<SanfBox.Api.BuildWorker>>()));
+
 builder.Services.AddSingleton(sp => new SanfBox.Api.BuildJobs(
     sp.GetRequiredService<IServiceScopeFactory>(),
     sp.GetRequiredService<SanfBox.Api.BuildProgressRegistry>(),
@@ -1561,6 +1571,7 @@ app.MapPost("/api/packs", async (
                     "build",
                     string.IsNullOrWhiteSpace(request.Store) ? (request.Channel ?? string.Empty) : request.Store!,
                     accountId,
+                    System.Text.Json.JsonSerializer.Serialize(request),
                     cancellationToken)
                 .ConfigureAwait(false);
 

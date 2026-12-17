@@ -15,6 +15,12 @@ public sealed class JobRow
     /// </summary>
     public string? AccountId { get; set; }
 
+    /// <summary>
+    /// The job's own input, as the request wrote it. A worker that picks a job up has nothing else to go on: the request that
+    /// created it is long gone, so whatever the work needs to run has to travel with the row.
+    /// </summary>
+    public string? Payload { get; set; }
+
     public string Kind { get; set; } = string.Empty;
 
     /// <summary>What it is about - a channel handle, a supplier, a pack id. Empty when the kind needs none.</summary>
