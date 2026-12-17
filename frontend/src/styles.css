@@ -1608,6 +1608,23 @@ select {
   white-space: normal;
 }
 
+/* A merchant on a phone came for the prices, and on a table this wide they sit behind a swipe. Below this width they move under
+   the product name, where the row's eye already is; above it the columns carry them and the table is as it was. */
+.row-prices {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .row-prices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--ink);
+  }
+}
+
 /* A phone cannot see the problem column. At 390 the reasons sat off the right edge, so a refused row read as a name, four
    dashes and empty space, with the only explanation behind a swipe - on a row whose whole point is that it is refused. Below this
    width the reasons move under the product name, where the row's eye already is; above it the column keeps them and the table is
