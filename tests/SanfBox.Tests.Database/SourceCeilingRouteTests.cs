@@ -114,6 +114,13 @@ public sealed class SourceCeilingRouteTests : IAsyncLifetime
         Assert.Contains("حد المصادر", body!.Error!, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A channel handle as the build itself would record it. The cache stores the canonical handle, so a seed that stored the raw string
+    /// could agree with the route by accident or disagree by accident - neither of which would tell anyone anything about the ceiling.
+    /// </summary>
+    private static string Canonical(string supplier) =>
+        SanfBox.Domain.Channels.ChannelHandle.TryCreate(supplier, out var handle, out _) ? handle.Value : supplier;
+
     private async Task SeedCachedAsync(string accountId, string supplier, string title, DateTimeOffset builtAt)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -124,7 +131,7 @@ public sealed class SourceCeilingRouteTests : IAsyncLifetime
                 "pack-" + supplier,
                 accountId,
                 SanfBox.Application.Suppliers.SupplierKind.TelegramChannel,
-                supplier,
+                Canonical(supplier),
                 Signal: null,
                 ProductCount: 3,
                 ImageCount: 0,

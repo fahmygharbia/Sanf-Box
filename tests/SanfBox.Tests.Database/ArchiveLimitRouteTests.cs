@@ -203,6 +203,12 @@ public sealed class ArchiveLimitRouteTests : IAsyncLifetime
         Assert.Contains("مش متسجل فيه عدد الصفوف", body!.Error!, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A channel handle as the build itself would record it, so a seed cannot agree or disagree with the route by accident.
+    /// </summary>
+    private static string Canonical(string supplier) =>
+        SanfBox.Domain.Channels.ChannelHandle.TryCreate(supplier, out var handle, out _) ? handle.Value : supplier;
+
     /// <summary>A cached pack with a recorded row count, which is what the row ceiling reads.</summary>
     private async Task SeedCachedWithRowsAsync(string accountId, string supplier, string title, int rows, int? images = 0)
     {
@@ -214,7 +220,7 @@ public sealed class ArchiveLimitRouteTests : IAsyncLifetime
                 "pack-" + supplier,
                 accountId,
                 SanfBox.Application.Suppliers.SupplierKind.TelegramChannel,
-                supplier,
+                Canonical(supplier),
                 Signal: null,
                 ProductCount: rows,
                 ImageCount: images,
@@ -282,7 +288,7 @@ public sealed class ArchiveLimitRouteTests : IAsyncLifetime
                 "pack-" + supplier,
                 accountId,
                 SanfBox.Application.Suppliers.SupplierKind.TelegramChannel,
-                supplier,
+                Canonical(supplier),
                 Signal: null,
                 ProductCount: 3,
                 ImageCount: 0,

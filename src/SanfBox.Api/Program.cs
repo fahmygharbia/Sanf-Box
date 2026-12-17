@@ -1792,7 +1792,7 @@ app.MapPost("/api/suppliers/{id}/download", async (
     if (await suppliers.FindAsync(id, cancellationToken).ConfigureAwait(false) is { } supplierForCeilings
         && AccountOf(http) is { } builderAccount
         && !string.IsNullOrWhiteSpace(supplierForCeilings.Value)
-        && await SourceCeilingAsync(cache, builderAccount, [supplierForCeilings.Value], QuotasOf(configuration).Sources, cancellationToken).ConfigureAwait(false) is { } sourceRefused)
+        && await SourceCeilingAsync(cache, builderAccount, [SourceKeyOf(supplierForCeilings.Kind, supplierForCeilings.Value)], QuotasOf(configuration).Sources, cancellationToken).ConfigureAwait(false) is { } sourceRefused)
     {
         return sourceRefused;
     }
@@ -3824,17 +3824,27 @@ app.MapGet("/api/packs/bundle.zip", async (
             (PackFileName.For(title, summary.BuiltAt, "pdf"), "pdf", entry.Pdf),
         };
 
-        packs.Add(SanfBox.Domain.Exporting.PackManifest.For(
+        var packManifest = SanfBox.Domain.Exporting.PackManifest.For(
             summary.Id,
             summary.Value,
             title,
             version: null,
             summary.BuiltAt,
             documents.Select(file => SanfBox.Domain.Exporting.PackManifest.Entry(file.Name, file.Format, file.Bytes)).ToList(),
-            limitations: []));
+            limitations: []);
+
+        packs.Add(packManifest);
 
         // One folder per supplier: the same file name in two folders is two files, and the manifest says which is which.
         files.AddRange(documents.Select(file => ($"{summary.Value}/{file.Name}", file.Bytes)));
+
+        // And each folder describes itself, because a folder pulled out of the archive and sent to someone has to carry its own manifest
+        // rather than depending on a root file that did not travel with it. The root consolidated manifest is still written above both.
+        files.Add((
+            $"{summary.Value}/manifest.json",
+            System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(
+                packManifest,
+                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)))));
     }
 
     if (packs.Count == 0)
@@ -4313,6 +4323,18 @@ static SanfBox.Application.Settings.AccountQuotas QuotasOf(IConfiguration config
 static int ExportLimitOf(IConfiguration configuration) => QuotasOf(configuration).ExportsPerHour;
 
 /// <summary>
+/// The identity key of a cached source, derived through the same function the build uses when it names a source. The cache stores the raw
+/// handle or address; the routes carry the identity key. Comparing the two without this was a real defect: every build looked like a new
+/// source, so once an account reached its ceiling it could not rebuild anything at all.
+/// </summary>
+static string SourceKeyOf(SanfBox.Application.Suppliers.SupplierKind kind, string value) =>
+    SanfBox.Domain.Suppliers.SourceIdentity.Key(
+        kind == SanfBox.Application.Suppliers.SupplierKind.TelegramChannel
+            ? SanfBox.Domain.Suppliers.SourceKind.TelegramChannel
+            : SanfBox.Domain.Suppliers.SourceKind.Website,
+        value);
+
+/// <summary>
 /// The source ceiling: how many distinct sources this account may build from. It is checked at the same entry as the build slot, because
 /// both are ceilings on what a build may start, and it counts the sources the account has actually built from - the cache is the record of
 /// that - so a build of a source already used is never refused for being one too many.
@@ -4331,7 +4353,7 @@ static async Task<IResult?> SourceCeilingAsync(
 
     var used = SanfBox.Application.Suppliers.PackCacheList
         .ForAccount(await cache.ListAsync(cancellationToken).ConfigureAwait(false), accountId)
-        .Select(summary => summary.Value)
+        .Select(summary => SourceKeyOf(summary.Kind, summary.Value))
         .ToHashSet(StringComparer.Ordinal);
 
     var isNewSource = buildKeys.Any(key => !used.Contains(key));

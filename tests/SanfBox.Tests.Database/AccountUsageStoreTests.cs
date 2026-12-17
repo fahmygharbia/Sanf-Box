@@ -70,11 +70,12 @@ public abstract class AccountUsageStoreTests : LiveDatabaseTests
         await Store().ReleaseAsync("account-1", window, cancellationToken);
         await Store().ReleaseAsync("account-1", window, cancellationToken);
         Assert.Equal(0, await Store().CountAsync("account-1", window, cancellationToken));
-        Assert.True(await Store().TryConsumeAsync("account-1", window, 2, cancellationToken));
-        Assert.Equal(1, await Store().CountAsync("account-1", window, cancellationToken));
 
-        // A build slot is not an hour's window: the same slot is still held when the clock crosses an hour.
+        // With nothing held, the whole allowance is available again - two of two - and the third is the one refused.
+        Assert.True(await Store().TryConsumeAsync("account-1", window, 2, cancellationToken));
+        Assert.True(await Store().TryConsumeAsync("account-1", window, 2, cancellationToken));
         Assert.False(await Store().TryConsumeAsync("account-1", window, 2, cancellationToken));
+        Assert.Equal(2, await Store().CountAsync("account-1", window, cancellationToken));
     }
 
     [Fact]
