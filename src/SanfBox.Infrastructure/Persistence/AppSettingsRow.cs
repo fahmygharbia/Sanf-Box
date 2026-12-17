@@ -23,5 +23,11 @@ public sealed class AppSettingsRow
     /// <summary>Switched off means never called, even when its key is present and valid.</summary>
     public bool CloudflareEnabled { get; set; } = true;
 
+    /// <summary>
+    /// His own number for how long a cached pack is served, or null to keep the configured default. Null is a real
+    /// answer - "nobody chose" - and it is not the same as a number that happens to equal the default.
+    /// </summary>
+    public int? SupplierCacheHours { get; set; }
+
     public DateTimeOffset UpdatedAt { get; set; }
 }

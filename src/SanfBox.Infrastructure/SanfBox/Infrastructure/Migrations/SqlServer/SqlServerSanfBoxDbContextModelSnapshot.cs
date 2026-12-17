@@ -81,6 +81,9 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                     b.Property<bool>("LocalOnly")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("SupplierCacheHours")
+                        .HasColumnType("int");
+
                     b.Property<int>("TableSampleSize")
                         .HasColumnType("int");
 

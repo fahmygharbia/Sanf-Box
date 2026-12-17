@@ -25,7 +25,7 @@ public sealed class EfAppSettingsStore : IAppSettingsStore
         // No row yet is not an error: it is a fresh install, and the defaults are what it means.
         return row is null
             ? AppSettings.Default
-            : new AppSettings(row.TableSampleSize, row.CountEmptySearches, row.LocalOnly, row.GeminiEnabled, row.CloudflareEnabled);
+            : new AppSettings(row.TableSampleSize, row.CountEmptySearches, row.LocalOnly, row.GeminiEnabled, row.CloudflareEnabled, row.SupplierCacheHours);
     }
 
     public async Task<AppSettings> SaveAsync(AppSettings settings, CancellationToken cancellationToken)
@@ -46,6 +46,7 @@ public sealed class EfAppSettingsStore : IAppSettingsStore
         row.LocalOnly = normalised.LocalOnly;
         row.GeminiEnabled = normalised.GeminiEnabled;
         row.CloudflareEnabled = normalised.CloudflareEnabled;
+        row.SupplierCacheHours = normalised.SupplierCacheHours;
         row.UpdatedAt = _time.GetUtcNow();
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return normalised;

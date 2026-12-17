@@ -648,6 +648,7 @@ app.MapGet("/api/auth/me", async (
 // They live in the database, so a restart keeps them, and the build path reads them rather than a constant.
 app.MapGet("/api/settings", async (
     [FromServices] SanfBox.Application.Settings.IAppSettingsStore? settings,
+    [FromServices] Microsoft.Extensions.Options.IOptions<SanfBox.Application.Accounts.AccountsOptions> accounts,
     CancellationToken cancellationToken) =>
 {
     if (settings is null)
@@ -663,6 +664,17 @@ app.MapGet("/api/settings", async (
         localOnly = current.LocalOnly,
         geminiEnabled = current.GeminiEnabled,
         cloudflareEnabled = current.CloudflareEnabled,
+
+        // Three numbers, because "which one is running" is the question a person actually has: what he set (null if he
+        // never chose), the default this deployment is configured with, and the one the build obeys.
+        supplierCacheHours = current.SupplierCacheHours,
+        supplierCacheHoursDefault = accounts.Value.SupplierCacheHours,
+        supplierCacheHoursInForce = current.CacheHoursInForce(accounts.Value.SupplierCacheHours),
+        cacheHoursRange = new
+        {
+            min = SanfBox.Application.Settings.AppSettings.MinCacheHours,
+            max = SanfBox.Application.Settings.AppSettings.MaxCacheHours,
+        },
         sampleSizeRange = new
         {
             min = SanfBox.Application.Settings.AppSettings.MinSampleSize,
@@ -693,6 +705,12 @@ app.MapPut("/api/settings", async (
         return Results.BadRequest(new { error = "حدد إذا كان البحث الفاضي بيتحسب ولا لأ." });
     }
 
+    if (body.SupplierCacheHours is < SanfBox.Application.Settings.AppSettings.MinCacheHours
+        or > SanfBox.Application.Settings.AppSettings.MaxCacheHours)
+    {
+        return Results.BadRequest(new { error = "مدة الكاش لازم تكون من ١ لـ ٧٢٠ ساعة. سيبها فاضية لو عايز الافتراضي." });
+    }
+
     if (body.LocalOnly is null || body.GeminiEnabled is null || body.CloudflareEnabled is null)
     {
         return Results.BadRequest(new { error = "حدد مزود الخدمة شغال ولا مقفول، وهل البناء يستخدم موديل ولا قراءة محلية بس." });
@@ -705,7 +723,8 @@ app.MapPut("/api/settings", async (
                 body.CountEmptySearches.Value,
                 body.LocalOnly.Value,
                 body.GeminiEnabled.Value,
-                body.CloudflareEnabled.Value),
+                body.CloudflareEnabled.Value,
+                body.SupplierCacheHours),
             cancellationToken)
         .ConfigureAwait(false);
 
@@ -716,6 +735,7 @@ app.MapPut("/api/settings", async (
         localOnly = saved.LocalOnly,
         geminiEnabled = saved.GeminiEnabled,
         cloudflareEnabled = saved.CloudflareEnabled,
+        supplierCacheHours = saved.SupplierCacheHours,
     });
 }).RequireAuthorization("Admin");
 
@@ -2869,6 +2889,6 @@ internal sealed record EmailProviderModel(string? Kind, string? Name, string? Ho
 
 internal sealed record OperatorActionModel(string? RowKey, string? Kind, string? Field, string? OldValue, string? NewValue, string? Reason, string? Evidence);
 
-internal sealed record SettingsModel(int? TableSampleSize, bool? CountEmptySearches, bool? LocalOnly, bool? GeminiEnabled, bool? CloudflareEnabled);
+internal sealed record SettingsModel(int? TableSampleSize, bool? CountEmptySearches, bool? LocalOnly, bool? GeminiEnabled, bool? CloudflareEnabled, int? SupplierCacheHours);
 
 internal sealed record EmailTemplateModel(string? Subject, string? Body, string? ButtonLabel);

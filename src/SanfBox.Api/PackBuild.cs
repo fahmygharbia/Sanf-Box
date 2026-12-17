@@ -189,7 +189,10 @@ internal static class PackBuild
             if (cached is not null
                 && signal is not null
                 && string.Equals(cached.Signal, signal, StringComparison.Ordinal)
-                && cached.BuiltAt.AddHours(settings.SupplierCacheHours) > DateTimeOffset.UtcNow)
+                && SanfBox.Domain.Catalogue.PackCacheFreshness.IsFresh(
+                    cached.BuiltAt,
+                    appSettings.CacheHoursInForce(settings.SupplierCacheHours),
+                    DateTimeOffset.UtcNow))
             {
                 var cachedTitle = System.Text.Json.Nodes.JsonNode.Parse(cached.SummaryJson)?["supplier"]?["title"]?.GetValue<string>();
                 // The files are addressed by the pack id the row was written with, so the download route finds

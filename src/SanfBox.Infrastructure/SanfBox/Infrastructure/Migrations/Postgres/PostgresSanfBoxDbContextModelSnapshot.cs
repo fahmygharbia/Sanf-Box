@@ -81,6 +81,9 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                     b.Property<bool>("LocalOnly")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("SupplierCacheHours")
+                        .HasColumnType("integer");
+
                     b.Property<int>("TableSampleSize")
                         .HasColumnType("integer");
 
