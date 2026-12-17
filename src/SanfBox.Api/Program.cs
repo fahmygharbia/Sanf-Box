@@ -2408,6 +2408,50 @@ app.MapGet("/api/packages/drafts/{id}", async (
 
 // Publishing a draft: the console's own rows, made readable by a link. The payload is written once and stored, so what a
 // merchant opens is what was published rather than a fresh reading of a catalogue that has moved on since.
+// The price the operator approved for this package. It is a decision a person makes, so it is recorded here and shown on the
+// package; publishing refuses until it exists.
+app.MapPost("/api/packages/drafts/{id}/price", async (
+    string id,
+    PackagePriceModel? body,
+    [FromServices] SanfBox.Application.Packaging.IPackageDraftStore? drafts,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (drafts is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    if (body?.Amount is not { } amount || body.Currency is not { Length: > 0 } currency)
+    {
+        return Results.BadRequest(new { error = "السعر المعتمد محتاج مبلغ وعملة." });
+    }
+
+    bool saved;
+    try
+    {
+        saved = await drafts.SetApprovedPriceAsync(account, id, amount, currency, cancellationToken).ConfigureAwait(false);
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+
+    if (!saved)
+    {
+        return Results.NotFound(new { error = "المسودة دي مش موجودة." });
+    }
+
+    var draft = await drafts.FindAsync(account, id, cancellationToken).ConfigureAwait(false);
+    return draft is null ? Results.NotFound(new { error = "المسودة دي مش موجودة." }) : Results.Ok(PackageDraftView(draft));
+}).RequireAuthorization("Admin");
+
 app.MapPost("/api/packages/drafts/{id}/publish", async (
     string id,
     [FromServices] SanfBox.Application.Packaging.IPackageDraftStore? drafts,
@@ -2433,6 +2477,16 @@ app.MapPost("/api/packages/drafts/{id}/publish", async (
     if (draft is null)
     {
         return Results.NotFound(new { error = "المسودة دي مش موجودة." });
+    }
+
+    // The plan's own wording is a manually approved price offer. A package with no approved price is not a sale, so publishing
+    // refuses here and says what to set, rather than putting an offer sheet in front of a buyer with no amount on it.
+    if (!draft.HasApprovedPrice)
+    {
+        return Results.BadRequest(new
+        {
+            error = "الباقة دي ملهاش سعر معتمد، ومفيش باقة بتتنشر من غير سعر. حدّد السعر المعتمد للباقة الأول، وبعدها انشرها.",
+        });
     }
 
     // The console's own rows, through the same query the preview reads: what a published package shows is what the console shows.
@@ -2476,7 +2530,7 @@ app.MapPost("/api/packages/drafts/{id}/publish", async (
         title,
         result.Rows.Select(SanfBox.Application.Publishing.PublishedRows.FromSearch).ToList(),
         publication,
-        approvedPrice: null);
+        approvedPrice: new SanfBox.Domain.Catalogue.Money(draft.ApprovedPrice!.Value, draft.ApprovedPriceCurrency!));
 
     await publications.SaveAsync(
         publication,
@@ -3633,6 +3687,9 @@ static object PackageDraftView(SanfBox.Domain.Packaging.PackageDraft draft) => n
     rowCap = draft.RowCap,
     version = draft.Version,
     createdAt = draft.CreatedAt,
+    approvedPrice = draft.ApprovedPrice,
+    approvedPriceCurrency = draft.ApprovedPriceCurrency,
+    hasApprovedPrice = draft.HasApprovedPrice,
 };
 
 static object ImportView(SanfBox.Application.Importing.ImportOutcome outcome) => new
@@ -3877,3 +3934,6 @@ internal static class PilotOrderViews
             : null,
     };
 }
+
+/// <summary>The price an operator approved for a package: an amount and the currency it is quoted in.</summary>
+internal sealed record PackagePriceModel(decimal? Amount, string? Currency);

@@ -66,13 +66,22 @@ public sealed class PublicationRouteTests : IAsyncLifetime
         }
     }
 
+    private async Task<string> DraftAsync()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var draft = await _owner.PostAsJsonAsync("/api/packages/drafts", new { formats = new[] { "pdf" } }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
+        return (await draft.Content.ReadFromJsonAsync<DraftView>(cancellationToken))!.Id;
+    }
+
     private async Task<PublishedAnswer> PublishAsync()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
+        var id = await DraftAsync();
 
-        var draft = await _owner.PostAsJsonAsync("/api/packages/drafts", new { formats = new[] { "pdf" } }, cancellationToken);
-        Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
-        var id = (await draft.Content.ReadFromJsonAsync<DraftView>(cancellationToken))!.Id;
+        // Publishing refuses without an approved price, so every published package here carries one, the way the operator's does.
+        var priced = await _owner.PostAsJsonAsync($"/api/packages/drafts/{id}/price", new { amount = 4200m, currency = "EGP" }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, priced.StatusCode);
 
         var published = await _owner.PostAsync($"/api/packages/drafts/{id}/publish", content: null, cancellationToken);
         Assert.Equal(HttpStatusCode.OK, published.StatusCode);
@@ -112,7 +121,31 @@ public sealed class PublicationRouteTests : IAsyncLifetime
 
         var opened = await stranger.SendAsync(WithCode($"/api/published/{published.Token}", published.Code), cancellationToken);
         Assert.Equal(HttpStatusCode.OK, opened.StatusCode);
-        Assert.Contains("supplierTitle", await opened.Content.ReadAsStringAsync(cancellationToken), StringComparison.Ordinal);
+        var body = await opened.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("supplierTitle", body, StringComparison.Ordinal);
+
+        // The offer sheet carries its amount: a published package with no price is not an offer.
+        Assert.Contains("\"approvedPrice\":4200", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PublishingWithoutAnApprovedPriceIsRefusedAndSaysWhatToSet()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var id = await DraftAsync();
+
+        var published = await _owner.PostAsync($"/api/packages/drafts/{id}/publish", content: null, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, published.StatusCode);
+        Assert.Contains("سعر معتمد", await published.Content.ReadAsStringAsync(cancellationToken), StringComparison.Ordinal);
+
+        // Nothing was published, and the same draft publishes once a price is approved.
+        var priced = await _owner.PostAsJsonAsync($"/api/packages/drafts/{id}/price", new { amount = 1200m, currency = "EGP" }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, priced.StatusCode);
+        Assert.Contains("\"hasApprovedPrice\":true", await priced.Content.ReadAsStringAsync(cancellationToken), StringComparison.Ordinal);
+
+        var now = await _owner.PostAsync($"/api/packages/drafts/{id}/publish", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, now.StatusCode);
     }
 
     [Fact]

@@ -25,4 +25,9 @@ public sealed class PackageDraftRow
     public int Version { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>The price the operator approved for this package, and the currency it is quoted in. Null until somebody sets one.</summary>
+    public decimal? ApprovedPrice { get; set; }
+
+    public string? ApprovedPriceCurrency { get; set; }
 }

@@ -445,6 +445,8 @@ public abstract class SanfBoxDbContext : DbContext
             draft.Property(row => row.SupplierId).HasMaxLength(64);
             draft.Property(row => row.SupplierKey).HasMaxLength(64).IsRequired();
             draft.Property(row => row.Formats).HasMaxLength(64).IsRequired();
+            draft.Property(row => row.ApprovedPrice).HasPrecision(18, 2);
+            draft.Property(row => row.ApprovedPriceCurrency).HasMaxLength(3);
             draft.Property(row => row.CreatedAt).IsRequired();
 
             // A draft is found by its account and its id, and listed newest first for one account; both go through this index.

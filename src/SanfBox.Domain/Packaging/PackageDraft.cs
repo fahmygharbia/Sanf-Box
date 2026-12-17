@@ -14,7 +14,16 @@ public sealed record PackageDraft(
     IReadOnlyList<string> Formats,
     int? RowCap,
     int Version,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    decimal? ApprovedPrice = null,
+    string? ApprovedPriceCurrency = null)
+{
+    /// <summary>
+    /// Whether this draft may be published. The plan's own wording is a manually approved price offer, so a package with no approved
+    /// price is not a sale: publishing refuses rather than putting a merchant's offer sheet in front of a buyer with no amount on it.
+    /// </summary>
+    public bool HasApprovedPrice => ApprovedPrice is > 0m && !string.IsNullOrWhiteSpace(ApprovedPriceCurrency);
+}
 
 /// <summary>
 /// The formats a package can be delivered in, and the one rule that reads them: a format this product cannot write is refused

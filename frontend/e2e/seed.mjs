@@ -117,6 +117,9 @@ const main = async () => {
   const draft = await call('/api/packages/drafts', { supplierId, formats: ['pdf'], rowCap: 500 });
   const draftId = draft?.id ?? draft?.Id;
   if (draftId) {
+    // Publishing refuses without an approved price, because a package with no amount on it is not an offer. The seed approves one
+    // the way the operator would, so the photographed page carries a price rather than a gap.
+    await call(`/api/packages/drafts/${draftId}/price`, { amount: 4200, currency: 'EGP' });
     const published = await call(`/api/packages/drafts/${draftId}/publish`, {});
     const token = published?.token ?? published?.Token;
     const code = published?.code ?? published?.Code;

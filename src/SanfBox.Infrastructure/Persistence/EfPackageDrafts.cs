@@ -88,6 +88,34 @@ public sealed class EfPackageDrafts : IPackageDraftStore
         return row is null ? null : ToDomain(row);
     }
 
+    public async Task<bool> SetApprovedPriceAsync(string accountId, string id, decimal amount, string currency, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
+        ArgumentException.ThrowIfNullOrWhiteSpace(currency);
+        if (currency.Trim().Length != 3)
+        {
+            throw new ArgumentException($"A currency is three letters, and '{currency}' is not one.", nameof(currency));
+        }
+
+        await using var context = _contexts();
+
+        var row = await context.PackageDrafts
+            .FirstOrDefaultAsync(candidate => candidate.AccountId == accountId && candidate.Id == id, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (row is null)
+        {
+            return false;
+        }
+
+        row.ApprovedPrice = amount;
+        row.ApprovedPriceCurrency = currency.Trim().ToUpperInvariant();
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
     private static PackageDraft ToDomain(PackageDraftRow row) => new(
         row.Id,
         row.AccountId,
@@ -95,5 +123,7 @@ public sealed class EfPackageDrafts : IPackageDraftStore
         row.Formats.Split(',', StringSplitOptions.RemoveEmptyEntries),
         row.RowCap,
         row.Version,
-        row.CreatedAt);
+        row.CreatedAt,
+        row.ApprovedPrice,
+        row.ApprovedPriceCurrency);
 }
