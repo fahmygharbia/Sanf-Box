@@ -1,0 +1,241 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using SanfBox.Infrastructure.Persistence;
+
+namespace SanfBox.Tests.Database;
+
+/// <summary>
+/// The pilot order's routes over HTTP: an order is placed and delivers nothing, a payment that is not the price is refused and the
+/// order stays pending, the right payment opens a thirty-day window, a refund closes it again and leaves the sale on the record, and
+/// nothing here answers a stranger.
+/// </summary>
+[Collection("live-database")]
+public sealed class PilotOrderRouteTests : IAsyncLifetime
+{
+    private const string OwnerEmail = "owner@example.com";
+    private const string OwnerPassword = "owner-password-1";
+
+    private WebApplicationFactory<Program>? _factory;
+    private string _connection = string.Empty;
+    private HttpClient _owner = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        _connection = LiveDatabase.SqlServer();
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var options = new DbContextOptionsBuilder<SqlServerSanfBoxDbContext>().UseSqlServer(_connection).Options;
+        await using (var context = new SqlServerSanfBoxDbContext(options))
+        {
+            await context.Database.EnsureDeletedAsync(cancellationToken);
+            await context.Database.MigrateAsync(cancellationToken);
+        }
+
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ConnectionStrings:SanfBox", _connection);
+            builder.UseSetting("Security:MasterKey", Convert.ToBase64String(new byte[32]));
+            builder.UseSetting("Accounts:OwnerEmail", OwnerEmail);
+            builder.UseSetting("Database:AutoMigrate", "false");
+        });
+
+        _owner = _factory.CreateClient();
+        _owner.DefaultRequestHeaders.Add("X-Sanf-Client", "web");
+
+        var signedIn = await _owner.PostAsJsonAsync("/api/auth/sign-in", new { email = OwnerEmail, password = OwnerPassword }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, signedIn.StatusCode);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _factory?.Dispose();
+
+        if (!string.IsNullOrWhiteSpace(_connection))
+        {
+            Microsoft.Data.SqlClient.SqlConnection.ClearAllPools();
+            var options = new DbContextOptionsBuilder<SqlServerSanfBoxDbContext>().UseSqlServer(_connection).Options;
+            await using var context = new SqlServerSanfBoxDbContext(options);
+            await context.Database.EnsureDeletedAsync(CancellationToken.None);
+        }
+    }
+
+    private async Task<string> PlaceAsync(decimal amount = 4200m, string currency = "EGP")
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var draft = await _owner.PostAsJsonAsync("/api/packages/drafts", new { formats = new[] { "pdf" } }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
+        var draftId = (await draft.Content.ReadFromJsonAsync<DraftAnswer>(cancellationToken))!.Id;
+
+        var placed = await _owner.PostAsJsonAsync("/api/orders", new { draftId, amount, currency }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, placed.StatusCode);
+        var order = await placed.Content.ReadFromJsonAsync<OrderAnswer>(cancellationToken);
+        return order!.Reference;
+    }
+
+    private async Task<OrderAnswer> OrderAsync(string reference)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var answer = await _owner.GetAsync("/api/orders", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        var list = await answer.Content.ReadFromJsonAsync<OrderListAnswer>(cancellationToken);
+        var order = list!.Orders.SingleOrDefault(candidate => candidate.Reference == reference);
+        Assert.NotNull(order);
+        return order!;
+    }
+
+    [Fact]
+    public async Task APlacedOrderCarriesAReferenceAndDeliversNothing()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var reference = await PlaceAsync();
+
+        // The reference is the day it was placed and its place in that day, and nothing else: no amount, no name.
+        Assert.Matches(@"^SFB-\d{8}-\d{4}$", reference);
+
+        var order = await OrderAsync(reference);
+        Assert.Equal("Pending", order.State);
+        Assert.Equal(4200m, order.Amount);
+        Assert.Equal("EGP", order.Currency);
+        Assert.False(order.CanDownload);
+        Assert.Null(order.DownloadExpiresAt);
+        Assert.Null(order.Settlement);
+    }
+
+    [Fact]
+    public async Task APaymentThatIsNotThePriceIsRefusedAndTheOrderStaysPending()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var reference = await PlaceAsync();
+
+        var wrong = await _owner.PostAsJsonAsync(
+            $"/api/orders/{reference}/confirm",
+            new { settlementReference = "bank-7781", amount = 4000m, verifiedBy = "operator@sanfbox" },
+            cancellationToken);
+
+        Assert.Equal(HttpStatusCode.Conflict, wrong.StatusCode);
+        var order = await OrderAsync(reference);
+        Assert.Equal("Pending", order.State);
+        Assert.False(order.CanDownload);
+    }
+
+    [Fact]
+    public async Task TheRightPaymentOpensThirtyDaysAndASecondConfirmationIsRefused()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var reference = await PlaceAsync();
+
+        var paid = await _owner.PostAsJsonAsync(
+            $"/api/orders/{reference}/confirm",
+            new { settlementReference = "bank-7781", amount = 4200m, verifiedBy = "operator@sanfbox" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, paid.StatusCode);
+        var confirmed = await paid.Content.ReadFromJsonAsync<OrderAnswer>(cancellationToken);
+
+        Assert.Equal("Confirmed", confirmed!.State);
+        Assert.True(confirmed.CanDownload);
+        Assert.Equal("bank-7781", confirmed.Settlement!.Reference);
+        Assert.Equal("operator@sanfbox", confirmed.Settlement.VerifiedBy);
+        Assert.Equal(confirmed.ConfirmedAt!.Value.AddDays(30), confirmed.DownloadExpiresAt);
+
+        var again = await _owner.PostAsJsonAsync(
+            $"/api/orders/{reference}/confirm",
+            new { settlementReference = "bank-9999", amount = 4200m, verifiedBy = "operator@sanfbox" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task GivingTheMoneyBackClosesTheWindowAndLeavesTheSaleOnTheRecord()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var reference = await PlaceAsync();
+
+        await _owner.PostAsJsonAsync(
+            $"/api/orders/{reference}/confirm",
+            new { settlementReference = "bank-7781", amount = 4200m, verifiedBy = "operator@sanfbox" },
+            cancellationToken);
+
+        var refunded = await _owner.PostAsJsonAsync(
+            $"/api/orders/{reference}/refund",
+            new { amount = 4200m, reason = "buyer changed their mind", by = "operator@sanfbox" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, refunded.StatusCode);
+
+        var order = await OrderAsync(reference);
+        Assert.Equal("Refunded", order.State);
+        Assert.False(order.CanDownload);
+        Assert.Equal(4200m, order.Refund!.Amount);
+        Assert.Equal("buyer changed their mind", order.Refund.Reason);
+        Assert.Equal("bank-7781", order.Settlement!.Reference);
+    }
+
+    [Fact]
+    public async Task ARejectedOrderSaysWhyAndCannotBeConfirmedAfterwards()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var reference = await PlaceAsync();
+
+        var rejected = await _owner.PostAsJsonAsync(
+            $"/api/orders/{reference}/reject",
+            new { reason = "the reference never appeared on a statement" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, rejected.StatusCode);
+
+        var order = await OrderAsync(reference);
+        Assert.Equal("Rejected", order.State);
+        Assert.Equal("the reference never appeared on a statement", order.RejectionReason);
+
+        var late = await _owner.PostAsJsonAsync(
+            $"/api/orders/{reference}/confirm",
+            new { settlementReference = "bank-7781", amount = 4200m, verifiedBy = "operator@sanfbox" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Conflict, late.StatusCode);
+    }
+
+    [Fact]
+    public async Task AStrangerCanDoNoneOfIt()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var reference = await PlaceAsync();
+
+        using var stranger = _factory!.CreateClient();
+        stranger.DefaultRequestHeaders.Add("X-Sanf-Client", "web");
+
+        var list = await stranger.GetAsync("/api/orders", cancellationToken);
+        Assert.True(list.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden);
+
+        var place = await stranger.PostAsJsonAsync("/api/orders", new { draftId = "draft-1", amount = 1m, currency = "EGP" }, cancellationToken);
+        Assert.True(place.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden);
+
+        var confirm = await stranger.PostAsJsonAsync(
+            $"/api/orders/{reference}/confirm",
+            new { settlementReference = "x", amount = 4200m, verifiedBy = "x" },
+            cancellationToken);
+        Assert.True(confirm.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden);
+    }
+}
+
+/// <summary>The draft route's answer, of which the order only needs the id.</summary>
+internal sealed record DraftAnswer(string Id);
+
+/// <summary>One order as the route answers it.</summary>
+internal sealed record OrderAnswer(
+    string Reference,
+    string State,
+    decimal Amount,
+    string Currency,
+    DateTimeOffset? ConfirmedAt,
+    DateTimeOffset? DownloadExpiresAt,
+    bool CanDownload,
+    string? RejectionReason,
+    SettlementAnswer? Settlement,
+    RefundAnswer? Refund);
+
+internal sealed record OrderListAnswer(List<OrderAnswer> Orders);
+
+internal sealed record SettlementAnswer(string Reference, decimal Amount, string VerifiedBy, DateTimeOffset VerifiedAt);
+
+internal sealed record RefundAnswer(decimal Amount, string Reason, string RefundedBy, DateTimeOffset RefundedAt);

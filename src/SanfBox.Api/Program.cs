@@ -262,6 +262,9 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
     builder.Services.AddSingleton<SanfBox.Application.Publishing.IPublicationStore>(sp => new SanfBox.Infrastructure.Persistence.EfPublications(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
 
+    builder.Services.AddSingleton<SanfBox.Application.Publishing.IPilotOrderStore>(sp => new SanfBox.Infrastructure.Persistence.EfPilotOrders(
+        () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
+
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierContactStore>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierContactStore(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierDirectory>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierDirectory(
@@ -2487,6 +2490,231 @@ app.MapPost("/api/packages/drafts/{id}/publish", async (
     });
 }).RequireAuthorization("Admin");
 
+// The pilot order: one package version sold once, for one amount, at a reference the buyer quotes back. Placing it records the
+// price and delivers nothing; the download opens when somebody confirms a payment they checked by hand, because this milestone has
+// no gateway and no card. Every move is scoped to the account that placed the order, so one account cannot confirm another's sale.
+app.MapPost("/api/orders", async (
+    PlaceOrderModel? request,
+    [FromServices] SanfBox.Application.Publishing.IPilotOrderStore? orders,
+    [FromServices] SanfBox.Application.Packaging.IPackageDraftStore? drafts,
+    TimeProvider clock,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (orders is null || drafts is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    if (request?.DraftId is not { Length: > 0 } draftId || request.Amount is not { } amount || request.Currency is not { Length: > 0 } currency)
+    {
+        return Results.BadRequest(new { error = "الأوردر محتاج باقة وسعر وعملة." });
+    }
+
+    var draft = await drafts.FindAsync(account, draftId, cancellationToken).ConfigureAwait(false);
+    if (draft is null)
+    {
+        return Results.NotFound(new { error = "الباقة دي مش موجودة." });
+    }
+
+    var now = clock.GetUtcNow();
+
+    // The day's count is across accounts, so two accounts on one day cannot both place "the first order" and quote the same
+    // reference to two different people.
+    var sequence = await orders.CountPlacedOnAsync(DateOnly.FromDateTime(now.UtcDateTime), cancellationToken).ConfigureAwait(false) + 1;
+
+    SanfBox.Domain.Publishing.PilotOrder order;
+    try
+    {
+        order = SanfBox.Domain.Publishing.PilotOrder.Place(account, draft.Id, draft.Version, amount, currency, now, sequence);
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+
+    await orders.SaveAsync(order, cancellationToken).ConfigureAwait(false);
+    return Results.Ok(PilotOrderViews.Of(order, now));
+}).RequireAuthorization("Admin");
+
+// The move that opens delivery. The settlement is what a person saw on a statement: its reference, the amount, and who looked.
+// The order's own rule refuses a payment that is not the price, and that refusal is answered here rather than swallowed.
+app.MapPost("/api/orders/{reference}/confirm", async (
+    string reference,
+    ConfirmOrderModel? request,
+    [FromServices] SanfBox.Application.Publishing.IPilotOrderStore? orders,
+    TimeProvider clock,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (orders is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var order = await orders.FindAsync(reference, cancellationToken).ConfigureAwait(false);
+    if (order is null || order.AccountId != account)
+    {
+        return Results.NotFound(new { error = "الأوردر ده مش موجود." });
+    }
+
+    if (request?.SettlementReference is not { Length: > 0 } settlementReference || request.Amount is not { } paid || request.VerifiedBy is not { Length: > 0 } verifiedBy)
+    {
+        return Results.BadRequest(new { error = "التأكيد محتاج رقم العملية والمبلغ واللي راجعه." });
+    }
+
+    var now = clock.GetUtcNow();
+    try
+    {
+        order = order.Confirm(
+            new SanfBox.Domain.Publishing.Settlement(settlementReference, paid, verifiedBy, now),
+            now);
+    }
+    catch (InvalidOperationException error)
+    {
+        return Results.Conflict(new { error = error.Message });
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+
+    await orders.SaveAsync(order, cancellationToken).ConfigureAwait(false);
+    return Results.Ok(PilotOrderViews.Of(order, now));
+}).RequireAuthorization("Admin");
+
+app.MapPost("/api/orders/{reference}/reject", async (
+    string reference,
+    RejectOrderModel? request,
+    [FromServices] SanfBox.Application.Publishing.IPilotOrderStore? orders,
+    TimeProvider clock,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (orders is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var order = await orders.FindAsync(reference, cancellationToken).ConfigureAwait(false);
+    if (order is null || order.AccountId != account)
+    {
+        return Results.NotFound(new { error = "الأوردر ده مش موجود." });
+    }
+
+    if (request?.Reason is not { Length: > 0 } reason)
+    {
+        return Results.BadRequest(new { error = "الرفض محتاج سبب." });
+    }
+
+    var now = clock.GetUtcNow();
+    try
+    {
+        order = order.Reject(reason, now);
+    }
+    catch (InvalidOperationException error)
+    {
+        return Results.Conflict(new { error = error.Message });
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+
+    await orders.SaveAsync(order, cancellationToken).ConfigureAwait(false);
+    return Results.Ok(PilotOrderViews.Of(order, now));
+}).RequireAuthorization("Admin");
+
+// Giving the money back. The sale stays on the record with what was returned and why: a reversal is a fact about the sale, not a
+// deletion of it.
+app.MapPost("/api/orders/{reference}/refund", async (
+    string reference,
+    RefundOrderModel? request,
+    [FromServices] SanfBox.Application.Publishing.IPilotOrderStore? orders,
+    TimeProvider clock,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (orders is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var order = await orders.FindAsync(reference, cancellationToken).ConfigureAwait(false);
+    if (order is null || order.AccountId != account)
+    {
+        return Results.NotFound(new { error = "الأوردر ده مش موجود." });
+    }
+
+    if (request?.Amount is not { } amount || request.Reason is not { Length: > 0 } reason || request.By is not { Length: > 0 } by)
+    {
+        return Results.BadRequest(new { error = "الرد محتاج المبلغ والسبب واللي عمله." });
+    }
+
+    var now = clock.GetUtcNow();
+    try
+    {
+        order = order.GiveBack(amount, reason, by, now);
+    }
+    catch (InvalidOperationException error)
+    {
+        return Results.Conflict(new { error = error.Message });
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+
+    await orders.SaveAsync(order, cancellationToken).ConfigureAwait(false);
+    return Results.Ok(PilotOrderViews.Of(order, now));
+}).RequireAuthorization("Admin");
+
+app.MapGet("/api/orders", async (
+    [FromServices] SanfBox.Application.Publishing.IPilotOrderStore? orders,
+    TimeProvider clock,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (orders is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var now = clock.GetUtcNow();
+    var mine = await orders.ListAsync(account, cancellationToken).ConfigureAwait(false);
+    return Results.Ok(new { orders = mine.Select(order => PilotOrderViews.Of(order, now)).ToList() });
+}).RequireAuthorization("Admin");
+
 // Withdrawing a link. Scoped to the account that published it, and the moment is kept: a package somebody took down is a fact
 // about the sale.
 app.MapPost("/api/publications/{token}/unpublish", async (
@@ -3467,3 +3695,44 @@ internal sealed record PackageDraftModel(string? SupplierId, string[]? Formats, 
 internal sealed record SettingsModel(int? TableSampleSize, bool? CountEmptySearches, bool? LocalOnly, bool? GeminiEnabled, bool? CloudflareEnabled, int? SupplierCacheHours);
 
 internal sealed record EmailTemplateModel(string? Subject, string? Body, string? ButtonLabel);
+
+/// <summary>Placing a pilot order: the package, the amount, and the currency it is quoted in.</summary>
+internal sealed record PlaceOrderModel(string? DraftId, decimal? Amount, string? Currency);
+
+/// <summary>Confirming one: what a person saw on a statement, and who looked.</summary>
+internal sealed record ConfirmOrderModel(string? SettlementReference, decimal? Amount, string? VerifiedBy);
+
+/// <summary>Refusing one, with the reason kept.</summary>
+internal sealed record RejectOrderModel(string? Reason);
+
+/// <summary>Giving money back: the amount, the reason in the operator's words, and who did it.</summary>
+internal sealed record RefundOrderModel(decimal? Amount, string? Reason, string? By);
+
+/// <summary>
+/// One order as a screen reads it. The download window and whether it is open right now are both answered here, from the order's
+/// own rule, so no client computes a second answer that could disagree with the server's.
+/// </summary>
+internal static class PilotOrderViews
+{
+    internal static object Of(SanfBox.Domain.Publishing.PilotOrder order, DateTimeOffset now) => new
+    {
+        reference = order.Reference,
+        state = order.State.ToString(),
+        draftId = order.DraftId,
+        version = order.Version,
+        amount = order.Amount,
+        currency = order.Currency,
+        placedAt = order.PlacedAt,
+        confirmedAt = order.ConfirmedAt,
+        rejectedAt = order.RejectedAt,
+        rejectionReason = order.RejectionReason,
+        downloadExpiresAt = order.DownloadExpiresAt,
+        canDownload = order.CanDownloadAt(now),
+        settlement = order.Settled is { } settlement
+            ? new { reference = settlement.Reference, amount = settlement.Amount, verifiedBy = settlement.VerifiedBy, verifiedAt = settlement.VerifiedAt }
+            : null,
+        refund = order.GivenBack is { } refund
+            ? new { amount = refund.Amount, reason = refund.Reason, refundedBy = refund.RefundedBy, refundedAt = refund.RefundedAt }
+            : null,
+    };
+}
