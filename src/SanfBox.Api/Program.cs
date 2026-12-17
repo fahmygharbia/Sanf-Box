@@ -245,9 +245,13 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
     // The refresh path: one pass, shared by the admin route and the background worker, with the switch off by default.
     builder.Services.Configure<SanfBox.Application.Refresh.RefreshOptions>(builder.Configuration.GetSection(SanfBox.Application.Refresh.RefreshOptions.SectionName));
     builder.Services.AddSingleton(sp => sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SanfBox.Application.Refresh.RefreshOptions>>().Value);
+    // One freshness window for the whole product, taken from the configuration once: the cache below and the field table
+    // further down resolve this same instance, so a screen that calls a field stale and a pass that decides to refresh it
+    // cannot be working from two different windows.
+    builder.Services.AddSingleton(sp => sp.GetRequiredService<SanfBox.Application.Refresh.RefreshOptions>().ToSettings().Freshness);
     builder.Services.AddSingleton(sp => new SanfBox.Application.Refresh.ReadingCache(
         sp.GetRequiredService<SanfBox.Application.Jobs.IContentCache>(),
-        sp.GetRequiredService<SanfBox.Application.Refresh.RefreshOptions>().ToSettings().Freshness,
+        sp.GetRequiredService<SanfBox.Application.Refresh.FreshnessPolicy>(),
         sp.GetRequiredService<TimeProvider>()));
     builder.Services.AddSingleton(sp => new SanfBox.Application.Refresh.RefreshWork(
         sp.GetRequiredService<SanfBox.Application.Refresh.ReadingCache>(),
@@ -280,9 +284,6 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
     builder.Services.AddSingleton<SanfBox.Application.Jobs.IContentCache>(sp =>
         new SanfBox.Infrastructure.Persistence.EfContentCache(
             () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
-
-    // The freshness windows are one setting for the whole product, so the cache and the field table cannot drift apart.
-    builder.Services.AddSingleton(sp => SanfBox.Application.Refresh.FreshnessPolicy.Default);
 
     // Field-level freshness: one row per offer and field, and no row means unknown rather than stale.
     builder.Services.AddSingleton<SanfBox.Application.Catalogue.IOfferFieldFreshness>(sp =>
@@ -922,22 +923,38 @@ app.MapPost("/api/refresh", async (
 }).RequireAuthorization("Admin");
 
 // SP-010: how fresh each field of one offer is, for the screen that has to say so. A field with no row is Unknown, which is
-// a different answer from Stale, so the route returns the states rather than a single date for the row.
-app.MapGet("/api/offers/{offerId}/freshness", async (
-    string offerId,
+// a different answer from Stale, so the route returns the states rather than a single date for the row. It sits under the
+// catalogue beside the offer it describes and resolves the account the same way: an id from the caller is not a permission,
+// and an offer that is not this account's is a 404 rather than an empty list that would look like "nothing read yet".
+app.MapGet("/api/catalogue/offers/{id}/freshness", async (
+    string id,
+    [FromServices] SanfBox.Application.Catalogue.IOfferStore? offers,
     [FromServices] SanfBox.Application.Catalogue.IOfferFieldFreshness? freshness,
+    HttpContext http,
     CancellationToken cancellationToken) =>
 {
-    if (freshness is null)
+    if (offers is null || freshness is null)
     {
         return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة، فحالة الحقول مش متاحة." }, statusCode: 503);
     }
 
-    var states = await freshness.ReadAsync(offerId, cancellationToken).ConfigureAwait(false);
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var offer = await offers.FindOfferAsync(account, id, cancellationToken).ConfigureAwait(false);
+    if (offer is null)
+    {
+        return Results.NotFound();
+    }
+
+    var states = await freshness.ReadAsync(offer.OfferId, cancellationToken).ConfigureAwait(false);
 
     return Results.Ok(new
     {
-        offer = offerId,
+        offer = offer.OfferId,
         fields = states.Select(state => new
         {
             field = state.Field,

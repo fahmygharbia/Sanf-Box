@@ -10,7 +10,8 @@ namespace SanfBox.Application.Catalogue;
 /// <paramref name="State"/> is what the caller may present, and it is computed when the row is read - from the timestamps, the
 /// freshness policy and the clock - rather than stored. A stored answer would go on saying Fresh after the window it was
 /// written in had passed, which is the one direction this must never fail in. A field with no row is Unknown, which is not the
-/// same as stale: unknown means nothing has been read for it, stale means something was read and is now old.
+/// same as stale: unknown means the offer states no reading for that field - nothing was recorded for it, or the offer itself
+/// carries no value there - while stale means something was read and is now old.
 /// </summary>
 public sealed record OfferFieldFreshness(
     string OfferId,
@@ -26,7 +27,10 @@ public sealed record OfferFieldFreshness(
 /// </summary>
 public interface IOfferFieldFreshness
 {
-    /// <summary>Every field state recorded for this offer. Empty means nothing has been read for any of its fields.</summary>
+    /// <summary>
+    /// Every field state recorded for this offer. Empty means the offer states no reading for any of its fields; the caller has
+    /// already resolved the offer, so an empty list is about the fields, not about whether the offer exists.
+    /// </summary>
     Task<IReadOnlyList<OfferFieldFreshness>> ReadAsync(string offerId, CancellationToken cancellationToken);
 
     /// <summary>

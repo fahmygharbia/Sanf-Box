@@ -13,11 +13,15 @@ namespace SanfBox.Infrastructure.Persistence;
 public sealed class EfOfferStore : IOfferStore
 {
     private readonly Func<SanfBoxDbContext> _contexts;
+    private readonly TimeProvider _clock;
+    private readonly IOfferFieldFreshness? _freshness;
 
-    public EfOfferStore(Func<SanfBoxDbContext> contexts, TimeProvider clock)
+    public EfOfferStore(Func<SanfBoxDbContext> contexts, TimeProvider clock, IOfferFieldFreshness? freshness = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         _contexts = contexts;
+        _clock = clock;
+        _freshness = freshness;
     }
 
     public async Task SaveBatchAsync(string accountId, IReadOnlyList<ProductWithOffer> batch, CancellationToken cancellationToken)
@@ -285,6 +289,26 @@ public sealed class EfOfferStore : IOfferStore
         }
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        await RecordFreshnessAsync(offer, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Records how fresh each field of a saved offer is, under the offer's own id - the id <see cref="FindOfferAsync"/> and the
+    /// offers API use, so a caller can actually reach what was written. Which fields count as stated, and when each was
+    /// observed, is <see cref="OfferFieldReadings.Of"/>; this method only writes them.
+    /// </summary>
+    private async Task RecordFreshnessAsync(SupplierOffer offer, CancellationToken cancellationToken)
+    {
+        if (_freshness is null)
+        {
+            return;
+        }
+
+        foreach (var reading in OfferFieldReadings.Of(offer, _clock.GetUtcNow()))
+        {
+            await _freshness.RecordAsync(reading, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     public async Task<SupplierOffer?> FindOfferAsync(string accountId, string offerId, CancellationToken cancellationToken)

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SanfBox.Application.Catalogue;
+using SanfBox.Application.Refresh;
 using SanfBox.Domain.Catalogue;
 using SanfBox.Infrastructure.Persistence;
 
@@ -95,6 +96,55 @@ public abstract class CatalogueDatabaseTests : LiveDatabaseTests
         Assert.Contains(revision.Tiers, tier => tier.Kind == PriceKind.Volume && tier.MaximumQuantity == 47);
         // A price the source printed without a currency comes back with none, not with a guess.
         Assert.Contains(revision.Tiers, tier => tier.Kind == PriceKind.Unknown && tier.Price.Currency is null && !tier.Price.IsKnown);
+    }
+
+    [Fact]
+    public async Task AnOffersFieldsAreFreshUnderTheIdTheOffersApiHandsBack()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var freshness = new EfOfferFieldFreshness(Context, FreshnessPolicy.Default, TimeProvider.System);
+        var store = new EfOfferStore(Context, TimeProvider.System, freshness);
+
+        await store.SaveOfferAsync(Offer(Revision()), cancellationToken).ConfigureAwait(true);
+
+        // The id the reader is given is the one the offers API hands back, not a second identity the writer invented:
+        // a row keyed by anything else is a row no screen can reach.
+        var found = await store.FindOfferAsync(Account, "offer-1", cancellationToken).ConfigureAwait(true);
+        Assert.NotNull(found);
+
+        var states = await freshness.ReadAsync(found!.OfferId, cancellationToken).ConfigureAwait(true);
+        var fields = states.Select(state => state.Field).ToHashSet(StringComparer.Ordinal);
+
+        Assert.Contains("price", fields);
+        Assert.Contains("minimumOrder", fields);
+        Assert.Contains("carton", fields);
+        Assert.Contains("stock", fields);
+        Assert.Contains("tier", fields);
+        Assert.All(states, state => Assert.Equal(FreshnessState.Fresh, state.State));
+
+        // Another account reaches neither the offer nor, therefore, its freshness: the route can only answer 404.
+        Assert.Null(await store.FindOfferAsync(Other, "offer-1", cancellationToken).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task AFieldTheOfferDoesNotStateIsUnknownRatherThanStale()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var freshness = new EfOfferFieldFreshness(Context, FreshnessPolicy.Default, TimeProvider.System);
+        var store = new EfOfferStore(Context, TimeProvider.System, freshness);
+
+        // Nothing to price, no carton, no stock figure: recording a reading for those would be inventing one.
+        var bare = new SupplierOffer("offer-2", Account, "supplier-1", "SKU-9", null, null, null, 1, StockState.Unknown, null, []);
+        await store.SaveOfferAsync(bare, cancellationToken).ConfigureAwait(true);
+
+        var states = await freshness.ReadAsync("offer-2", cancellationToken).ConfigureAwait(true);
+        var byField = states.ToDictionary(state => state.Field, state => state.State, StringComparer.Ordinal);
+
+        Assert.Equal(FreshnessState.Fresh, byField["minimumOrder"]);
+        Assert.Equal(FreshnessState.Unknown, byField["price"]);
+        Assert.Equal(FreshnessState.Unknown, byField["carton"]);
+        Assert.Equal(FreshnessState.Unknown, byField["stock"]);
+        Assert.Equal(FreshnessState.Unknown, byField["tier"]);
     }
 
     [Fact]
