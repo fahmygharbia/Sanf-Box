@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using SanfBox.Infrastructure.Persistence;
 
 namespace SanfBox.Tests.Database;
@@ -219,6 +220,48 @@ public sealed class PilotOrderRouteTests : IAsyncLifetime
         // One link per order: a second one would be a second delivery.
         var again = await _owner.PostAsync($"/api/orders/{reference}/grant", content: null, cancellationToken);
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task TheBuyersLinkServesTheStoredFileOnceAndThenRefuses()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var reference = await PlaceAsync();
+
+        await _owner.PostAsJsonAsync(
+            $"/api/orders/{reference}/confirm",
+            new { settlementReference = "bank-7781", amount = 4200m, verifiedBy = "operator@sanfbox" },
+            cancellationToken);
+
+        var issued = await _owner.PostAsync($"/api/orders/{reference}/grant", content: null, cancellationToken);
+        var link = await issued.Content.ReadFromJsonAsync<GrantAnswer>(cancellationToken);
+
+        // A link with no file behind it delivers nothing, and says so rather than answering an empty file.
+        using var stranger = _factory!.CreateClient();
+        var beforeFile = await stranger.GetAsync(link!.DownloadUrl, cancellationToken);
+        Assert.Equal(HttpStatusCode.Gone, beforeFile.StatusCode);
+
+        // The file is written once, by the same writer the console uses, and kept with the order.
+        var store = _factory.Services.GetRequiredService<SanfBox.Application.Publishing.IPilotOrderStore>();
+        var order = await store.FindAsync(reference, cancellationToken);
+        var bytes = new byte[] { 1, 2, 3, 4, 5 };
+        await store.SaveAsync(
+            order!.AttachFile("package.xlsx", "xlsx", bytes, DateTimeOffset.UtcNow),
+            cancellationToken);
+
+        var first = await stranger.GetAsync(link.DownloadUrl, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(bytes, await first.Content.ReadAsByteArrayAsync(cancellationToken));
+        Assert.Equal(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            first.Content.Headers.ContentType?.MediaType);
+
+        // The grant is spent by the first download, and the record says when.
+        var second = await stranger.GetAsync(link.DownloadUrl, cancellationToken);
+        Assert.Equal(HttpStatusCode.Gone, second.StatusCode);
+
+        var spent = await store.FindAsync(reference, cancellationToken);
+        Assert.NotNull(spent!.GrantUsedAt);
     }
 
     [Fact]

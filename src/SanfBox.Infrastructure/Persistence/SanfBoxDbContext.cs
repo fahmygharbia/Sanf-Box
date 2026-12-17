@@ -413,6 +413,8 @@ public abstract class SanfBoxDbContext : DbContext
             order.Property(row => row.RefundReason).HasMaxLength(512);
 
             order.Property(row => row.GrantToken).HasMaxLength(64);
+            order.Property(row => row.DeliveredFileName).HasMaxLength(256);
+            order.Property(row => row.DeliveredFormat).HasMaxLength(16);
 
             // An account's own orders, the day count that builds the next reference, and the token a download arrives with.
             order.HasIndex(row => row.AccountId);

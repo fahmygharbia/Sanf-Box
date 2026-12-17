@@ -899,6 +899,20 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
 
+                    b.Property<DateTimeOffset?>("DeliveredAttachedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("DeliveredBytes")
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("DeliveredFileName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("DeliveredFormat")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<string>("DraftId")
                         .IsRequired()
                         .HasMaxLength(64)

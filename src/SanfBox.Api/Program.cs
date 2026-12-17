@@ -2738,6 +2738,54 @@ app.MapPost("/api/orders/{reference}/grant", async (
     });
 }).RequireAuthorization("Admin");
 
+// The buyer's download. It arrives with the token and no account, because there is nothing to sign in to: the token is the whole of
+// the buyer's identity here. The file is the one stored with the order rather than one rebuilt now, and the grant is spent before
+// the bytes leave, so a link works once and the record says when.
+app.MapGet("/api/orders/download/{token}", async (
+    string token,
+    [FromServices] SanfBox.Application.Publishing.IPilotOrderStore? orders,
+    TimeProvider clock,
+    CancellationToken cancellationToken) =>
+{
+    if (orders is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var now = clock.GetUtcNow();
+    var order = await orders.FindByGrantAsync(token, cancellationToken).ConfigureAwait(false);
+    if (order is null)
+    {
+        return Results.NotFound(new { error = "اللينك ده مش موجود." });
+    }
+
+    if (!order.HasFile)
+    {
+        return Results.Json(new { error = "الأوردر ده لسه ملهوش ملف. كلّم اللي باعهالك." }, statusCode: 410);
+    }
+
+    if (order.GrantUsedAt is not null)
+    {
+        return Results.Json(new { error = "اللينك ده اتستخدم قبل كده. التنزيل مرة واحدة بس." }, statusCode: 410);
+    }
+
+    if (!order.GrantIsOpenAt(now))
+    {
+        return Results.Json(
+            new { error = "اللينك ده انتهت صلاحيته. التنزيل بيفضل مفتوح تلاتين يوم من تأكيد الدفع." },
+            statusCode: 410);
+    }
+
+    var spent = order.ConsumeGrant(token, now);
+    await orders.SaveAsync(spent, cancellationToken).ConfigureAwait(false);
+
+    var contentType = string.Equals(order.DeliveredFormat, "pdf", StringComparison.OrdinalIgnoreCase)
+        ? "application/pdf"
+        : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+    return Results.File(order.DeliveredBytes!, contentType, order.DeliveredFileName);
+});
+
 app.MapGet("/api/orders", async (
     [FromServices] SanfBox.Application.Publishing.IPilotOrderStore? orders,
     TimeProvider clock,

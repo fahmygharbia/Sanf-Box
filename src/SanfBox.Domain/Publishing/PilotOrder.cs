@@ -49,7 +49,11 @@ public sealed record PilotOrder(
     string? RejectionReason = null,
     string? GrantToken = null,
     DateTimeOffset? GrantIssuedAt = null,
-    DateTimeOffset? GrantUsedAt = null)
+    DateTimeOffset? GrantUsedAt = null,
+    string? DeliveredFileName = null,
+    string? DeliveredFormat = null,
+    byte[]? DeliveredBytes = null,
+    DateTimeOffset? DeliveredAttachedAt = null)
 {
     /// <summary>How long a buyer keeps a bought package: thirty days from confirmation. Not the sample's window.</summary>
     public static int DownloadWindowDays => 30;
@@ -108,6 +112,43 @@ public sealed record PilotOrder(
 
         return this with { GrantToken = token, GrantIssuedAt = at };
     }
+
+    /// <summary>
+    /// Puts the file the buyer paid for on the order. It is written once, by the same writer the console uses, and kept as it was:
+    /// a buyer receives what was sold even if the catalogue has moved on since, which is the whole reason the file is stored rather
+    /// than rebuilt when the link is opened.
+    /// </summary>
+    public PilotOrder AttachFile(string fileName, string format, byte[] bytes, DateTimeOffset at)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(format);
+        ArgumentNullException.ThrowIfNull(bytes);
+        if (bytes.Length == 0)
+        {
+            throw new ArgumentException("A delivered file with no bytes is not a delivery.", nameof(bytes));
+        }
+
+        if (State != PilotOrderState.Confirmed)
+        {
+            throw new InvalidOperationException($"Order {Reference} is {State}: only a confirmed order carries a file.");
+        }
+
+        if (DeliveredBytes is not null)
+        {
+            throw new InvalidOperationException($"Order {Reference} already carries its file: replacing it would change what the buyer was promised.");
+        }
+
+        return this with
+        {
+            DeliveredFileName = fileName,
+            DeliveredFormat = format,
+            DeliveredBytes = bytes,
+            DeliveredAttachedAt = at,
+        };
+    }
+
+    /// <summary>Whether the order can hand over a file at all: the bytes have to be there before a link is worth issuing.</summary>
+    public bool HasFile => DeliveredBytes is { Length: > 0 };
 
     /// <summary>
     /// Whether the buyer's link works at one moment: confirmed, not refunded, inside the window, and never used. One question, asked

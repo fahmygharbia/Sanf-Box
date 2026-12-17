@@ -52,4 +52,13 @@ public sealed class PilotOrderRow
 
     /// <summary>When the grant was spent. A download happens once, and this is the record of it.</summary>
     public DateTimeOffset? GrantUsedAt { get; set; }
+
+    /// <summary>The file the buyer paid for, stored as it was written rather than rebuilt when the link opens.</summary>
+    public string? DeliveredFileName { get; set; }
+
+    public string? DeliveredFormat { get; set; }
+
+    public byte[]? DeliveredBytes { get; set; }
+
+    public DateTimeOffset? DeliveredAttachedAt { get; set; }
 }

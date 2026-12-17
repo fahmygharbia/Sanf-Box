@@ -900,6 +900,20 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(3)
                         .HasColumnType("nvarchar(3)");
 
+                    b.Property<DateTimeOffset?>("DeliveredAttachedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte[]>("DeliveredBytes")
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("DeliveredFileName")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("DeliveredFormat")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
                     b.Property<string>("DraftId")
                         .IsRequired()
                         .HasMaxLength(64)

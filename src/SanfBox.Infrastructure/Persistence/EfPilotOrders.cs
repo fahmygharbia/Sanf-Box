@@ -53,6 +53,15 @@ public sealed class EfPilotOrders : IPilotOrderStore
         row.GrantToken = order.GrantToken;
         row.GrantIssuedAt = order.GrantIssuedAt;
         row.GrantUsedAt = order.GrantUsedAt;
+        row.DeliveredFileName = order.DeliveredFileName;
+        row.DeliveredFormat = order.DeliveredFormat;
+        row.DeliveredAttachedAt = order.DeliveredAttachedAt;
+
+        // The bytes are written once and never replaced, so a later save of a moved order does not have to carry them again.
+        if (order.DeliveredBytes is { Length: > 0 } delivered)
+        {
+            row.DeliveredBytes = delivered;
+        }
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -134,5 +143,9 @@ public sealed class EfPilotOrders : IPilotOrderStore
         row.RejectionReason,
         row.GrantToken,
         row.GrantIssuedAt,
-        row.GrantUsedAt);
+        row.GrantUsedAt,
+        row.DeliveredFileName,
+        row.DeliveredFormat,
+        row.DeliveredBytes,
+        row.DeliveredAttachedAt);
 }

@@ -202,3 +202,49 @@ public sealed class PilotOrderGrantTests
         Assert.Throws<InvalidOperationException>(() => givenBack.ConsumeGrant("token-1", Placed.AddDays(2)));
     }
 }
+
+/// <summary>
+/// The file the buyer paid for: written once, kept as it was, and never replaced. A delivery that could be swapped after the sale
+/// would not be a delivery of what was sold.
+/// </summary>
+public sealed class PilotOrderFileTests
+{
+    private static readonly DateTimeOffset Placed = new(2026, 12, 17, 12, 0, 0, TimeSpan.FromHours(2));
+
+    private static PilotOrder Paid()
+    {
+        var at = Placed.AddHours(1);
+        return PilotOrder.Place("account-1", "draft-1", 3, 4200m, "EGP", Placed, 1)
+            .Confirm(new Settlement("bank-7781", 4200m, "operator", at), at);
+    }
+
+    [Fact]
+    public void An_unpaid_order_carries_no_file()
+    {
+        var order = PilotOrder.Place("account-1", "draft-1", 3, 4200m, "EGP", Placed, 1);
+
+        Assert.False(order.HasFile);
+        Assert.Throws<InvalidOperationException>(() => order.AttachFile("p.xlsx", "xlsx", [1, 2], Placed));
+    }
+
+    [Fact]
+    public void TheFileIsKeptAndCannotBeReplacedAfterwards()
+    {
+        var paid = Paid();
+        var attached = paid.AttachFile("package.xlsx", "xlsx", [1, 2, 3], Placed.AddHours(1));
+
+        Assert.True(attached.HasFile);
+        Assert.Equal("package.xlsx", attached.DeliveredFileName);
+        Assert.Equal(new byte[] { 1, 2, 3 }, attached.DeliveredBytes);
+        Assert.Throws<InvalidOperationException>(() => attached.AttachFile("other.xlsx", "xlsx", [9], Placed.AddHours(2)));
+    }
+
+    [Fact]
+    public void AFileWithNoBytesIsNotADelivery()
+    {
+        var paid = Paid();
+
+        Assert.Throws<ArgumentException>(() => paid.AttachFile("package.xlsx", "xlsx", [], Placed));
+        Assert.Throws<ArgumentException>(() => paid.AttachFile(" ", "xlsx", [1], Placed));
+    }
+}
