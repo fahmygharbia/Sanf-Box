@@ -27,6 +27,9 @@ public sealed class ArchiveLimitRouteTests : IAsyncLifetime
     /// <summary>Small enough that the limit is reached in two requests instead of thirty.</summary>
     private const int ExportsPerHour = 2;
 
+    /// <summary>Fewer rows than the seeded pack carries, so the row ceiling is what refuses rather than the export count.</summary>
+    private const int RowsAllowed = 3;
+
     private WebApplicationFactory<Program>? _factory;
     private string _connection = string.Empty;
     private HttpClient _owner = null!;
@@ -51,6 +54,7 @@ public sealed class ArchiveLimitRouteTests : IAsyncLifetime
             builder.UseSetting("Accounts:OwnerEmail", OwnerEmail);
             builder.UseSetting("Database:AutoMigrate", "false");
             builder.UseSetting("Quotas:ExportsPerHour", ExportsPerHour.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            builder.UseSetting("Quotas:Rows", RowsAllowed.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
             // The hour is the thing under test, so the clock is the test's rather than the machine's: a suite that waited for a real
             // hour boundary would be a suite nobody runs.
@@ -140,6 +144,57 @@ public sealed class ArchiveLimitRouteTests : IAsyncLifetime
         var id = Build(account);
         var other = await _owner.GetAsync($"/api/packs/{id}/pack.zip", cancellationToken);
         Assert.Equal(HttpStatusCode.TooManyRequests, other.StatusCode);
+    }
+
+    [Fact]
+    public async Task AnExportPastTheRowCeilingIsRefusedAndDoesNotSpendAnExportSlot()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var account = await OwnerAccountAsync();
+
+        // A pack the cache records with more rows than the account may export. The count comes from the cache row, which is where the
+        // build wrote how many products it produced.
+        await SeedCachedWithRowsAsync(account, "@supplier-rows", "مورد صفوف", rows: RowsAllowed + 3);
+
+        var refused = await _owner.GetAsync("/api/packs/bundle.zip", cancellationToken);
+        Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+        var body = await refused.Content.ReadFromJsonAsync<ErrorAnswer>(cancellationToken);
+        Assert.Contains("حد الصفوف", body!.Error!, StringComparison.Ordinal);
+
+        // And the refusal did not eat the hour's export allowance: the limit is still there to spend on something that fits.
+        Assert.Equal(0, await UsageCountAsync(account, cancellationToken));
+    }
+
+    /// <summary>A cached pack with a recorded row count, which is what the row ceiling reads.</summary>
+    private async Task SeedCachedWithRowsAsync(string accountId, string supplier, string title, int rows)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var cache = _factory!.Services.GetRequiredService<SanfBox.Application.Suppliers.IPackCacheStore>();
+
+        await cache.SaveAsync(
+            new SanfBox.Application.Suppliers.PackCacheEntry(
+                "pack-" + supplier,
+                accountId,
+                SanfBox.Application.Suppliers.SupplierKind.TelegramChannel,
+                supplier,
+                Signal: null,
+                ProductCount: rows,
+                SummaryJson: System.Text.Json.JsonSerializer.Serialize(new { supplier = new { title } }),
+                Docx: [1, 1, 1],
+                Pdf: [2, 2, 2],
+                BuiltAt: new DateTimeOffset(2026, 12, 17, 18, 0, 0, TimeSpan.FromHours(2))),
+            cancellationToken);
+    }
+
+    /// <summary>How many exports this account has spent in the window the test's clock is in.</summary>
+    private async Task<int> UsageCountAsync(string accountId, CancellationToken cancellationToken)
+    {
+        var usage = _factory!.Services.GetRequiredService<SanfBox.Application.Settings.IAccountUsageStore>();
+        var window = SanfBox.Application.Settings.AccountUsageWindow.Hour(
+            SanfBox.Application.Settings.AccountUsageWindow.ExportPrefix,
+            _clock.GetUtcNow());
+
+        return await usage.CountAsync(accountId, window, cancellationToken);
     }
 
     /// <summary>A pack this process built, so the archive carries bytes that exist rather than a stub.</summary>

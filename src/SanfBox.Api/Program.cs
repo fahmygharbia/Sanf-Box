@@ -3775,6 +3775,21 @@ app.MapGet("/api/packs/bundle.zip", async (
         return Results.Unauthorized();
     }
 
+    var summaries = SanfBox.Application.Suppliers.PackCacheList.ForAccount(
+        await cache.ListAsync(cancellationToken).ConfigureAwait(false),
+        account);
+
+    if (summaries.Count == 0)
+    {
+        return Results.NotFound(new { error = "مفيش باكات متبنية تتحط في الحزمة." });
+    }
+
+    // The bundle's rows are the sum of what it carries, and the ceiling is checked before the slot so a refused bundle spends nothing.
+    if (await RowCeilingAsync(cache, account, summaries.Select(summary => summary.Id).ToList(), QuotasOf(configuration).Rows, cancellationToken).ConfigureAwait(false) is { } bundleTooManyRows)
+    {
+        return bundleTooManyRows;
+    }
+
     var refused = await TakeExportSlotAsync(
         http,
         usage,
@@ -3784,15 +3799,6 @@ app.MapGet("/api/packs/bundle.zip", async (
     if (refused is not null)
     {
         return refused;
-    }
-
-    var summaries = SanfBox.Application.Suppliers.PackCacheList.ForAccount(
-        await cache.ListAsync(cancellationToken).ConfigureAwait(false),
-        account);
-
-    if (summaries.Count == 0)
-    {
-        return Results.NotFound(new { error = "مفيش باكات متبنية تتحط في الحزمة." });
     }
 
     var packs = new List<SanfBox.Domain.Exporting.PackManifest>();
@@ -3862,6 +3868,20 @@ app.MapGet("/api/packs/{id}/pack.zip", async (
         return Results.Unauthorized();
     }
 
+    var facts = store.TryManifest(id, account);
+    if (facts is null)
+    {
+        return Results.Json(
+            new { error = "ملف الباك ده مش موجود في الجلسة دي — السيرفر اتعاد تشغيله. استخرجه تاني وهتلاقي الملف." },
+            statusCode: 404);
+    }
+
+    // The row ceiling first: an export refused for being too large has not exported anything, so it does not spend a slot.
+    if (await RowCeilingAsync(cache, account, [id], QuotasOf(configuration).Rows, cancellationToken).ConfigureAwait(false) is { } tooManyRows)
+    {
+        return tooManyRows;
+    }
+
     var refused = await TakeExportSlotAsync(
         http,
         usage,
@@ -3871,14 +3891,6 @@ app.MapGet("/api/packs/{id}/pack.zip", async (
     if (refused is not null)
     {
         return refused;
-    }
-
-    var facts = store.TryManifest(id, account);
-    if (facts is null)
-    {
-        return Results.Json(
-            new { error = "ملف الباك ده مش موجود في الجلسة دي — السيرفر اتعاد تشغيله. استخرجه تاني وهتلاقي الملف." },
-            statusCode: 404);
     }
 
     var manifest = SanfBox.Domain.Exporting.PackManifest.For(
@@ -4326,6 +4338,42 @@ static async Task<IResult?> SourceCeilingAsync(
 }
 
 /// <summary>
+/// The row ceiling: how many product rows one export may carry. It is checked at the export, not at the build, because the row count is a
+/// property of what the buyer receives rather than of how much was read to produce it. A pack whose row count is not recorded cannot be
+/// measured, so it is not refused - an unknown is not evidence of an oversize export, and inventing a number would refuse work that is
+/// within the limit.
+/// </summary>
+static async Task<IResult?> RowCeilingAsync(
+    SanfBox.Application.Suppliers.IPackCacheStore? cache,
+    string accountId,
+    IReadOnlyList<string> packIds,
+    int limit,
+    CancellationToken cancellationToken)
+{
+    if (cache is null || packIds.Count == 0)
+    {
+        return null;
+    }
+
+    var summaries = SanfBox.Application.Suppliers.PackCacheList.ForAccount(
+        await cache.ListAsync(cancellationToken).ConfigureAwait(false),
+        accountId);
+
+    var rows = summaries
+        .Where(summary => packIds.Contains(summary.Id, StringComparer.Ordinal))
+        .Sum(summary => summary.ProductCount);
+
+    if (rows == 0 || rows <= limit)
+    {
+        return null;
+    }
+
+    return Results.Json(
+        new { error = $"التصدير ده فيه {SanfBox.Domain.Exporting.ExportDates.Digits(rows.ToString(System.Globalization.CultureInfo.InvariantCulture))} صف، وحد الصفوف في الباقة {SanfBox.Domain.Exporting.ExportDates.Digits(limit.ToString(System.Globalization.CultureInfo.InvariantCulture))} صف. ضيّق الفلتر أو صدّر مورد واحد." },
+        statusCode: 429);
+}
+
+/// <summary>
 /// Takes one of this account's build slots, or answers the refusal. A build slot is not a per-hour count: it is held from the moment a
 /// build starts until it settles, which is what "two builds at once" means. The release lives at each settle path, named there.
 /// </summary>
@@ -4379,6 +4427,14 @@ static async Task<IResult> PackFileAsync(
     HttpContext http,
     CancellationToken cancellationToken)
 {
+    // The ceilings are checked before the slot is spent: an export refused for being too large has not exported anything, and charging it
+    // would let a refusal eat an allowance.
+    if (AccountOf(http) is { } account
+        && await RowCeilingAsync(cache, account, [id], QuotasOf(configuration).Rows, cancellationToken).ConfigureAwait(false) is { } tooManyRows)
+    {
+        return tooManyRows;
+    }
+
     var refused = await TakeExportSlotAsync(http, usage, ExportLimitOf(configuration), clock, cancellationToken).ConfigureAwait(false);
     if (refused is not null)
     {
