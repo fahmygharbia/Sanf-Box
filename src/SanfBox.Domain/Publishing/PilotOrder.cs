@@ -46,7 +46,10 @@ public sealed record PilotOrder(
     Refund? GivenBack = null,
     DateTimeOffset? ConfirmedAt = null,
     DateTimeOffset? RejectedAt = null,
-    string? RejectionReason = null)
+    string? RejectionReason = null,
+    string? GrantToken = null,
+    DateTimeOffset? GrantIssuedAt = null,
+    DateTimeOffset? GrantUsedAt = null)
 {
     /// <summary>How long a buyer keeps a bought package: thirty days from confirmation. Not the sample's window.</summary>
     public static int DownloadWindowDays => 30;
@@ -85,6 +88,58 @@ public sealed record PilotOrder(
     /// </summary>
     public bool CanDownloadAt(DateTimeOffset now) =>
         State == PilotOrderState.Confirmed && DownloadExpiresAt is { } expires && now < expires;
+
+    /// <summary>
+    /// Issues the buyer's download token, once. A confirmed order carries one link, and the token is what makes the link work -
+    /// there is no account to sign in with, so the token is the whole of the buyer's identity as far as delivery goes.
+    /// </summary>
+    public PilotOrder IssueGrant(string token, DateTimeOffset at)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(token);
+        if (State != PilotOrderState.Confirmed)
+        {
+            throw new InvalidOperationException($"Order {Reference} is {State}: only a confirmed order gets a download.");
+        }
+
+        if (GrantToken is not null)
+        {
+            throw new InvalidOperationException($"Order {Reference} already carries a download token: a second one would be a second delivery.");
+        }
+
+        return this with { GrantToken = token, GrantIssuedAt = at };
+    }
+
+    /// <summary>
+    /// Whether the buyer's link works at one moment: confirmed, not refunded, inside the window, and never used. One question, asked
+    /// in one place, so a route cannot answer it differently from the page that drew the link.
+    /// </summary>
+    public bool GrantIsOpenAt(DateTimeOffset now) =>
+        GrantToken is not null && GrantUsedAt is null && CanDownloadAt(now);
+
+    /// <summary>
+    /// Spends the grant. The first successful download is the only one: the order keeps the moment it happened, and a second
+    /// attempt is refused rather than quietly served again.
+    /// </summary>
+    public PilotOrder ConsumeGrant(string token, DateTimeOffset now)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(token);
+        if (GrantToken is null || !string.Equals(GrantToken, token, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException($"Order {Reference} carries no such download token.");
+        }
+
+        if (GrantUsedAt is not null)
+        {
+            throw new InvalidOperationException($"Order {Reference}'s download was used at {GrantUsedAt:O}: a grant is spent once.");
+        }
+
+        if (!CanDownloadAt(now))
+        {
+            throw new InvalidOperationException($"Order {Reference} delivers nothing at {now:O}: it is {State} and its window closed at {DownloadExpiresAt:O}.");
+        }
+
+        return this with { GrantUsedAt = now };
+    }
 
     /// <summary>
     /// Confirms an order against a payment somebody verified. The amount has to be the amount asked for: a settlement short of the

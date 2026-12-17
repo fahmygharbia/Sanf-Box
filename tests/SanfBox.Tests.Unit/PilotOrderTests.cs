@@ -138,3 +138,67 @@ public sealed class PilotOrderTests
         Assert.Throws<InvalidOperationException>(() => order.Confirm(new Settlement("bank-7781", 4200m, "operator", Placed), Placed));
     }
 }
+
+/// <summary>
+/// The buyer's download: one token, issued once, spent once, and dead the moment the money goes back. There is no account behind
+/// the link, so these rules are the whole of delivery.
+/// </summary>
+public sealed class PilotOrderGrantTests
+{
+    private static readonly DateTimeOffset Placed = new(2026, 12, 17, 12, 0, 0, TimeSpan.FromHours(2));
+
+    private static PilotOrder Paid()
+    {
+        var order = PilotOrder.Place("account-1", "draft-1", 3, 4200m, "EGP", Placed, 1);
+        var at = Placed.AddHours(1);
+        return order.Confirm(new Settlement("bank-7781", 4200m, "operator", at), at);
+    }
+
+    [Fact]
+    public void An_unpaid_order_gets_no_download()
+    {
+        var order = PilotOrder.Place("account-1", "draft-1", 3, 4200m, "EGP", Placed, 1);
+
+        Assert.Throws<InvalidOperationException>(() => order.IssueGrant("token-1", Placed));
+        Assert.False(order.GrantIsOpenAt(Placed));
+    }
+
+    [Fact]
+    public void ATokenIsIssuedOnceAndWorksOnce()
+    {
+        var paid = Paid();
+        var issued = paid.IssueGrant("token-1", Placed.AddHours(1));
+
+        Assert.Equal("token-1", issued.GrantToken);
+        Assert.True(issued.GrantIsOpenAt(Placed.AddHours(2)));
+        Assert.Throws<InvalidOperationException>(() => issued.IssueGrant("token-2", Placed.AddHours(2)));
+
+        var used = issued.ConsumeGrant("token-1", Placed.AddHours(2));
+        Assert.Equal(Placed.AddHours(2), used.GrantUsedAt);
+        Assert.False(used.GrantIsOpenAt(Placed.AddHours(3)));
+        Assert.Throws<InvalidOperationException>(() => used.ConsumeGrant("token-1", Placed.AddHours(3)));
+    }
+
+    [Fact]
+    public void ATokenThatIsNotThisOrdersIsRefused()
+    {
+        var issued = Paid().IssueGrant("token-1", Placed.AddHours(1));
+
+        Assert.Throws<InvalidOperationException>(() => issued.ConsumeGrant("token-2", Placed.AddHours(2)));
+    }
+
+    [Fact]
+    public void TheLinkDiesAtTheWindowAndOnAGivingBack()
+    {
+        var issued = Paid().IssueGrant("token-1", Placed.AddHours(1));
+
+        // The window is thirty days from confirmation, and the day after it the link delivers nothing.
+        var closed = issued.ConfirmedAt!.Value.AddDays(31);
+        Assert.False(issued.GrantIsOpenAt(closed));
+        Assert.Throws<InvalidOperationException>(() => issued.ConsumeGrant("token-1", closed));
+
+        var givenBack = issued.GiveBack(4200m, "buyer changed their mind", "operator", Placed.AddDays(1));
+        Assert.False(givenBack.GrantIsOpenAt(Placed.AddDays(2)));
+        Assert.Throws<InvalidOperationException>(() => givenBack.ConsumeGrant("token-1", Placed.AddDays(2)));
+    }
+}

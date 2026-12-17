@@ -904,6 +904,16 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<DateTimeOffset?>("GrantIssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("GrantToken")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("GrantUsedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("PlacedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -953,6 +963,8 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                     b.HasKey("Reference");
 
                     b.HasIndex("AccountId");
+
+                    b.HasIndex("GrantToken");
 
                     b.HasIndex("PlacedAt");
 

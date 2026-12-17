@@ -50,6 +50,9 @@ public sealed class EfPilotOrders : IPilotOrderStore
         row.RefundReason = order.GivenBack?.Reason;
         row.RefundedBy = order.GivenBack?.RefundedBy;
         row.RefundedAt = order.GivenBack?.RefundedAt;
+        row.GrantToken = order.GrantToken;
+        row.GrantIssuedAt = order.GrantIssuedAt;
+        row.GrantUsedAt = order.GrantUsedAt;
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -114,5 +117,8 @@ public sealed class EfPilotOrders : IPilotOrderStore
             : new Refund(row.RefundAmount ?? 0m, row.RefundReason, row.RefundedBy ?? string.Empty, row.RefundedAt ?? row.PlacedAt),
         row.ConfirmedAt,
         row.RejectedAt,
-        row.RejectionReason);
+        row.RejectionReason,
+        row.GrantToken,
+        row.GrantIssuedAt,
+        row.GrantUsedAt);
 }

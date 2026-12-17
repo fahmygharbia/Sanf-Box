@@ -44,4 +44,12 @@ public sealed class PilotOrderRow
     public string? RefundedBy { get; set; }
 
     public DateTimeOffset? RefundedAt { get; set; }
+
+    /// <summary>The buyer's download token: the whole of their identity as far as delivery goes, since the link carries no account.</summary>
+    public string? GrantToken { get; set; }
+
+    public DateTimeOffset? GrantIssuedAt { get; set; }
+
+    /// <summary>When the grant was spent. A download happens once, and this is the record of it.</summary>
+    public DateTimeOffset? GrantUsedAt { get; set; }
 }

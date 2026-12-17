@@ -115,6 +115,26 @@ public abstract class PilotOrderStoreTests : LiveDatabaseTests
     }
 
     [Fact]
+    public async Task ADownloadTokenComesBackWithTheMomentItWasSpent()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var paid = Placed.AddHours(2);
+        var order = NewOrder().Confirm(new Settlement("bank-7781", 4200m, "operator", paid), paid).IssueGrant("grant-token-1", paid);
+        await Store().SaveAsync(order, cancellationToken);
+
+        var issued = await Store().FindAsync(order.Reference, cancellationToken);
+        Assert.Equal("grant-token-1", issued!.GrantToken);
+        Assert.Null(issued.GrantUsedAt);
+        Assert.True(issued.GrantIsOpenAt(paid.AddDays(1)));
+
+        await Store().SaveAsync(issued.ConsumeGrant("grant-token-1", paid.AddDays(1)), cancellationToken);
+
+        var spent = await Store().FindAsync(order.Reference, cancellationToken);
+        Assert.Equal(paid.AddDays(1), spent!.GrantUsedAt);
+        Assert.False(spent.GrantIsOpenAt(paid.AddDays(2)));
+    }
+
+    [Fact]
     public async Task OneAccountsOrdersAreItsOwnAndTheDayCountIsEverybodys()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

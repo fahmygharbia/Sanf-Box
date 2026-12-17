@@ -905,6 +905,16 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<DateTimeOffset?>("GrantIssuedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("GrantToken")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTimeOffset?>("GrantUsedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<DateTimeOffset>("PlacedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -954,6 +964,8 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                     b.HasKey("Reference");
 
                     b.HasIndex("AccountId");
+
+                    b.HasIndex("GrantToken");
 
                     b.HasIndex("PlacedAt");
 
