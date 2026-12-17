@@ -66,6 +66,13 @@ export const routes: Routes = [
         data: { shell: 'public' },
         loadComponent: () => import('./features/reset/reset-page').then((module) => module.ResetPage),
       },
+      {
+        // The link a merchant opens with no account. It sits in the public shell because that is what it is: the first screen of
+        // ours somebody sees without signing in.
+        path: 'p/:token',
+        data: { shell: 'public' },
+        loadComponent: () => import('./features/published/published-page').then((module) => module.PublishedPage),
+      },
     ],
   },
   {

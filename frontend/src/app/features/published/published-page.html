@@ -1,0 +1,65 @@
+<section class="card published-page">
+  @if (loading()) {
+    <p class="hint">بنجهز الباقة…</p>
+  } @else if (payload(); as payload) {
+    <h1>باقة {{ payload.supplierTitle }}</h1>
+    <p class="hint">
+      دي الباقة اللي اتبعتتلك. الأسعار جواها زي ما اتقرت من المصدر يوم النشر بالظبط، وكل الصفوف اللي كانت في الباقة موجودة.
+    </p>
+
+    <dl class="facts inline">
+      <div>
+        <dt>النسخة</dt>
+        <dd>{{ arabicDigits(payload.version) }}</dd>
+      </div>
+      <div>
+        <dt>اتنشرت</dt>
+        <dd>{{ stamp(payload.publishedAt) }}</dd>
+      </div>
+      <div>
+        <dt>مفتوحة لغاية</dt>
+        <dd>{{ stamp(payload.expiresAt) }}</dd>
+      </div>
+      @if (payload.approvedPrice) {
+        <div>
+          <dt>سعر الباقة</dt>
+          <dd>{{ money(payload.approvedPrice, payload.approvedPriceCurrency) }}</dd>
+        </div>
+      }
+    </dl>
+
+    @if (payload.rows.length === 0) {
+      <p class="hint empty">الباقة دي مفيش فيها صفوف.</p>
+    } @else {
+      <app-table-wrap>
+        <table class="pack-table published-table">
+          <thead>
+            <tr>
+              <th>المنتج</th>
+              <th>الكود</th>
+              <th>التصنيف</th>
+              <th>سعر الوحدة</th>
+              <th>سعر الكرتونة</th>
+              <th>المتاح</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of payload.rows; track $index) {
+              <tr>
+                <td>{{ row.name }}</td>
+                <td dir="ltr">{{ row.code || '—' }}</td>
+                <td>{{ row.category || '—' }}</td>
+                <td>{{ money(row.unitPrice, row.currency) }}</td>
+                <td>{{ money(row.cartonPrice, row.currency) }}</td>
+                <td>{{ row.availability || '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </app-table-wrap>
+    }
+  } @else {
+    <h1>الباقة دي مش متاحة</h1>
+    <p class="hint warn-text" role="alert">{{ message() }}</p>
+  }
+</section>
