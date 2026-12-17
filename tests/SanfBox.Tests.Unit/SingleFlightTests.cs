@@ -105,8 +105,14 @@ public sealed class SingleFlightTests
         var second = flight.RunAsync("source-a", Failing);
         release.SetResult();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => first);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => second);
+        var firstOutcome = await first;
+        var secondOutcome = await second;
+
+        // The failure is the answer both callers receive, as a value with one owner, not an exception each of them catches.
+        Assert.True(firstOutcome.Failed && secondOutcome.Failed);
+        Assert.Same(firstOutcome.Failure, secondOutcome.Failure);
+        Assert.IsType<InvalidOperationException>(firstOutcome.Failure);
+        Assert.True(firstOutcome.Performed ^ secondOutcome.Performed);
         Assert.Equal(1, runs);
         Assert.Equal(0, flight.Running);
 

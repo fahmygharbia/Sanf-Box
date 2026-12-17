@@ -67,6 +67,21 @@ public sealed class RefreshRunner
                     .RunAsync(item.Source, () => fetch(new RefreshCandidate(item.Source, null)))
                     .ConfigureAwait(false);
 
+                if (outcome.Failure is { } failed)
+                {
+                    // Only the caller that performed the read records the failure; a joiner reports the same answer and
+                    // writes nothing, or one broken read would count twice and the backoff would jump.
+                    if (outcome.Performed)
+                    {
+                        await _cache
+                            .RecordFailureAsync(item.Source, account, scope, version, window, config, failed.Message, cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+
+                    results.Add(new RefreshResult(item.Source, Fetched: false, null, failed.Message, _clock.GetElapsedTime(started)));
+                    continue;
+                }
+
                 var payload = outcome.Value;
 
                 // A caller that joined somebody else's read stores nothing and clears nothing: the caller that performed the

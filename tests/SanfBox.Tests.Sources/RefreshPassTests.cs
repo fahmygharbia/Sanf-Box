@@ -519,6 +519,8 @@ public sealed class RefreshPassTests
 
         Assert.Single(source.Reads);
         Assert.All(reports, report => Assert.Equal(1, report.Failed));
+        // One write for the one failure: a joiner that recorded it too would write twice.
+        Assert.Equal(1, store.Writes);
 
         var failure = await reads.ReadFailureAsync(
             "flakyshop",

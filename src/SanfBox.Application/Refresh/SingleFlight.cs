@@ -12,8 +12,16 @@ namespace SanfBox.Application.Refresh;
 /// only the fetch: whoever performed the read is the one that stores it and records its failure, and a caller that joined
 /// an in-flight read must do neither - it would write the same row twice and could record a failure after the reading was
 /// already stored.
+///
+/// The failure travels inside the outcome rather than being thrown from <see cref="SingleFlight.RunAsync"/>, because an
+/// exception is what every waiter would get: the joiner would then land in the caller's failure handling and record the
+/// same failure a second time, which is exactly what the flag is for. A failed read is an answer like any other - the same
+/// exception object for everybody, and one owner.
 /// </summary>
-public sealed record FlightOutcome<T>(T Value, bool Performed);
+public sealed record FlightOutcome<T>(T Value, bool Performed, Exception? Failure = null)
+{
+    public bool Failed => Failure is not null;
+}
 
 public sealed class SingleFlight
 {
@@ -86,19 +94,22 @@ public sealed class SingleFlight
             _running.Remove(key);
         }
 
-        if (failure is null)
-        {
-            completion.SetResult(result);
-        }
-        else
-        {
-            completion.SetException(failure);
-        }
+        // Set as a result, never as an exception: every waiter receives the outcome, and the flag on it says which one of
+        // them owns the work and therefore the write and the failure record.
+        completion.SetResult(new Shared(result, failure));
     }
 
     private static async Task<FlightOutcome<T>> Unwrap<T>(Task<object?> shared, bool performed)
     {
-        var value = await shared.ConfigureAwait(false);
-        return new FlightOutcome<T>((T)value!, performed);
+        var answer = (Shared)(await shared.ConfigureAwait(false))!;
+
+        // A failed read has no value: unboxing the null would throw for a value type, so the value is the default and the
+        // failure is what the caller reads.
+        return new FlightOutcome<T>(
+            answer.Failure is null ? (T)answer.Value! : default!,
+            performed,
+            answer.Failure);
     }
+
+    private sealed record Shared(object? Value, Exception? Failure);
 }

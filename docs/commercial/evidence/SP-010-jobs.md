@@ -242,6 +242,19 @@ per-field freshness on stored offers; and the cleanup of stale entries. None of 
 here yet - they are the rules the scheduler will use, written and tested first because they decide how often money is
 spent on reads.
 
+## A joined failure writes nothing either
+
+The owner rule did not cover failure: the single flight completed its shared task exceptionally, so `RunAsync` never returned
+an outcome on a failed fetch and every waiter landed in the runner's catch and recorded the failure - a joined failure wrote,
+which is what the rule existed to prevent. The failure now travels inside `FlightOutcome` as the same exception object for
+everybody, with the same `Performed` flag, so only the owner records it and a joiner reports the same message without
+writing. `ASharedFailureIsRecordedOnce` asserts the store's write count is one, not only that the final count is one.
+
+The store test forces the interleaving it claims to test: `EfContentCache` has an internal `AfterUpdateWithoutRow` hook, and
+the test holds both writers there on a barrier, so both really do try to insert and one really does hit the unique key. The
+caught conflict is counted (`Conflicts`) and the test asserts exactly one of them happened, so the retry path is proven to
+have run rather than assumed.
+
 ## Two passes at once: one read, one write
 
 Concurrent passes needed more than a shared fetch. Both runners took the shared answer and then each wrote the same cache

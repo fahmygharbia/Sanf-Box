@@ -16,6 +16,15 @@ internal sealed class EfContentCache : IContentCache
         _contexts = contexts;
     }
 
+    /// <summary>
+    /// Test seam, and only that: awaited between finding no row and inserting, so a race test can hold two writers at the
+    /// one point where the conflict is possible. Without it a test can only start two saves and hope they interleave.
+    /// </summary>
+    internal Func<CancellationToken, Task>? AfterUpdateWithoutRow { get; init; }
+
+    /// <summary>How many inserts lost the race on the key and were turned into an update. Proves the conflict path ran.</summary>
+    internal int Conflicts { get; private set; }
+
     public async Task<CachedEntry?> FindAsync(string id, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
@@ -46,6 +55,11 @@ internal sealed class EfContentCache : IContentCache
             return;
         }
 
+        if (AfterUpdateWithoutRow is not null)
+        {
+            await AfterUpdateWithoutRow(cancellationToken).ConfigureAwait(false);
+        }
+
         await using var context = _contexts();
         context.ContentCache.Add(new ContentCacheRow
         {
@@ -69,6 +83,7 @@ internal sealed class EfContentCache : IContentCache
         {
             // Another writer inserted the same key between the update and this insert. Its row is the one that exists, so
             // this save becomes the update it would have been had the row been there.
+            Conflicts++;
             context.ChangeTracker.Clear();
 
             if (!await UpdateAsync(entry, cancellationToken).ConfigureAwait(false))
