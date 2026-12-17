@@ -135,4 +135,68 @@ Public pilot: simple sample/offer page or approved direct sales channel, actual 
 | SP-014 | NOT_STARTED | — |
 | SP-015 | NOT_STARTED | — |
 
+## 7. Notes — one section per milestone
+
+Every row above carries a notes section here, on the milestone it belongs to. This is where open observations live: what was found and not fixed, what is uncertain, what was decided and why, and what the owner or the reviewer raised in review. The row says what is built; the notes say what is still in the air, so a reviewer can go through them one at a time and say what to do with each.
+
+### SP-001 — Baseline and regression reproduction
+- Open: the frontend and CLI evidence in the row is still from the execution machine rather than from the CI job.
+
+### SP-002 — Pilot security and controls
+- Open: the pack half of the two-account isolation matrix needs a completed build to refuse; oversized uploads have no route yet (SP-005).
+
+### SP-003 — Supplier & source management
+- Open: the directory screen's visual check against a live API is carried here from the row.
+- Decided (main, 17 December): a supplier's source tag shows the site's domain on one line with the kind and state beneath it, rather than the tail of a clipped address. Reason: the column exists to say which site a supplier came from, and a clipped RTL tag loses the start of the address and everything after it.
+- Decided (main, 17 December): a source offers only the moves its state can take (proposed: accept or refuse; accepted: pause or refuse; paused: restore or refuse; refused: accept). Reason: offering all three everywhere put five buttons in a 197px cell, one of which could only change nothing.
+
+### SP-004 — Canonical result and freshness model
+- Open: the directory screen's visual check, carried from SP-003.
+
+### SP-005 — Direct input and file import
+- Open: nothing the plan asks for is outstanding; the routes' HTTP tests run in the CI database job.
+
+### SP-006 — Source acquisition and lifecycle
+- Open: the database job had not run the last slices when the row was written.
+
+### SP-007 — Automated extraction and image logic
+- Open: the paid comparison behind the OCR benchmark flag has not been run.
+
+### SP-008 — Configurable providers and budget
+- Open: none recorded.
+- Note: provider switches and the finite limits now have a screen (see SP-013); the mechanism stays here.
+
+### SP-009 — Automated quality, dedup and exception workflow
+- Open: the operator console's quality surface is not built; the ledger and routes are.
+
+### SP-010 — Durable jobs, structured DB cache and freshness
+- Open: nothing in the product enqueues a job except a build; the queue screen shows what exists.
+
+### SP-011 — Results, scoped filters, comparison and media
+- Open: the compose box is proven by test and by the route, but it has never appeared in a capture, because a message box needs a contact and a contact exists only because a build read one. The egress guard refuses this machine and private addresses, so a capture run cannot read a fixture page.
+- Open with the owner: whether the console may offer a manual contact entry. Until that is answered, the seed carries no contact and the box stays uncaptured. Two other routes were considered and rejected: pointing a capture build at a real public page (an outside dependency in a job built to run on invented data) and adding a second seeding path before the merchant list's scope was understood.
+- Decided (main, 17 December): the merchant list is the whole directory narrowed by kind, with no account or assignment scoping, and `/suppliers` opens the channels tab - which is why the seeded website supplier never appeared in a capture. The capture job walks `?kind=website` as well, rather than a second seed being added.
+- Decided (owner, relayed by main): digits stay Arabic-Indic everywhere, because the product is Arabic. Line numbers and limits are counts in this product's language.
+- Decided (main, 17 December): a range is written in words - من ١ إلى ٥٠٠ - because a hyphen has no readable direction in Arabic and at hint size ٥٠٠ and ٠٠٥ are the same shape.
+- Recorded limit: bytes swapped behind a stable picture address go unnoticed until the address changes; the file store has no delete, so a removed picture's file waits for a sweeper; a renamed product leaves its old picture row unreachable.
+- Unsure: whether the source column should also keep the full address visible rather than on the tag's title alone. Left as the title for now.
+
+### SP-012 — Export, bundles, absolute dates and anti-bulk limits
+- Open: none recorded here yet.
+
+### SP-013 — Minimal operator console and sale presentation
+- Open: package draft/preview/publish and the Arabic public sample page are not built.
+- Open: no browser-level test drives the import writes against a real API - the implementer's box has no database - so the capture run is the only real drive, and its photographs are the evidence.
+- Decided (main, 17 December): the import page is three tabs with the panel in the address, rather than three panels stacked. Reason: three jobs open at once made the page a screen and a half of scrolling before an operator reached the history.
+- Decided (main, 17 December): a refused row is shown in the table with its line number and the route's reasons, its values blank. Reason: the API leaves a refused row out of the preview and reports it only in `rowFaults`, so a table built from the preview could never name the row the sentence was counting.
+- Decided (main, 17 December): the counts and the state are a labelled strip, not one dotted line. Reason: a count, a state and a half-sentence between dots could not be read.
+- Fixed after review: the reason printed the payload's field key (`cartonPrice`) inside an Arabic sentence. Keys are mapped case-insensitively and an unknown key is called حقل.
+- Unsure: the history's مشاكل column counts the file's own faults as well as the rows', so it can exceed the refused rows. Its header says so; whether it should be split into two columns is a question for the owner.
+
+### SP-014 — One-off pilot order and controlled delivery
+- Open: nothing recorded yet.
+
+### SP-015 — MVP release candidate, acceptance evidence and continuation
+- Open: nothing recorded yet.
+
 Pilot engineering complete: 0/15. Subsequent SF milestones are tracked in DELIVERY-LEVELS.md (0/24 initially); combined 0/39 at planning baseline. Original SB complete: 0/83 (unchanged at planning baseline). All external go-live approvals pending. Update each milestone with actual test/migration/runtime evidence, exact tested SHA, commit and residual restrictions. Do not include actual supplier/contact details, raw private data, payment proofs, keys, private commercial targets, or other product names in this public repository.
