@@ -454,6 +454,34 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                     b.ToTable("Jobs", (string)null);
                 });
 
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.OfferFieldFreshnessRow", b =>
+                {
+                    b.Property<string>("OfferId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("Field")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("LastCheckedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("ObservedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.HasKey("OfferId", "Field");
+
+                    b.HasIndex("LastCheckedAt");
+
+                    b.ToTable("OfferFieldFreshness", (string)null);
+                });
+
             modelBuilder.Entity("SanfBox.Infrastructure.Persistence.OfferPriceRevisionRow", b =>
                 {
                     b.Property<string>("Id")

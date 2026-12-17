@@ -454,6 +454,34 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                     b.ToTable("Jobs", (string)null);
                 });
 
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.OfferFieldFreshnessRow", b =>
+                {
+                    b.Property<string>("OfferId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Field")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("LastCheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ObservedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("OfferId", "Field");
+
+                    b.HasIndex("LastCheckedAt");
+
+                    b.ToTable("OfferFieldFreshness", (string)null);
+                });
+
             modelBuilder.Entity("SanfBox.Infrastructure.Persistence.OfferPriceRevisionRow", b =>
                 {
                     b.Property<string>("Id")

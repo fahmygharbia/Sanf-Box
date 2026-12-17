@@ -281,6 +281,11 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
         new SanfBox.Infrastructure.Persistence.EfContentCache(
             () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
 
+    // Field-level freshness: one row per offer and field, and no row means unknown rather than stale.
+    builder.Services.AddSingleton<SanfBox.Application.Catalogue.IOfferFieldFreshness>(sp =>
+        new SanfBox.Infrastructure.Persistence.EfOfferFieldFreshness(
+            () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
+
     builder.Services.AddSingleton<SanfBox.Application.Jobs.IJobQueue>(sp =>
         new SanfBox.Infrastructure.Persistence.EfJobQueue(
             () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),

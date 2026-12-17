@@ -65,6 +65,9 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<ContentCacheRow> ContentCache => Set<ContentCacheRow>();
 
+    /// <summary>One row per offer and field: the pair is the key, so a field has one state and no row means unknown.</summary>
+    public DbSet<OfferFieldFreshnessRow> OfferFieldFreshness => Set<OfferFieldFreshnessRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -89,6 +92,16 @@ public abstract class SanfBoxDbContext : DbContext
             call.Property(row => row.Outcome).HasMaxLength(64);
             call.Property(row => row.Model).HasMaxLength(120);
             call.HasIndex(row => new { row.Provider, row.Day });
+        });
+
+        modelBuilder.Entity<OfferFieldFreshnessRow>(freshness =>
+        {
+            freshness.ToTable("OfferFieldFreshness");
+            freshness.HasKey(row => new { row.OfferId, row.Field });
+            freshness.Property(row => row.OfferId).HasMaxLength(128);
+            freshness.Property(row => row.Field).HasMaxLength(32);
+            freshness.Property(row => row.State).HasMaxLength(16);
+            freshness.HasIndex(row => row.LastCheckedAt);
         });
 
         modelBuilder.Entity<ContentCacheRow>(entry =>

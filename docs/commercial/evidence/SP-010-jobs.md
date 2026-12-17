@@ -282,6 +282,24 @@ read (neither can see the other's result yet, and the test asserts both decided 
 Checked against a broken single flight that never shares a call - the test fails with two reads - so it proves the sharing
 rather than the cache.
 
+## Per-field freshness: a side table, not columns on the offer
+
+The plan asks for price, stock, minimum order, carton quantity and tier to be independently refreshable, with field-specific
+unknown and stale state. One date for the whole row would make a price read an hour ago look as old as a stock figure read
+last week, so the state lives in its own table:
+
+`OfferFieldFreshness` - `OfferId`, `Field`, `LastCheckedAt`, `ObservedAt`, `State` - with the pair of offer and field as the
+key, so a field cannot hold two states at once, and no row meaning unknown rather than stale. It is a side table rather than
+columns on the offer because a new field then needs no migration, and the row that carries the offer's own facts stays as it
+is. Migrations: `20261217051555_OfferFieldFreshness` for SQL Server and `20261217051610_OfferFieldFreshness` for PostgreSQL.
+
+`IOfferFieldFreshness` is the port; `EfOfferFieldFreshness` is the write, and it is an upsert for the same reason the cache's
+is - two readers can record the same pair at once, and a query followed by an insert would let both see no row and race on the
+key. Database tests, run twice, once per engine: a field state is recorded and read back, a second reading replaces the first
+on the same pair with one row left, and an offer with no rows reads empty while one offer's fields are never another's.
+
+This is the last schema change in SP-010. Nothing else in this milestone adds a table or a column.
+
 ## A warm cache costs nothing
 
 The plan's acceptance for this milestone asks that a warm cache cause no repeated network. Two tests state it, and they fail
