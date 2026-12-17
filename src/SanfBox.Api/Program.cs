@@ -1607,6 +1607,7 @@ app.MapPost("/api/packs", async (
     SanfBox.Api.BuildJobs jobs,
     IServiceProvider services,
     [FromServices] SanfBox.Application.Settings.IAccountUsageStore? usage,
+    [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache,
     [FromServices] IConfiguration configuration,
     HttpContext http,
     CancellationToken cancellationToken) =>
@@ -1639,9 +1640,11 @@ app.MapPost("/api/packs", async (
     // The directory decides, not only the screen: a supplier an admin hid, or a source they denied or paused, stops the
     // build here with a sentence the person can act on. Both ways a build can name a source are checked, and each key
     // comes from the same parser the build itself uses, so a spelling the build accepts cannot look up nothing here.
+    var buildKeys = new List<string>();
+
     if (services.GetService<SanfBox.Application.Suppliers.ISupplierDirectory>() is { } directory)
     {
-        var keys = new List<string>();
+        var keys = buildKeys;
 
         if (!string.IsNullOrWhiteSpace(request.Channel))
         {
@@ -1690,6 +1693,13 @@ app.MapPost("/api/packs", async (
     if (!SanfBox.Domain.Posts.PackLimits.TryNormalise(request.Days, request.MaxPosts, out var windowDays, out var maxPosts, out var limitsRefusal))
     {
         return Results.Json(new { error = limitsRefusal }, statusCode: StatusCodes.Status400BadRequest);
+    }
+
+    // The source ceiling, checked before a slot is taken so a refused build does not hold one while it is refused.
+    if (accountId is not null
+        && await SourceCeilingAsync(cache, accountId, buildKeys, QuotasOf(configuration).Sources, cancellationToken).ConfigureAwait(false) is { } sourceRefused)
+    {
+        return sourceRefused;
     }
 
     // One build slot, taken before any work starts. The release is not here: a queued build gives its slot back when the worker settles
@@ -4266,6 +4276,39 @@ static SanfBox.Application.Settings.AccountQuotas QuotasOf(IConfiguration config
 
 /// <summary>The hour's export allowance.</summary>
 static int ExportLimitOf(IConfiguration configuration) => QuotasOf(configuration).ExportsPerHour;
+
+/// <summary>
+/// The source ceiling: how many distinct sources this account may build from. It is checked at the same entry as the build slot, because
+/// both are ceilings on what a build may start, and it counts the sources the account has actually built from - the cache is the record of
+/// that - so a build of a source already used is never refused for being one too many.
+/// </summary>
+static async Task<IResult?> SourceCeilingAsync(
+    SanfBox.Application.Suppliers.IPackCacheStore? cache,
+    string accountId,
+    IReadOnlyList<string> buildKeys,
+    int limit,
+    CancellationToken cancellationToken)
+{
+    if (cache is null || buildKeys.Count == 0)
+    {
+        return null;
+    }
+
+    var used = SanfBox.Application.Suppliers.PackCacheList
+        .ForAccount(await cache.ListAsync(cancellationToken).ConfigureAwait(false), accountId)
+        .Select(summary => summary.Value)
+        .ToHashSet(StringComparer.Ordinal);
+
+    var isNewSource = buildKeys.Any(key => !used.Contains(key));
+    if (!isNewSource || used.Count < limit)
+    {
+        return null;
+    }
+
+    return Results.Json(
+        new { error = $"وصلت لحد المصادر في الباقة: {SanfBox.Domain.Exporting.ExportDates.Digits(limit.ToString(System.Globalization.CultureInfo.InvariantCulture))} مصدر. البناء من مصدر اتبنى منه قبل كده مش بيتحسب." },
+        statusCode: 429);
+}
 
 /// <summary>
 /// Takes one of this account's build slots, or answers the refusal. A build slot is not a per-hour count: it is held from the moment a
