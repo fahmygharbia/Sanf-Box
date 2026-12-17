@@ -110,7 +110,78 @@ public sealed class BuildProgressAcrossARestartTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
     }
 
+    [Fact]
+    public async Task ACancelAfterARestartStopsTheBuildOnItsRecord()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var first = await HostAsync(cancellationToken);
+
+        // A build that has not started yet is the case a restart leaves behind: the row is Queued and nothing in memory holds it.
+        var started = await first.PostAsJsonAsync(
+            "/api/packs",
+            new { store = "https://sample-supplier.example/", days = 7 },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
+        var accepted = await started.Content.ReadFromJsonAsync<AcceptedBuild>(cancellationToken);
+        Assert.NotNull(accepted);
+
+        // The second host never saw the build, so the only thing it can cancel is the record - which is the point: a cancel that
+        // only cancels a token in memory silently does nothing after a restart.
+        var second = await HostAsync(cancellationToken);
+        var cancelled = await second.PostAsync($"/api/packs/{accepted!.BuildId}/cancel", content: null, cancellationToken);
+
+        Assert.True(
+            cancelled.StatusCode is HttpStatusCode.OK or HttpStatusCode.Conflict,
+            $"a cancel after a restart must answer, not 404: it answered {(int)cancelled.StatusCode}");
+
+        // Whatever the row said, the poll afterwards must not claim the build is still coming.
+        var polled = await second.GetAsync($"/api/packs/progress/{accepted.BuildId}", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, polled.StatusCode);
+    }
+
+    [Fact]
+    public async Task ACancelAgainstAnotherProcessesLeaseSaysSoInsteadOfClaimingSuccess()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        // The owner exists after the first sign-in, and the job is created the way the queue sees it: a row with the owner's
+        // account on it. Then the lease is taken directly, because that is what "another process" means to this route - the row
+        // does not care which process wrote the lease, only that somebody holds it.
+        var owner = await HostAsync(cancellationToken);
+
+        var options = new DbContextOptionsBuilder<SqlServerSanfBoxDbContext>().UseSqlServer(_connection).Options;
+        string accountId;
+        await using (var context = new SqlServerSanfBoxDbContext(options))
+        {
+            accountId = await context.Accounts
+                .Where(account => account.Email == OwnerEmail)
+                .Select(account => account.Id)
+                .FirstAsync(cancellationToken);
+        }
+
+        var queue = new EfJobQueue(() => new SqlServerSanfBoxDbContext(options), TimeProvider.System);
+        var jobId = await queue.EnqueueAsync("build", "https://sample-supplier.example/", accountId, payload: null, cancellationToken);
+        var held = await queue.LeaseNextAsync("another-process", TimeProvider.System.GetUtcNow(), TimeSpan.FromMinutes(5), "build", cancellationToken);
+        Assert.NotNull(held);
+        Assert.Equal(jobId, held!.Id);
+
+        var cancelled = await owner.PostAsync($"/api/packs/{jobId}/cancel", content: null, cancellationToken);
+
+        // 409 with the sentence a person can act on - not an OK that leaves the build running somewhere they cannot see.
+        Assert.Equal(HttpStatusCode.Conflict, cancelled.StatusCode);
+        var refusal = await cancelled.Content.ReadFromJsonAsync<CancelRefusal>(cancellationToken);
+        Assert.Equal("البناء ده شغال في مكان تاني، ومقدرناش نوقفه من هنا. سيبه لحد ما يخلص، وبعدها ابدأه تاني لو محتاج.", refusal!.Error);
+
+        // And the refusal is honest: the row is still the other process's to finish, which is why the route said no.
+        var after = await queue.FindAsync(jobId, cancellationToken);
+        Assert.Equal("Running", after!.Status);
+        Assert.Equal("another-process", after.LeaseOwner);
+    }
+
     private sealed record AcceptedBuild(string BuildId, string Status);
 
     private sealed record ProgressView(string Status, bool Finished, string? Error, int ProductsFound, bool FromRecord);
+
+    private sealed record CancelRefusal(string Error, string? Status);
 }

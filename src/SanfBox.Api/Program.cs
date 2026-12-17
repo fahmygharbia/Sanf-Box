@@ -1311,16 +1311,51 @@ app.MapGet("/api/channels/{handle}/count", async (
 // Stops a running build: the token the job watches is cancelled, so a closed page does not leave it running.
 // A build belongs to the account that started it. Reading its progress or stopping it from another account answers
 // 404, the same as a build that does not exist, so an id does not confirm that somebody else is building something.
-app.MapPost("/api/packs/{id}/cancel", (string id, SanfBox.Api.BuildProgressRegistry registry, HttpContext http) =>
+app.MapPost("/api/packs/{id}/cancel", async (
+    string id,
+    SanfBox.Api.BuildProgressRegistry registry,
+    [FromServices] SanfBox.Application.Jobs.IJobQueue? queue,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
 {
     var account = AccountOf(http);
-    if (!registry.OwnedBy(id, account))
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    // The build this process is running is stopped where it runs, and its job row follows from that.
+    if (registry.OwnedBy(id, account) && registry.Cancel(id))
+    {
+        return Results.Ok(new { buildId = id, cancelled = true, where = "running" });
+    }
+
+    // Otherwise the record decides: a build queued or waiting - or one this process never saw, which is what a restart looks
+    // like - is cancelled on its row, and only for the account that started it.
+    if (queue is null)
     {
         return Results.Json(new { error = "مفيش بناء بالرقم ده." }, statusCode: 404);
     }
 
-    var stopped = registry.Cancel(id);
-    return Results.Ok(new { buildId = id, cancelled = stopped });
+    var job = await queue.FindAsync(id, cancellationToken).ConfigureAwait(false);
+    if (job is null || !string.Equals(job.AccountId, account, StringComparison.Ordinal))
+    {
+        return Results.Json(new { error = "مفيش بناء بالرقم ده." }, statusCode: 404);
+    }
+
+    // A build running under another process's lease is not something this process can stop by cancelling a token. Saying so is
+    // the honest answer; reporting a cancel that did nothing is not.
+    if (string.Equals(job.Status, "Running", StringComparison.OrdinalIgnoreCase))
+    {
+        return Results.Json(
+            new { error = "البناء ده شغال في مكان تاني، ومقدرناش نوقفه من هنا. سيبه لحد ما يخلص، وبعدها ابدأه تاني لو محتاج.", status = job.Status },
+            statusCode: StatusCodes.Status409Conflict);
+    }
+
+    var cancelled = await queue.CancelAsync(id, account, cancellationToken).ConfigureAwait(false);
+    return cancelled
+        ? Results.Ok(new { buildId = id, cancelled = true, where = "record" })
+        : Results.Json(new { error = "البناء مش في حالة تسمح بالإلغاء.", status = job.Status }, statusCode: StatusCodes.Status409Conflict);
 }).RequireAuthorization().WithName("CancelPack");
 
 app.MapGet("/api/packs/progress/{id}", async (
