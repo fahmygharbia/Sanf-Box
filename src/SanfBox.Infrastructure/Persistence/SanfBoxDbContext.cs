@@ -430,6 +430,7 @@ public abstract class SanfBoxDbContext : DbContext
             publication.Property(row => row.AccountId).HasMaxLength(64).IsRequired();
             publication.Property(row => row.DraftId).HasMaxLength(64).IsRequired();
             publication.Property(row => row.PayloadJson).IsRequired();
+            publication.Property(row => row.CodeHash).HasMaxLength(64);
 
             // A token is the link, so it is unique by being the key; the account index is what unpublishing and listing go through.
             publication.HasIndex(row => row.AccountId);

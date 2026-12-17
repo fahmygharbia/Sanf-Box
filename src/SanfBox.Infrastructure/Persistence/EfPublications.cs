@@ -27,6 +27,8 @@ public sealed class EfPublications : IPublicationStore
             PublishedAt = publication.PublishedAt,
             ExpiresAt = publication.ExpiresAt,
             UnpublishedAt = publication.UnpublishedAt,
+            CodeHash = publication.CodeHash,
+            CodeIssuedAt = publication.CodeIssuedAt,
             PayloadJson = payloadJson,
         });
 
@@ -46,7 +48,7 @@ public sealed class EfPublications : IPublicationStore
 
         return row is null
             ? null
-            : (new Publication(row.Token, row.AccountId, row.DraftId, row.Version, row.PublishedAt, row.ExpiresAt, row.UnpublishedAt), row.PayloadJson);
+            : (new Publication(row.Token, row.AccountId, row.DraftId, row.Version, row.PublishedAt, row.ExpiresAt, row.UnpublishedAt, row.CodeHash, row.CodeIssuedAt), row.PayloadJson);
     }
 
     public async Task<bool> UnpublishAsync(string token, string accountId, DateTimeOffset at, CancellationToken cancellationToken)
@@ -67,6 +69,29 @@ public sealed class EfPublications : IPublicationStore
 
         // Withdrawing twice is not an error: the first moment is the one that counts, and a second press does not move it.
         row.UnpublishedAt ??= at;
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    public async Task<bool> ReplaceCodeAsync(string token, string accountId, string codeHash, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(token);
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(codeHash);
+
+        await using var context = _contexts();
+
+        var row = await context.Publications
+            .FirstOrDefaultAsync(candidate => candidate.Token == token && candidate.AccountId == accountId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (row is null)
+        {
+            return false;
+        }
+
+        row.CodeHash = codeHash;
+        row.CodeIssuedAt = at;
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return true;
     }

@@ -20,4 +20,10 @@ public interface IPublicationStore
     /// account cannot unpublish somebody else's package.
     /// </summary>
     Task<bool> UnpublishAsync(string token, string accountId, DateTimeOffset at, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Replaces the access code, scoped to the account that published it. The old code stops working because only its hash was kept
+    /// and this overwrites it. Answers false when the token is not that account's.
+    /// </summary>
+    Task<bool> ReplaceCodeAsync(string token, string accountId, string codeHash, DateTimeOffset at, CancellationToken cancellationToken);
 }

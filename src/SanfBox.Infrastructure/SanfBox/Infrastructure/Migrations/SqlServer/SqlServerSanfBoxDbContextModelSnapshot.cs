@@ -1132,6 +1132,13 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<string>("CodeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTimeOffset?>("CodeIssuedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("DraftId")
                         .IsRequired()
                         .HasMaxLength(64)
