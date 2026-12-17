@@ -3633,6 +3633,45 @@ app.MapGet("/api/catalogue/products", async (
 // The manifest of an issued pack: every file with its size and its SHA-256, the supplier, the version and the day it was built. It is
 // what turns "we sent you a pack" into "this is the pack we sent" - without it, a buyer and an operator arguing about a file have
 // nothing to compare.
+// The pack as one file: the documents and the manifest that names them, zipped together, with the manifest inside so a checksum never
+// travels separately from what it describes.
+app.MapGet("/api/packs/{id}/pack.zip", (
+    string id,
+    PackStore store,
+    HttpContext http) =>
+{
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var facts = store.TryManifest(id, account);
+    if (facts is null)
+    {
+        return Results.Json(
+            new { error = "ملف الباك ده مش موجود في الجلسة دي — السيرفر اتعاد تشغيله. استخرجه تاني وهتلاقي الملف." },
+            statusCode: 404);
+    }
+
+    var manifest = SanfBox.Domain.Exporting.PackManifest.For(
+        id,
+        facts.Value.Supplier,
+        version: null,
+        facts.Value.GeneratedAt,
+        facts.Value.Files.Select(file => SanfBox.Domain.Exporting.PackManifest.Entry(file.Name, file.Format, file.Bytes)).ToList(),
+        limitations: []);
+
+    var json = System.Text.Json.JsonSerializer.Serialize(
+        manifest,
+        new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+    var archive = SanfBox.Infrastructure.Documents.PackArchive.Zip(json, facts.Value.Files.Select(file => (file.Name, file.Bytes)));
+
+    var stem = facts.Value.Files[0].Name;
+    var name = System.IO.Path.GetFileNameWithoutExtension(stem) + ".zip";
+    return Results.File(archive, "application/zip", name);
+}).RequireAuthorization("Admin");
+
 app.MapGet("/api/packs/{id}/manifest", (
     string id,
     PackStore store,

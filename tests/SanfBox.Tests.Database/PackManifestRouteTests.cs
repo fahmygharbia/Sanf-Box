@@ -145,6 +145,38 @@ public sealed class PackManifestRouteTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TheArchiveCarriesTheManifestInsideItBesideTheFilesItNames()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var id = Build(await OwnerAccountAsync());
+
+        var answer = await _owner.GetAsync($"/api/packs/{id}/pack.zip", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        Assert.Equal("application/zip", answer.Content.Headers.ContentType?.MediaType);
+
+        using var archive = new System.IO.Compression.ZipArchive(
+            new MemoryStream(await answer.Content.ReadAsByteArrayAsync(cancellationToken)),
+            System.IO.Compression.ZipArchiveMode.Read);
+
+        // The manifest travels inside the archive, so a checksum never arrives separately from what it describes.
+        Assert.Equal(
+            ["manifest.json", "pack.docx", "pack.pdf", "pack.xlsx"],
+            archive.Entries.Select(entry => entry.FullName).ToArray());
+
+        // And the bytes inside are the bytes the individual downloads serve, not a re-render.
+        foreach (var format in new[] { "docx", "pdf", "xlsx" })
+        {
+            var download = await _owner.GetAsync($"/api/packs/{id}/pack.{format}", cancellationToken);
+            var served = await download.Content.ReadAsByteArrayAsync(cancellationToken);
+
+            using var entry = archive.GetEntry($"pack.{format}")!.Open();
+            using var buffer = new MemoryStream();
+            await entry.CopyToAsync(buffer, cancellationToken);
+            Assert.Equal(served, buffer.ToArray());
+        }
+    }
+
+    [Fact]
     public async Task AStrangerGetsNothingAndAnotherAccountsPackDoesNotExist()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
