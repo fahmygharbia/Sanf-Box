@@ -484,6 +484,9 @@ public sealed class ImportServiceTests
         public Task<IReadOnlyList<CatalogueProduct>> ListProductsAsync(string accountId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<CatalogueProduct>>([]);
 
+        public Task SaveOfferForProductAsync(string accountId, string productId, SanfBox.Domain.Catalogue.SupplierOffer offer, CancellationToken cancellationToken) =>
+            SaveOfferAsync(offer, cancellationToken);
+
         public Task SaveOfferAsync(SupplierOffer offer, CancellationToken cancellationToken)
         {
             var index = Offers.FindIndex(existing => existing.OfferId == offer.OfferId);

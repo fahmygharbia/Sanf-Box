@@ -2494,6 +2494,13 @@ app.MapPost("/api/catalogue/offers", async (
         return Results.BadRequest(new { error = "اكتب المورد الأول." });
     }
 
+    if (string.IsNullOrWhiteSpace(body.Title))
+    {
+        // Not defaulted and not stored nameless: a product always has a name, and an offer without one is invisible to every
+        // filter that searches by name.
+        return Results.BadRequest(new { error = "المنتج لازم يكون له اسم. اكتب اسم المنتج الأول." });
+    }
+
     if (!SanfBox.Api.RequestEnums.TryParseDefined<SanfBox.Domain.Catalogue.StockState>(body.Stock ?? "Unknown", out var stock))
     {
         return Results.BadRequest(new { error = "حالة المخزون مش معروفة." });
@@ -2515,7 +2522,40 @@ app.MapPost("/api/catalogue/offers", async (
             [],
             minimumOrderSource: body.MinimumOrder is null ? SanfBox.Domain.Catalogue.FieldSource.None : SanfBox.Domain.Catalogue.FieldSource.Manual);
 
-        await offers.SaveOfferAsync(offer, cancellationToken).ConfigureAwait(false);
+        // The offer is written against its product, and the product's identity is its supplier plus its name: the same name
+        // from another supplier is another product, never a merge.
+        var identity = SanfBox.Domain.Catalogue.ProductIdentity.For(body.SupplierId!, body.Title);
+        var product = (await offers.ListProductsAsync(account, cancellationToken).ConfigureAwait(false))
+            .FirstOrDefault(candidate => string.Equals(candidate.IdentityKey, identity, StringComparison.Ordinal));
+
+        if (product is not null)
+        {
+            await offers.SaveOfferForProductAsync(account, product.ProductId, offer, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            await offers
+                .SaveBatchAsync(
+                    account,
+                    [
+                        new SanfBox.Application.Catalogue.ProductWithOffer(
+                            new SanfBox.Domain.Catalogue.CatalogueProduct(
+                                Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture),
+                                account,
+                                identity,
+                                body.Title!.Trim(),
+                                titleInferred: false,
+                                sourceCategory: null,
+                                approvedCategory: null,
+                                [],
+                                DateTimeOffset.UtcNow),
+                            offer,
+                            []),
+                    ],
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         return Results.Ok(OfferView(offer));
     }
     catch (ArgumentException error)
@@ -3055,6 +3095,11 @@ internal sealed record SupplierModel(string? Kind, string? Value, string? Title,
 internal sealed record CatalogueOfferModel(
     string? OfferId,
     string? SupplierId,
+
+    /// <summary>The product's name. Required: a product always has one, and an offer with no product is invisible to the name
+    /// and category filters.</summary>
+    string? Title,
+
     string? Sku,
     string? Variant,
     string? SaleUnit,

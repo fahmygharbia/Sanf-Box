@@ -157,6 +157,8 @@ public sealed class ImportService
         }
 
         var existing = await _offers.ListOffersAsync(accountId, cancellationToken).ConfigureAwait(false);
+        var products = await _offers.ListProductsAsync(accountId, cancellationToken).ConfigureAwait(false);
+        var productsByIdentity = products.ToDictionary(product => product.IdentityKey, StringComparer.Ordinal);
         var written = 0;
 
         foreach (var draft in preview.Rows)
@@ -166,13 +168,23 @@ public sealed class ImportService
                 && !string.IsNullOrWhiteSpace(draft.Sku)
                 && string.Equals(offer.SourceSku, draft.Sku, StringComparison.OrdinalIgnoreCase));
 
+            // Every row belongs to a product, and the product is its supplier plus its name: the same name from another
+            // supplier is another product, so nothing here can merge two suppliers' catalogues.
+            var identity = SanfBox.Domain.Catalogue.ProductIdentity.For(supplierId, draft.Title);
+            productsByIdentity.TryGetValue(identity, out var product);
+
             var tiers = Tiers(draft);
             if (tiers.Count == 0)
             {
                 // Nothing to price: the row becomes an offer with no revision rather than a made-up price of zero.
                 if (match is null)
                 {
-                    await _offers.SaveOfferAsync(OfferOf(Guid.NewGuid().ToString("N"), accountId, supplierId, draft, []), cancellationToken).ConfigureAwait(false);
+                    product = await EnsureProductAsync(accountId, identity, draft, product, cancellationToken).ConfigureAwait(false);
+                    productsByIdentity[identity] = product;
+
+                    await _offers
+                        .SaveOfferForProductAsync(accountId, product.ProductId, OfferOf(Guid.NewGuid().ToString("N"), accountId, supplierId, draft, []), cancellationToken)
+                        .ConfigureAwait(false);
                     written++;
                 }
 
@@ -187,15 +199,15 @@ public sealed class ImportService
                 FieldSource.Text,
                 "import:" + run.Id);
 
-            if (match is null)
-            {
-                await _offers.SaveOfferAsync(OfferOf(Guid.NewGuid().ToString("N"), accountId, supplierId, draft, [revision]), cancellationToken).ConfigureAwait(false);
-                written++;
-                continue;
-            }
+            product = await EnsureProductAsync(accountId, identity, draft, product, cancellationToken).ConfigureAwait(false);
+            productsByIdentity[identity] = product;
 
-            // An offer that already exists keeps its history: this import appends a revision and never rewrites one.
-            await _offers.SaveOfferAsync(OfferOf(match.OfferId, accountId, supplierId, draft, [revision]), cancellationToken).ConfigureAwait(false);
+            // A new row becomes an offer under its product; an offer that already exists keeps its history, because this import
+            // appends a revision and never rewrites one.
+            var offerId = match?.OfferId ?? Guid.NewGuid().ToString("N");
+            await _offers
+                .SaveOfferForProductAsync(accountId, product.ProductId, OfferOf(offerId, accountId, supplierId, draft, [revision]), cancellationToken)
+                .ConfigureAwait(false);
             written++;
         }
 
@@ -260,7 +272,7 @@ public sealed class ImportService
         var product = new CatalogueProduct(
             productId,
             accountId,
-            "manual:" + (draft.Sku ?? draft.Title).ToLowerInvariant(),
+            SanfBox.Domain.Catalogue.ProductIdentity.For(input.SupplierId!, draft.Title),
             draft.Title,
             titleInferred: false,
             sourceCategory: null,
@@ -386,7 +398,7 @@ public sealed class ImportService
             var product = new CatalogueProduct(
                 productId,
                 accountId,
-                "picture:" + ImportValidator.DigestOf(picture.Bytes)[..32],
+                SanfBox.Domain.Catalogue.ProductIdentity.For(supplierId, draft.Title),
                 draft.Title,
                 titleInferred: true,
                 sourceCategory: null,
@@ -455,6 +467,38 @@ public sealed class ImportService
     /// The offer a row becomes. The minimum order is the row's own cell when it had one, and the floor of one when it did not:
     /// the floor is what a sale is, not something the supplier said, so the source says so and the reading stays Unknown.
     /// </summary>
+    /// <summary>
+    /// The product this row belongs to: the one already holding its identity, or a new one. A product always has a name - the
+    /// identity refuses one without - and its identity is its supplier plus that name, so the same name from another supplier is
+    /// another product.
+    /// </summary>
+    private async Task<CatalogueProduct> EnsureProductAsync(
+        string accountId,
+        string identity,
+        ImportDraft draft,
+        CatalogueProduct? product,
+        CancellationToken cancellationToken)
+    {
+        if (product is not null)
+        {
+            return product;
+        }
+
+        var created = new CatalogueProduct(
+            Guid.NewGuid().ToString("N"),
+            accountId,
+            identity,
+            draft.Title,
+            titleInferred: false,
+            sourceCategory: draft.Category,
+            approvedCategory: null,
+            [],
+            _clock.GetUtcNow());
+
+        await _offers.SaveProductAsync(created, cancellationToken).ConfigureAwait(false);
+        return created;
+    }
+
     private static SupplierOffer OfferOf(
         string offerId,
         string accountId,

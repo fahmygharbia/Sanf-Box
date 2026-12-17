@@ -511,6 +511,45 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AManualOfferIsRefusedWithoutAProductNameAndFoundByOneWhenItHasIt()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        // A product always has a name: a write with none is refused rather than stored nameless and lost from every filter.
+        var refused = await _owner.PostAsJsonAsync(
+            "/api/catalogue/offers",
+            new { supplierId = "supplier-1", sku = "SKU-NAME" },
+            cancellationToken);
+        await ExpectAsync(refused, HttpStatusCode.BadRequest, "an offer with no product name");
+
+        var created = await _owner.PostAsJsonAsync(
+            "/api/catalogue/offers",
+            new { supplierId = "supplier-1", sku = "SKU-NAME", title = "شامبو جوز الهند" },
+            cancellationToken);
+        await ExpectAsync(created, HttpStatusCode.OK, "an offer with a product name");
+
+        // The same name from a second supplier: another product, and both are found by the name.
+        var second = await _owner.PostAsJsonAsync(
+            "/api/catalogue/offers",
+            new { supplierId = "supplier-2", sku = "SKU-NAME-2", title = "شامبو جوز الهند" },
+            cancellationToken);
+        await ExpectAsync(second, HttpStatusCode.OK, "the same name from another supplier");
+
+        // The hole this closes: the manual route used to write the offer with no product, so a name filter could not see it.
+        var byName = await _owner.GetFromJsonAsync<ResultsView>(
+            "/api/catalogue/results?name=" + Uri.EscapeDataString("شامبو جوز الهند"),
+            cancellationToken);
+        Assert.NotNull(byName);
+        Assert.Contains(byName!.Rows, row => row.Sku == "SKU-NAME");
+        Assert.Contains(byName.Rows, row => row.Sku == "SKU-NAME-2");
+
+        // Two suppliers, two products, each offer under its own: the same name never merges them.
+        var suppliers = byName.Rows.Where(row => row.Sku is "SKU-NAME" or "SKU-NAME-2").Select(row => row.SupplierId).Distinct().ToList();
+        Assert.Equal(2, suppliers.Count);
+        Assert.Equal(0, byName.Unlinked);
+    }
+
+    [Fact]
     public async Task AComparisonOverHttpIsThePickedRowsAndNeverAnotherAccounts()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -1210,3 +1249,8 @@ internal sealed record ContactView(
     IReadOnlyList<ContactRow> Contacts);
 
 internal sealed record ContactRow(string Kind, string Value, string? Link);
+
+/// <summary>The results answer as the screen reads it, including how many offers carry no product at all.</summary>
+internal sealed record ResultsView(int Cap, bool More, int Unlinked, IReadOnlyList<ResultRowView> Rows);
+
+internal sealed record ResultRowView(string OfferId, string SupplierId, string? Title, string? Sku, string? Unit, decimal? Price, DateTimeOffset? ReadAt, string? Source);

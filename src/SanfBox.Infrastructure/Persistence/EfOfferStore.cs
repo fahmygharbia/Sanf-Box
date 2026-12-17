@@ -238,7 +238,28 @@ public sealed class EfOfferStore : IOfferStore
         return [.. rows.Select(row => ToProduct(row, [.. variants.Where(variant => variant.ProductId == row.Id).Select(variant => variant.Name)]))];
     }
 
-    public async Task SaveOfferAsync(SupplierOffer offer, CancellationToken cancellationToken)
+    public Task SaveOfferAsync(SupplierOffer offer, CancellationToken cancellationToken) =>
+        UpsertAsync(offer, productId: null, cancellationToken);
+
+    /// <summary>
+    /// The same upsert, with the product it prices set on the row. A new offer comes through here or through the batch, so no
+    /// write in the product can leave an offer with no product behind it.
+    /// </summary>
+    public Task SaveOfferForProductAsync(string accountId, string productId, SupplierOffer offer, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(productId);
+        ArgumentNullException.ThrowIfNull(offer);
+
+        if (!string.Equals(offer.AccountId, accountId, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("this offer belongs to another account");
+        }
+
+        return UpsertAsync(offer, productId, cancellationToken);
+    }
+
+    private async Task UpsertAsync(SupplierOffer offer, string? productId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(offer);
 
@@ -267,6 +288,12 @@ public sealed class EfOfferStore : IOfferStore
         row.StockState = offer.StockState;
         row.StockQuantity = offer.StockQuantity;
         row.SourceUpdatedAt = offer.SourceUpdatedAt;
+
+        // Only set when a product was given: the append-price path re-saves a row and must not clear the link it already has.
+        if (productId is not null)
+        {
+            row.ProductId = productId;
+        }
 
         var stored = await context.OfferPriceRevisions
             .Where(revision => revision.OfferId == offer.OfferId)

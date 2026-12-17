@@ -23,8 +23,20 @@ public interface IOfferStore
 
     Task<IReadOnlyList<CatalogueProduct>> ListProductsAsync(string accountId, CancellationToken cancellationToken);
 
-    /// <summary>Saves an offer and appends any revision it carries that is not stored yet. Revisions are never rewritten.</summary>
+    /// <summary>
+    /// Saves an offer and appends any revision it carries that is not stored yet. Revisions are never rewritten.
+    ///
+    /// This path does not set the offer's product: it exists for the append-price route, which re-saves a row that already has one.
+    /// A new offer goes through <see cref="SaveOfferForProductAsync"/> or <see cref="SaveBatchAsync"/>, so it cannot be written
+    /// with no product and then vanish from every name and category filter.
+    /// </summary>
     Task SaveOfferAsync(SupplierOffer offer, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Saves an offer against the product it prices, for a product that already exists. The link is the point: a row with no
+    /// product is invisible to the name and category filters.
+    /// </summary>
+    Task SaveOfferForProductAsync(string accountId, string productId, SupplierOffer offer, CancellationToken cancellationToken);
 
     Task<SupplierOffer?> FindOfferAsync(string accountId, string offerId, CancellationToken cancellationToken);
 

@@ -208,6 +208,9 @@ public sealed class ImportUploadLimitTests
 
         public Task<IReadOnlyList<SanfBox.Domain.Catalogue.CatalogueProduct>> ListProductsAsync(string accountId, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<SanfBox.Domain.Catalogue.CatalogueProduct>>([]);
 
+        public Task SaveOfferForProductAsync(string accountId, string productId, SanfBox.Domain.Catalogue.SupplierOffer offer, CancellationToken cancellationToken) =>
+            SaveOfferAsync(offer, cancellationToken);
+
         public Task SaveOfferAsync(SanfBox.Domain.Catalogue.SupplierOffer offer, CancellationToken cancellationToken) => throw new InvalidOperationException("nothing should be written");
 
         public Task<SanfBox.Domain.Catalogue.SupplierOffer?> FindOfferAsync(string accountId, string offerId, CancellationToken cancellationToken) => Task.FromResult<SanfBox.Domain.Catalogue.SupplierOffer?>(null);
