@@ -41,8 +41,10 @@ public sealed class EvidenceCountTests
     public void TheLedgerQuotesNoTestTotalsItCannotCheck()
     {
         var ledger = Path.Combine(RepositoryRoot(), "docs", "commercial", "PILOT-EXECUTION.md");
+        // Every shape a total takes: "234 tests", "310 unit tests", "21 database tests", and the "Tests: unit 458" lead-in.
+        // The first version of this guard only caught the last shape, which is how four totals in three rows survived it.
         var totals = new Regex(
-            @"Tests:[^|\n]*\b(unit|sources|documents|architecture|database)\s+\d+",
+            @"\b\d+\s+(?:unit\s+|database\s+|sources\s+|documents\s+|architecture\s+)?tests?\b|Tests:[^|\n]*\d+",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         var found = totals.Matches(File.ReadAllText(ledger))
