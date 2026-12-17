@@ -313,6 +313,46 @@ public sealed class PilotOrderRouteTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TheOperatorDeliversTheFileAndASecondOneIsRefused()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var reference = await PlaceAsync();
+
+        await _owner.PostAsJsonAsync(
+            $"/api/orders/{reference}/confirm",
+            new { settlementReference = "bank-7781", amount = 4200m, verifiedBy = "operator@sanfbox" },
+            cancellationToken);
+
+        // A delivered pack is a document: the extension is checked before anything is kept.
+        using var wrongKind = new MultipartFormDataContent();
+        var text = new ByteArrayContent("not a pack"u8.ToArray());
+        text.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("text/plain");
+        wrongKind.Add(text, "file", "notes.txt");
+        var refused = await _owner.PostAsync($"/api/orders/{reference}/file", wrongKind, cancellationToken);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+
+        var delivered = await DeliverAsync(reference, [1, 2, 3, 4]);
+        Assert.Equal(HttpStatusCode.OK, delivered.StatusCode);
+
+        var order = await OrderAsync(reference);
+        Assert.True(order.CanDownload);
+
+        // The file the buyer receives is the one that was delivered, and it is not replaced afterwards.
+        var again = await DeliverAsync(reference, [9, 9, 9]);
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+    }
+
+    private async Task<HttpResponseMessage> DeliverAsync(string reference, byte[] bytes)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(bytes);
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        form.Add(file, "file", "package.xlsx");
+        return await _owner.PostAsync($"/api/orders/{reference}/file", form, cancellationToken);
+    }
+
+    [Fact]
     public async Task AStrangerCanDoNoneOfIt()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

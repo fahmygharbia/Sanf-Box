@@ -2862,6 +2862,79 @@ app.MapPost("/api/publications/{token}/code", async (
         : Results.NotFound(new { error = "اللينك ده مش موجود." });
 }).RequireAuthorization("Admin");
 
+// The operator delivers the file they built. A pack is built in the console, so the person who built it is the one who knows which
+// artefact the buyer bought; this route takes that artefact and keeps it with the order exactly as it arrived.
+app.MapPost("/api/orders/{reference}/file", async (
+    string reference,
+    HttpRequest request,
+    [FromServices] SanfBox.Application.Publishing.IPilotOrderStore? orders,
+    TimeProvider clock,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (orders is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var order = await orders.FindAsync(reference, cancellationToken).ConfigureAwait(false);
+    if (order is null || order.AccountId != account)
+    {
+        return Results.NotFound(new { error = "الأوردر ده مش موجود." });
+    }
+
+    if (!request.HasFormContentType)
+    {
+        return Results.BadRequest(new { error = "الملف لازم يتبعت مع الطلب." });
+    }
+
+    var form = await request.ReadFormAsync(cancellationToken).ConfigureAwait(false);
+    var upload = form.Files.GetFile("file");
+    if (upload is null || upload.Length == 0)
+    {
+        return Results.BadRequest(new { error = "مفيش ملف في الطلب." });
+    }
+
+    // A delivered pack is a document, and a cap keeps a mistake from filling the table.
+    const long cap = 8L * 1024 * 1024;
+    if (upload.Length > cap)
+    {
+        return Results.BadRequest(new { error = "الملف أكبر من الحد المسموح. الملفات اللي بتتبعت للمشتري مستندات، مش صور." });
+    }
+
+    var extension = System.IO.Path.GetExtension(upload.FileName).TrimStart('.').ToLowerInvariant();
+    if (extension is not ("xlsx" or "pdf" or "docx"))
+    {
+        return Results.BadRequest(new { error = "الملف لازم يكون xlsx أو pdf أو docx." });
+    }
+
+    using var buffer = new MemoryStream();
+    await upload.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
+
+    var now = clock.GetUtcNow();
+    try
+    {
+        order = order.AttachFile(System.IO.Path.GetFileName(upload.FileName), extension, buffer.ToArray(), now);
+    }
+    catch (InvalidOperationException error)
+    {
+        return Results.Conflict(new { error = error.Message });
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+
+    await orders.SaveAsync(order, cancellationToken).ConfigureAwait(false);
+    return Results.Ok(PilotOrderViews.Of(order, now));
+}).RequireAuthorization("Admin").DisableAntiforgery();
+
 // The buyer's page. It arrives with the token and no account, like the download itself, and it prints only what the order and the
 // configuration hold: the amount, whether the file is ready, the two values the owner set, and nothing invented between them.
 app.MapGet("/api/orders/page/{token}", async (
