@@ -56,7 +56,6 @@ const routes = [
   { name: 'admin-jobs', path: '/admin/jobs' },
   { name: 'admin-cache', path: '/admin/cache' },
   { name: 'admin-settings', path: '/admin/settings' },
-  { name: 'admin-package', path: '/admin/package' },
   {
     // The typed product, saved: the write and its sentence, not the empty form.
     name: 'admin-import-product',
@@ -101,6 +100,14 @@ const routes = [
   { name: 'reset', path: '/reset', anonymous: true },
   { name: 'admin-suppliers', path: '/admin/suppliers' },
   { name: 'admin-email-template', path: '/admin/email/template' },
+  {
+    // Last, because this screen shows what the writes above produced. Photographed before them, the 390 pass showed four rows
+    // and the wider passes six - the first context captured the package before its own imports and every later context after
+    // them - so a comparison of widths was a comparison of two different datasets. countRows turns that into a check.
+    name: 'admin-package',
+    path: '/admin/package',
+    countRows: '.preview-table tbody tr',
+  },
 ];
 
 const widths = [390, 768, 1440];
@@ -108,6 +115,9 @@ const schemes = ['light', 'dark'];
 
 /** A digest per file, so the light and dark passes can be compared rather than assumed different. */
 const digests = new Map();
+
+/** How many rows a screen showed, per route, width and scheme, for the screens where the count is the point. */
+const rowCounts = new Map();
 
 const main = async () => {
   await mkdir(out, { recursive: true });
@@ -158,6 +168,10 @@ const main = async () => {
             throw new Error(`${route.name} (${route.path}) rendered no content inside its shell at ${width}px ${scheme}: the shell drew ${rendered.shell ?? 'nothing'} and the outlet was empty`);
           }
 
+          if (route.countRows) {
+            rowCounts.set(`${route.name}|${width}|${scheme}`, await page.locator(route.countRows).count());
+          }
+
           const file = path.join(out, `${route.name}-${width}-${scheme}.png`);
           await page.screenshot({ path: file, fullPage: true });
           digests.set(`${route.name}-${width}-${scheme}`, createHash('sha256').update(await readFile(file)).digest('hex'));
@@ -188,7 +202,23 @@ const main = async () => {
     throw new Error(`these captures are identical in light and dark, so one theme was captured twice: ${identical.join(', ')}`);
   }
 
-  process.stdout.write(`captured ${written} screens into ${out}, and every light/dark pair differs\n`);
+  // One screen photographed at several widths has to show the same rows in every one of them, or the widths are not comparable.
+  const shown = new Map();
+  for (const [key, count] of rowCounts) {
+    const [name, width, scheme] = key.split('|');
+    if (!shown.has(name)) {
+      shown.set(name, []);
+    }
+    shown.get(name).push(`${width}px ${scheme}: ${count}`);
+  }
+
+  for (const [name, counts] of shown) {
+    if (new Set(counts.map((entry) => entry.split(': ')[1])).size > 1) {
+      throw new Error(`${name} showed a different number of rows at different widths, so the captures are not comparable: ${counts.join(', ')}`);
+    }
+  }
+
+  process.stdout.write(`captured ${written} screens into ${out}, every light/dark pair differs, and every counted screen shows one number of rows\n`);
 };
 
 await main();

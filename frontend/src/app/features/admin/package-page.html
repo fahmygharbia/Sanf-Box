@@ -62,7 +62,7 @@
                 <td dir="ltr">{{ row.sku || '—' }}</td>
                 <td>{{ row.unit || '—' }}</td>
                 <td>{{ money(row.price, row.currency) }}</td>
-                <td dir="ltr">{{ row.source || '—' }}</td>
+                <td dir="ltr">{{ breakableSource(row.source) || '—' }}</td>
                 <td class="muted">{{ row.readAt ? stamp(row.readAt) : '—' }}</td>
                 <td>
                   @for (problem of rowProblems(row); track problem) {

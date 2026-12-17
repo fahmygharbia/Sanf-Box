@@ -26,6 +26,15 @@ export const money = (value: number | null | undefined, currency: string | null 
   return mark ? `${amount} ${mark}` : amount;
 };
 
+/**
+ * A source address as a narrow table cell can hold it. A URL is one value, so it may only break where it already has a boundary -
+ * after a slash or a dot - and never inside a host: with the cell free to break anywhere, the 768px capture printed one address
+ * as "https://sampl" / "e-" / "supplier.exa" / "mple/p/1", which is confetti rather than a source. A zero-width space at those
+ * boundaries gives the browser exactly those chances and no others, so the column can stay narrow and the address still reads.
+ */
+export const breakableSource = (value: string | null | undefined): string =>
+  String(value ?? '').replace(/([/.])/g, '$1\u200b');
+
 export const orDash = (value: string | number | null | undefined): string =>
   value === null || value === undefined || value === '' ? '—' : String(value);
 

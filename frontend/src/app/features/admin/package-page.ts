@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { arabicDigits, money, stamp } from '../../core/format';
+import { arabicDigits, breakableSource, money, stamp } from '../../core/format';
 import { ApiError } from '../../core/models';
 import { ResultPage, ResultRow, ResultsApi } from '../../core/results';
 import { Supplier, SuppliersApi } from '../../core/suppliers';
@@ -27,6 +27,7 @@ export class PackagePage implements OnInit {
   protected readonly arabicDigits = arabicDigits;
   protected readonly money = money;
   protected readonly stamp = stamp;
+  protected readonly breakableSource = breakableSource;
 
   protected readonly suppliers = signal<Supplier[]>([]);
   protected readonly supplierId = signal('');
