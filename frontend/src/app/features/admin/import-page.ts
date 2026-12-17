@@ -2,10 +2,23 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { FormsModule } from '@angular/forms';
 
 import { arabicDigits, stamp } from '../../core/format';
-import { ImportsApi, ImportOutcome, ImportRun } from '../../core/imports';
+import { ImportsApi, ImportOutcome, ImportRun, ManualProductResult } from '../../core/imports';
 import { ApiError } from '../../core/models';
 import { Supplier, SuppliersApi } from '../../core/suppliers';
 import { TableWrap } from '../../core/table-wrap';
+
+/** The fields a typed product carries, as the form holds them - every one a string, because a form is text until the API reads it. */
+interface ManualDraft {
+  title: string;
+  sku: string;
+  category: string;
+  unitPrice: string;
+  cartonPrice: string;
+  currency: string;
+  unit: string;
+  unitsPerCarton: string;
+  minimumOrder: string;
+}
 
 /**
  * The import screen: a file the operator already has, read first and stored only when they say so.
@@ -36,6 +49,33 @@ export class ImportPage implements OnInit {
   protected readonly error = signal('');
   protected readonly notice = signal('');
   protected readonly runs = signal<ImportRun[]>([]);
+
+  /** A product typed in by hand. The name is the only field the route insists on, so the form asks for it and offers the rest. */
+  protected readonly draft = signal<ManualDraft>({
+    title: '',
+    sku: '',
+    category: '',
+    unitPrice: '',
+    cartonPrice: '',
+    currency: 'EGP',
+    unit: '',
+    unitsPerCarton: '',
+    minimumOrder: '',
+  });
+  protected readonly draftImage = signal<File | null>(null);
+  protected readonly savingProduct = signal(false);
+  protected readonly productNote = signal('');
+  protected readonly productError = signal('');
+  protected readonly productFaults = signal<string[]>([]);
+  /** Kept for support rather than shown: the two rows the last typed product created. */
+  protected readonly lastProductIds = signal<string[]>([]);
+
+  /** A batch of pictures, each becoming a product whose name comes from its file name. */
+  protected readonly batch = signal<File[]>([]);
+  protected readonly sendingBatch = signal(false);
+  protected readonly batchNote = signal('');
+  protected readonly batchError = signal('');
+  protected readonly batchFaults = signal<string[]>([]);
 
   ngOnInit(): void {
     this.loadSuppliers();
@@ -119,6 +159,88 @@ export class ImportPage implements OnInit {
       error: (failure: { error?: ApiError }) => {
         this.error.set(failure?.error?.error ?? 'مقدرتش أحفظ الاستيراد.');
         this.committing.set(false);
+      },
+    });
+  }
+
+  /** One field of the typed product, so the form does not need a signal per input. */
+  protected setField(field: keyof ManualDraft, value: string): void {
+    this.draft.set({ ...this.draft(), [field]: value });
+  }
+
+  protected chooseProductImage(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.draftImage.set(input.files && input.files.length > 0 ? input.files[0] : null);
+  }
+
+  /**
+   * Saves the typed product. A refusal carries the route's own reasons - a name that is missing, a price that is not a
+   * number - and they are shown as they came rather than translated into a single "it failed".
+   */
+  protected saveProduct(): void {
+    const draft = this.draft();
+    this.savingProduct.set(true);
+    this.productError.set('');
+    this.productNote.set('');
+    this.productFaults.set([]);
+
+    this.imports
+      .createProduct({ supplierId: this.supplierId(), ...draft }, this.draftImage())
+      .subscribe({
+        next: (result: ManualProductResult) => {
+          this.lastProductIds.set([result.productId ?? '', result.offerId ?? '']);
+          // The ids are not something a person reads, so the sentence says what happened rather than which opaque row it was.
+          this.productNote.set('اتسجل المنتج، والصف اللي بيحمل سعره اتعمل معاه.');
+          this.savingProduct.set(false);
+          this.draft.set({ ...draft, title: '', sku: '', category: '', unitPrice: '', cartonPrice: '', unitsPerCarton: '', minimumOrder: '' });
+          this.draftImage.set(null);
+          this.loadRuns();
+        },
+        error: (failure: { error?: ManualProductResult }) => {
+          const body = failure?.error;
+          this.productError.set(body?.error ?? 'المنتج مش اتسجل.');
+          this.productFaults.set([
+            ...(body?.faults ?? []).map((fault) => fault.detail),
+            ...(body?.rowFaults ?? []).map((fault) => `${this.fieldLabel(fault.field)}: ${fault.detail}`),
+          ]);
+          this.savingProduct.set(false);
+        },
+      });
+  }
+
+  protected chooseBatch(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.batch.set(input.files ? [...input.files] : []);
+  }
+
+  /** Sends the batch. Each picture that is refused is named with its reason; the rest still goes in. */
+  protected sendBatch(): void {
+    if (this.batch().length === 0 || !this.supplierId()) {
+      this.batchError.set('اختار المورد والصور الأول.');
+      return;
+    }
+
+    this.sendingBatch.set(true);
+    this.batchError.set('');
+    this.batchNote.set('');
+    this.batchFaults.set([]);
+
+    this.imports.createFromPictures(this.supplierId(), this.batch()).subscribe({
+      next: (outcome) => {
+        this.batchNote.set(`اتعمل ${this.arabicDigits(outcome.committed)} منتج من ${this.arabicDigits(outcome.rows)} صورة.`);
+        this.batchFaults.set([...outcome.faults.map((fault) => fault.detail), ...outcome.rowFaults.map((fault) => `${fault.detail}`)]);
+        this.sendingBatch.set(false);
+        this.batch.set([]);
+        this.loadRuns();
+      },
+      error: (failure: { error?: { error?: string; faults?: { detail: string }[]; rowFaults?: { field: string; detail: string }[] } }) => {
+        const body = failure?.error;
+        this.batchError.set(body?.error ?? 'الصور مش اترفعت.');
+        this.batchFaults.set([
+          ...(body?.faults ?? []).map((fault) => fault.detail),
+          ...(body?.rowFaults ?? []).map((fault) => `${this.fieldLabel(fault.field)}: ${fault.detail}`),
+        ]);
+        this.sendingBatch.set(false);
       },
     });
   }

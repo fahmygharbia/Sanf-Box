@@ -1,4 +1,4 @@
-<section class="card">
+<section class="card import-page">
   <h1>استيراد</h1>
   <p class="hint">
     ملف عندك بالفعل، بيتقرا الأول ومفيش حاجة بتتحفظ غير لما تقول. القراءة بتوريك كل صف وكل مشكلة فيه قبل الحفظ، عشان
@@ -93,6 +93,101 @@
       </table>
     </app-table-wrap>
   }
+
+  <h2>منتج بإيدك</h2>
+  <p class="hint">الاسم بس هو المطلوب. الباقي لو عندك، ولو مفيش صورة ممكن تسيبه.</p>
+
+  @if (productError()) {
+    <p class="hint warn-text" role="alert">{{ productError() }}</p>
+  }
+  @if (productNote()) {
+    <p class="hint ok-text">{{ productNote() }}</p>
+  }
+  @if (productFaults().length > 0) {
+    <ul class="tags faults">
+      @for (fault of productFaults(); track fault) {
+        <li class="fault">{{ fault }}</li>
+      }
+    </ul>
+  }
+
+  <div class="form-row">
+    <label>
+      <span>الاسم</span>
+      <input type="text" [value]="draft().title" (input)="setField('title', $any($event.target).value)" placeholder="شامبو جوز الهند ٤٠٠ مل" />
+    </label>
+    <label>
+      <span>الكود</span>
+      <input type="text" dir="ltr" [value]="draft().sku" (input)="setField('sku', $any($event.target).value)" placeholder="SB-1001" />
+    </label>
+    <label>
+      <span>التصنيف</span>
+      <input type="text" [value]="draft().category" (input)="setField('category', $any($event.target).value)" />
+    </label>
+    <label>
+      <span>سعر الوحدة</span>
+      <input type="text" dir="ltr" [value]="draft().unitPrice" (input)="setField('unitPrice', $any($event.target).value)" placeholder="48.00" />
+    </label>
+    <label>
+      <span>سعر الكرتونة</span>
+      <input type="text" dir="ltr" [value]="draft().cartonPrice" (input)="setField('cartonPrice', $any($event.target).value)" placeholder="576.00" />
+    </label>
+    <label>
+      <span>الوحدة</span>
+      <input type="text" [value]="draft().unit" (input)="setField('unit', $any($event.target).value)" placeholder="كرتونة" />
+    </label>
+    <label>
+      <span>الكرتونة كام</span>
+      <input type="text" dir="ltr" [value]="draft().unitsPerCarton" (input)="setField('unitsPerCarton', $any($event.target).value)" placeholder="12" />
+    </label>
+    <label>
+      <span>أقل طلب</span>
+      <input type="text" dir="ltr" [value]="draft().minimumOrder" (input)="setField('minimumOrder', $any($event.target).value)" placeholder="12" />
+    </label>
+    <label>
+      <span>صورة (اختياري)</span>
+      <input type="file" accept="image/*" (change)="chooseProductImage($event)" />
+    </label>
+  </div>
+
+  <div class="actions">
+    <button class="primary" type="button" (click)="saveProduct()" [disabled]="savingProduct()">
+      {{ savingProduct() ? 'بنسجل…' : 'سجّل المنتج' }}
+    </button>
+  </div>
+
+  <h2>دفعة صور</h2>
+  <p class="hint">
+    كل صورة بتتحول لمنتج، واسمه بيتاخد من اسم الملف وميتعلم عليه إنه مستنتج. الصورة اللي مش مقبولة بتتسمى ومعاها السبب،
+    والباقي بيدخل.
+  </p>
+
+  @if (batchError()) {
+    <p class="hint warn-text" role="alert">{{ batchError() }}</p>
+  }
+  @if (batchNote()) {
+    <p class="hint ok-text">{{ batchNote() }}</p>
+  }
+  @if (batchFaults().length > 0) {
+    <ul class="tags faults">
+      @for (fault of batchFaults(); track fault) {
+        <li class="fault">{{ fault }}</li>
+      }
+    </ul>
+  }
+
+  <div class="form-row">
+    <label>
+      <span>الصور</span>
+      <input type="file" accept="image/*" multiple (change)="chooseBatch($event)" />
+    </label>
+  </div>
+
+  <div class="actions">
+    <button class="primary" type="button" (click)="sendBatch()" [disabled]="sendingBatch()">
+      {{ sendingBatch() ? 'بنرفع…' : 'ارفع الصور' }}
+    </button>
+  </div>
 
   <h2>الاستيرادات اللي فاتت</h2>
   @if (runs().length === 0) {

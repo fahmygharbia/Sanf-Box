@@ -92,4 +92,51 @@ export class ImportsApi {
   list(): Observable<ImportRun[]> {
     return this.http.get<ImportRun[]>(`${API_BASE}/imports`);
   }
+
+  /** A product an operator types in, with an optional picture. The same rules a file's row goes through apply here. */
+  createProduct(fields: ManualProduct, image: File | null): Observable<ManualProductResult> {
+    const body = new FormData();
+    for (const [key, value] of Object.entries(fields)) {
+      if (value) {
+        body.append(key, value);
+      }
+    }
+    if (image) {
+      body.append('image', image, image.name);
+    }
+    return this.http.post<ManualProductResult>(`${API_BASE}/imports/products`, body);
+  }
+
+  /** A batch of pictures: each one becomes a product whose name is inferred from its file name. */
+  createFromPictures(supplierId: string, files: File[]): Observable<ImportOutcome> {
+    const body = new FormData();
+    body.append('supplierId', supplierId);
+    for (const file of files) {
+      body.append('files', file, file.name);
+    }
+    return this.http.post<ImportOutcome>(`${API_BASE}/imports/pictures`, body);
+  }
+}
+
+/** The fields a typed product carries, named as the route reads them. */
+export interface ManualProduct {
+  supplierId: string;
+  title: string;
+  sku?: string;
+  category?: string;
+  unitPrice?: string;
+  cartonPrice?: string;
+  currency?: string;
+  unit?: string;
+  unitsPerCarton?: string;
+  minimumOrder?: string;
+}
+
+/** What the typed product answers: the two ids it created, or the faults that stopped it. */
+export interface ManualProductResult {
+  productId?: string;
+  offerId?: string;
+  error?: string;
+  faults?: ImportFault[];
+  rowFaults?: ImportRowFault[];
 }

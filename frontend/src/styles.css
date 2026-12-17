@@ -1485,6 +1485,12 @@ select {
   font-size: 14px;
 }
 
+/* The import page holds three jobs under one heading, so its sections need air between them: the first render had "منتج بإيدك"
+   sitting against the button above it. */
+.import-page h2 {
+  margin: 26px 0 6px;
+}
+
 /* The import screen's tables have seven columns of their own. The shared pack widths are written for the pack screen's eight,
    and under them the product name was squeezed to three lines, so this table names its own - the name gets the room, and the
    problem column may wrap because a sentence is the thing that has to be read there. */
