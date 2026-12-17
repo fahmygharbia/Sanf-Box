@@ -48,8 +48,8 @@
                   <ul class="tags">
                     @for (source of row.sources; track source.identityKey) {
                       <li [title]="source.value">
-                        {{ kindLabel(source.kind) }} · <span dir="ltr">{{ sourceLabel(source.value) }}</span> ·
-                        {{ statusLabel(source.status) }}
+                        <span class="source-value" dir="ltr">{{ sourceLabel(source.value) }}</span>
+                        <span class="source-meta">{{ kindLabel(source.kind) }} · {{ statusLabel(source.status) }}</span>
                       </li>
                     }
                   </ul>
@@ -62,15 +62,22 @@
                 } @else {
                   <button class="ghost" type="button" (click)="askVisibility(row, 'Visible')">رجّع ظهوره</button>
                 }
+                <!-- Two moves per source, not three: only the states it can actually go to next. A proposed source can be
+                     accepted or refused; an accepted one can be paused or refused; a paused one goes back to accepted or is
+                     refused; a refused one can be accepted again. Offering all three at once, as this did, read as debris -
+                     five buttons in a 197px cell - and asked the operator to choose a move that would change nothing. -->
                 @for (source of row.sources; track source.identityKey) {
-                  @if (source.status !== 'Qualified') {
+                  @if (source.status === 'Proposed') {
                     <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">اقبل {{ kindLabel(source.kind) }}</button>
-                  }
-                  @if (source.status !== 'Denied') {
                     <button class="ghost" type="button" (click)="askSource(row, source, 'Denied')">ارفض {{ kindLabel(source.kind) }}</button>
-                  }
-                  @if (source.status !== 'Paused') {
+                  } @else if (source.status === 'Qualified') {
                     <button class="ghost" type="button" (click)="askSource(row, source, 'Paused')">وقّف {{ kindLabel(source.kind) }}</button>
+                    <button class="ghost" type="button" (click)="askSource(row, source, 'Denied')">ارفض {{ kindLabel(source.kind) }}</button>
+                  } @else if (source.status === 'Paused') {
+                    <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">رجّع {{ kindLabel(source.kind) }}</button>
+                    <button class="ghost" type="button" (click)="askSource(row, source, 'Denied')">ارفض {{ kindLabel(source.kind) }}</button>
+                  } @else {
+                    <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">اقبل {{ kindLabel(source.kind) }}</button>
                   }
                 }
                 <button class="ghost" type="button" (click)="openTrail(row)">السجل</button>

@@ -1703,6 +1703,37 @@ select {
   flex-wrap: wrap;
 }
 
+/* A source tag is a sentence - kind, value, status - not the single word the general tag rule assumes. Clipped as one word
+   it lost both ends that matter: an ellipsis in an RTL tag eats the start of the address, and the status after it never
+   appeared at all, so a row read "...ple-supplier.example" with no state. It wraps inside its cell instead. */
+.directory-table .tags li {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  /* Breaks fall between the three parts, never inside the domain: "sample-" on one line and "supplier.example" on the next
+     is worse than either. A hyphen inside an address is a break opportunity to a browser, so the value itself is held on one
+     line - it is a domain, and a domain that fits the cell has no reason to be cut. */
+  overflow-wrap: normal;
+}
+
+/* The site comes first and the kind and state under it: the address is the content of this column, and a row of dots and
+   separators wrapping around it was readable only by starting at the end. */
+.directory-table .tags li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.directory-table .source-value {
+  white-space: nowrap;
+}
+
+.directory-table .source-meta {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
 .suppliers-table .supplier-name {
   font-weight: 600;
 }
