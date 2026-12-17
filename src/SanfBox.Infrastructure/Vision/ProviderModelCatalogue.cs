@@ -56,12 +56,12 @@ public sealed class ProviderModelCatalogue : IModelCatalogue
             var live = await GeminiAsync(cancellationToken).ConfigureAwait(false);
             var offered = live.Count > 0 ? live : GeminiDocumented;
 
-            return [.. offered.Where(choice => ModelConfirmation.IsConfirmed("gemini", choice.Id))];
+            return [.. offered.Where(choice => ModelConfirmation.IsOffered("gemini", choice.Id))];
         }
 
         if (string.Equals(provider, "cloudflare", StringComparison.OrdinalIgnoreCase))
         {
-            return [.. CloudflareDocumented.Where(choice => ModelConfirmation.IsConfirmed("cloudflare", choice.Id))];
+            return [.. CloudflareDocumented.Where(choice => ModelConfirmation.IsOffered("cloudflare", choice.Id))];
         }
 
         return [];

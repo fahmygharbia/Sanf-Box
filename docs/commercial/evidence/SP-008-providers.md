@@ -178,13 +178,25 @@ What this build calls now, all confirmed on that date:
 - `gemini-embedding-001` - the current embedding id, in place of `text-embedding-004`.
 - Cloudflare's three ids are unchanged and confirmed against its documentation on the same date.
 
-The rule that stops this going stale silently: `ModelConfirmation` carries the ids with the date they were checked and the
-URL they were read from, the catalogue offers only confirmed ids, and `GeminiVisionReader` refuses an unconfirmed id before
-it sends anything - so a stale configuration fails at the first call instead of costing a run. Tests:
-`ModelConfirmationTests` - every id the screen offers is confirmed, the five retired ids are neither confirmed nor offered,
-the confirmation carries its date and sources, and a reader handed an unconfirmed id refuses with that reason. Both were
-mutation-checked: dropping the refusal fails the reader test, and dropping an id from the confirmed set fails the catalogue
-test.
+Three states, not two, because "not current" and "cannot be called" are different facts:
+
+- **Offered** - the current ids the catalogue may set: `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`,
+  `gemini-embedding-001`.
+- **Legacy but still served** - `gemini-2.5-flash-lite`. Google's deprecation page says on 17 December 2026 that it is not
+  deprecated and remains available until further notice, so a configuration already pointing at it keeps working; the
+  catalogue never offers it to a new one, and the reason and the checked date travel with it in
+  `ModelConfirmation.Legacy`.
+- **Retired** - deprecated past its shutdown date or shut down, and refused outright: `gemini-2.5-flash` and `gemini-2.5-pro`
+  (deprecated 2025-06-17, shutdown 2026-12-01, routing to `gemini-3.5-flash-lite` and `gemini-3.8-flash`), `gemini-2.0-flash`
+  (shut down 2026-06-01) and `text-embedding-004` (shut down 2026-01-14).
+
+`ModelConfirmation` carries the ids with the day they were checked and the URL they were read from; the catalogue offers only
+offered ids; and `GeminiVisionReader` refuses a retired or unknown id before it sends anything, so a stale configuration fails
+at the first call instead of costing a run while an install on a legacy id keeps working. Tests: `ModelConfirmationTests` -
+every id the screen offers is current, a legacy id is usable and not offered and its reason carries the date, a reader on a
+legacy id calls it rather than refusing, the four retired ids are refused and not offered, an unknown id is unusable, the
+confirmation carries its date and sources, and a reader handed a retired id refuses before sending anything. Mutation-checked:
+dropping the refusal fails the reader test, and dropping an id from the offered set fails the catalogue test.
 
 ## The model choice is a spend decision, and here is the table
 

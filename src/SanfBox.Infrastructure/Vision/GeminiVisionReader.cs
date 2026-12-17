@@ -47,11 +47,13 @@ public sealed class GeminiVisionReader : IProductVisionReader
         }
 
         // A retired id must fail here, before anything is sent: a call to one measures a redirect or an error, not a model.
-        if (!ModelConfirmation.IsConfirmed("gemini", _options.GeminiModel))
+        // Refused only when the id is retired or unknown: a configuration already on a legacy id that Google still serves keeps
+        // working, which is the difference between tidying up and breaking somebody's install.
+        if (!ModelConfirmation.IsUsable("gemini", _options.GeminiModel))
         {
             return VisionReading.Failed(
                 Name,
-                $"the model id {_options.GeminiModel} is not one this build can confirm against Gemini's list (checked {ModelConfirmation.CheckedOn:yyyy-MM-dd}); pick one from the admin screen");
+                $"the model id {_options.GeminiModel} is retired or unknown against Gemini's list (checked {ModelConfirmation.CheckedOn:yyyy-MM-dd}); pick one from the admin screen");
         }
 
         var url = Endpoint + _options.GeminiModel + ":generateContent?key=" + Uri.EscapeDataString(key);
