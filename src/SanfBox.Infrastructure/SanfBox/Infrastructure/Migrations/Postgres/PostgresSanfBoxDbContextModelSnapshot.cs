@@ -741,7 +741,7 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                     b.Property<string>("DocxPath")
                         .HasColumnType("text");
 
-                    b.Property<int>("ImageCount")
+                    b.Property<int?>("ImageCount")
                         .HasColumnType("integer");
 
                     b.Property<int>("Kind")

@@ -187,8 +187,24 @@ public sealed class ArchiveLimitRouteTests : IAsyncLifetime
         Assert.Equal(0, await UsageCountAsync(account, cancellationToken));
     }
 
+    [Fact]
+    public async Task APackWithNoRecordedCountIsRefusedRatherThanWavedThrough()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var account = await OwnerAccountAsync();
+
+        // A row written before the counts existed: no recorded rows and no recorded pictures. Both ceilings refuse it, because an
+        // unmeasurable export is not the same thing as a small one.
+        await SeedCachedWithRowsAsync(account, "@supplier-unrecorded", "مورد قديم", rows: 0, images: null);
+
+        var refused = await _owner.GetAsync("/api/packs/bundle.zip", cancellationToken);
+        Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+        var body = await refused.Content.ReadFromJsonAsync<ErrorAnswer>(cancellationToken);
+        Assert.Contains("مش متسجل فيه عدد الصفوف", body!.Error!, StringComparison.Ordinal);
+    }
+
     /// <summary>A cached pack with a recorded row count, which is what the row ceiling reads.</summary>
-    private async Task SeedCachedWithRowsAsync(string accountId, string supplier, string title, int rows, int images = 0)
+    private async Task SeedCachedWithRowsAsync(string accountId, string supplier, string title, int rows, int? images = 0)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var cache = _factory!.Services.GetRequiredService<SanfBox.Application.Suppliers.IPackCacheStore>();

@@ -13,10 +13,12 @@ public sealed record PackCacheEntry(
     int ProductCount,
 
     /// <summary>
-    /// How many pictures this pack carries. Required rather than defaulted, because a write that forgot it would record zero and the image
-    /// ceiling would then wave an oversize export through - the count has to be something a caller states, not something it can omit.
+    /// How many pictures this pack carries. Required rather than defaulted, because a write that forgot it would record nothing and the
+    /// image ceiling would then wave an oversize export through. Nullable on purpose: null means nobody recorded it (a row written before
+    /// the column existed), and zero means the build genuinely produced no pictures - two different facts, and the ceiling refuses the first
+    /// while allowing the second.
     /// </summary>
-    int ImageCount,
+    int? ImageCount,
     string SummaryJson,
     byte[] Docx,
     byte[] Pdf,
@@ -32,7 +34,7 @@ public sealed record PackCacheSummary(
     string Value,
     DateTimeOffset BuiltAt,
     int ProductCount,
-    int ImageCount,
+    int? ImageCount,
     string? Reader,
     int DocxBytes,
     int PdfBytes,

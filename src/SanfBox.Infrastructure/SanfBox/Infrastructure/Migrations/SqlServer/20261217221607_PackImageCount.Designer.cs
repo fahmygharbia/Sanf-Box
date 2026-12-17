@@ -744,7 +744,7 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                     b.Property<string>("DocxPath")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<int>("ImageCount")
+                    b.Property<int?>("ImageCount")
                         .HasColumnType("int");
 
                     b.Property<int>("Kind")

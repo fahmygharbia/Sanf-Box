@@ -10,12 +10,13 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            // Nullable with no default: a row written before this column existed must read as "nobody recorded it", not as zero pictures,
+            // because the image ceiling refuses an unrecorded count and allows a recorded zero.
             migrationBuilder.AddColumn<int>(
                 name: "ImageCount",
                 table: "PackCache",
                 type: "int",
-                nullable: false,
-                defaultValue: 0);
+                nullable: true);
         }
 
         /// <inheritdoc />

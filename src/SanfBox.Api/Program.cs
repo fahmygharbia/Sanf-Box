@@ -4367,11 +4367,23 @@ static async Task<IResult?> RowCeilingAsync(
         await cache.ListAsync(cancellationToken).ConfigureAwait(false),
         accountId);
 
-    var rows = summaries
+    var carried = summaries
         .Where(summary => packIds.Contains(summary.Id, StringComparer.Ordinal))
-        .Sum(summary => summary.ProductCount);
+        .ToList();
 
-    if (rows == 0 || rows <= limit)
+    // A row with no recorded row count cannot be measured, and an unmeasurable export is refused rather than waved through: a pack with no
+    // products is not a pack this product builds, so a zero here means the count was never written. The merchant rebuilds once and the
+    // export is correct from then on.
+    if (carried.Any(summary => summary.ProductCount <= 0))
+    {
+        return Results.Json(
+            new { error = "الباك ده مش متسجل فيه عدد الصفوف، فمش هنقدر نتأكد إنه جوّه الحد. استخرجه تاني الأول." },
+            statusCode: 429);
+    }
+
+    var rows = carried.Sum(summary => summary.ProductCount);
+
+    if (rows <= limit)
     {
         return null;
     }
@@ -4401,9 +4413,20 @@ static async Task<IResult?> ImageCeilingAsync(
         await cache.ListAsync(cancellationToken).ConfigureAwait(false),
         accountId);
 
-    var images = summaries
+    var carried = summaries
         .Where(summary => packIds.Contains(summary.Id, StringComparer.Ordinal))
-        .Sum(summary => summary.ImageCount);
+        .ToList();
+
+    // Null means nobody recorded the count - a row from before the column existed - so it is refused rather than guessed at. Zero is a real
+    // answer: a build that read text only carries no pictures, and refusing it would refuse every text-only export.
+    if (carried.Any(summary => summary.ImageCount is null))
+    {
+        return Results.Json(
+            new { error = "الباك ده مش متسجل فيه عدد الصور، فمش هنقدر نتأكد إنه جوّه الحد. استخرجه تاني الأول." },
+            statusCode: 429);
+    }
+
+    var images = carried.Sum(summary => summary.ImageCount ?? 0);
 
     if (images <= limit)
     {
