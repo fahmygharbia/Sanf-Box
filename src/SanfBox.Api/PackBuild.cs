@@ -107,6 +107,21 @@ internal static class PackBuild
                 }
 
                 var storeId = store.Save(fromStore, accountId);
+
+                // The shop's own page is the reading that produced these contacts, so they are stored against the supplier
+                // that owns this address - when the directory knows it.
+                if (SanfBox.Domain.Suppliers.SourceIdentity.TryWebsiteKey(address.Origin, out var websiteKey, out _))
+                {
+                    await RecordContactsAsync(
+                        services,
+                        logger,
+                        websiteKey,
+                        fromStore.Document.Supplier,
+                        address.Origin,
+                        buildId ?? "-",
+                        cancellationToken).ConfigureAwait(false);
+                }
+
                 return new PackBuildOutcome(store.Summary(storeId, fromStore), null, StatusCodes.Status200OK);
             }
             catch (StoreSourceException error)
@@ -337,6 +352,19 @@ internal static class PackBuild
             stage = BuildStage.Writing;
             var packId = store.Save(built, accountId);
 
+            // The channel's bio is the reading: its contacts are stored against the supplier that owns this handle.
+            if (SanfBox.Domain.Suppliers.SourceIdentity.TryChannelKey(handle.Value, out var channelKey, out _))
+            {
+                await RecordContactsAsync(
+                    services,
+                    logger,
+                    channelKey,
+                    built.Document.Supplier,
+                    handle.Value,
+                    buildId ?? "-",
+                    cancellationToken).ConfigureAwait(false);
+            }
+
 
             if (cache is not null && probe is not null && built.Document.Products.Count > 0)
             {
@@ -482,5 +510,54 @@ internal static class PackBuild
         Reading,
         Caching,
         Writing,
+    }
+
+    /// <summary>
+    /// Stores the contacts the page just published against the supplier that owns this source, when the directory knows it.
+    /// This is the only place contacts are written, and it runs on the reading that produced them: a stored contact that no
+    /// reading produced cannot exist, and a contact on a screen can always be traced back to the reading that found it.
+    ///
+    /// It never fails a build. The pack is already stored by the time this runs, and a contact that could not be recorded is
+    /// worth a log line, not the loss of the person's result.
+    /// </summary>
+    private static async Task RecordContactsAsync(
+        IServiceProvider services,
+        ILogger? logger,
+        string? identityKey,
+        SanfBox.Domain.Channels.SupplierIdentity? identity,
+        string? sourceReference,
+        string buildId,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(identityKey) || identity is null)
+        {
+            return;
+        }
+
+        var contacts = services.GetService<SanfBox.Application.Suppliers.ISupplierContactStore>();
+        var directory = services.GetService<SanfBox.Application.Suppliers.ISupplierDirectory>();
+        if (contacts is null || directory is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var entry = await directory.FindBySourceAsync(identityKey, cancellationToken).ConfigureAwait(false);
+            if (entry is null)
+            {
+                // A source the directory does not know has no supplier to attach a contact to, and inventing one would be
+                // worse than not storing it.
+                return;
+            }
+
+            await contacts
+                .SaveReadingAsync(entry.SupplierId, identity.Contacts, DateTimeOffset.UtcNow, sourceReference, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            logger?.LogWarning(error, "Build {BuildId} could not record the contacts it read from {Source}", buildId, sourceReference);
+        }
     }
 }

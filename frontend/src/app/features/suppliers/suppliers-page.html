@@ -56,7 +56,51 @@
               </svg>
               <span>نزّل البيانات</span>
             </button>
+            <button
+              class="ghost"
+              type="button"
+              (click)="toggleContacts(supplier)"
+              [attr.aria-expanded]="contactsFor() === supplier.id"
+            >
+              {{ contactsFor() === supplier.id ? 'اقفل التواصل' : 'تواصل' }}
+            </button>
           </div>
+
+          @if (contactsFor() === supplier.id) {
+            <div class="contacts" role="region" aria-label="وسائل التواصل">
+              @if (contactsLoading()) {
+                <p class="hint">بنقرا وسائل التواصل…</p>
+              } @else if (contactsError()) {
+                <p class="hint warn-text" role="alert">{{ contactsError() }}</p>
+              } @else if (contactsView(); as view) {
+                @if (view.state === 'never-read') {
+                  <p class="hint">لسه مفيش قراءة لصفحة المورد، فمفيش وسيلة تواصل نعرضها. أول قراءة تجيب اللي الصفحة ناشراه.</p>
+                } @else if (view.contacts.length === 0) {
+                  <p class="hint">المورد ده اتقرا، ومش ناشر أي وسيلة تواصل.</p>
+                } @else {
+                  <ul class="contact-list">
+                    @for (contact of view.contacts; track contact.kind + contact.value) {
+                      <li>
+                        <span class="contact-kind">{{ kindLabel(contact.kind) }}</span>
+                        <span class="contact-value" dir="ltr">{{ contact.value }}</span>
+                        <button class="ghost" type="button" (click)="copy(contact.value)">
+                          {{ copied() === contact.value ? 'اتنسخ' : 'انسخ' }}
+                        </button>
+                        @if (contact.link) {
+                          <a [href]="contact.link" target="_blank" rel="noreferrer noopener">افتح</a>
+                        } @else {
+                          <span class="hint">مفيش لينك</span>
+                        }
+                      </li>
+                    }
+                  </ul>
+                  @if (view.readAt) {
+                    <p class="hint">القراءة: {{ view.readAt }} · المصدر: {{ view.source || 'مش مسجل' }}</p>
+                  }
+                }
+              }
+            </div>
+          }
           <p class="hint cost">التنزيل بياخد ١ من كاونترك.</p>
         </article>
       }

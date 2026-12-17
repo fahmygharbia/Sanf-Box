@@ -986,6 +986,42 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                     b.ToTable("SupplierAudits", (string)null);
                 });
 
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.SupplierContactRow", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<DateTimeOffset>("ReadAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("SourceReference")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("SupplierId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SupplierId", "Kind", "Value")
+                        .IsUnique();
+
+                    b.ToTable("SupplierContacts", (string)null);
+                });
+
             modelBuilder.Entity("SanfBox.Infrastructure.Persistence.SupplierProfile", b =>
                 {
                     b.Property<string>("SupplierId")

@@ -53,6 +53,8 @@ public abstract class SanfBoxDbContext : DbContext
 
     public DbSet<FieldEvidenceRow> FieldEvidence => Set<FieldEvidenceRow>();
 
+    public DbSet<SupplierContactRow> SupplierContacts => Set<SupplierContactRow>();
+
     public DbSet<ImportRunRow> ImportRuns => Set<ImportRunRow>();
 
     public DbSet<ProviderUsageRow> ProviderUsage => Set<ProviderUsageRow>();
@@ -382,6 +384,21 @@ public abstract class SanfBoxDbContext : DbContext
             offer.Property(row => row.SaleUnit).HasMaxLength(120);
             offer.HasIndex(row => new { row.AccountId, row.SupplierId, row.SourceSku });
             offer.HasIndex(row => new { row.AccountId, row.ProductId });
+        });
+
+        modelBuilder.Entity<SupplierContactRow>(contact =>
+        {
+            contact.ToTable("SupplierContacts");
+            contact.HasKey(row => row.Id);
+            contact.Property(row => row.Id).HasMaxLength(64);
+            contact.Property(row => row.SupplierId).HasMaxLength(64).IsRequired();
+            contact.Property(row => row.Kind).HasConversion<string>().HasMaxLength(24).IsRequired();
+            contact.Property(row => row.Value).HasMaxLength(200).IsRequired();
+            contact.Property(row => row.SourceReference).HasMaxLength(400);
+
+            // One row per contact per supplier: a page that prints the same number twice is one contact, and a reading
+            // that replaces the last one cannot leave a duplicate behind.
+            contact.HasIndex(row => new { row.SupplierId, row.Kind, row.Value }).IsUnique();
         });
 
         modelBuilder.Entity<OfferPriceRevisionRow>(revision =>

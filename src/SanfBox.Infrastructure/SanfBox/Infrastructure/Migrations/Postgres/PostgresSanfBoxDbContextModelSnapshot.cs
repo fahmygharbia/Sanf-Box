@@ -985,6 +985,42 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                     b.ToTable("SupplierAudits", (string)null);
                 });
 
+            modelBuilder.Entity("SanfBox.Infrastructure.Persistence.SupplierContactRow", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<DateTimeOffset>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SourceReference")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<string>("SupplierId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SupplierId", "Kind", "Value")
+                        .IsUnique();
+
+                    b.ToTable("SupplierContacts", (string)null);
+                });
+
             modelBuilder.Entity("SanfBox.Infrastructure.Persistence.SupplierProfile", b =>
                 {
                     b.Property<string>("SupplierId")

@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { Auth } from '../../core/auth';
+import { ContactsApi, SupplierContactsView } from '../../core/contacts';
 import { arabicDigits } from '../../core/format';
 import { ApiError, PackSummary } from '../../core/models';
 import { Supplier, SupplierKind, SuppliersApi } from '../../core/suppliers';
@@ -19,6 +20,7 @@ import { Supplier, SupplierKind, SuppliersApi } from '../../core/suppliers';
 })
 export class SuppliersPage implements OnInit {
   private readonly api = inject(SuppliersApi);
+  private readonly contactsApi = inject(ContactsApi);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   protected readonly auth = inject(Auth);
@@ -29,6 +31,13 @@ export class SuppliersPage implements OnInit {
   protected readonly error = signal('');
   protected readonly note = signal('');
   protected readonly arabicDigits = arabicDigits;
+
+  /** The supplier whose contacts are open, and what the newest reading says about them. */
+  protected readonly contactsFor = signal<string | null>(null);
+  protected readonly contactsView = signal<SupplierContactsView | null>(null);
+  protected readonly contactsError = signal('');
+  protected readonly contactsLoading = signal(false);
+  protected readonly copied = signal('');
 
   protected readonly downloadOpen = signal(false);
   protected readonly downloading = signal<Supplier | null>(null);
@@ -72,6 +81,61 @@ export class SuppliersPage implements OnInit {
       },
       error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'مقدرتش أقرأ الموردين.'),
     });
+  }
+
+  /**
+   * The contacts of one supplier, as its newest reading found them. Nothing is composed here: the link comes from the API,
+   * built from the value the page printed, and copying hands the person the exact value the supplier published.
+   */
+  protected toggleContacts(supplier: Supplier): void {
+    if (this.contactsFor() === supplier.id) {
+      this.contactsFor.set(null);
+      this.contactsView.set(null);
+      this.contactsError.set('');
+      return;
+    }
+
+    this.contactsFor.set(supplier.id);
+    this.contactsView.set(null);
+    this.contactsError.set('');
+    this.contactsLoading.set(true);
+
+    this.contactsApi.read(supplier.id).subscribe({
+      next: (view) => {
+        this.contactsView.set(view);
+        this.contactsLoading.set(false);
+      },
+      error: (failure: { error?: ApiError }) => {
+        this.contactsError.set(failure?.error?.error ?? 'مقدرتش أقرأ وسائل التواصل.');
+        this.contactsLoading.set(false);
+      },
+    });
+  }
+
+  protected kindLabel(kind: string): string {
+    switch (kind) {
+      case 'Phone':
+        return 'تليفون';
+      case 'WhatsApp':
+        return 'واتساب';
+      case 'Email':
+        return 'إيميل';
+      case 'Username':
+        return 'يوزر';
+      case 'Website':
+        return 'موقع';
+      default:
+        return 'وسيلة';
+    }
+  }
+
+  protected async copy(value: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(value);
+      this.copied.set(value);
+    } catch {
+      this.copied.set('');
+    }
   }
 
   /** A download costs one of the account's tries, so it asks first and says what it costs. */

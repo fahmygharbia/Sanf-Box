@@ -438,6 +438,40 @@ button[disabled] {
   overflow-x: auto;
 }
 
+/* A supplier's contacts inside its card: one line per contact, the value in the supplier's own writing, and the two things a
+   person does with it - copy it, or open the link the API built from it. */
+.contacts {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.contact-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.contact-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.contact-kind {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.contact-value {
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
 /* The comparison: a bar over the table for the picking, and a table of its own for the answer - one column per picked row,
    one line per fact, so units and reading dates line up instead of being read across a row that means something else. */
 .compare-bar {

@@ -235,6 +235,10 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
         sp.GetRequiredService<SanfBox.Application.Catalogue.IOfferStore>(),
         sp.GetRequiredService<TimeProvider>()));
 
+    // The contacts a page published, stored with the reading that found them: a contact on a screen has to be traceable to
+    // the reading that produced it, which is the same rule the results table keeps.
+    builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierContactStore>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierContactStore(
+        () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierDirectory>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierDirectory(
         () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
         sp.GetRequiredService<TimeProvider>()));
@@ -2001,6 +2005,54 @@ app.MapGet("/api/suppliers/{id}", async (
     var row = await suppliers.FindAsync(id, cancellationToken).ConfigureAwait(false);
     return row is null ? Results.NotFound(new { error = "المورد ده مش موجود." }) : Results.Ok(SupplierView(row));
 }).RequireAuthorization();
+
+// The contacts a supplier's page published, as the newest reading found them. Two empty answers, not one: a supplier that
+// was read and publishes nothing is a different fact from a supplier nobody has read yet, and the second is a reason to go
+// read rather than a dead end. The link is built here from the stored value, so no screen composes one.
+app.MapGet("/api/suppliers/{id}/contacts", async (
+    string id,
+    [FromServices] SanfBox.Application.Suppliers.ISupplierStore? suppliers,
+    [FromServices] SanfBox.Application.Suppliers.ISupplierContactStore? contacts,
+    CancellationToken cancellationToken) =>
+{
+    if (suppliers is null || contacts is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var supplier = await suppliers.FindAsync(id, cancellationToken).ConfigureAwait(false);
+    if (supplier is null)
+    {
+        return Results.NotFound(new { error = "المورد ده مش موجود." });
+    }
+
+    var reading = await contacts.ReadAsync(id, cancellationToken).ConfigureAwait(false);
+    if (reading is null)
+    {
+        return Results.Ok(new
+        {
+            supplierId = id,
+            state = "never-read",
+            readAt = (DateTimeOffset?)null,
+            source = (string?)null,
+            contacts = Array.Empty<object>(),
+        });
+    }
+
+    return Results.Ok(new
+    {
+        supplierId = id,
+        state = "read",
+        readAt = reading.ReadAt,
+        source = reading.SourceReference,
+        contacts = reading.Contacts.Select(contact => new
+        {
+            kind = contact.Kind.ToString(),
+            value = contact.Value,
+            link = SanfBox.Domain.Channels.ContactLink.For(contact),
+        }),
+    });
+}).RequireAuthorization().WithName("SupplierContacts");
 
 app.MapPost("/api/suppliers", async (
     SupplierModel body,

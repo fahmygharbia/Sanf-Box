@@ -574,6 +574,54 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ASuppliersContactsAreTheNewestReadingAndTheTwoEmptiesAreDifferentAnswers()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var id = await NewSupplierAsync("contactable");
+
+        // Never read is its own answer, not an empty list: it is a reason to go read, not a dead end.
+        var never = await _owner.GetFromJsonAsync<ContactView>($"/api/suppliers/{id}/contacts", cancellationToken);
+        Assert.NotNull(never);
+        Assert.Equal("never-read", never!.State);
+        Assert.Empty(never.Contacts);
+        Assert.Null(never.ReadAt);
+
+        // The reading a build would have produced, stored through the store the build writes with.
+        var store = _factory!.Services.GetRequiredService<SanfBox.Application.Suppliers.ISupplierContactStore>();
+        await store.SaveReadingAsync(
+            id,
+            [
+                new SanfBox.Domain.Channels.SupplierContact(SanfBox.Domain.Channels.ContactKind.Phone, "01278706667"),
+                new SanfBox.Domain.Channels.SupplierContact(SanfBox.Domain.Channels.ContactKind.Username, "@kidsworldstore"),
+            ],
+            DateTimeOffset.UtcNow,
+            "https://t.me/contactable",
+            cancellationToken);
+
+        var read = await _owner.GetFromJsonAsync<ContactView>($"/api/suppliers/{id}/contacts", cancellationToken);
+        Assert.NotNull(read);
+        Assert.Equal("read", read!.State);
+        Assert.NotNull(read.ReadAt);
+        Assert.Equal("https://t.me/contactable", read.Source);
+
+        // A phone becomes a wa.me link with the trunk zero turned into the country code. A username opens nothing, because this
+        // product cannot open one and a made-up link would be worse than no link.
+        var phone = Assert.Single(read.Contacts, contact => contact.Kind == "Phone");
+        Assert.Equal("https://wa.me/201278706667", phone.Link);
+        var username = Assert.Single(read.Contacts, contact => contact.Kind == "Username");
+        Assert.Null(username.Link);
+
+        // A supplier nobody has heard of is 404, and nobody signed in gets nothing.
+        var unknown = await _owner.GetAsync("/api/suppliers/supplier-that-does-not-exist/contacts", cancellationToken);
+        await ExpectAsync(unknown, HttpStatusCode.NotFound, "the contacts of an unknown supplier");
+
+        var anonymous = _factory!.CreateClient();
+        anonymous.DefaultRequestHeaders.Add(ClientHeader, ClientValue);
+        var refused = await anonymous.GetAsync($"/api/suppliers/{id}/contacts", cancellationToken);
+        await ExpectAsync(refused, HttpStatusCode.Unauthorized, "contacts nobody signed in for");
+    }
+
+    [Fact]
     public async Task APriceRevisionIsAppendedAndTheNewestIsCurrent()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -1151,3 +1199,14 @@ internal sealed record CompareRow(
     string? Stock,
     DateTimeOffset? ReadAt,
     string? Source);
+
+/// <summary>A supplier's contacts as the screen reads them: which reading this is, when it was taken and where, and one row per
+/// contact with the link the route built from the stored value.</summary>
+internal sealed record ContactView(
+    string SupplierId,
+    string State,
+    DateTimeOffset? ReadAt,
+    string? Source,
+    IReadOnlyList<ContactRow> Contacts);
+
+internal sealed record ContactRow(string Kind, string Value, string? Link);

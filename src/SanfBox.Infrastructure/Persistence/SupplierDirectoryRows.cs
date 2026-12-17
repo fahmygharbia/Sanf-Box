@@ -73,3 +73,26 @@ public sealed class SupplierAuditRow
 
     public DateTimeOffset At { get; set; }
 }
+
+/// <summary>
+/// One contact a supplier's page published, with the reading that produced it. A contact exists only because a reading
+/// found it, so the date and the address it was read from are part of the row: a contact nobody can trace is a contact
+/// nobody should message. One supplier's contacts are replaced by each new reading, because a page that stopped printing a
+/// number has stopped publishing it.
+/// </summary>
+public sealed class SupplierContactRow
+{
+    public required string Id { get; set; }
+
+    public required string SupplierId { get; set; }
+
+    public SanfBox.Domain.Channels.ContactKind Kind { get; set; }
+
+    /// <summary>The value as the page printed it, so the person sees the same line the supplier wrote.</summary>
+    public required string Value { get; set; }
+
+    public DateTimeOffset ReadAt { get; set; }
+
+    /// <summary>Where the reading happened: the channel or the shop the contact was printed on.</summary>
+    public string? SourceReference { get; set; }
+}
