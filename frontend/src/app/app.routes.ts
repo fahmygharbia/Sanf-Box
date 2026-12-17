@@ -143,6 +143,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/package-page').then((module) => module.PackagePage),
       },
       {
+        path: 'orders',
+        canActivate: [signedIn, adminOnly],
+        data: { shell: 'admin' },
+        loadComponent: () => import('./features/admin/orders-page').then((module) => module.OrdersPage),
+      },
+      {
         path: 'settings',
         canActivate: [signedIn, adminOnly],
         data: { shell: 'admin' },

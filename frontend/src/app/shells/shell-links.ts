@@ -45,6 +45,7 @@ export function adminGroups(): NavGroup[] {
         { path: '/admin/suppliers', label: 'موردين الإدارة', glyph: 'suppliers', matches: ['/admin/suppliers'] },
         { path: '/admin/import', label: 'استيراد', glyph: 'jobs', matches: ['/admin/import'] },
         { path: '/admin/package', label: 'الباقة', glyph: 'cache', matches: ['/admin/package'] },
+        { path: '/admin/orders', label: 'الطلبات', glyph: 'cache', matches: ['/admin/orders'] },
       ],
     },
     {

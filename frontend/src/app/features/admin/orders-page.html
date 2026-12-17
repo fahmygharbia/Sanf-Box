@@ -1,0 +1,106 @@
+<section class="card">
+  <h1>طلبات البايلوت</h1>
+  <p class="hint">
+    الطلب بيتبني على نسخة باقة، وبينزل عليه الباك اللي اخترته، وبالسعر اللي كتبته. تسجيل الطلب مش بيبعت حاجة للمشتري: اللينك بيتفتح لما
+    تأكد الدفع بنفسك. المنتج ده مش بياخد فلوس: مفيش بوابة دفع ولا كارت ولا تحصيل تلقائي.
+  </p>
+
+  <div class="actions">
+    <button class="ghost" type="button" (click)="load()" [disabled]="loading()">حدّث</button>
+  </div>
+
+  @if (error()) {
+    <div class="state warn" role="alert">
+      <p class="hint">{{ error() }}</p>
+      <button class="ghost" type="button" (click)="load()">حاول تاني</button>
+    </div>
+  }
+
+  @if (notice()) {
+    <div class="state" role="status">
+      <p class="hint">{{ notice() }}</p>
+    </div>
+  }
+
+  <h2>طلب جديد</h2>
+
+  @if (drafts().length === 0) {
+    <p class="hint empty">مفيش نسخ باقة لسه. اعمل باقة من صفحة الباقة الأول، وبعدها الطلب هيلاقيها هنا.</p>
+  } @else {
+    <div class="form">
+      <label>
+        <span>نسخة الباقة</span>
+        <select [value]="chosen().draftId" (change)="chooseDraft($any($event.target).value)">
+          <option value="">اختار نسخة</option>
+          @for (draft of drafts(); track draft.id) {
+            <option [value]="draft.id">
+              نسخة {{ draft.version }} — {{ draft.id.slice(0, 8) }}{{ draft.hasApprovedPrice ? ' — سعر معتمد: ' + draft.approvedPrice + ' ' + draft.approvedPriceCurrency : '' }}
+            </option>
+          }
+        </select>
+      </label>
+
+      <label>
+        <span>الباك اللي بيتسلّم</span>
+        <select [value]="chosen().packId" (change)="chooseBuild($any($event.target).value)">
+          <option value="">من غير باك (يتحدد بعدين)</option>
+          @for (build of builds(); track build.id) {
+            <option [value]="build.id">{{ build.value }} — {{ stamp(build.builtAt) }} — {{ build.productCount }} صف</option>
+          }
+        </select>
+      </label>
+
+      <label>
+        <span>المبلغ</span>
+        <input type="number" min="0" step="0.01" [value]="chosen().amount ?? ''" (input)="setAmount($any($event.target).value)" />
+      </label>
+
+      <label>
+        <span>العملة</span>
+        <input type="text" maxlength="3" [value]="chosen().currency" (input)="setCurrency($any($event.target).value)" />
+      </label>
+    </div>
+
+    <div class="actions">
+      <button class="primary" type="button" (click)="place()" [disabled]="placing()">سجّل الطلب</button>
+    </div>
+  }
+</section>
+
+<section class="card">
+  <h2>الطلبات</h2>
+
+  @if (loading()) {
+    <p class="hint">بنقرا الطلبات…</p>
+  } @else if (orders().length === 0) {
+    <p class="hint empty">مفيش طلبات متسجلة لسه.</p>
+  } @else {
+    <app-table-wrap>
+      <table>
+        <thead>
+          <tr>
+            <th>المرجع</th>
+            <th>الحالة</th>
+            <th>المبلغ</th>
+            <th>النسخة</th>
+            <th>التحميل</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (order of orders(); track order.reference) {
+            <tr>
+              <td>
+                {{ order.reference }}
+                <span class="hint">{{ stamp(order.placedAt) }}</span>
+              </td>
+              <td>{{ stateWords(order.state) }}</td>
+              <td>{{ money(order.amount, order.currency) }}</td>
+              <td>{{ order.version }}</td>
+              <td>{{ order.canDownload ? 'مفتوح' : 'مقفول' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </app-table-wrap>
+  }
+</section>
