@@ -103,10 +103,14 @@ public sealed class ArchiveLimitRouteTests : IAsyncLifetime
         Assert.Contains("حد التصدير", body!.Error, StringComparison.Ordinal);
         Assert.Contains("٢", body.Error, StringComparison.Ordinal);
 
-        // The refusal is the counter, not the route: a different export from the same account inside the same hour is refused too,
-        // because two routes counting separately would hand out a second allowance.
-        var singleFile = await _owner.GetAsync($"/api/packs/{id}/pack.docx", cancellationToken);
-        Assert.Equal(HttpStatusCode.TooManyRequests, singleFile.StatusCode);
+        // The refusal is the counter, not the route: every other way to take the same pack's bytes from the same account inside the same
+        // hour is refused too. A single file left unguarded is the second counting path one layer down - a merchant refused the archive
+        // would simply fetch the .docx, and the limit would mean nothing.
+        foreach (var format in new[] { "docx", "pdf", "xlsx" })
+        {
+            var singleFile = await _owner.GetAsync($"/api/packs/{id}/pack.{format}", cancellationToken);
+            Assert.Equal(HttpStatusCode.TooManyRequests, singleFile.StatusCode);
+        }
 
         // The next hour is a new window, so the same account exports again without anyone resetting anything.
         _clock.Now = _clock.Now.AddHours(1);

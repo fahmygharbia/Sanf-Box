@@ -3700,12 +3700,7 @@ app.MapGet("/api/packs/bundle.zip", async (
     var refused = await TakeExportSlotAsync(
         http,
         usage,
-        SanfBox.Application.Settings.AccountQuotas.For(
-            configuration.GetValue<int?>("Quotas:Sources"),
-            configuration.GetValue<int?>("Quotas:Rows"),
-            configuration.GetValue<int?>("Quotas:Images"),
-            configuration.GetValue<int?>("Quotas:ExportsPerHour"),
-            configuration.GetValue<int?>("Quotas:ParallelBuilds")).ExportsPerHour,
+        ExportLimitOf(configuration),
         clock,
         cancellationToken).ConfigureAwait(false);
     if (refused is not null)
@@ -3790,12 +3785,7 @@ app.MapGet("/api/packs/{id}/pack.zip", async (
     var refused = await TakeExportSlotAsync(
         http,
         usage,
-        SanfBox.Application.Settings.AccountQuotas.For(
-            configuration.GetValue<int?>("Quotas:Sources"),
-            configuration.GetValue<int?>("Quotas:Rows"),
-            configuration.GetValue<int?>("Quotas:Images"),
-            configuration.GetValue<int?>("Quotas:ExportsPerHour"),
-            configuration.GetValue<int?>("Quotas:ParallelBuilds")).ExportsPerHour,
+        ExportLimitOf(configuration),
         clock,
         cancellationToken).ConfigureAwait(false);
     if (refused is not null)
@@ -3892,9 +3882,11 @@ app.MapGet("/api/packs/recent", async (
     });
 }).RequireAuthorization("Admin");
 
-app.MapGet("/api/packs/{id}/pack.docx", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, HttpContext http, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Docx, cache, AccountOf(http), cancellationToken)).RequireAuthorization();
-app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, HttpContext http, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Pdf, cache, AccountOf(http), cancellationToken)).RequireAuthorization();
-app.MapGet("/api/packs/{id}/pack.xlsx", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, HttpContext http, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Xlsx, cache, AccountOf(http), cancellationToken)).RequireAuthorization();
+// A single file out of a pack is an export like any other, and it is the route a merchant refused the archive would try next: unguarded,
+// the limit would mean nothing one layer down. All three formats go through the same guard and the same counter as the archives.
+app.MapGet("/api/packs/{id}/pack.docx", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, [FromServices] SanfBox.Application.Settings.IAccountUsageStore? usage, [FromServices] IConfiguration configuration, TimeProvider clock, HttpContext http, CancellationToken cancellationToken) => PackFileAsync(id, PackFormat.Docx, store, cache, usage, configuration, clock, http, cancellationToken)).RequireAuthorization();
+app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, [FromServices] SanfBox.Application.Settings.IAccountUsageStore? usage, [FromServices] IConfiguration configuration, TimeProvider clock, HttpContext http, CancellationToken cancellationToken) => PackFileAsync(id, PackFormat.Pdf, store, cache, usage, configuration, clock, http, cancellationToken)).RequireAuthorization();
+app.MapGet("/api/packs/{id}/pack.xlsx", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, [FromServices] SanfBox.Application.Settings.IAccountUsageStore? usage, [FromServices] IConfiguration configuration, TimeProvider clock, HttpContext http, CancellationToken cancellationToken) => PackFileAsync(id, PackFormat.Xlsx, store, cache, usage, configuration, clock, http, cancellationToken)).RequireAuthorization();
 
 app.MapPost("/api/imports", async (
     HttpContext http,
@@ -4204,6 +4196,38 @@ return 0;
 
 
 static string? AccountOf(HttpContext http) => http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+/// <summary>The hour's export allowance as configuration sets it, read in one place so two routes cannot disagree about the number.</summary>
+static int ExportLimitOf(IConfiguration configuration) => SanfBox.Application.Settings.AccountQuotas.For(
+    configuration.GetValue<int?>("Quotas:Sources"),
+    configuration.GetValue<int?>("Quotas:Rows"),
+    configuration.GetValue<int?>("Quotas:Images"),
+    configuration.GetValue<int?>("Quotas:ExportsPerHour"),
+    configuration.GetValue<int?>("Quotas:ParallelBuilds")).ExportsPerHour;
+
+/// <summary>
+/// One file out of a pack, counted before it is served. The three formats share this rather than each calling the store, because the
+/// next format added would otherwise be the one that skips the limit.
+/// </summary>
+static async Task<IResult> PackFileAsync(
+    string id,
+    PackFormat format,
+    PackStore store,
+    SanfBox.Application.Suppliers.IPackCacheStore? cache,
+    SanfBox.Application.Settings.IAccountUsageStore? usage,
+    IConfiguration configuration,
+    TimeProvider clock,
+    HttpContext http,
+    CancellationToken cancellationToken)
+{
+    var refused = await TakeExportSlotAsync(http, usage, ExportLimitOf(configuration), clock, cancellationToken).ConfigureAwait(false);
+    if (refused is not null)
+    {
+        return refused;
+    }
+
+    return await store.FileAsync(id, format, cache, AccountOf(http), cancellationToken).ConfigureAwait(false);
+}
 
 /// <summary>
 /// Takes one export slot for this account, or answers the refusal. One function so every export route counts the same way and against the

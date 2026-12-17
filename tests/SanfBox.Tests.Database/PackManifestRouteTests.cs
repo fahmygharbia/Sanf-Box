@@ -314,18 +314,33 @@ public sealed class ConsolidatedBundleRouteTests : IAsyncLifetime
         // Read the manifest as a document, not as text: the serializer escapes non-ASCII into \uXXXX, so a substring search over the raw
         // JSON would report a missing supplier that is present and correct. The buyer's manifest decodes fine; only a test that read the
         // bytes instead of the values would disagree.
+        // Read the manifest as the type that produces it, not as text and not by a property name remembered from somewhere else: the
+        // serializer escapes non-ASCII and the consolidated manifest's collection is "packs", so both a substring search and a guessed
+        // property name have already made this test fail for reasons that had nothing to do with isolation. Deserializing fails loudly
+        // if the shape ever changes.
         using (var manifest = archive.GetEntry("manifest.json")!.Open())
-        using (var document = await System.Text.Json.JsonDocument.ParseAsync(manifest, cancellationToken: cancellationToken))
         {
-            var suppliers = document.RootElement.GetProperty("suppliers")
-                .EnumerateArray()
-                .Select(entry => entry.GetProperty("supplier").GetString())
-                .ToArray();
+            var parsed = await System.Text.Json.JsonSerializer.DeserializeAsync<SanfBox.Domain.Exporting.ConsolidatedManifest>(
+                manifest,
+                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web),
+                cancellationToken);
 
-            Assert.DoesNotContain("@supplier-three", suppliers);
+            Assert.True(parsed is not null, "manifest.json could not be read as a ConsolidatedManifest, so its shape is not the one the type produces");
+            Assert.Equal(2, parsed!.Packs.Count);
+
+            var suppliers = parsed.Packs.Select(pack => pack.Supplier).ToArray();
+            Assert.DoesNotContain(suppliers, supplier => supplier.Contains("@supplier-three", StringComparison.Ordinal));
             Assert.DoesNotContain("مورد ج", suppliers);
             Assert.Contains("مورد أ", suppliers);
             Assert.Contains("مورد ب", suppliers);
+
+            // Each supplier's own manifest is inside its own folder, so a checksum never arrives with no supplier against it.
+            foreach (var folder in new[] { "@supplier-one", "@supplier-two" })
+            {
+                Assert.Contains(archive.Entries, entry => entry.FullName == folder + "/manifest.json");
+            }
+
+            Assert.DoesNotContain(archive.Entries, entry => entry.FullName.StartsWith("@supplier-three/", StringComparison.Ordinal));
         }
 
         // Two suppliers, each with its own folder, and the same file name in both - which is why the folders exist.
