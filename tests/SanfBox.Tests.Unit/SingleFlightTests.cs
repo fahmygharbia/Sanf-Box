@@ -29,9 +29,12 @@ public sealed class SingleFlightTests
         var second = flight.RunAsync("source-a", Work);
         release.SetResult();
 
-        Assert.Equal(42, await first);
-        Assert.Equal(42, await second);
+        Assert.Equal(42, (await first).Value);
+        Assert.Equal(42, (await second).Value);
         Assert.Equal(1, runs);
+
+        // Exactly one caller performed the work: the other joined it, so only the performer stores the reading.
+        Assert.True((await first).Performed ^ (await second).Performed);
     }
 
     [Fact]
@@ -54,9 +57,9 @@ public sealed class SingleFlightTests
             return Task.FromResult("b");
         });
 
-        Assert.Equal("b", free);
+        Assert.Equal("b", free.Value);
         gate.SetResult();
-        Assert.Equal("a", await blocked);
+        Assert.Equal("a", (await blocked).Value);
         Assert.Equal(2, runs);
     }
 
@@ -74,7 +77,7 @@ public sealed class SingleFlightTests
                 return Task.FromResult(runs);
             });
 
-            Assert.Equal(index + 1, value);
+            Assert.Equal(index + 1, value.Value);
         }
 
         Assert.Equal(3, runs);
@@ -114,7 +117,7 @@ public sealed class SingleFlightTests
             return Task.FromResult(7);
         });
 
-        Assert.Equal(7, third);
+        Assert.Equal(7, third.Value);
         Assert.Equal(2, runs);
     }
 }

@@ -28,49 +28,77 @@ internal sealed class EfContentCache : IContentCache
         return row is null ? null : ToEntry(row);
     }
 
+    /// <summary>
+    /// One row per key, and the write is an upsert rather than a query followed by an insert. Two writers can reach the same
+    /// key at the same moment - two passes that joined one read, or two processes - and a query-then-insert lets both see no
+    /// row and then race on the key: the loser throws, and a reading that was actually fetched is lost. Updating first,
+    /// inserting only when there is no row, and updating again when the insert lost the race, makes concurrent writers
+    /// converge on one row whichever order they arrive in.
+    /// </summary>
     public async Task SaveAsync(CachedEntry entry, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentException.ThrowIfNullOrWhiteSpace(entry.Id);
         ArgumentException.ThrowIfNullOrWhiteSpace(entry.Account);
 
+        if (await UpdateAsync(entry, cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        await using var context = _contexts();
+        context.ContentCache.Add(new ContentCacheRow
+        {
+            Id = entry.Id,
+            Kind = entry.Kind.ToString(),
+            Source = entry.Source,
+            Account = entry.Account,
+            Payload = entry.Payload,
+            ArtifactPath = entry.ArtifactPath,
+            ByteSize = entry.ByteSize,
+            Digest = entry.Digest,
+            ObservedAt = entry.ObservedAt,
+            StoredAt = entry.StoredAt,
+        });
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateException)
+        {
+            // Another writer inserted the same key between the update and this insert. Its row is the one that exists, so
+            // this save becomes the update it would have been had the row been there.
+            context.ChangeTracker.Clear();
+
+            if (!await UpdateAsync(entry, cancellationToken).ConfigureAwait(false))
+            {
+                throw;
+            }
+        }
+    }
+
+    private async Task<bool> UpdateAsync(CachedEntry entry, CancellationToken cancellationToken)
+    {
         await using var context = _contexts();
 
-        // One row per key: a second save of the same key replaces the reading rather than adding a second one beside it.
-        var row = await context.ContentCache
-            .FirstOrDefaultAsync(cached => cached.Id == entry.Id, cancellationToken)
+        var affected = await context.ContentCache
+            .Where(cached => cached.Id == entry.Id)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(cached => cached.Kind, entry.Kind.ToString())
+                    .SetProperty(cached => cached.Source, entry.Source)
+                    .SetProperty(cached => cached.Account, entry.Account)
+                    .SetProperty(cached => cached.Payload, entry.Payload)
+                    .SetProperty(cached => cached.ArtifactPath, entry.ArtifactPath)
+                    .SetProperty(cached => cached.ByteSize, entry.ByteSize)
+                    .SetProperty(cached => cached.Digest, entry.Digest)
+                    .SetProperty(cached => cached.ObservedAt, entry.ObservedAt)
+                    .SetProperty(cached => cached.StoredAt, entry.StoredAt),
+                cancellationToken)
             .ConfigureAwait(false);
 
-        if (row is null)
-        {
-            context.ContentCache.Add(new ContentCacheRow
-            {
-                Id = entry.Id,
-                Kind = entry.Kind.ToString(),
-                Source = entry.Source,
-                Account = entry.Account,
-                Payload = entry.Payload,
-                ArtifactPath = entry.ArtifactPath,
-                ByteSize = entry.ByteSize,
-                Digest = entry.Digest,
-                ObservedAt = entry.ObservedAt,
-                StoredAt = entry.StoredAt,
-            });
-        }
-        else
-        {
-            row.Kind = entry.Kind.ToString();
-            row.Source = entry.Source;
-            row.Account = entry.Account;
-            row.Payload = entry.Payload;
-            row.ArtifactPath = entry.ArtifactPath;
-            row.ByteSize = entry.ByteSize;
-            row.Digest = entry.Digest;
-            row.ObservedAt = entry.ObservedAt;
-            row.StoredAt = entry.StoredAt;
-        }
-
-        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return affected > 0;
     }
 
     public async Task<int> DeleteOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken)

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using SanfBox.Application.Jobs;
 using SanfBox.Application.Ports;
 using SanfBox.Application.Refresh;
@@ -41,15 +42,25 @@ public sealed class RefreshPassTests
 
 
 
+    /// <summary>
+    /// The cache as a store the tests can inspect. It is concurrent on purpose: two passes run against it at once in the
+    /// concurrency tests, and a plain dictionary would let a test pass by luck.
+    /// </summary>
     private sealed class Memory : IContentCache
     {
-        public Dictionary<string, CachedEntry> Entries { get; } = new(StringComparer.Ordinal);
+        public ConcurrentDictionary<string, CachedEntry> Entries { get; } = new(StringComparer.Ordinal);
+
+        private int _writes;
+
+        /// <summary>How many times anything was written. A joined read must not write at all.</summary>
+        public int Writes => Volatile.Read(ref _writes);
 
         public Task<CachedEntry?> FindAsync(string id, CancellationToken cancellationToken) =>
             Task.FromResult(Entries.TryGetValue(id, out var entry) ? entry : null);
 
         public Task SaveAsync(CachedEntry entry, CancellationToken cancellationToken)
         {
+            Interlocked.Increment(ref _writes);
             Entries[entry.Id] = entry;
             return Task.CompletedTask;
         }
@@ -59,7 +70,7 @@ public sealed class RefreshPassTests
             var gone = Entries.Where(pair => pair.Value.ObservedAt < cutoff).Select(pair => pair.Key).ToList();
             foreach (var key in gone)
             {
-                Entries.Remove(key);
+                Entries.TryRemove(key, out _);
             }
 
             return Task.FromResult(gone.Count);
@@ -70,7 +81,7 @@ public sealed class RefreshPassTests
             var gone = Entries.Where(pair => pair.Value.Account == account).Select(pair => pair.Key).ToList();
             foreach (var key in gone)
             {
-                Entries.Remove(key);
+                Entries.TryRemove(key, out _);
             }
 
             return Task.FromResult(gone.Count);
@@ -87,6 +98,15 @@ public sealed class RefreshPassTests
         private readonly Lock _gate = new();
 
         public Stub(params string[] fail) => _fail = new HashSet<string>(fail, StringComparer.Ordinal);
+
+        /// <summary>Adds a source that refuses to be read.</summary>
+        public void Fail(string value)
+        {
+            lock (_gate)
+            {
+                _fail.Add(value);
+            }
+        }
 
         /// <summary>Every read, in order, safe to take from two passes at once.</summary>
         public IReadOnlyList<string> Reads
@@ -120,14 +140,8 @@ public sealed class RefreshPassTests
                 _reads.Add(handle.Value);
             }
 
-            if (_fail.Contains(handle.Value))
-            {
-                throw new InvalidOperationException("the source refused the read");
-            }
-
-            state.Notice = SourceNotice.Complete(pages: 1, products: 1, pageCap: 20);
-            yield return new ChannelPost(handle, 1, Now.AddDays(-1), "شامبو", []);
-
+            // The delay comes first so a test that runs two passes at once really overlaps them, whether the read then
+            // succeeds or fails: a failure that throws before the delay would finish before the second pass ever planned.
             if (Delay > TimeSpan.Zero)
             {
                 await Task.Delay(Delay);
@@ -136,6 +150,14 @@ public sealed class RefreshPassTests
             {
                 await Task.Yield();
             }
+
+            if (_fail.Contains(handle.Value))
+            {
+                throw new InvalidOperationException("the source refused the read");
+            }
+
+            state.Notice = SourceNotice.Complete(pages: 1, products: 1, pageCap: 20);
+            yield return new ChannelPost(handle, 1, Now.AddDays(-1), "شامبو", []);
         }
     }
 
@@ -450,6 +472,65 @@ public sealed class RefreshPassTests
         // Both planned a read: the one read is single-flight, not one pass finding the other's reading already stored.
         Assert.All(reports, report => Assert.Equal(SourceRefresh.Refresh, Assert.Single(report.Sources).Decision));
         Assert.All(reports, report => Assert.Equal(1, report.Refreshed));
+    }
+
+    /// <summary>
+    /// The caller that joined an in-flight read stores nothing: the one that performed the read persists it. Without that,
+    /// two passes write the same key twice and a store that is not an upsert can lose the reading on the second write.
+    /// </summary>
+    [Fact]
+    public async Task AJoinedReadIsStoredOnceByTheCallerThatPerformedIt()
+    {
+        var store = new Memory();
+        var source = new Stub { Delay = TimeSpan.FromMilliseconds(50) };
+        var flight = new SingleFlight();
+        var clock = new Ticking();
+        var reads = new ReadingCache(store, FreshnessPolicy.Default, clock);
+
+        var reports = await Task.WhenAll(
+            RunLikeTheProduct(PassOver(store, source, clock: clock, flight: flight), reads, [Target("shopa")]),
+            RunLikeTheProduct(PassOver(store, source, clock: clock, flight: flight), reads, [Target("shopa")]));
+
+        Assert.Single(source.Reads);
+        // One observation row, written once by one caller, and no failure row: the store is written once, not twice.
+        Assert.Equal(1, store.Writes);
+        Assert.Single(store.Entries.Values, entry => entry.Kind == CacheKind.Observations);
+        Assert.DoesNotContain(store.Entries.Values, entry => entry.Kind == CacheKind.Failure);
+        Assert.All(reports, report => Assert.Equal(1, report.Refreshed));
+    }
+
+    /// <summary>
+    /// A read that failed is recorded once, by the caller that performed it. A caller that joined the failure reports it but
+    /// must not count it again, or one broken read would look like two in a row and the backoff would jump.
+    /// </summary>
+    [Fact]
+    public async Task ASharedFailureIsRecordedOnce()
+    {
+        var store = new Memory();
+        var source = new Stub { Delay = TimeSpan.FromMilliseconds(50) };
+        source.Fail("flakyshop");
+        var flight = new SingleFlight();
+        var clock = new Ticking();
+        var reads = new ReadingCache(store, FreshnessPolicy.Default, clock);
+
+        var reports = await Task.WhenAll(
+            RunLikeTheProduct(PassOver(store, source, clock: clock, flight: flight), reads, [Target("flakyshop")]),
+            RunLikeTheProduct(PassOver(store, source, clock: clock, flight: flight), reads, [Target("flakyshop")]));
+
+        Assert.Single(source.Reads);
+        Assert.All(reports, report => Assert.Equal(1, report.Failed));
+
+        var failure = await reads.ReadFailureAsync(
+            "flakyshop",
+            RefreshIdentity.Directory.Account,
+            RefreshIdentity.Directory.Scope,
+            RefreshIdentity.Directory.Version,
+            RefreshIdentity.Directory.Window,
+            RefreshIdentity.Directory.Config,
+            TestContext.Current.CancellationToken);
+
+        Assert.NotNull(failure);
+        Assert.Equal(1, failure.ConsecutiveFailures);
     }
 
     [Fact]

@@ -63,9 +63,19 @@ public sealed class RefreshRunner
             try
             {
                 // The candidate carries only what the fetch needs; the age and the pause are the plan's business.
-                var payload = await _flight
+                var outcome = await _flight
                     .RunAsync(item.Source, () => fetch(new RefreshCandidate(item.Source, null)))
                     .ConfigureAwait(false);
+
+                var payload = outcome.Value;
+
+                // A caller that joined somebody else's read stores nothing and clears nothing: the caller that performed the
+                // read is the one that persists it, so two passes cannot write the same row twice.
+                if (!outcome.Performed)
+                {
+                    results.Add(new RefreshResult(item.Source, Fetched: true, payload, null, _clock.GetElapsedTime(started)));
+                    continue;
+                }
 
                 // A read that worked clears the record of the ones that did not, so the next plan stops waiting.
                 await _cache
@@ -90,8 +100,8 @@ public sealed class RefreshRunner
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
-                // The failure is recorded where it happened: the next pass reads it back for the backoff, so a source that
-                // failed is not read again immediately, and a person can see why it stopped.
+                // The failure is recorded where it happened, by the caller that performed the read: a caller that joined an
+                // in-flight read reports the failure but does not record it again, or one failure would count twice.
                 await _cache
                     .RecordFailureAsync(item.Source, account, scope, version, window, config, error.Message, cancellationToken)
                     .ConfigureAwait(false);

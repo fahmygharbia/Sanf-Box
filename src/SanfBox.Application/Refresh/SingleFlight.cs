@@ -7,6 +7,14 @@ namespace SanfBox.Application.Refresh;
 /// retries on a slow answer pays a third time. The first caller does the work; the others wait for its result, including
 /// its failure - a refresh that failed is an answer, and repeating it immediately would only spend again.
 /// </summary>
+/// <summary>
+/// One refresh's answer, and whether this caller is the one that performed it. The flag exists because the work is not
+/// only the fetch: whoever performed the read is the one that stores it and records its failure, and a caller that joined
+/// an in-flight read must do neither - it would write the same row twice and could record a failure after the reading was
+/// already stored.
+/// </summary>
+public sealed record FlightOutcome<T>(T Value, bool Performed);
+
 public sealed class SingleFlight
 {
     private readonly Dictionary<string, Task<object?>> _running = new(StringComparer.Ordinal);
@@ -29,7 +37,7 @@ public sealed class SingleFlight
     /// registered before the work starts, so a work that finishes instantly cannot leave the key behind as a stale
     /// completed task, and it is free again as soon as the work settles - successfully or not.
     /// </summary>
-    public Task<T> RunAsync<T>(string key, Func<Task<T>> work)
+    public Task<FlightOutcome<T>> RunAsync<T>(string key, Func<Task<T>> work)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         ArgumentNullException.ThrowIfNull(work);
@@ -53,7 +61,7 @@ public sealed class SingleFlight
             _ = CompleteAsync(key, work, start);
         }
 
-        return Unwrap<T>(shared);
+        return Unwrap<T>(shared, start is not null);
     }
 
     private async Task CompleteAsync<T>(string key, Func<Task<T>> work, TaskCompletionSource<object?> completion)
@@ -88,9 +96,9 @@ public sealed class SingleFlight
         }
     }
 
-    private static async Task<T> Unwrap<T>(Task<object?> shared)
+    private static async Task<FlightOutcome<T>> Unwrap<T>(Task<object?> shared, bool performed)
     {
         var value = await shared.ConfigureAwait(false);
-        return (T)value!;
+        return new FlightOutcome<T>((T)value!, performed);
     }
 }

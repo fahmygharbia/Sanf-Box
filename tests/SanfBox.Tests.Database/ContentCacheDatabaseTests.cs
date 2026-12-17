@@ -55,6 +55,39 @@ public abstract class ContentCacheDatabaseTests : LiveDatabaseTests
     }
 
     /// <summary>
+    /// Two writers reaching one key at the same moment. The save is an upsert - update, then insert, then update again if
+    /// the insert lost the race - so both land on one row; a query followed by an insert let both see no row, and the loser
+    /// threw on the key and lost a reading that had actually been fetched. This needs a real engine: an in-memory fake
+    /// cannot produce the constraint violation the second writer hits.
+    /// </summary>
+    [Fact]
+    public async Task TwoConcurrentSavesOfOneKeyLeaveOneRow()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        await Task.WhenAll(
+            Cache().SaveAsync(Entry(payload: "{\"products\":[1]}"), cancellationToken),
+            Cache().SaveAsync(Entry(payload: "{\"products\":[2]}"), cancellationToken));
+
+        await using var context = Context();
+        var rows = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+            .ToListAsync(context.ContentCache, cancellationToken);
+
+        Assert.Single(rows);
+        Assert.Contains(rows[0].Payload, new[] { "{\"products\":[1]}", "{\"products\":[2]}" });
+
+        // A later save still wins, so the surviving row is the latest reading rather than whichever write arrived first.
+        await Cache().SaveAsync(Entry(payload: "{\"products\":[3]}"), cancellationToken);
+
+        var latest = await Cache().FindAsync(Entry().Id, cancellationToken);
+        Assert.Equal("{\"products\":[3]}", latest!.Payload);
+
+        await using var after = Context();
+        Assert.Equal(1, await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions
+            .CountAsync(after.ContentCache, cancellationToken));
+    }
+
+    /// <summary>
     /// The kind is part of the key, so an observation and a media file for the same source and account are two rows and both
     /// survive. Without it the second save would replace the first, which is exactly what keeping the kinds apart prevents.
     /// </summary>

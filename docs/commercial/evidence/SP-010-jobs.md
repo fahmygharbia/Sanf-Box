@@ -211,7 +211,7 @@ stored; a failed fetch is counted as a failure. The day's count comes from the c
 it is the record of what was read rather than a second tally that could disagree. Cleanup rides with the pass: readings older
 than `Refresh:RetentionDays` are removed and counted in the same report. The route `POST /api/refresh` is admin-only and
 returns that per-source report; the worker is off unless `Refresh:Enabled` is true, and when it is off it logs that once and
-calls nothing. Tests: `RefreshPassTests`, fifteen cases - the switch off meaning the reader is never called, a run ceiling of
+calls nothing. Tests: `RefreshPassTests`, seventeen cases - the switch off meaning the reader is never called, a run ceiling of
 one fetching once and reporting two over budget, a target inside its backoff waiting with its retry time, a paused target
 never read, a failed fetch counted as a failure rather than a refresh, the day ceiling counted from reads already made, an
 old reading removed and counted by the same pass, a failure recorded by one pass making the next one wait without the target
@@ -241,6 +241,25 @@ separate from artifacts; the admin TTL and schedule configuration; the source pr
 per-field freshness on stored offers; and the cleanup of stale entries. None of it exists, and nothing calls either object
 here yet - they are the rules the scheduler will use, written and tested first because they decide how often money is
 spent on reads.
+
+## Two passes at once: one read, one write
+
+Concurrent passes needed more than a shared fetch. Both runners took the shared answer and then each wrote the same cache
+key, and `EfContentCache.SaveAsync` was a query followed by an insert - so two concurrent saves could both see no row and
+race on the unique key, and the second runner could record a failure after the first had already stored a good reading.
+
+The store's save is now an upsert: update first, insert when there is no row, and update again when the insert lost the race
+on the key. That is engine-agnostic (`ExecuteUpdateAsync`, then a caught `DbUpdateException`), so both engines behave the
+same without raw SQL. Test: `TwoConcurrentSavesOfOneKeyLeaveOneRow` - two saves of one key from two contexts leave one row
+holding one of the two payloads, and a later save still wins. It needs a real engine, because an in-memory fake cannot
+produce the constraint violation the second writer hits.
+
+The rule at the pass is explicit rather than implied: `SingleFlight.RunAsync` now answers `FlightOutcome<T>` with
+`Performed`, and only the caller that performed the read stores it and records or clears its failure state. A caller that
+joined an in-flight read reports the answer, including a failure, and writes nothing. Tests:
+`AJoinedReadIsStoredOnceByTheCallerThatPerformedIt` (the store is written exactly once, with no failure row, though both
+passes report a refresh) and `ASharedFailureIsRecordedOnce` (one failure recorded, count one, not two). Both were checked
+against a broken runner that lets the joiner write as well: the first fails with two writes.
 
 ## Two passes at once read the source once
 
