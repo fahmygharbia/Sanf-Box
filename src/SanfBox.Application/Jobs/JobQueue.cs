@@ -5,6 +5,7 @@ public sealed record JobRecord(
     string Id,
     string Kind,
     string Source,
+    string? AccountId,
     string Status,
     string? LeaseOwner,
     DateTimeOffset? LeaseExpiresAt,
@@ -18,7 +19,17 @@ public sealed record JobRecord(
 /// </summary>
 public interface IJobQueue
 {
-    Task<string> EnqueueAsync(string kind, string source, CancellationToken cancellationToken);
+    /// <summary>
+    /// Queues a job and answers its id. The account is the person the job belongs to, or null for work the product starts on
+    /// its own; every later read of the job is scoped by it.
+    /// </summary>
+    Task<string> EnqueueAsync(string kind, string source, string? accountId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Claims one named job for this worker. The caller that started the work claims its own job, so the lease rules that
+    /// already protect a queued job - renew, complete, fail only by the holder - apply to it from the first moment.
+    /// </summary>
+    Task<JobRecord?> ClaimAsync(string id, string worker, DateTimeOffset now, TimeSpan lease, CancellationToken cancellationToken);
 
     /// <summary>
     /// Takes the oldest job that is queued, or whose lease has expired, for this worker. Null when there is nothing to do.

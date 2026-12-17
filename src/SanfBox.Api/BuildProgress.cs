@@ -206,6 +206,56 @@ public sealed class BuildProgressRegistry
     /// The snapshot as the screen receives it. The poll and the channel use the same projection, so a stage
     /// that arrives by push and the same stage read by asking are one shape.
     /// </summary>
+    /// <summary>
+    /// A job row as the progress route answers when this process never saw the build. Two facts are kept apart on purpose: a
+    /// job that failed says why, in the words the build itself wrote; a job that says running while nothing holds its lease
+    /// stopped with the process, and says that instead of inventing a reason or pretending to still be working.
+    /// </summary>
+    public static object FromJob(SanfBox.Application.Jobs.JobRecord job, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+
+        var running = string.Equals(job.Status, "Running", StringComparison.OrdinalIgnoreCase);
+        var live = job.LeaseExpiresAt is { } expiry && expiry > now;
+        var stopped = running && !live;
+
+        var status = stopped ? "stopped" : job.Status.ToLowerInvariant();
+        var error = job.LastError;
+        var label = stopped
+            ? "البناء وقف ومكملش"
+            : status switch
+            {
+                "completed" => "البناء خلص",
+                "failed" => "البناء فشل",
+                "cancelled" => "البناء اتلغى",
+                "queued" => "البناء في الطابور",
+                _ => "البناء شغال",
+            };
+
+        return new
+        {
+            stage = status,
+            stageLabel = label,
+            done = job.Progress,
+            total = 0,
+            postsRead = 0,
+            productsFound = 0,
+            picturesRead = 0,
+            picturesTotal = 0,
+            log = Array.Empty<object>(),
+            finished = stopped || status is "completed" or "failed" or "cancelled",
+            error,
+            startedAt = job.LeaseExpiresAt ?? now,
+            status,
+            packId = (string?)null,
+            summary = (object?)null,
+            // The screen needs to know the answer came from the record rather than from a live build, so it can offer the
+            // next action instead of polling a build that is not running.
+            fromRecord = true,
+            canRestart = stopped || status is "failed" or "cancelled",
+        };
+    }
+
     public static object Wire(BuildProgressSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);

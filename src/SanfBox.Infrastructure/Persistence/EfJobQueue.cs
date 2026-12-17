@@ -20,7 +20,7 @@ public sealed class EfJobQueue : IJobQueue
         _clock = clock;
     }
 
-    public async Task<string> EnqueueAsync(string kind, string source, CancellationToken cancellationToken)
+    public async Task<string> EnqueueAsync(string kind, string source, string? accountId, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(kind);
 
@@ -35,6 +35,7 @@ public sealed class EfJobQueue : IJobQueue
             Id = id,
             Kind = kind,
             Source = source ?? string.Empty,
+            AccountId = accountId,
             Status = "Queued",
             CreatedAt = now,
             UpdatedAt = now,
@@ -42,6 +43,36 @@ public sealed class EfJobQueue : IJobQueue
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         return id;
+    }
+
+    public async Task<JobRecord?> ClaimAsync(string id, string worker, DateTimeOffset now, TimeSpan lease, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        ArgumentException.ThrowIfNullOrWhiteSpace(worker);
+
+        await using var context = _contexts();
+
+        // One statement, conditional on the job still being queued: two callers claiming the same id cannot both win, and the
+        // attempt count is incremented where the claim happens rather than after it.
+        var claimed = await context.Jobs
+            .Where(job => job.Id == id && job.Status == "Queued")
+            .ExecuteUpdateAsync(
+                update => update
+                    .SetProperty(job => job.Status, "Running")
+                    .SetProperty(job => job.LeaseOwner, worker)
+                    .SetProperty(job => job.LeaseExpiresAt, now + lease)
+                    .SetProperty(job => job.Attempts, job => job.Attempts + 1)
+                    .SetProperty(job => job.UpdatedAt, now),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (claimed == 0)
+        {
+            return null;
+        }
+
+        var row = await context.Jobs.AsNoTracking().FirstOrDefaultAsync(job => job.Id == id, cancellationToken).ConfigureAwait(false);
+        return row is null ? null : ToRecord(row);
     }
 
     public async Task<JobRecord?> LeaseNextAsync(string worker, DateTimeOffset now, TimeSpan lease, CancellationToken cancellationToken)
@@ -223,5 +254,5 @@ public sealed class EfJobQueue : IJobQueue
     }
 
     private static JobRecord ToRecord(JobRow row) =>
-        new(row.Id, row.Kind, row.Source, row.Status, row.LeaseOwner, row.LeaseExpiresAt, row.Attempts, row.Progress, row.LastError);
+        new(row.Id, row.Kind, row.Source, row.AccountId, row.Status, row.LeaseOwner, row.LeaseExpiresAt, row.Attempts, row.Progress, row.LastError);
 }

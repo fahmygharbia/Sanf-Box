@@ -15,11 +15,30 @@ public sealed class BuildJobs
     private readonly BuildProgressRegistry _registry;
     private readonly ILoggerFactory _loggers;
 
+    /// <summary>
+    /// The queue, when there is one: the build's outcome is written to its job row so a process that dies before reporting
+    /// leaves a record, and a build that failed leaves the sentence it failed with where the Jobs screen reads it.
+    /// </summary>
+    private readonly SanfBox.Application.Jobs.IJobQueue? _queue;
+
+    /// <summary>The name this process claims work under. A restart is a new name, which is how a stale lease is spotted.</summary>
+    private readonly string _worker = "api-" + Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
     public BuildJobs(IServiceScopeFactory scopes, BuildProgressRegistry registry, ILoggerFactory loggers)
+        : this(scopes, registry, loggers, queue: null)
+    {
+    }
+
+    public BuildJobs(
+        IServiceScopeFactory scopes,
+        BuildProgressRegistry registry,
+        ILoggerFactory loggers,
+        SanfBox.Application.Jobs.IJobQueue? queue)
     {
         _scopes = scopes;
         _registry = registry;
         _loggers = loggers;
+        _queue = queue;
     }
 
     /// <summary>Starts the work and returns the id the screen polls. Nothing here waits for the build.</summary>
@@ -63,20 +82,25 @@ public sealed class BuildJobs
                         var json = System.Text.Json.JsonSerializer.Serialize(outcome.Summary);
                         var packId = JsonNode.Parse(json)?["id"]?.GetValue<string>();
                         _registry.Complete(id, json, packId);
+                        await CompleteJobAsync(id).ConfigureAwait(false);
                     }
                     else
                     {
                         _registry.Finish(id, outcome.Error);
+                        await FailJobAsync(id, outcome.Error).ConfigureAwait(false);
                     }
                 }
                 catch (OperationCanceledException)
                 {
                     _registry.Finish(id, "البناء اتلغى");
+                    await FailJobAsync(id, "البناء اتلغى").ConfigureAwait(false);
                 }
                 catch (Exception error)
                 {
                     logger.LogError(error, "Build {BuildId} threw outside its own guard", id);
-                    _registry.Finish(id, "البناء وقف: " + error.GetType().Name + " — " + error.Message);
+                    var sentence = "البناء وقف: " + error.GetType().Name + " — " + error.Message;
+                    _registry.Finish(id, sentence);
+                    await FailJobAsync(id, sentence).ConfigureAwait(false);
                 }
             },
             CancellationToken.None);
@@ -94,4 +118,41 @@ public sealed class BuildJobs
         bool Force,
         string? BuildId,
         string? AccountId);
+
+    /// <summary>
+    /// Claims this build's job for this process. Called once when the build starts, so the lease rules that already protect
+    /// a queued job - renew, complete and fail only by the holder - cover a build that runs inside the request process.
+    /// </summary>
+    public async Task ClaimAsync(string id, CancellationToken cancellationToken)
+    {
+        if (_queue is null || string.IsNullOrWhiteSpace(id))
+        {
+            return;
+        }
+
+        await _queue
+            .ClaimAsync(id, _worker, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(15), cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task CompleteJobAsync(string id)
+    {
+        if (_queue is null)
+        {
+            return;
+        }
+
+        await _queue.CompleteAsync(id, _worker, CancellationToken.None).ConfigureAwait(false);
+    }
+
+    /// <summary>The failure lands in the job's own last error, in the words the build would have shown.</summary>
+    private async Task FailJobAsync(string id, string sentence)
+    {
+        if (_queue is null)
+        {
+            return;
+        }
+
+        await _queue.FailAsync(id, _worker, sentence, CancellationToken.None).ConfigureAwait(false);
+    }
 }

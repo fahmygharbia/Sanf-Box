@@ -9,6 +9,12 @@ public sealed class JobRow
     public string Id { get; set; } = string.Empty;
 
     /// <summary>What kind of work this is: "build", "refresh", "export".</summary>
+    /// <summary>
+    /// The account the job belongs to, so a poll after a restart is answered to the person who started the build and refused
+    /// to everybody else. Null for work the product starts on its own, which has no person behind it.
+    /// </summary>
+    public string? AccountId { get; set; }
+
     public string Kind { get; set; } = string.Empty;
 
     /// <summary>What it is about - a channel handle, a supplier, a pack id. Empty when the kind needs none.</summary>

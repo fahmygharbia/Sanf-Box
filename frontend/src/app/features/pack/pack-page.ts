@@ -167,6 +167,9 @@ export class PackPage implements OnInit {
 
   /** What the running build is doing, polled while it runs so a long build never looks like a hang. */
   protected readonly progress = signal<BuildProgress | null>(null);
+
+  /** The build is over and nothing came back: the screen offers to start it again rather than leaving a dead id. */
+  protected readonly canRestart = signal(false);
   private poller: ReturnType<typeof setInterval> | null = null;
 
   /** One line the person can read while waiting: the stage, and how far it has got. */
@@ -465,8 +468,16 @@ export class PackPage implements OnInit {
       this.message.set('خلص. الملفين جاهزين تحت.');
       this.auth.load();
     } else if (running.finished) {
-      this.fail(running.error ?? 'البناء خلص من غير ملف.');
+      // Two different facts get two different sentences: a build that failed says why in its own words, and a build that
+      // stopped because the process it was running in went away says that, without inventing a reason for it.
+      if (running.status === 'stopped') {
+        this.fail(running.error ?? 'البناء وقف ومكملش.');
+      } else {
+        this.fail(running.error ?? 'البناء خلص من غير ملف.');
+      }
     }
+
+    this.canRestart.set(running.finished && running.canRestart === true);
 
     if (running.finished) {
       this.stopWatching();
@@ -529,6 +540,7 @@ export class PackPage implements OnInit {
   /** A rebuild ignores the cache: the whole point is that the pack on screen may be an old one. */
   protected rebuild(): void {
     this.expired.set(false);
+    this.canRestart.set(false);
     this.build(true);
   }
 

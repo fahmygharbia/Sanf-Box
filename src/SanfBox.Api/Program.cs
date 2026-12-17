@@ -83,7 +83,11 @@ builder.Services.Configure<SanfBox.Api.Security.FeatureOptions>(
     builder.Configuration.GetSection(SanfBox.Api.Security.FeatureOptions.SectionName));
 builder.Services.AddSingleton<SanfBox.Api.Security.AuthRateLimiter>();
 builder.Services.AddSingleton<SanfBox.Api.AccountGateCache>();
-builder.Services.AddSingleton<SanfBox.Api.BuildJobs>();
+builder.Services.AddSingleton(sp => new SanfBox.Api.BuildJobs(
+    sp.GetRequiredService<IServiceScopeFactory>(),
+    sp.GetRequiredService<SanfBox.Api.BuildProgressRegistry>(),
+    sp.GetRequiredService<ILoggerFactory>(),
+    sp.GetService<SanfBox.Application.Jobs.IJobQueue>()));
 builder.Services.AddSingleton<SanfBox.Api.ChannelPostCounter>();
 builder.Services.AddSingleton<TesseractOcr>();
 builder.Services.AddSingleton<CornerStampDetector>();
@@ -1309,13 +1313,36 @@ app.MapPost("/api/packs/{id}/cancel", (string id, SanfBox.Api.BuildProgressRegis
     return Results.Ok(new { buildId = id, cancelled = stopped });
 }).RequireAuthorization().WithName("CancelPack");
 
-app.MapGet("/api/packs/progress/{id}", (string id, SanfBox.Api.BuildProgressRegistry registry, HttpContext http) =>
+app.MapGet("/api/packs/progress/{id}", async (
+    string id,
+    SanfBox.Api.BuildProgressRegistry registry,
+    [FromServices] SanfBox.Application.Jobs.IJobQueue? queue,
+    [FromServices] TimeProvider clock,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
 {
     var account = AccountOf(http);
     var snapshot = registry.OwnedBy(id, account) ? registry.Read(id) : null;
-    return snapshot is null
-        ? Results.Json(new { error = "مفيش بناء بالرقم ده." }, statusCode: 404)
-        : Results.Ok(SanfBox.Api.BuildProgressRegistry.Wire(snapshot));
+
+    if (snapshot is not null)
+    {
+        return Results.Ok(SanfBox.Api.BuildProgressRegistry.Wire(snapshot));
+    }
+
+    // Nothing in memory: this process never saw the build, which is what a restart looks like. The job row is the record, and
+    // it is only read for the account that started it - an id from the caller is not a permission.
+    if (queue is null)
+    {
+        return Results.Json(new { error = "مفيش بناء بالرقم ده." }, statusCode: 404);
+    }
+
+    var job = await queue.FindAsync(id, cancellationToken).ConfigureAwait(false);
+    if (job is null || !string.Equals(job.AccountId, account, StringComparison.Ordinal))
+    {
+        return Results.Json(new { error = "مفيش بناء بالرقم ده." }, statusCode: 404);
+    }
+
+    return Results.Ok(SanfBox.Api.BuildProgressRegistry.FromJob(job, clock.GetUtcNow()));
 }).RequireAuthorization().WithName("PackProgress");
 
 // The cache, in the open: what is stored, when it was built, which reader made it, and how big it is.
@@ -1524,15 +1551,31 @@ app.MapPost("/api/packs", async (
 
     try
     {
-        var id = jobs.Start(new SanfBox.Api.BuildJobs.BuildRequest(
+        // The build is a job before it is work: the id the screen polls is the job's own id, so the queue's row is the record
+        // a restart leaves behind and the progress route can answer from it when the in-memory registry has nothing.
+        var queue = services.GetService<SanfBox.Application.Jobs.IJobQueue>();
+        var id = queue is null
+            ? null
+            : await queue
+                .EnqueueAsync(
+                    "build",
+                    string.IsNullOrWhiteSpace(request.Store) ? (request.Channel ?? string.Empty) : request.Store!,
+                    accountId,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+        id = jobs.Start(new SanfBox.Api.BuildJobs.BuildRequest(
             request.Channel,
             request.Store,
             windowDays,
             maxPosts,
             request.ReadPictures ?? true,
             request.Force ?? false,
-            request.BuildId,
+            id ?? request.BuildId,
             accountId));
+
+        // The process that runs the build holds its job, so the row says who is working on it and when the lease runs out.
+        await jobs.ClaimAsync(id, cancellationToken).ConfigureAwait(false);
 
         requestLog.LogInformation("Build {BuildId} accepted and started", id);
         return Results.Json(new { buildId = id, status = "running" }, statusCode: StatusCodes.Status202Accepted);

@@ -86,6 +86,10 @@
   }
   <p class="state" [class.error]="phase() === 'failed'" role="status">{{ message() }}</p>
 
+  @if (canRestart()) {
+    <button class="primary" type="button" (click)="rebuild()">ابدأ البناء تاني</button>
+  }
+
 
   @if (failure(); as problem) {
     <div class="result-state warn" role="alert">

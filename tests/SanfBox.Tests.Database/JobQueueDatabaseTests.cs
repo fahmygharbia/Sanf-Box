@@ -30,7 +30,7 @@ public abstract class JobQueueDatabaseTests : LiveDatabaseTests
     public async Task AQueuedJobIsLeasedByOneWorkerOnly()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var id = await Queue().EnqueueAsync("build", "jokergomla", cancellationToken);
+        var id = await Queue().EnqueueAsync("build", "jokergomla", "account-a", cancellationToken);
         var now = DateTimeOffset.UtcNow;
 
         // Two workers ask at the same moment.
@@ -56,11 +56,11 @@ public abstract class JobQueueDatabaseTests : LiveDatabaseTests
         var clock = new ManualClock(new DateTimeOffset(2026, 12, 17, 0, 0, 0, TimeSpan.Zero));
 
         clock.Advance(TimeSpan.FromMinutes(2));
-        var middle = await Queue(clock).EnqueueAsync("build", "middle", cancellationToken);
+        var middle = await Queue(clock).EnqueueAsync("build", "middle", "account-a", cancellationToken);
         clock.Advance(TimeSpan.FromMinutes(2));
-        var newest = await Queue(clock).EnqueueAsync("build", "newest", cancellationToken);
+        var newest = await Queue(clock).EnqueueAsync("build", "newest", "account-a", cancellationToken);
         clock.Advance(TimeSpan.FromMinutes(-3));
-        var oldest = await Queue(clock).EnqueueAsync("build", "oldest", cancellationToken);
+        var oldest = await Queue(clock).EnqueueAsync("build", "oldest", "account-a", cancellationToken);
 
         var now = new DateTimeOffset(2026, 12, 17, 1, 0, 0, TimeSpan.Zero);
         var first = await Queue().LeaseNextAsync("worker-a", now, Lease, cancellationToken);
@@ -76,7 +76,7 @@ public abstract class JobQueueDatabaseTests : LiveDatabaseTests
     public async Task AWorkerThatDiesLeavesAJobThatComesBack()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var id = await Queue().EnqueueAsync("build", "jokergomla", cancellationToken);
+        var id = await Queue().EnqueueAsync("build", "jokergomla", "account-a", cancellationToken);
         var now = DateTimeOffset.UtcNow;
 
         var first = await Queue().LeaseNextAsync("worker-a", now, TimeSpan.FromSeconds(1), cancellationToken);
@@ -96,7 +96,7 @@ public abstract class JobQueueDatabaseTests : LiveDatabaseTests
     public async Task AWorkerThatLostItsLeaseCannotCloseTheJob()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var id = await Queue().EnqueueAsync("build", "jokergomla", cancellationToken);
+        var id = await Queue().EnqueueAsync("build", "jokergomla", "account-a", cancellationToken);
         var now = DateTimeOffset.UtcNow;
 
         await Queue().LeaseNextAsync("worker-a", now, TimeSpan.FromSeconds(1), cancellationToken);
@@ -115,7 +115,7 @@ public abstract class JobQueueDatabaseTests : LiveDatabaseTests
     public async Task ProgressAndCompletionAreRecordedAndTheLeaseIsReleased()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var id = await Queue().EnqueueAsync("build", "jokergomla", cancellationToken);
+        var id = await Queue().EnqueueAsync("build", "jokergomla", "account-a", cancellationToken);
 
         await Queue().LeaseNextAsync("worker-a", DateTimeOffset.UtcNow, Lease, cancellationToken);
         await Queue().ReportAsync(id, "worker-a", 40, cancellationToken);
@@ -135,8 +135,8 @@ public abstract class JobQueueDatabaseTests : LiveDatabaseTests
     public async Task AQueuedJobCanBeStoppedByAnyoneAndARunningOneOnlyByItsHolder()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var queued = await Queue().EnqueueAsync("build", "one", cancellationToken);
-        var running = await Queue().EnqueueAsync("build", "two", cancellationToken);
+        var queued = await Queue().EnqueueAsync("build", "one", "account-a", cancellationToken);
+        var running = await Queue().EnqueueAsync("build", "two", "account-a", cancellationToken);
 
         Assert.True(await Queue().CancelAsync(queued, "anybody", cancellationToken));
         Assert.Equal("Cancelled", (await Queue().FindAsync(queued, cancellationToken))!.Status);
@@ -161,7 +161,7 @@ public abstract class JobQueueDatabaseTests : LiveDatabaseTests
     public async Task AStoppedJobCanBePutBackAndIsLeasedAgainWithItsAttemptCountKept()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var id = await Queue().EnqueueAsync("build", "one", cancellationToken);
+        var id = await Queue().EnqueueAsync("build", "one", "account-a", cancellationToken);
         var now = DateTimeOffset.UtcNow;
 
         await Queue().LeaseNextAsync("worker-a", now, Lease, cancellationToken);
@@ -183,9 +183,9 @@ public abstract class JobQueueDatabaseTests : LiveDatabaseTests
         var cancellationToken = TestContext.Current.CancellationToken;
         var clock = new ManualClock(new DateTimeOffset(2026, 12, 17, 0, 0, 0, TimeSpan.Zero));
 
-        var first = await Queue(clock).EnqueueAsync("build", "first", cancellationToken);
+        var first = await Queue(clock).EnqueueAsync("build", "first", "account-a", cancellationToken);
         clock.Advance(TimeSpan.FromMinutes(1));
-        var second = await Queue(clock).EnqueueAsync("refresh", "second", cancellationToken);
+        var second = await Queue(clock).EnqueueAsync("refresh", "second", "account-a", cancellationToken);
 
         var listed = await Queue().ListAsync(10, cancellationToken);
         Assert.Equal([second, first], listed.Select(job => job.Id));
@@ -198,7 +198,7 @@ public abstract class JobQueueDatabaseTests : LiveDatabaseTests
     public async Task AFailedJobKeepsItsReason()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var id = await Queue().EnqueueAsync("refresh", "supplier-1", cancellationToken);
+        var id = await Queue().EnqueueAsync("refresh", "supplier-1", "account-a", cancellationToken);
 
         await Queue().LeaseNextAsync("worker-a", DateTimeOffset.UtcNow, Lease, cancellationToken);
         await Queue().FailAsync(id, "worker-a", "the source refused the read", cancellationToken);
