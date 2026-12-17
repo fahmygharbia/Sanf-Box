@@ -4,26 +4,24 @@
   } @else if (order(); as order) {
     <h1>أوردر {{ order.reference }}</h1>
 
-    <dl class="facts inline">
-      <div>
-        <dt>المبلغ</dt>
-        <dd>{{ money(order.amount, order.currency) }}</dd>
-      </div>
-      <div>
-        <dt>الحالة</dt>
-        <dd>{{ order.state === 'Confirmed' ? 'مدفوع ومتأكد' : order.state === 'Refunded' ? 'اترد' : order.state === 'Rejected' ? 'مرفوض' : 'مستني التأكيد' }}</dd>
-      </div>
+    <!-- The amount is the first thing a buyer looks for, so it leads rather than sitting in a strip of facts. -->
+    <p class="amount">{{ money(order.amount, order.currency) }}</p>
+
+    <p class="order-facts">
+      <span>{{ order.state === 'Confirmed' ? 'مدفوع ومتأكد' : order.state === 'Refunded' ? 'اترد' : order.state === 'Rejected' ? 'مرفوض' : 'مستني التأكيد' }}</span>
       @if (order.downloadExpiresAt) {
-        <div>
-          <dt>التنزيل مفتوح لغاية</dt>
-          <dd>{{ stamp(order.downloadExpiresAt) }}</dd>
-        </div>
+        <!-- A window that has closed is described in the past: "open until 15 December" on a link that is dead reads as the
+             opposite of the sentence under it. -->
+        <span>{{ order.canDownload ? 'التنزيل مفتوح لغاية' : 'التنزيل كان مفتوح لغاية' }} {{ stamp(order.downloadExpiresAt) }}</span>
       }
-    </dl>
+      @if (order.fileName) {
+        <span>الملف: {{ order.fileName }}</span>
+      }
+    </p>
 
     @if (order.canDownload) {
-      <p>
-        <a class="button" [href]="downloadUrl">نزّل الباقة</a>
+      <p class="download">
+        <a class="download-button" [href]="downloadUrl">نزّل الباقة</a>
       </p>
       <p class="hint">التنزيل مرة واحدة بس. لو ضاع الملف، كلّم اللي باعهالك.</p>
     } @else if (order.downloadUsedAt) {
@@ -34,7 +32,7 @@
       <p class="hint warn-text" role="alert">اللينك ده مش شغال دلوقتي. كلّم اللي باعهالك.</p>
     }
 
-    <dl class="facts inline">
+    <dl class="pay-to">
       <div>
         <dt>الفلوس بتتحوّل على</dt>
         <dd>{{ order.moneyDestination }}</dd>

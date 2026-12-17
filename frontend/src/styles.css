@@ -2629,3 +2629,58 @@ button.ghost.danger-text {
   }
 }
 
+/* The buyer's page: the amount leads, the facts are one quiet line, and the one download is a button rather than a link in a
+   sentence. An address long enough to spill out of a box is wrapped rather than allowed to leave it. */
+app-order-page .amount {
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  margin-block: 0.25rem 0.5rem;
+}
+
+app-order-page .order-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  color: color-mix(in srgb, currentColor 72%, transparent);
+  margin-block: 0 1rem;
+}
+
+app-order-page .download {
+  margin-block: 0.5rem 0.25rem;
+}
+
+app-order-page .download-button {
+  display: inline-block;
+  padding: 0.6rem 1.4rem;
+  border-radius: 0.5rem;
+
+  /* The theme's own tokens, not currentColor: a button drawn with currentColor on both sides is a button nobody can read, which is
+     exactly what the first render produced - dark text on a dark pill, measured at rgb(18,18,18) on rgb(18,18,18). */
+  background: var(--brand);
+  color: var(--brand-ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+app-order-page .download-button:hover {
+  background: var(--brand-active);
+}
+
+app-order-page .pay-to {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 1.25rem 0;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+app-order-page .pay-to dt {
+  font-weight: 600;
+}
+
+app-order-page .pay-to dd {
+  margin: 0.15rem 0 0;
+  overflow-wrap: anywhere;
+}
+
