@@ -12,6 +12,7 @@ public sealed class PackManifestTests
 
     private static PackManifest Manifest(params (string Name, string Format, byte[] Bytes)[] files) => PackManifest.For(
         "pack-1",
+        "@sample-supplier",
         "مورد تجريبي",
         version: 2,
         Issued,
@@ -44,7 +45,7 @@ public sealed class PackManifestTests
         Assert.Equal(3, manifest.Files.Select(file => file.Sha256).Distinct().Count());
         Assert.Equal("pack-1", manifest.PackId);
         Assert.Equal(2, manifest.Version);
-        Assert.Null(PackManifest.For("pack-2", "مورد", null, Issued, [], []).Version);
+        Assert.Null(PackManifest.For("pack-2", "@sample-supplier", "مورد", null, Issued, [], []).Version);
     }
 
     [Fact]
@@ -79,6 +80,7 @@ public sealed class ConsolidatedManifestTests
 
     private static PackManifest Pack(string supplier, string file, byte[] bytes) => PackManifest.For(
         "pack-" + supplier,
+        supplier,
         supplier,
         version: null,
         Issued,

@@ -328,11 +328,15 @@ public sealed class ConsolidatedBundleRouteTests : IAsyncLifetime
             Assert.True(parsed is not null, "manifest.json could not be read as a ConsolidatedManifest, so its shape is not the one the type produces");
             Assert.Equal(2, parsed!.Packs.Count);
 
-            var suppliers = parsed.Packs.Select(pack => pack.Supplier).ToArray();
-            Assert.DoesNotContain(suppliers, supplier => supplier.Contains("@supplier-three", StringComparison.Ordinal));
-            Assert.DoesNotContain("مورد ج", suppliers);
-            Assert.Contains("مورد أ", suppliers);
-            Assert.Contains("مورد ب", suppliers);
+            // Both names, because they do different jobs: the title is what the buyer recognises on the folder, and the handle is what
+            // a dispute is traced by. A manifest carrying only one of them is worse for the person receiving it either way.
+            var titles = parsed.Packs.Select(pack => pack.Supplier).ToArray();
+            var handles = parsed.Packs.Select(pack => pack.SupplierHandle).ToArray();
+
+            Assert.Equal(["مورد أ", "مورد ب"], titles.OrderBy(title => title, StringComparer.Ordinal).ToArray());
+            Assert.Equal(["@supplier-one", "@supplier-two"], handles.OrderBy(handle => handle, StringComparer.Ordinal).ToArray());
+            Assert.DoesNotContain("مورد ج", titles);
+            Assert.DoesNotContain("@supplier-three", handles);
 
             // Each supplier's own manifest is inside its own folder, so a checksum never arrives with no supplier against it.
             foreach (var folder in new[] { "@supplier-one", "@supplier-two" })

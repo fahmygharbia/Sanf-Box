@@ -12,7 +12,15 @@ public sealed record ManifestEntry(string FileName, string Format, int Bytes, st
 /// </summary>
 public sealed record PackManifest(
     string PackId,
+
+    /// <summary>The supplier as the buyer sees it - the title on the folder and on the document. A manifest that named only the handle
+    /// would ask the buyer to recognise a string they never see anywhere else.</summary>
     string Supplier,
+
+    /// <summary>The supplier's source handle, which is what a dispute is traced by: precise, stable, and the same in every account's
+    /// build. Both are carried because one identifies and the other is recognised, and a manifest with only one of them is worse for
+    /// the person receiving it.</summary>
+    string SupplierHandle,
 
     /// <summary>The package version the files belong to, when there is one. A built pack carries no version of its own, so a manifest
     /// for one says null rather than inventing a number a buyer could quote back at us.</summary>
@@ -44,7 +52,8 @@ public sealed record PackManifest(
     /// </summary>
     public static PackManifest For(
         string packId,
-        string supplier,
+        string supplierHandle,
+        string supplierTitle,
         int? version,
         DateTimeOffset issuedAt,
         IReadOnlyList<ManifestEntry> files,
@@ -54,9 +63,12 @@ public sealed record PackManifest(
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(limitations);
 
+        // A build with no recorded title still names its supplier by the handle rather than leaving the field empty: an empty supplier
+        // on a manifest is a manifest nobody can trace.
         return new PackManifest(
             packId,
-            supplier ?? string.Empty,
+            string.IsNullOrWhiteSpace(supplierTitle) ? (supplierHandle ?? string.Empty) : supplierTitle,
+            supplierHandle ?? string.Empty,
             version,
             ExportDates.Generated(issuedAt, ExportDates.Zone),
             files,

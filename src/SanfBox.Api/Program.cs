@@ -3793,6 +3793,7 @@ app.MapGet("/api/packs/bundle.zip", async (
         packs.Add(SanfBox.Domain.Exporting.PackManifest.For(
             summary.Id,
             summary.Value,
+            title,
             version: null,
             summary.BuiltAt,
             documents.Select(file => SanfBox.Domain.Exporting.PackManifest.Entry(file.Name, file.Format, file.Bytes)).ToList(),
@@ -3823,6 +3824,7 @@ app.MapGet("/api/packs/bundle.zip", async (
 app.MapGet("/api/packs/{id}/pack.zip", async (
     string id,
     PackStore store,
+    [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache,
     [FromServices] SanfBox.Application.Settings.IAccountUsageStore? usage,
     [FromServices] IConfiguration configuration,
     TimeProvider clock,
@@ -3857,6 +3859,7 @@ app.MapGet("/api/packs/{id}/pack.zip", async (
     var manifest = SanfBox.Domain.Exporting.PackManifest.For(
         id,
         facts.Value.Supplier,
+        await SupplierTitleForAsync(cache, account, id, facts.Value.Supplier, cancellationToken).ConfigureAwait(false),
         version: null,
         facts.Value.GeneratedAt,
         facts.Value.Files.Select(file => SanfBox.Domain.Exporting.PackManifest.Entry(file.Name, file.Format, file.Bytes)).ToList(),
@@ -3872,10 +3875,12 @@ app.MapGet("/api/packs/{id}/pack.zip", async (
     return Results.File(archive, "application/zip", name);
 }).RequireAuthorization("Admin");
 
-app.MapGet("/api/packs/{id}/manifest", (
+app.MapGet("/api/packs/{id}/manifest", async (
     string id,
     PackStore store,
-    HttpContext http) =>
+    [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
 {
     var account = AccountOf(http);
     if (account is null)
@@ -3894,6 +3899,7 @@ app.MapGet("/api/packs/{id}/manifest", (
     var manifest = SanfBox.Domain.Exporting.PackManifest.For(
         id,
         facts.Value.Supplier,
+        await SupplierTitleForAsync(cache, account, id, facts.Value.Supplier, cancellationToken).ConfigureAwait(false),
         version: null,
         facts.Value.GeneratedAt,
         facts.Value.Files.Select(file => SanfBox.Domain.Exporting.PackManifest.Entry(file.Name, file.Format, file.Bytes)).ToList(),
@@ -4357,6 +4363,31 @@ static async Task<IResult?> TakeExportSlotAsync(
         : Results.Json(
             new { error = $"وصلت لحد التصدير في الساعة: {SanfBox.Domain.Exporting.ExportDates.Digits(limit.ToString(System.Globalization.CultureInfo.InvariantCulture))} مرة. جرّب بعد شوية." },
             statusCode: 429);
+}
+
+/// <summary>
+/// The supplier's title for a built pack, read from the cache summary that built it. The handle is what the store records; the title is
+/// what the buyer reads, and the manifest carries both. A pack whose summary is gone falls back to the handle rather than to an empty
+/// field, because an unnamed supplier on a manifest cannot be traced.
+/// </summary>
+static async Task<string> SupplierTitleForAsync(
+    SanfBox.Application.Suppliers.IPackCacheStore? cache,
+    string accountId,
+    string packId,
+    string handle,
+    CancellationToken cancellationToken)
+{
+    if (cache is null)
+    {
+        return handle;
+    }
+
+    var summaries = SanfBox.Application.Suppliers.PackCacheList.ForAccount(
+        await cache.ListAsync(cancellationToken).ConfigureAwait(false),
+        accountId);
+
+    var summary = summaries.FirstOrDefault(row => string.Equals(row.Id, packId, StringComparison.Ordinal));
+    return summary is null ? handle : SupplierTitleOf(summary.SummaryJson) ?? handle;
 }
 
 /// <summary>The supplier's title out of a cached summary, so a file is named the way its own download would name it.</summary>
