@@ -232,21 +232,38 @@ const digests = new Map();
 const rowCounts = new Map();
 
 /**
- * Withdraws the published link, once, through the API as the owner. It is a single moment - the record keeps the first one and
- * there is no way back - so it happens between the two passes rather than inside a route.
+ * The run's single sign-in: one request context signs in, and its cookies are handed to every browser context that follows.
  */
-const withdrawOnce = async () => {
+const signInOnce = async () => {
   const api = await request.newContext({
     baseURL: base,
     extraHTTPHeaders: { 'x-sanf-client': 'web' },
   });
 
   try {
-    const signedIn = await api.post('/api/auth/sign-in', { data: { email, password } });
-    if (!signedIn.ok()) {
-      throw new Error(`sign-in before the withdrawal answered ${signedIn.status()}: ${await signedIn.text()}`);
+    const answer = await api.post('/api/auth/sign-in', { data: { email, password } });
+    if (!answer.ok()) {
+      throw new Error(`sign-in answered ${answer.status()}: ${await answer.text()}`);
     }
 
+    return await api.storageState();
+  } finally {
+    await api.dispose();
+  }
+};
+
+/**
+ * Withdraws the published link, once, through the API as the owner. It is a single moment - the record keeps the first one and
+ * there is no way back - so it happens between the two passes rather than inside a route.
+ */
+const withdrawOnce = async (session) => {
+  const api = await request.newContext({
+    baseURL: base,
+    extraHTTPHeaders: { 'x-sanf-client': 'web' },
+    storageState: session,
+  });
+
+  try {
     const answer = await api.post(`/api/publications/${publishedToken}/unpublish`);
     if (!answer.ok()) {
       throw new Error(`the withdrawal answered ${answer.status()}: ${await answer.text()}`);
@@ -321,42 +338,35 @@ const captureRoute = async (page, route, width, scheme) => {
 };
 
 /** Every route in the list, at every width and in both themes. */
-const captureAll = async (browser, list) => {
+const captureAll = async (browser, list, session) => {
   for (const scheme of schemes) {
     for (const width of widths) {
-      const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme, locale: 'ar-EG' });
+      // Signed in from the one session this run took. Six contexts that each signed in for themselves - and signed in again after
+      // every anonymous route - spent a dozen attempts against the sign-in limiter, which is why a run that had produced every
+      // photograph on an earlier commit died at sign-in with 429 on this one.
+      const context = await browser.newContext({
+        viewport: { width, height: 900 },
+        colorScheme: scheme,
+        locale: 'ar-EG',
+        storageState: session,
+      });
 
       // The theme is the app's own stored preference, not the system's: ThemeService reads localStorage['sanfbox-theme'] and
       // defaults to dark, so a pass that only sets Playwright's colorScheme produced dark twice.
       await context.addInitScript(([key, value]) => localStorage.setItem(key, value), ['sanfbox-theme', scheme]);
 
-      // One sign-in per context, through the API, on the context's own cookie jar.
-      const answer = await context.request.post(`${base}/api/auth/sign-in`, {
-        headers: { 'x-sanf-client': 'web' },
-        data: { email, password },
-      });
-      if (!answer.ok()) {
-        throw new Error(`sign-in answered ${answer.status()}: ${await answer.text()}`);
-      }
-
       const page = await context.newPage();
 
       // A route marked anonymous is photographed the way a stranger meets it: the context's cookies are emptied before the page
-      // loads and the sign-in is repeated after, so the public page is never captured through the owner's own session and a page
-      // that only draws because the operator happens to be signed in cannot pass.
+      // loads and put back from the session afterwards, so the public page is never captured through the owner's own session and a
+      // page that only draws because the operator happens to be signed in cannot pass - without a second sign-in to restore it.
       let signedIn = true;
       for (const route of list) {
         if (route.anonymous && signedIn) {
           await context.clearCookies();
           signedIn = false;
         } else if (!route.anonymous && !signedIn) {
-          const again = await context.request.post(`${base}/api/auth/sign-in`, {
-            headers: { 'x-sanf-client': 'web' },
-            data: { email, password },
-          });
-          if (!again.ok()) {
-            throw new Error(`sign-in after an anonymous route answered ${again.status()}: ${await again.text()}`);
-          }
+          await context.addCookies(session.cookies);
           signedIn = true;
         }
 
@@ -376,20 +386,24 @@ const main = async () => {
   const spentRoutes = captureRoutes.filter((route) => route.afterSpend);
   const withdrawnRoutes = captureRoutes.filter((route) => route.afterWithdrawal);
 
+  // One sign-in for the whole run. The session is a cookie jar the rest of the script reuses, because the limiter counts attempts per
+  // run and a capture pass that spends them all before its first photograph is a pass that produces nothing.
+  const session = await signInOnce();
+
   try {
-    await captureAll(browser, liveRoutes);
+    await captureAll(browser, liveRoutes, session);
 
     // Spend the one-time buyer link once, after every live photograph, then capture its spent state at every width and theme.
     if (spentRoutes.length > 0) {
       await spendOrderOnce();
-      await captureAll(browser, spentRoutes);
+      await captureAll(browser, spentRoutes, session);
     }
 
     // Every live photograph is taken before anything is withdrawn. Withdrawing is one moment and it cannot be undone, so a pass
     // that withdrew inside the first width left the wider widths with a dead link and no live page anywhere in the artifact.
     if (withdrawnRoutes.length > 0) {
-      await withdrawOnce();
-      await captureAll(browser, withdrawnRoutes);
+      await withdrawOnce(session);
+      await captureAll(browser, withdrawnRoutes, session);
     }
   } finally {
     await browser.close();

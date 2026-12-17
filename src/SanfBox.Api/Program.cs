@@ -685,6 +685,9 @@ app.MapGet("/api/settings", async (
     [FromServices] SanfBox.Application.Settings.IAppSettingsStore? settings,
     [FromServices] Microsoft.Extensions.Options.IOptions<SanfBox.Application.Accounts.AccountsOptions> accounts,
     [FromServices] IConfiguration configuration,
+    [FromServices] SanfBox.Application.Settings.IAccountUsageStore? usage,
+    TimeProvider clock,
+    HttpContext http,
     CancellationToken cancellationToken) =>
 {
     if (settings is null)
@@ -711,6 +714,16 @@ app.MapGet("/api/settings", async (
         cloudflareEnabled = current.CloudflareEnabled,
         quotas = new
         {
+            // How much of the hour's export allowance is gone, so a screen can say what is left instead of a person finding out by being
+            // refused. Read from the same counter the routes spend, through the same window rule.
+            exportsUsedThisHour = AccountOf(http) is null || usage is null
+                ? (int?)null
+                : await usage.CountAsync(
+                    AccountOf(http)!,
+                    SanfBox.Application.Settings.AccountUsageWindow.Hour(
+                        SanfBox.Application.Settings.AccountUsageWindow.ExportPrefix,
+                        clock.GetUtcNow()),
+                    cancellationToken).ConfigureAwait(false),
             sources = quotas.Sources,
             rows = quotas.Rows,
             images = quotas.Images,
