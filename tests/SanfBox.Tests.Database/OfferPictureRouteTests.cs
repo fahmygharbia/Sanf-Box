@@ -116,7 +116,9 @@ public sealed class OfferPictureRouteTests : IAsyncLifetime
             1,
             StockState.Known,
             5,
-            [new OfferPriceRevision("revision-1", [new PriceTier(PriceKind.Unit, new Money(12m, "EGP"), saleUnit: "قطعة")], Now, Now, FieldSource.Text, "https://shop.example/p/1")]);
+            // One revision id per offer: a revision id is a key of its own, so two offers sharing one is two rows the context
+            // cannot track at once - which is what failed this seed on the first gate.
+            [new OfferPriceRevision("revision-" + offerId, [new PriceTier(PriceKind.Unit, new Money(12m, "EGP"), saleUnit: "قطعة")], Now, Now, FieldSource.Text, "https://shop.example/p/1")]);
 
     [Fact]
     public async Task ThePictureRouteAnswersTheOwnerAndNobodyElse()
