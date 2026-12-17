@@ -97,29 +97,31 @@ public sealed class EvidenceCountTests
         var wrong = new List<string>();
         var checkedSentences = 0;
 
+        // Every "N parts" and "all N match" in these files, not only the lines that happen to name the type: the sentence
+        // that spells the parts out sits on the line after the one that mentions the key, and a check that skipped it would
+        // be blind to the exact claim it exists to guard.
         foreach (var document in Documents(root))
         {
-            foreach (var line in File.ReadAllLines(document))
+            var text = File.ReadAllText(document);
+
+            foreach (Match claim in Regex.Matches(
+                text,
+                @"(?<count>one|two|three|four|five|six|seven|eight|nine|ten)\s+parts\b|all\s+(?<count2>one|two|three|four|five|six|seven|eight|nine|ten)\s+match",
+                RegexOptions.IgnoreCase))
             {
-                if (!line.Contains("CacheKey", StringComparison.Ordinal) && !line.Contains("cache key", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
+                var word = (claim.Groups["count"].Success ? claim.Groups["count"] : claim.Groups["count2"]).Value;
+                checkedSentences++;
 
-                foreach (Match claim in Regex.Matches(line, @"(?<count>one|two|three|four|five|six|seven|eight|nine|ten)\s+parts|all\s+(?<count2>one|two|three|four|five|six|seven|eight|nine|ten)\s+match", RegexOptions.IgnoreCase))
+                if (Words[word] != actual)
                 {
-                    var word = (claim.Groups["count"].Success ? claim.Groups["count"] : claim.Groups["count2"]).Value;
-                    checkedSentences++;
-
-                    if (Words[word] != actual)
-                    {
-                        wrong.Add($"{Path.GetFileName(document)}: says {word} ({Words[word]}), the code hashes {actual}: {line.Trim()[..Math.Min(120, line.Trim().Length)]}");
-                    }
+                    var start = Math.Max(0, claim.Index - 60);
+                    var snippet = text.Substring(start, Math.Min(140, text.Length - start)).Replace('\n', ' ');
+                    wrong.Add($"{Path.GetFileName(document)}: says {word} ({Words[word]}), the code hashes {actual}: ...{snippet}...");
                 }
             }
         }
 
-        Assert.True(checkedSentences > 0, "no part counts were found next to CacheKey, so this check proved nothing");
+        Assert.True(checkedSentences > 0, "no part counts were found in the evidence files, so this check proved nothing");
         Assert.True(wrong.Count == 0, "stale cache key part counts:" + Environment.NewLine + string.Join(Environment.NewLine, wrong));
     }
 

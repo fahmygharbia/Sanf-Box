@@ -57,18 +57,26 @@ public sealed class RefreshWork
         var work = new List<RefreshWorkItem>();
         var planned = 0;
 
-        // The same order key the planner uses: never-read and future-dated sources count as the oldest, because neither has
-        // an age anybody can establish.
-        foreach (var candidate in candidates.OrderBy(item => RefreshPlan.OrderKey(item.LastRead, now)))
-        {
-            var (failures, lastFailureAt) = state(candidate.Source);
-            var decision = _rules.Of(candidate, failures, lastFailureAt, now, refreshesToday, planned);
+        // The cache is read first, for every candidate, because when it holds a reading that is when the source was last
+        // read - the caller does not have to say so, and a caller that forgot would otherwise make every source look never
+        // read and fetch the lot.
+        var known = new List<(RefreshCandidate Candidate, CachedReading? Cached, DateTimeOffset? LastRead)>();
 
-            // The cached reading is reported whatever the decision is: a screen needs to know what it has, and a source
-            // that is not being fetched because it is too fresh is exactly the one whose reading is being used.
+        foreach (var candidate in candidates)
+        {
             var cached = await _cache
                 .ReadAsync(candidate.Source, account, scope, version, window, config, CacheKind.Observations, cancellationToken)
                 .ConfigureAwait(false);
+
+            known.Add((candidate, cached, candidate.LastRead ?? cached?.ObservedAt));
+        }
+
+        // The same order key the planner uses: never-read and future-dated sources count as the oldest, because neither has
+        // an age anybody can establish.
+        foreach (var (candidate, cached, lastRead) in known.OrderBy(entry => RefreshPlan.OrderKey(entry.LastRead, now)))
+        {
+            var (failures, lastFailureAt) = state(candidate.Source);
+            var decision = _rules.Of(candidate with { LastRead = lastRead }, failures, lastFailureAt, now, refreshesToday, planned);
 
             if (decision.ShouldRead)
             {

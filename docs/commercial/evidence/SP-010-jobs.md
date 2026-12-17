@@ -55,7 +55,7 @@ counted and never planned, and the sources the ceilings kept out are counted as 
 `CacheKey` builds one identity from the source, account, scope, version, window and configuration, so a key can only match
 when all seven match. A missing account or scope is refused rather than keyed as empty: an empty part in a cache key does not
 mean "unknown", it means "everybody", and two accounts would share a reading. The parts are length-prefixed before hashing,
-so a value containing the separator cannot be arranged to look like two parts, and the kind is one of the parts so an
+so a value containing the separator cannot be arranged to imitate another part, and the kind is itself a part, so an
 observation and a media entry are two keys. Tests: `CacheKeyTests`, six cases.
 
 ## The settings an admin owns, and how long a broken source waits
@@ -177,7 +177,9 @@ how old it is. Its tests use a memory store: `WhatIsWrittenIsFoundUnderTheSameKe
 `AnotherAccountNeverReadsThisAccountsReading`, `AnOldReadingComesBackStaleRatherThanCurrent`,
 `ACachedArtifactKeepsItsPathAndIsNotTheFacts`, and `CleanupUsesTheRetentionAndRevocationIsPerAccount`.
 
-`RefreshWork` decides one pass: which sources to fetch, which to leave and why, and for every source - fetched or not -
+`RefreshWork` reads the cache for every candidate before deciding, and when the cache holds a reading that is when the source
+was last read - so a caller does not have to say so, and a caller that forgot cannot make every source look never read. It
+then decides one pass: which sources to fetch, which to leave and why, and for every source - fetched or not -
 what the cache already holds and how much that reading can be trusted. It decides and does not fetch, so the rules can be
 tested without a network and the caller keeps ownership of the reading. The order is the plan's: paused, then the failure
 backoff, then the age rule, then the pass's ceiling. Tests: `RefreshWorkTests`, six cases - a never-read source fetched
@@ -197,7 +199,15 @@ bug appeared twice - ordering on the raw last-read value puts a future-dated sou
 Tests `AFutureDatedReadSortsWithTheOldestRatherThanTheNewest` and `AFutureDatedSourceTakesTheCeilingSlotAheadOfAnOrdinaryDueOne`
 pin it from both sides.
 
-**What is still missing is the wiring.** `ChannelReading` is the fetch function for a channel source: it reads the posts and
+`ChannelRefresh` puts the three together for one channel - the plan decides, the reader reads, the cache keeps it - so a
+caller does not have to hold them in the right order, because that order is the rule. Tests: `ChannelRefreshTests`, three
+cases - a channel is read once and what came back is stored, a channel already read inside its age is not read again, and a
+spent day ceiling stops the read and stores nothing.
+
+**What is still missing is the store equivalent and the caller.** Nothing in the product yet asks `ChannelRefresh` to run -
+no scheduled task, no route - and there is no equivalent for the store sources, which is the next slice.
+
+`ChannelReading` is the fetch function for a channel source: it reads the posts and
 answers the source's own text, dates and pictures as JSON, with the read's coverage beside them - a read that stopped at a
 ceiling is not the same fact as a channel that ended, and a payload that hid the difference would let a partial read look
 complete. Nothing yet hands it to `RefreshRunner`, and no store reader has an equivalent; that wiring is the next slice.
