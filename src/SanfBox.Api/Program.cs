@@ -1695,7 +1695,7 @@ app.MapPost("/api/packs", async (
     // One build slot, taken before any work starts. The release is not here: a queued build gives its slot back when the worker settles
     // it, and a build that runs in this process gives it back in BuildJobs' finally - both named where they happen, because a slot
     // released only on the happy path is an account that loses allowance on its first failure.
-    var buildRefused = await TakeBuildSlotAsync(http, usage, QuotasOf(configuration).ParallelBuilds, cancellationToken).ConfigureAwait(false);
+    var buildRefused = await TakeBuildSlotAsync(http, usage, QuotasOf(configuration).ParallelBuilds, services.GetRequiredService<TimeProvider>(), cancellationToken).ConfigureAwait(false);
     if (buildRefused is not null)
     {
         return buildRefused;
@@ -1777,7 +1777,7 @@ app.MapPost("/api/suppliers/{id}/download", async (
         return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
     }
 
-    var buildRefused = await TakeBuildSlotAsync(http, usage, QuotasOf(configuration).ParallelBuilds, cancellationToken).ConfigureAwait(false);
+    var buildRefused = await TakeBuildSlotAsync(http, usage, QuotasOf(configuration).ParallelBuilds, clock, cancellationToken).ConfigureAwait(false);
     if (buildRefused is not null)
     {
         return buildRefused;
@@ -4269,6 +4269,7 @@ static async Task<IResult?> TakeBuildSlotAsync(
     HttpContext http,
     SanfBox.Application.Settings.IAccountUsageStore? usage,
     int limit,
+    TimeProvider clock,
     CancellationToken cancellationToken)
 {
     if (usage is null)
@@ -4283,7 +4284,13 @@ static async Task<IResult?> TakeBuildSlotAsync(
     }
 
     var allowed = await usage
-        .TryConsumeAsync(account, SanfBox.Application.Settings.AccountUsageWindow.Build, limit, cancellationToken)
+        .TryAcquireSlotAsync(
+            account,
+            SanfBox.Application.Settings.AccountUsageWindow.Build,
+            limit,
+            clock.GetUtcNow(),
+            SanfBox.Application.Settings.AccountUsageWindow.SlotStaleAfter,
+            cancellationToken)
         .ConfigureAwait(false);
 
     return allowed

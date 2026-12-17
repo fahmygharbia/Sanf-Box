@@ -76,6 +76,9 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                     b.Property<int>("Count")
                         .HasColumnType("int");
 
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.HasKey("AccountId", "Window");
 
                     b.ToTable("AccountUsage", (string)null);

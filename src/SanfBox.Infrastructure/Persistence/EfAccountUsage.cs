@@ -65,6 +65,74 @@ public sealed class EfAccountUsage : IAccountUsageStore
         }
     }
 
+    public async Task<bool> TryAcquireSlotAsync(
+        string accountId,
+        string window,
+        int limit,
+        DateTimeOffset now,
+        TimeSpan staleAfter,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(window);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        await using var context = _contexts();
+
+        // A holder that died between taking its slot and settling its build never releases it. Reclaiming by age is the only way that
+        // slot comes back without someone editing a row by hand, and the age is far beyond any build this product can run.
+        var staleBefore = now - staleAfter;
+        await context.AccountUsage
+            .Where(row => row.AccountId == accountId && row.Window == window && row.UpdatedAt < staleBefore)
+            .ExecuteDeleteAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var taken = await context.AccountUsage
+            .Where(row => row.AccountId == accountId && row.Window == window && row.Count < limit)
+            .ExecuteUpdateAsync(
+                update => update
+                    .SetProperty(row => row.Count, row => row.Count + 1)
+                    .SetProperty(row => row.UpdatedAt, now),
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        if (taken == 1)
+        {
+            return true;
+        }
+
+        var exists = await context.AccountUsage
+            .AnyAsync(row => row.AccountId == accountId && row.Window == window, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (exists)
+        {
+            return false;
+        }
+
+        context.AccountUsage.Add(new AccountUsageRow { AccountId = accountId, Window = window, Count = 1, UpdatedAt = now });
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            context.ChangeTracker.Clear();
+            var retried = await context.AccountUsage
+                .Where(row => row.AccountId == accountId && row.Window == window && row.Count < limit)
+                .ExecuteUpdateAsync(
+                    update => update
+                        .SetProperty(row => row.Count, row => row.Count + 1)
+                        .SetProperty(row => row.UpdatedAt, now),
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            return retried == 1;
+        }
+    }
+
     public async Task ReleaseAsync(string accountId, string window, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(accountId);

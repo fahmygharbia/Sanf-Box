@@ -14,6 +14,15 @@ public static class AccountUsageWindow
     /// </summary>
     public const string Build = "build";
 
+    /// <summary>
+    /// How long a build slot may sit untouched before a take reclaims it. The worker's lease on a queued build is fifteen minutes, and
+    /// nothing in this product bounds a build's wall-clock time, so the reclaim is deliberately far beyond any plausible build rather
+    /// than tight: a slot untouched for two hours belongs to a process that is gone, and clearing it is better than a merchant who can
+    /// never build again. The cost of being too generous is one leaked slot for two hours; the cost of being too tight is two builds
+    /// running where the limit allowed one.
+    /// </summary>
+    public static readonly TimeSpan SlotStaleAfter = TimeSpan.FromHours(2);
+
     public static string Hour(string prefix, DateTimeOffset now)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(prefix);
@@ -42,4 +51,17 @@ public interface IAccountUsageStore
     /// again - so every settle path calls this, and the count never goes below zero.
     /// </summary>
     Task ReleaseAsync(string accountId, string window, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Takes a slot for work that is held until it settles, reclaiming any slot in this window whose holder has gone quiet for longer than
+    /// <paramref name="staleAfter"/>. Same increment-and-refuse as <see cref="TryConsumeAsync"/>, plus the timestamp that makes a leaked
+    /// slot recoverable.
+    /// </summary>
+    Task<bool> TryAcquireSlotAsync(
+        string accountId,
+        string window,
+        int limit,
+        DateTimeOffset now,
+        TimeSpan staleAfter,
+        CancellationToken cancellationToken);
 }

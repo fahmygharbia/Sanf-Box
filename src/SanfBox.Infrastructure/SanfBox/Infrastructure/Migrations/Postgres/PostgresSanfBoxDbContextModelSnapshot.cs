@@ -76,6 +76,9 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                     b.Property<int>("Count")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("AccountId", "Window");
 
                     b.ToTable("AccountUsage", (string)null);

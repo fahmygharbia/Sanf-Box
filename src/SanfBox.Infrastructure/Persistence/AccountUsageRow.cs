@@ -9,4 +9,11 @@ public sealed class AccountUsageRow
     public required string Window { get; set; }
 
     public int Count { get; set; }
+
+    /// <summary>
+    /// When this row was last touched. A build slot is a concurrency count, so a row whose holder died between taking the slot and
+    /// settling the build would be held forever with nothing to release it. The timestamp is what lets a take reclaim a slot whose
+    /// holder is gone, without touching one that is still in use.
+    /// </summary>
+    public DateTimeOffset UpdatedAt { get; set; }
 }

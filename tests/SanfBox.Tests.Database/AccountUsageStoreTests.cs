@@ -28,6 +28,27 @@ public abstract class AccountUsageStoreTests : LiveDatabaseTests
     }
 
     [Fact]
+    public async Task AStaleBuildSlotIsReclaimedAndAFreshOneIsNot()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var window = AccountUsageWindow.Build;
+        var stale = AccountUsageWindow.SlotStaleAfter;
+
+        // The only slot is taken by a build whose process then dies: nothing will ever release it.
+        Assert.True(await Store().TryAcquireSlotAsync("account-1", window, 1, Now, stale, cancellationToken));
+
+        // A take a little later still finds the slot held - a live build is not stolen from.
+        Assert.False(await Store().TryAcquireSlotAsync("account-1", window, 1, Now.AddMinutes(30), stale, cancellationToken));
+
+        // Past the reclaim age the holder is by definition gone, so the slot comes back without anyone touching the row by hand.
+        Assert.True(await Store().TryAcquireSlotAsync("account-1", window, 1, Now + stale + TimeSpan.FromMinutes(1), stale, cancellationToken));
+        Assert.Equal(1, await Store().CountAsync("account-1", window, cancellationToken));
+
+        // And the reclaimed slot is now held by the new holder, not free for everyone.
+        Assert.False(await Store().TryAcquireSlotAsync("account-1", window, 1, Now + stale + TimeSpan.FromMinutes(2), stale, cancellationToken));
+    }
+
+    [Fact]
     public async Task ABuildSlotIsGivenBackWhenTheBuildSettlesAndNeverBelowZero()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
