@@ -125,6 +125,7 @@ public sealed class SourceCeilingRouteTests : IAsyncLifetime
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var cache = _factory!.Services.GetRequiredService<SanfBox.Application.Suppliers.IPackCacheStore>();
+        var files = _factory.Services.GetRequiredService<SanfBox.Infrastructure.Storage.PackFileStore>();
 
         await cache.SaveAsync(
             new SanfBox.Application.Suppliers.PackCacheEntry(
@@ -136,9 +137,13 @@ public sealed class SourceCeilingRouteTests : IAsyncLifetime
                 ProductCount: 3,
                 ImageCount: 0,
                 SummaryJson: System.Text.Json.JsonSerializer.Serialize(new { supplier = new { title } }),
-                Docx: [1, 1, 1],
-                Pdf: [2, 2, 2],
-                BuiltAt: builtAt),
+                // Real files on disk with the paths on the row, the way a build leaves it: a row carrying the bytes would pass against a
+                // reader that never opened a path.
+                Docx: [],
+                Pdf: [],
+                BuiltAt: builtAt,
+                DocxPath: files.Save([1, 1, 1], "docx"),
+                PdfPath: files.Save([2, 2, 2], "pdf")),
             cancellationToken);
     }
 

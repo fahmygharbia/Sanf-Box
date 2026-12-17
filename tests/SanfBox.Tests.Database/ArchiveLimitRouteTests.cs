@@ -214,6 +214,7 @@ public sealed class ArchiveLimitRouteTests : IAsyncLifetime
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var cache = _factory!.Services.GetRequiredService<SanfBox.Application.Suppliers.IPackCacheStore>();
+        var files = _factory.Services.GetRequiredService<SanfBox.Infrastructure.Storage.PackFileStore>();
 
         await cache.SaveAsync(
             new SanfBox.Application.Suppliers.PackCacheEntry(
@@ -225,9 +226,13 @@ public sealed class ArchiveLimitRouteTests : IAsyncLifetime
                 ProductCount: rows,
                 ImageCount: images,
                 SummaryJson: System.Text.Json.JsonSerializer.Serialize(new { supplier = new { title } }),
-                Docx: [1, 1, 1],
-                Pdf: [2, 2, 2],
-                BuiltAt: new DateTimeOffset(2026, 12, 17, 18, 0, 0, TimeSpan.FromHours(2))),
+                // The bytes go to the file store and the row keeps the paths, exactly as a real build leaves it - a seed that carried the
+                // bytes on the row would pass against a reader that never looked at the path.
+                Docx: [],
+                Pdf: [],
+                BuiltAt: new DateTimeOffset(2026, 12, 17, 18, 0, 0, TimeSpan.FromHours(2)),
+                DocxPath: files.Save([1, 1, 1], "docx"),
+                PdfPath: files.Save([2, 2, 2], "pdf")),
             cancellationToken);
     }
 
@@ -282,6 +287,7 @@ public sealed class ArchiveLimitRouteTests : IAsyncLifetime
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var cache = _factory!.Services.GetRequiredService<SanfBox.Application.Suppliers.IPackCacheStore>();
+        var files = _factory.Services.GetRequiredService<SanfBox.Infrastructure.Storage.PackFileStore>();
 
         await cache.SaveAsync(
             new SanfBox.Application.Suppliers.PackCacheEntry(
@@ -293,9 +299,11 @@ public sealed class ArchiveLimitRouteTests : IAsyncLifetime
                 ProductCount: 3,
                 ImageCount: 0,
                 SummaryJson: System.Text.Json.JsonSerializer.Serialize(new { supplier = new { title } }),
-                Docx: docx,
-                Pdf: pdf,
-                BuiltAt: builtAt),
+                Docx: [],
+                Pdf: [],
+                BuiltAt: builtAt,
+                DocxPath: files.Save(docx, "docx"),
+                PdfPath: files.Save(pdf, "pdf")),
             cancellationToken);
     }
 
