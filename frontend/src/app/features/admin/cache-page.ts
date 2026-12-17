@@ -41,6 +41,12 @@ export class CachePage implements OnInit {
       return '';
     }
 
+    // An answer that does not carry the number says nothing rather than "undefined ساعة": the page must not put a word on
+    // screen that is not a fact.
+    if (typeof current.supplierCacheHoursInForce !== 'number') {
+      return '';
+    }
+
     // One number and one source: the default is already stated under the field, so it is not repeated here.
     return current.supplierCacheHours === null
       ? `${current.supplierCacheHoursInForce} ساعة، وهو الافتراضي`
@@ -73,7 +79,9 @@ export class CachePage implements OnInit {
 
     this.cache.list().subscribe({
       next: (entries) => {
-        this.entries.set(entries);
+        // The screen shows what the route sent only when it is a list: a refusal or an unexpected shape is not a cache with
+        // nothing in it.
+        this.entries.set(Array.isArray(entries) ? entries : []);
         this.loading.set(false);
       },
       error: (failure: { error?: ApiError }) => {

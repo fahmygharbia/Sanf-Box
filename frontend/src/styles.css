@@ -5,24 +5,55 @@
   color-scheme: light;
   --font-body: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
   --font-display: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
-  --bg: #f5f7fa;
+
+  /* The reference's palette, semantic only: no component may name a colour, so the next palette is this block and nothing else. */
+  --bg: #f5f7f6;
   --panel: #ffffff;
-  --ink: #14212e;
-  --muted: #63727f;
-  --line: #dde4ec;
-  --brand: #0f4c81;
+  --ink: #182a28;
+  /* The reference's secondary is #687b76, which measures 4.17:1 on this background - under the 4.5 text minimum. Darkened to
+     the nearest value that passes on every surface it sits on (4.95 on the page, 5.33 on a card, 4.66 on the soft tint). */
+  --muted: #5d6f68;
+  --line: #e0e8e4;
+  --brand: #0d654f;
+  --brand-active: #074638;
   --brand-ink: #ffffff;
+  --soft: #e4f3ed;
+
+  /* Meaning-carrying pairs: the text colour and the surface it sits on, so a state cannot be shown as one without the other. */
+  --ok: #0d654f;
+  --ok-bg: #e4f3ed;
+  --warn: #7a4310;
+  --warn-bg: #fff4e6;
+  --danger: #a43a38;
+  --danger-bg: #fae5e4;
+  --on-danger: #ffffff;
+
+  /* The email preview is the email, not the screen: it stays paper in both themes, so its colours are fixed and named here. */
+  --email-paper: #ffffff;
+  --email-ink: #182a28;
+  --email-muted: #5d6f68;
+  --email-line: #e0e8e4;
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0d141b;
-  --panel: #141d26;
-  --ink: #eaf1f7;
-  --muted: #93a4b3;
-  --line: #24313d;
-  --brand: #4f9bd6;
+  --bg: #11211d;
+  --panel: #192d28;
+  --ink: #e8f4ef;
+  --muted: #a2b7af;
+  --line: #344943;
+  --brand: #65c7a7;
+  --brand-active: #9ce5cd;
   --brand-ink: #08131c;
+  --soft: #254b3c;
+
+  --ok: #65c7a7;
+  --ok-bg: #254b3c;
+  --warn: #f0bc75;
+  --warn-bg: #4a3828;
+  --danger: #f6a0a0;
+  --danger-bg: #3d2624;
+  --on-danger: #2a1512;
 }
 
 * {
@@ -297,7 +328,7 @@ button[disabled] {
 }
 
 .state.error {
-  color: #c0392b;
+  color: var(--danger);
 }
 
 .downloads {
@@ -615,8 +646,8 @@ tbody tr.selected {
 }
 
 .source.warn {
-  border-color: #c98a1b;
-  color: #c98a1b;
+  border-color: var(--warn);
+  color: var(--warn);
   background: rgba(201, 138, 27, 0.08);
 }
 
@@ -1243,23 +1274,23 @@ select {
 }
 
 .modal-icon.danger {
-  background: rgba(214, 84, 79, 0.16);
-  color: #d6544f;
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
 }
 
 button.danger {
   padding: 14px 22px;
   border-radius: 10px;
   border: 1px solid transparent;
-  background: #d6544f;
-  color: #fff;
+  background: var(--danger);
+  color: var(--on-danger);
   font-weight: 600;
   cursor: pointer;
 }
 
 /* A quiet row action that destroys something: the same words as the others, in the warning colour. */
 button.ghost.danger-text {
-  color: #d6544f;
+  color: var(--danger);
 }
 
 /* The product picture in a row: small enough that the row stays a row. */
@@ -1632,13 +1663,13 @@ button.ghost.danger-text {
 
 /* The preview is the email, not the screen: light paper even in the dark theme. */
 .email-card {
-  background: #ffffff;
-  color: #14212e;
+  background: var(--email-paper);
+  color: var(--email-ink);
   border-radius: 12px;
   padding: 22px;
   display: grid;
   gap: 12px;
-  border: 1px solid #dde4ec;
+  border: 1px solid var(--email-line);
 }
 
 .email-brand {
@@ -1646,35 +1677,35 @@ button.ghost.danger-text {
   align-items: center;
   gap: 8px;
   font-weight: 700;
-  color: #0f4c81;
+  color: var(--brand);
 }
 
 .email-subject {
   margin: 0;
   font-size: 18px;
-  color: #14212e;
+  color: var(--email-ink);
 }
 
 .email-body {
   margin: 0;
   white-space: pre-wrap;
   line-height: 1.8;
-  color: #33414f;
+  color: var(--ink);
 }
 
 .email-button {
   display: inline-block;
   padding: 12px 18px;
   border-radius: 10px;
-  background: #0f4c81;
-  color: #ffffff;
+  background: var(--brand);
+  color: var(--brand-ink);
   font-weight: 600;
   text-align: center;
 }
 
 .email-foot {
   margin: 0;
-  color: #63727f;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -1702,7 +1733,7 @@ button.ghost.danger-text {
   height: 34px;
   border-radius: 9px;
   background: rgba(201, 138, 27, 0.16);
-  color: #c98a1b;
+  color: var(--warn);
 }
 
 .result-icon svg {
@@ -1726,11 +1757,11 @@ button.ghost.danger-text {
 }
 
 .result-state.warn {
-  border-color: #c98a1b;
+  border-color: var(--warn);
 }
 
 .result-state.warn h3 {
-  color: #c98a1b;
+  color: var(--warn);
 }
 
 /* The build's own log: one line per event, newest at the bottom, readable on a phone. */
@@ -1748,19 +1779,19 @@ button.ghost.danger-text {
 }
 
 .build-log li {
-  color: #c9d4e0;
+  color: var(--muted);
 }
 
 .build-log li.warn {
-  color: #f0c274;
+  color: var(--warn);
 }
 
 .build-log li.error {
-  color: #f08a8a;
+  color: var(--danger);
 }
 
 .build-log li.done {
-  color: #8fd6a5;
+  color: var(--ok);
 }
 
 .progress-line {
@@ -1775,8 +1806,8 @@ button.ghost.danger-text {
   margin: 10px 0 6px;
   padding: 10px 14px;
   border-radius: 10px;
-  background: rgba(90, 160, 255, 0.08);
-  border: 1px solid rgba(90, 160, 255, 0.25);
+  background: color-mix(in srgb, var(--brand) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand) 25%, transparent);
 }
 
 .spinner {
@@ -1784,8 +1815,8 @@ button.ghost.danger-text {
   height: 18px;
   flex: 0 0 auto;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.2);
-  border-top-color: #7fb2ff;
+  border: 2px solid color-mix(in srgb, var(--ink) 20%, transparent);
+  border-top-color: var(--brand);
   animation: build-spin 0.9s linear infinite;
 }
 
