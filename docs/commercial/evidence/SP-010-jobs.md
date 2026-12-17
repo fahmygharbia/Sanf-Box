@@ -211,10 +211,11 @@ stored; a failed fetch is counted as a failure. The day's count comes from the c
 it is the record of what was read rather than a second tally that could disagree. Cleanup rides with the pass: readings older
 than `Refresh:RetentionDays` are removed and counted in the same report. The route `POST /api/refresh` is admin-only and
 returns that per-source report; the worker is off unless `Refresh:Enabled` is true, and when it is off it logs that once and
-calls nothing. Tests: `RefreshPassTests`, seven cases - the switch off meaning the reader is never called, a run ceiling of
+calls nothing. Tests: `RefreshPassTests`, nine cases - the switch off meaning the reader is never called, a run ceiling of
 one fetching once and reporting two over budget, a target inside its backoff waiting with its retry time, a paused target
-never read, a failed fetch counted as a failure rather than a refresh, the day ceiling counted from reads already made, and
-an old reading removed and counted by the same pass.
+never read, a failed fetch counted as a failure rather than a refresh, the day ceiling counted from reads already made, an
+old reading removed and counted by the same pass, a failure recorded by one pass making the next one wait without the target
+saying so, and the failure count going up and back to zero without either counting as a read.
 
 `ChannelRefresh` puts the three together for one channel - the plan decides, the reader reads, the cache keeps it - so a
 caller does not have to hold them in the right order, because that order is the rule. Tests: `ChannelRefreshTests`, three
@@ -237,3 +238,26 @@ separate from artifacts; the admin TTL and schedule configuration; the source pr
 per-field freshness on stored offers; and the cleanup of stale entries. None of it exists, and nothing calls either object
 here yet - they are the rules the scheduler will use, written and tested first because they decide how often money is
 spent on reads.
+
+## The failure record, and what the day's ceiling counts
+
+Two states the pass could decide but the wiring could not reach, both now closed without a schema change.
+
+**A failure is recorded by the runner, not asked of the caller.** `RefreshRunner` writes a failure record when a fetch
+throws (`ReadingCache.RecordFailureAsync`, which counts up and keeps the reason) and clears it when a fetch works
+(`ClearFailureAsync`, which writes zero so "healthy since the last failure" stays distinguishable from "nothing known").
+`RefreshPass` reads that record back for every target, under the same identity it plans with, and only takes a target's own
+numbers when it carries them. So a source that failed is not read again inside its backoff because the product remembers
+the failure, not because a test handed the target a count. The record is a `CacheKind.Failure` entry rather than a new
+column: it is keyed by exactly the identity of the reading it stands in for, so it needs no migration, and the retention
+cleanup removes a failure older than the window, by which point the longest backoff has expired anyway.
+
+**The day's ceiling counts readings, not rows.** `CountObservedSinceAsync` now counts only `CacheKind.Observations`. A
+media file or an artifact written today is not a read of a source; counting it would spend the day's allowance on something
+that never read anything.
+
+Tests: `AFailureRecordedByOnePassMakesTheNextPassWaitWithoutTheTargetSayingSo` (a failing pass, then a second pass whose
+target carries no failure state: the source is read once in total and the second pass reports `WaitingForRetry`),
+`AFailureIsCountedUpASuccessSetsItBackToZeroAndNeitherCountsAsARead`, and
+`CountingTodaysReadingsIsWhatTheDailyCeilingIsMeasuredFrom` (database, both engines: a media entry stored today does not
+change the count).

@@ -87,6 +87,26 @@ public abstract class ContentCacheDatabaseTests : LiveDatabaseTests
         Assert.Null(await Cache().FindAsync(theirs.Id, cancellationToken));
     }
 
+    /// <summary>
+    /// The day's refresh count is read from the cache rather than kept in a second tally: this is that count.
+    /// </summary>
+    [Fact]
+    public async Task CountingTodaysReadingsIsWhatTheDailyCeilingIsMeasuredFrom()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        await Cache().SaveAsync(Entry(observedAt: Now.AddHours(-1), payload: "a"), cancellationToken);
+        await Cache().SaveAsync(Entry(account: "account-2", source: "other", observedAt: Now.AddHours(-2), payload: "b"), cancellationToken);
+        await Cache().SaveAsync(Entry(source: "yesterday", observedAt: Now.AddDays(-2), payload: "c"), cancellationToken);
+        // A media entry written today is not a read of a source, so it does not spend the day's read ceiling.
+        await Cache().SaveAsync(Entry(kind: CacheKind.Media, source: "photo", observedAt: Now.AddHours(-1), payload: "d"), cancellationToken);
+
+        Assert.Equal(2, await Cache().CountObservedSinceAsync(Now.Date, cancellationToken));
+        Assert.Equal(3, await Cache().CountObservedSinceAsync(Now.AddDays(-3), cancellationToken));
+        // Still three, not four: the media row never counts.
+        Assert.Equal(0, await Cache().CountObservedSinceAsync(Now.AddDays(1), cancellationToken));
+    }
+
     [Fact]
     public async Task CleanupTakesOnlyWhatIsPastTheCutoff()
     {

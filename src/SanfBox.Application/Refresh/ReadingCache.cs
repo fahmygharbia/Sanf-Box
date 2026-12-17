@@ -1,6 +1,13 @@
+using System.Text.Json;
 using SanfBox.Application.Jobs;
 
 namespace SanfBox.Application.Refresh;
+
+/// <summary>
+/// How a source has been failing: how many reads in a row, when the last one failed, and what it said. Zero failures is a
+/// real answer - it means a read succeeded since the last failure - and null means nothing is known yet.
+/// </summary>
+public sealed record SourceFailure(int ConsecutiveFailures, DateTimeOffset LastFailureAt, string? Reason);
 
 /// <summary>One cached reading as the caller needs it: the payload, when the source was read, and how much that reading can
 /// still be trusted.</summary>
@@ -82,6 +89,113 @@ public sealed class ReadingCache
                 byteSize,
                 digest),
             cancellationToken);
+
+    /// <summary>
+    /// How this source has been failing, as the runner recorded it, or null when nothing is known. This is where the
+    /// backoff's input comes from: the failure happens at the fetch, so the fetch's caller is the only place that knows it.
+    /// </summary>
+    public async Task<SourceFailure?> ReadFailureAsync(
+        string source,
+        string account,
+        string scope,
+        string version,
+        string window,
+        string config,
+        CancellationToken cancellationToken)
+    {
+        var key = CacheKey.For(source, account, scope, version, window, config, CacheKind.Failure);
+        var entry = await _cache.FindAsync(key, cancellationToken).ConfigureAwait(false);
+
+        if (entry is null)
+        {
+            return null;
+        }
+
+        var record = JsonSerializer.Deserialize<FailureRecord>(entry.Payload);
+
+        return record is null
+            ? null
+            : new SourceFailure(record.Failures, record.At, record.Reason);
+    }
+
+    /// <summary>Records one more failed read of this source and answers the state it left behind.</summary>
+    public async Task<SourceFailure> RecordFailureAsync(
+        string source,
+        string account,
+        string scope,
+        string version,
+        string window,
+        string config,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        var known = await ReadFailureAsync(source, account, scope, version, window, config, cancellationToken)
+            .ConfigureAwait(false);
+
+        var next = new SourceFailure((known?.ConsecutiveFailures ?? 0) + 1, _clock.GetUtcNow(), reason);
+
+        await WriteFailureAsync(source, account, scope, version, window, config, next, cancellationToken)
+            .ConfigureAwait(false);
+
+        return next;
+    }
+
+    /// <summary>
+    /// Records that a read of this source succeeded. It only writes when a failure was recorded before, so a healthy source
+    /// costs nothing, and it writes zero rather than deleting so "healthy since the last failure" stays distinguishable
+    /// from "nothing known".
+    /// </summary>
+    public async Task ClearFailureAsync(
+        string source,
+        string account,
+        string scope,
+        string version,
+        string window,
+        string config,
+        CancellationToken cancellationToken)
+    {
+        var known = await ReadFailureAsync(source, account, scope, version, window, config, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (known is null || known.ConsecutiveFailures == 0)
+        {
+            return;
+        }
+
+        await WriteFailureAsync(
+                source,
+                account,
+                scope,
+                version,
+                window,
+                config,
+                new SourceFailure(0, _clock.GetUtcNow(), null),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private Task WriteFailureAsync(
+        string source,
+        string account,
+        string scope,
+        string version,
+        string window,
+        string config,
+        SourceFailure failure,
+        CancellationToken cancellationToken) =>
+        WriteAsync(
+            source,
+            account,
+            scope,
+            version,
+            window,
+            config,
+            JsonSerializer.Serialize(new FailureRecord(failure.ConsecutiveFailures, failure.LastFailureAt, failure.Reason)),
+            failure.LastFailureAt,
+            CacheKind.Failure,
+            cancellationToken: cancellationToken);
+
+    private sealed record FailureRecord(int Failures, DateTimeOffset At, string? Reason);
 
     /// <summary>How many readings were observed since the given instant: the day's refresh count.</summary>
     public Task<int> ReadsSinceAsync(DateTimeOffset since, CancellationToken cancellationToken) =>

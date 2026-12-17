@@ -61,6 +61,11 @@ public sealed class RefreshRunner
                     .RunAsync(item.Source, () => fetch(new RefreshCandidate(item.Source, null)))
                     .ConfigureAwait(false);
 
+                // A read that worked clears the record of the ones that did not, so the next plan stops waiting.
+                await _cache
+                    .ClearFailureAsync(item.Source, account, scope, version, window, config, cancellationToken)
+                    .ConfigureAwait(false);
+
                 await _cache
                     .WriteAsync(
                         item.Source,
@@ -79,6 +84,12 @@ public sealed class RefreshRunner
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
+                // The failure is recorded where it happened: the next pass reads it back for the backoff, so a source that
+                // failed is not read again immediately, and a person can see why it stopped.
+                await _cache
+                    .RecordFailureAsync(item.Source, account, scope, version, window, config, error.Message, cancellationToken)
+                    .ConfigureAwait(false);
+
                 // The reason travels with the source: the next pass needs it for the backoff, and a person needs to see it.
                 results.Add(new RefreshResult(item.Source, Fetched: false, null, error.Message));
             }

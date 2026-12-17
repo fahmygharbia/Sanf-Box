@@ -98,8 +98,10 @@ internal sealed class EfContentCache : IContentCache
     {
         await using var context = _contexts();
 
+        // Observations only: a media file or an artifact written today is not a read of a source, and counting it would
+        // spend the day's read ceiling on something that never read anything.
         return await context.ContentCache
-            .CountAsync(entry => entry.ObservedAt >= since, cancellationToken)
+            .CountAsync(entry => entry.ObservedAt >= since && entry.Kind == nameof(CacheKind.Observations), cancellationToken)
             .ConfigureAwait(false);
     }
 

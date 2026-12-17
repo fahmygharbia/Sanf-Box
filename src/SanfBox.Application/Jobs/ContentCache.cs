@@ -15,6 +15,13 @@ public enum CacheKind
 
     /// <summary>A generated file: a pack, an export.</summary>
     Artifact,
+
+    /// <summary>
+    /// The record of a read that failed: how many times in a row, when it last happened, and why. It is a cache entry
+    /// rather than a column because it is keyed by exactly the identity of the reading it stands in for, and because a
+    /// failure older than the retention window no longer decides anything - the longest backoff is an hour.
+    /// </summary>
+    Failure,
 }
 
 /// <summary>
@@ -52,7 +59,7 @@ internal interface IContentCache
     Task<int> DeleteForAccountAsync(string account, CancellationToken cancellationToken);
 
     /// <summary>
-    /// How many readings were observed at or after this instant. That is what a day's refresh ceiling is counted from: the
+    /// How many observation readings were taken at or after this instant. That is what a day's refresh ceiling is counted from: the
     /// cache is the record of what was actually read, so counting it is counting the reads rather than a second tally that
     /// could disagree with them.
     /// </summary>

@@ -98,16 +98,32 @@ public sealed class RefreshPass
 
         var bySource = targets.ToDictionary(target => target.Handle.Value, StringComparer.Ordinal);
 
+        // How a source has been failing is recorded by the runner, under the same identity this pass uses, so it is read
+        // back here rather than asked of the caller: a target that arrives without failure state is still planned with the
+        // backoff it earned. A target that carries its own numbers is taken at its word, which is what lets a test state
+        // the case outright.
+        var failures = new Dictionary<string, (int Failures, DateTimeOffset? At)>(StringComparer.Ordinal);
+        foreach (var target in targets)
+        {
+            if (target.Failures > 0 || target.LastFailureAt is not null)
+            {
+                failures[target.Handle.Value] = (target.Failures, target.LastFailureAt);
+                continue;
+            }
+
+            var recorded = await _cache
+                .ReadFailureAsync(target.Handle.Value, account, scope, version, cacheWindow, config, cancellationToken)
+                .ConfigureAwait(false);
+
+            failures[target.Handle.Value] = (recorded?.ConsecutiveFailures ?? 0, recorded?.ConsecutiveFailures > 0 ? recorded.LastFailureAt : null);
+        }
+
         // One plan for the whole set: the run's allowance accumulates across the targets, and each target carries its own
         // pause and failure state, so Paused, WaitingForRetry and OverBudget are decisions this pass can actually reach.
         var plan = await _work
             .PlanAsync(
                 [.. targets.Select(target => new RefreshCandidate(target.Handle.Value, null, target.Paused))],
-                source =>
-                {
-                    var target = bySource[source];
-                    return (target.Failures, target.LastFailureAt);
-                },
+                source => failures[source],
                 account,
                 refreshesToday,
                 scope,

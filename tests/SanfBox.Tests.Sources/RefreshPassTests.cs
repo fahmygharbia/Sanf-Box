@@ -60,7 +60,7 @@ public sealed class RefreshPassTests
         }
 
         public Task<int> CountObservedSinceAsync(DateTimeOffset since, CancellationToken cancellationToken) =>
-            Task.FromResult(Entries.Values.Count(entry => entry.ObservedAt >= since));
+            Task.FromResult(Entries.Values.Count(entry => entry.ObservedAt >= since && entry.Kind == CacheKind.Observations));
     }
 
     private sealed class Stub : IChannelSource
@@ -180,8 +180,54 @@ public sealed class RefreshPassTests
             "refreshed " + report.Refreshed + ", failed " + report.Failed + ": "
                 + string.Join(" | ", report.Sources.Select(item => item.Source + "=" + item.Decision + "/" + (item.Stored ? "stored" : "not-stored") + "/" + (item.Reason ?? "-"))));
         Assert.Contains(report.Sources, item => item.Reason is { Length: > 0 } && item.Reason!.Contains("فشلت القراءة", StringComparison.Ordinal));
-        // Only the source that came back is stored.
-        Assert.Single(store.Entries);
+        // Only the source that came back is stored as a reading; the failure is recorded as a failure, not as a reading.
+        Assert.Single(store.Entries.Values, entry => entry.Kind == CacheKind.Observations);
+        Assert.Single(store.Entries.Values, entry => entry.Kind == CacheKind.Failure);
+    }
+
+    /// <summary>
+    /// The failure the runner records is what the next pass plans from: the target arrives with no failure state, and the
+    /// source still waits instead of being read again immediately. Without this the backoff exists in the policy and is
+    /// unreachable in the product.
+    /// </summary>
+    [Fact]
+    public async Task AFailureRecordedByOnePassMakesTheNextPassWaitWithoutTheTargetSayingSo()
+    {
+        var (pass, source, _) = Build(enabled: true, perRun: 20, fail: "flakyshop");
+
+        var first = await Run(pass, [Target("flakyshop")]);
+        Assert.Equal(1, first.Failed);
+
+        var second = await Run(pass, [Target("flakyshop")]);
+
+        Assert.Single(source.Reads);
+        var item = Assert.Single(second.Sources);
+        Assert.Equal(SourceRefresh.WaitingForRetry, item.Decision);
+        Assert.NotNull(item.RetryAt);
+    }
+
+    /// <summary>The record counts up, a success sets it back to zero, and neither is a read for the day's ceiling.</summary>
+    [Fact]
+    public async Task AFailureIsCountedUpASuccessSetsItBackToZeroAndNeitherCountsAsARead()
+    {
+        var cache = new ReadingCache(new Memory(), FreshnessPolicy.Default, new Clock());
+        var ct = TestContext.Current.CancellationToken;
+
+        Assert.Null(await cache.ReadFailureAsync("shopa", "account-1", "pack", "v1", "30d", "local", ct));
+
+        await cache.RecordFailureAsync("shopa", "account-1", "pack", "v1", "30d", "local", "انتهت المدة", ct);
+        var second = await cache.RecordFailureAsync("shopa", "account-1", "pack", "v1", "30d", "local", "انتهت المدة", ct);
+
+        Assert.Equal(2, second.ConsecutiveFailures);
+        Assert.Equal("انتهت المدة", second.Reason);
+        // A failure is not a read: it must not spend the day's ceiling.
+        Assert.Equal(0, await cache.ReadsSinceAsync(Now.AddDays(-1), ct));
+
+        await cache.ClearFailureAsync("shopa", "account-1", "pack", "v1", "30d", "local", ct);
+
+        var cleared = await cache.ReadFailureAsync("shopa", "account-1", "pack", "v1", "30d", "local", ct);
+        Assert.NotNull(cleared);
+        Assert.Equal(0, cleared.ConsecutiveFailures);
     }
 
     [Fact]

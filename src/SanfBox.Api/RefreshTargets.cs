@@ -7,43 +7,45 @@ using SanfBox.Domain.Suppliers;
 namespace SanfBox.Api;
 
 /// <summary>
-/// Where the periodic pass gets its sources: the supplier directory, one target per channel source. A source whose value is
-/// not a channel handle is skipped rather than guessed at - a shop URL is read by the store reader, not this one.
+/// Where the periodic pass gets its sources: the supplier directory, one target per channel source. The directory already
+/// says which sources may be read - a hidden supplier or a denied source is never a target, and a paused one is a target the
+/// pass will report as paused rather than read - so the pause is taken from the source's own status rather than guessed at.
 /// </summary>
 public static class RefreshTargets
 {
     public static Func<CancellationToken, Task<IReadOnlyList<RefreshTarget>>> From(IServiceProvider services) =>
         async cancellationToken =>
         {
-            var suppliers = services.GetService<ISupplierStore>();
-            if (suppliers is null)
+            var directory = services.GetService<ISupplierDirectory>();
+            if (directory is null)
             {
                 return [];
             }
 
-            var records = await suppliers.ListAsync(null, null, null, cancellationToken).ConfigureAwait(false);
+            var entries = await directory.ListAsync(visibleOnly: false, cancellationToken).ConfigureAwait(false);
             var targets = new List<RefreshTarget>();
 
-            foreach (var record in records.Where(record => record.Kind == SupplierKind.TelegramChannel))
+            foreach (var entry in entries.Where(entry => entry.Visibility == SupplierVisibility.Visible))
             {
-                if (ChannelHandle.TryCreate(record.Value, out var handle, out _))
+                foreach (var source in entry.Sources.Where(source => source.Kind == SourceKind.TelegramChannel))
                 {
-                    // Paused and failing sources are carried as they are in the directory: the pass needs those facts to
-                    // reach Paused and WaitingForRetry, and it cannot invent them.
-                    targets.Add(new RefreshTarget(
-                        handle,
-                        ChannelPostWindow.LastDays(DateTimeOffset.UtcNow, 30, 200),
-                        Paused: IsPaused(record)));
+                    // A denied source is not read at all, so it is not a target: the pass would only report a decision the
+                    // directory has already made.
+                    if (source.Status == SourceStatus.Denied)
+                    {
+                        continue;
+                    }
+
+                    if (ChannelHandle.TryCreate(source.Value, out var handle, out _))
+                    {
+                        targets.Add(new RefreshTarget(
+                            handle,
+                            ChannelPostWindow.LastDays(DateTimeOffset.UtcNow, 30, 200),
+                            Paused: source.Status == SourceStatus.Paused));
+                    }
                 }
             }
 
             return targets;
         };
-
-    /// <summary>
-    /// Whether a supplier is paused. The directory keeps its own vocabulary for that, so the mapping lives here rather than
-    /// the pass learning it: a supplier row that is not listed as paused is not paused, and the pass is told plainly.
-    /// </summary>
-    private static bool IsPaused(SupplierRecord record) =>
-        record.Tags.Any(tag => string.Equals(tag, "paused", StringComparison.OrdinalIgnoreCase));
 }
