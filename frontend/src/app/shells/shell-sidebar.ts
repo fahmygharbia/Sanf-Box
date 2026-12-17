@@ -29,6 +29,10 @@ import { NavGroup, NavLink, activePath } from './shell-links';
                   <path d="M4 7l3-3h10l3 3" />
                   <path d="M9 12h6" />
                 }
+                @case ('results') {
+                  <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z" />
+                  <path d="M16.5 16.5L21 21" />
+                }
                 @case ('suppliers') {
                   <path d="M3 9l9-5 9 5v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
                   <path d="M9 20v-6h6v6" />

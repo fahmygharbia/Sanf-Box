@@ -29,6 +29,7 @@ if (!password) {
 /** The screens that exist today. As SP-011 adds shells and locales, this list grows with them. */
 const routes = [
   { name: 'pack', path: '/' },
+  { name: 'results', path: '/results' },
   { name: 'suppliers', path: '/suppliers' },
   { name: 'admin', path: '/admin' },
   { name: 'admin-directory', path: '/admin/directory' },

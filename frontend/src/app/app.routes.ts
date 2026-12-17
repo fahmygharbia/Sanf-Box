@@ -33,6 +33,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/pack/pack-page').then((module) => module.PackPage),
       },
       {
+        path: 'results',
+        canActivate: [signedIn],
+        data: { shell: 'trader' },
+        loadComponent: () => import('./features/results/results-page').then((module) => module.ResultsPage),
+      },
+      {
         path: 'suppliers',
         canActivate: [signedIn],
         data: { shell: 'trader' },

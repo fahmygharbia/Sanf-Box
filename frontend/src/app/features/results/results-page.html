@@ -1,0 +1,109 @@
+<section class="card">
+  <h1>النتائج</h1>
+  <p class="hint">
+    كل اللي اتقرا من مصادرك، بالسعر ومصدره. الفلاتر بتضيّق في قاعدة البيانات، مش في الصفحة.
+  </p>
+
+  <div class="filterline">
+    <label>
+      <span>الاسم</span>
+      <input type="text" [ngModel]="name()" (ngModelChange)="name.set($event)" placeholder="اسم المنتج" />
+    </label>
+    <label>
+      <span>المورد</span>
+      <input type="text" [ngModel]="supplier()" (ngModelChange)="supplier.set($event)" placeholder="رقم المورد" dir="ltr" />
+    </label>
+    <label>
+      <span>التصنيف</span>
+      <input type="text" [ngModel]="category()" (ngModelChange)="category.set($event)" placeholder="التصنيف" />
+    </label>
+    <label>
+      <span>الكود</span>
+      <input type="text" [ngModel]="sku()" (ngModelChange)="sku.set($event)" placeholder="SKU" dir="ltr" />
+    </label>
+    <label>
+      <span>الوحدة</span>
+      <input type="text" [ngModel]="unit()" (ngModelChange)="unit.set($event)" placeholder="كرتونة، قطعة…" />
+    </label>
+    <label>
+      <span>من سعر</span>
+      <input type="number" [ngModel]="minPrice()" (ngModelChange)="minPrice.set($event)" />
+    </label>
+    <label>
+      <span>لـ سعر</span>
+      <input type="number" [ngModel]="maxPrice()" (ngModelChange)="maxPrice.set($event)" />
+    </label>
+    <button class="primary" type="button" (click)="search()" [disabled]="loading()">
+      {{ loading() ? 'بنبحث…' : 'دوّر' }}
+    </button>
+    <button class="ghost" type="button" (click)="clear()" [disabled]="loading()">امسح الفلاتر</button>
+  </div>
+
+  @if (error()) {
+    <div class="state warn" role="alert">
+      <p class="hint">{{ error() }}</p>
+      <button class="ghost" type="button" (click)="search()">حاول تاني</button>
+    </div>
+  } @else if (loading()) {
+    <p class="hint">بنقرا النتائج…</p>
+  } @else if (rows().length === 0) {
+    @if (narrowed()) {
+      <p class="hint empty">مفيش حاجة مطابقة للفلاتر دي. وسّع الفلاتر أو امسحها.</p>
+    } @else {
+      <p class="hint empty">مفيش صفوف متخزنة لسه: أول ما تبني ملف، صفوفه تظهر هنا.</p>
+    }
+  } @else {
+    @if (more()) {
+      <div class="state" role="status">
+        <p>
+          في نتائج أكتر من {{ cap() }} اللي معروضين. ضيّق الفلاتر (المورد، التصنيف، أو السعر) عشان تشوف اللي محتاجه.
+        </p>
+      </div>
+    }
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>المنتج</th>
+            <th>المورد</th>
+            <th>الكود</th>
+            <th>الوحدة</th>
+            <th>السعر</th>
+            <th>المخزون</th>
+            <th>القراءة</th>
+            <th>المصدر</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.offerId) {
+            <tr>
+              <td>{{ row.title || 'بدون اسم' }}</td>
+              <td class="mono">{{ row.supplierId }}</td>
+              <td class="mono">{{ row.sku || '—' }}</td>
+              <td>{{ row.unit || '—' }}</td>
+              <td>{{ price(row) }}</td>
+              <td>
+                @if (row.stock === 'Known' && row.stockQuantity !== null) {
+                  {{ row.stockQuantity }}
+                } @else if (row.stock === 'Known') {
+                  متاح
+                } @else {
+                  مش معروف
+                }
+              </td>
+              <td>{{ readAt(row) }}</td>
+              <td>
+                @if (row.source) {
+                  <a [href]="row.source" target="_blank" rel="noopener noreferrer" dir="ltr">المصدر</a>
+                } @else {
+                  مفيش لينك
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

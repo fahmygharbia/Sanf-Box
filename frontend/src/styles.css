@@ -121,6 +121,39 @@ body {
   font-size: 14px;
 }
 
+/* A line of filters above a table: the fields sit beside each other and wrap on a narrow screen, and the buttons keep their own
+   size instead of stretching like a field. */
+.filterline,
+.row {
+  display: flex;
+  align-items: end;
+  gap: 9px 10px;
+  flex-wrap: wrap;
+  margin: 13px 0;
+}
+
+.filterline label,
+.row label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 130px;
+  flex: 1 1 130px;
+}
+
+.filterline label > span,
+.row label > span {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.filterline .primary,
+.filterline .ghost,
+.row .primary,
+.row .ghost {
+  flex: none;
+}
+
 /* A workspace shell: the header on top, then the shell's own navigation beside the screen it belongs to. The reference draws
    the sidebar at a fixed width and sticky, so a long screen scrolls under a navigation that stays put. */
 .shell-body {

@@ -3,7 +3,7 @@ export interface NavLink {
   path: string;
   label: string;
   /** The glyph the frames put before the label. */
-  glyph: 'extract' | 'suppliers' | 'keys' | 'access' | 'email' | 'jobs' | 'cache';
+  glyph: 'extract' | 'results' | 'suppliers' | 'keys' | 'access' | 'email' | 'jobs' | 'cache';
   /** Every route this item stands for, so a sub-screen never leaves the bar with nothing active. */
   matches: string[];
 }
@@ -25,6 +25,7 @@ export function traderGroups(): NavGroup[] {
       label: null,
       links: [
         { path: '/', label: 'استخراج المنتجات', glyph: 'extract', matches: ['/'] },
+        { path: '/results', label: 'النتائج', glyph: 'results', matches: ['/results'] },
         { path: '/suppliers', label: 'الموردين', glyph: 'suppliers', matches: ['/suppliers'] },
       ],
     },

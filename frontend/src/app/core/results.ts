@@ -1,0 +1,69 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+
+import { API_BASE } from './config';
+
+/** What a person is looking for. Every field is optional; the ones that are set narrow together. */
+export interface ResultFilters {
+  supplier?: string;
+  category?: string;
+  sku?: string;
+  name?: string;
+  unit?: string;
+  minPrice?: number | null;
+  maxPrice?: number | null;
+}
+
+/**
+ * One result row, with the two facts that must never be dropped from it: where the numbers came from, and when that reading
+ * was taken. The API sends them per row, so a screen cannot show a price without the evidence behind it.
+ */
+export interface ResultRow {
+  offerId: string;
+  supplierId: string;
+  productId: string | null;
+  title: string | null;
+  category: string | null;
+  sku: string | null;
+  variant: string | null;
+  unit: string | null;
+  price: number | null;
+  currency: string | null;
+  stock: string;
+  stockQuantity: number | null;
+  readAt: string | null;
+  source: string | null;
+}
+
+/** The page, and whether the search found more than it. */
+export interface ResultPage {
+  cap: number;
+  more: boolean;
+  rows: ResultRow[];
+}
+
+@Injectable({ providedIn: 'root' })
+export class ResultsApi {
+  private readonly http = inject(HttpClient);
+
+  search(filters: ResultFilters): Observable<ResultPage> {
+    let params = new HttpParams();
+    const add = (key: string, value: string | number | null | undefined) => {
+      if (value === null || value === undefined || value === '') {
+        return;
+      }
+      params = params.set(key, String(value));
+    };
+
+    add('supplier', filters.supplier);
+    add('category', filters.category);
+    add('sku', filters.sku);
+    add('name', filters.name);
+    add('unit', filters.unit);
+    add('minPrice', filters.minPrice ?? null);
+    add('maxPrice', filters.maxPrice ?? null);
+
+    return this.http.get<ResultPage>(`${API_BASE}/catalogue/results`, { params });
+  }
+}
