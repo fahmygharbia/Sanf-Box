@@ -33,6 +33,7 @@ const routes = [
   { name: 'admin', path: '/admin' },
   { name: 'admin-directory', path: '/admin/directory' },
   { name: 'admin-access', path: '/admin/access' },
+  { name: 'admin-jobs', path: '/admin/jobs' },
   { name: 'admin-email', path: '/admin/email' },
   { name: 'login', path: '/login', anonymous: true },
 ];
