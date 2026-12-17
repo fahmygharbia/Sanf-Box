@@ -35,6 +35,11 @@ export class ResultsPage implements OnInit {
    */
   protected readonly tableOverflows = signal(false);
 
+  /** The row whose picture is open, whether it loaded, and whether it is enlarged. */
+  protected readonly viewing = signal<ResultRow | null>(null);
+  protected readonly pictureFailed = signal(false);
+  protected readonly zoomed = signal(false);
+
   @ViewChild('tableWrap') private tableWrap?: ElementRef<HTMLElement>;
   protected readonly loading = signal(true);
   protected readonly error = signal('');
@@ -118,6 +123,27 @@ export class ResultsPage implements OnInit {
     this.minPrice.set(null);
     this.maxPrice.set(null);
     this.search();
+  }
+
+  protected picture(row: ResultRow, download = false): string {
+    return this.api.picture(row.offerId, download);
+  }
+
+  protected openPicture(row: ResultRow): void {
+    this.pictureFailed.set(false);
+    this.zoomed.set(false);
+    this.viewing.set(row);
+  }
+
+  protected closePicture(): void {
+    this.viewing.set(null);
+    this.pictureFailed.set(false);
+    this.zoomed.set(false);
+  }
+
+  /** A picture that is not stored is a fact about the row, not an error: the panel says so. */
+  protected pictureMissing(): void {
+    this.pictureFailed.set(true);
   }
 
   @HostListener('window:resize')

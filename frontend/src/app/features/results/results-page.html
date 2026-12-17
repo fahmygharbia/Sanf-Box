@@ -119,7 +119,12 @@
                   [attr.aria-label]="'اختار ' + (row.title || row.sku || row.offerId) + ' للمقارنة'"
                 />
               </td>
-              <td>{{ row.title || 'بدون اسم' }}</td>
+              <td>
+                <span class="product-cell">
+                  <span>{{ row.title || 'بدون اسم' }}</span>
+                  <button class="ghost picture-button" type="button" (click)="openPicture(row)">صورة</button>
+                </span>
+              </td>
               <td class="mono">{{ row.supplierId }}</td>
               <td class="mono">{{ row.sku || '—' }}</td>
               <td>{{ row.unit || '—' }}</td>
@@ -246,3 +251,29 @@
     }
   }
 </section>
+
+@if (viewing(); as row) {
+  <div class="modal-backdrop" (click)="closePicture()">
+    <div class="modal card viewer" (click)="$event.stopPropagation()" role="dialog" aria-label="صورة المنتج">
+      <h2>{{ row.title || row.sku || row.offerId }}</h2>
+
+      @if (pictureFailed()) {
+        <p class="hint">مفيش صورة محفوظة للصف ده. الصور بتتحفظ لما ترفعها بنفسك أو تجيبها من ملف صور.</p>
+      } @else {
+        <div class="viewer-stage" [class.zoomed]="zoomed()">
+          <img [src]="picture(row)" [alt]="row.title || 'صورة المنتج'" (error)="pictureMissing()" />
+        </div>
+      }
+
+      <div class="modal-actions">
+        @if (!pictureFailed()) {
+          <button class="ghost" type="button" (click)="zoomed.set(!zoomed())">
+            {{ zoomed() ? 'صغّر' : 'كبّر' }}
+          </button>
+          <a class="ghost" [href]="picture(row, true)" download>نزّل الصورة</a>
+        }
+        <button class="primary" type="button" (click)="closePicture()">اقفل</button>
+      </div>
+    </div>
+  </div>
+}

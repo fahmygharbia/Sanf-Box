@@ -465,6 +465,50 @@ button[disabled] {
   mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 32px), transparent 100%);
 }
 
+/* The product picture: a small action beside the name, and a viewer that enlarges the picture in place rather than opening a new
+   page - the row stays where it was, which is what a person comparing prices wants. */
+.product-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.picture-button {
+  flex: none;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+.viewer {
+  max-width: min(720px, 92vw);
+}
+
+.viewer-stage {
+  display: flex;
+  justify-content: center;
+  margin: 12px 0;
+  overflow: auto;
+  max-height: 60vh;
+}
+
+.viewer-stage img {
+  max-width: 100%;
+  max-height: 60vh;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+
+/* Enlarged: the picture takes its own size and the stage scrolls, so zooming never pushes the page sideways. */
+.viewer-stage.zoomed img {
+  max-width: none;
+  max-height: none;
+  width: 200%;
+
+  /* The image is a flex item: without this it shrinks back to the stage and the zoom does nothing. */
+  flex: none;
+}
+
 /* A supplier's contacts inside its card: one line per contact, the value in the supplier's own writing, and the two things a
    person does with it - copy it, or open the link the API built from it. */
 .contacts {

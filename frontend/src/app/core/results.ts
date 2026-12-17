@@ -86,6 +86,15 @@ export class ResultsApi {
     return this.http.get<ResultPage>(`${API_BASE}/catalogue/results`, { params });
   }
 
+  /**
+   * The address of one offer's picture. The browser sends the session cookie with it, so the API decides; there is no route that
+   * lists pictures, which is the point - one picture at a time is what the plan allows.
+   */
+  picture(offerId: string, download = false): string {
+    const path = `${API_BASE}/catalogue/offers/${encodeURIComponent(offerId)}/picture`;
+    return download ? `${path}?download=1` : path;
+  }
+
   /** The picked rows, side by side. The API refuses fewer than two and more than four, and says which ids were not found. */
   compare(offerIds: string[]): Observable<ComparePage> {
     const params = new HttpParams().set('ids', offerIds.join(','));

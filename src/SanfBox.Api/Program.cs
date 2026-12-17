@@ -235,6 +235,12 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
         sp.GetRequiredService<SanfBox.Application.Catalogue.IOfferStore>(),
         sp.GetRequiredService<TimeProvider>()));
 
+    // A product's picture, read through the offer that points at it and served one at a time: the plan allows an individual
+    // download, not a dump of every picture an account holds.
+    builder.Services.AddSingleton<SanfBox.Application.Catalogue.IProductPictureReader>(sp => new SanfBox.Infrastructure.Persistence.EfProductPictureReader(
+        () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
+        sp.GetRequiredService<SanfBox.Application.Importing.IImportFileStore>()));
+
     // The contacts a page published, stored with the reading that found them: a contact on a screen has to be traceable to
     // the reading that produced it, which is the same rule the results table keeps.
     builder.Services.AddSingleton<SanfBox.Application.Suppliers.ISupplierContactStore>(sp => new SanfBox.Infrastructure.Persistence.EfSupplierContactStore(
@@ -2430,6 +2436,38 @@ app.MapGet("/api/catalogue/compare", async (
         }),
     });
 }).RequireAuthorization().WithName("CompareOffers");
+
+// One product's picture, for one of the account's own offers. An offer that belongs to someone else is 404, and so is an offer whose
+// product has no stored picture - the answer never says which of the two it was. `?download=1` answers as an attachment, which is the
+// individual download the plan allows; there is no route that lists or bundles them.
+app.MapGet("/api/catalogue/offers/{id}/picture", async (
+    string id,
+    bool? download,
+    [FromServices] SanfBox.Application.Catalogue.IProductPictureReader? pictures,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (pictures is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var picture = await pictures.ReadAsync(account, id, cancellationToken).ConfigureAwait(false);
+    if (picture is null)
+    {
+        return Results.NotFound(new { error = "مفيش صورة محفوظة للصف ده." });
+    }
+
+    return download is true
+        ? Results.File(picture.Content, picture.ContentType, picture.FileName)
+        : Results.File(picture.Content, picture.ContentType);
+}).RequireAuthorization().WithName("OfferPicture");
 
 app.MapGet("/api/catalogue/offers", async (
     [FromServices] SanfBox.Application.Catalogue.IOfferStore? offers,
