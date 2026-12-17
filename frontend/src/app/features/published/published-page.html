@@ -53,14 +53,14 @@
                     @if (row.cartonPrice) {
                       <span>{{ money(row.cartonPrice, row.currency) }} للكرتونة</span>
                     }
-                    <span>{{ row.availability || '—' }}</span>
+                    <span>{{ arabicDigits(row.availability || '—') }}</span>
                   </span>
                 </td>
                 <td dir="ltr">{{ row.code || '—' }}</td>
                 <td>{{ row.category || '—' }}</td>
                 <td>{{ money(row.unitPrice, row.currency) }}</td>
                 <td>{{ money(row.cartonPrice, row.currency) }}</td>
-                <td>{{ row.availability || '—' }}</td>
+                <td>{{ arabicDigits(row.availability || '—') }}</td>
               </tr>
             }
           </tbody>

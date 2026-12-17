@@ -112,12 +112,14 @@ const routes = [
     // The gate, photographed as a stranger meets it: the link alone shows a code box and nothing else.
     name: 'published-locked',
     path: '/p/:token',
+    tokenSource: 'published',
     anonymous: true,
   },
   {
     // And the same link opened with the code that arrived separately, which is the state the merchant is meant to reach.
     name: 'published',
     path: '/p/:token',
+    tokenSource: 'published',
     anonymous: true,
     act: async (page) => {
       await page.fill('#published-code', publishedCode);
@@ -128,27 +130,23 @@ const routes = [
   {
     // The buyer's page as a stranger opens it: what they paid, the one download, and where the money went.
     name: 'order',
-    path: '/o/:order',
+    path: '/o/:token',
+    tokenSource: 'order',
     anonymous: true,
   },
   {
     // The same page after the one download has been spent - a normal Tuesday for a buyer who closed the tab.
     name: 'order-spent',
-    path: '/o/:order',
+    path: '/o/:token',
+    tokenSource: 'order',
+    afterSpend: true,
     anonymous: true,
-    act: async (page) => {
-      const spent = await page.request.get(`${base}/api/orders/download/${orderToken}`);
-      if (!spent.ok()) {
-        throw new Error(`spending the buyer's download answered ${spent.status()}: ${await spent.text()}`);
-      }
-      await page.reload({ waitUntil: 'networkidle' });
-      await page.waitForTimeout(300);
-    },
   },
   {
     // A buyer whose thirty-day window has closed: the sentence nobody had looked at until this route existed.
     name: 'order-closed',
-    path: '/o/:closed',
+    path: '/o/:token',
+    tokenSource: 'closed',
     anonymous: true,
   },
   {
@@ -157,6 +155,7 @@ const routes = [
     // photograph, which is what happened: every 768 and 1440 public shot showed a dead link.
     name: 'published-withdrawn',
     path: '/p/:token',
+    tokenSource: 'published',
     anonymous: true,
     afterWithdrawal: true,
     act: async (page) => {
@@ -199,20 +198,27 @@ if (!orderToken) {
 }
 
 const captureRoutes = routes
-  .filter(
-    (route) =>
-      (!route.path.includes(':token') || publishedToken) &&
-      (!route.path.includes(':order') || orderToken) &&
-      (!route.path.includes(':closed') || closedOrderToken),
+  .filter((route) =>
+    route.tokenSource === 'published'
+      ? Boolean(publishedToken)
+      : route.tokenSource === 'order'
+        ? Boolean(orderToken)
+        : route.tokenSource === 'closed'
+          ? Boolean(closedOrderToken)
+          : true,
   )
   .map((route) => {
-    if (route.path.includes(':closed')) {
-      return { ...route, path: route.path.replace(':closed', closedOrderToken) };
+    if (!route.tokenSource) {
+      return route;
     }
 
-    return route.path.includes(':order')
-      ? { ...route, path: route.path.replace(':order', orderToken) }
-      : { ...route, path: route.path.replace(':token', publishedToken) };
+    const token =
+      route.tokenSource === 'published'
+        ? publishedToken
+        : route.tokenSource === 'closed'
+          ? closedOrderToken
+          : orderToken;
+    return { ...route, path: route.path.replace(':token', token) };
   });
 const schemes = ['light', 'dark'];
 
@@ -250,6 +256,22 @@ const withdrawOnce = async () => {
   }
 };
 
+
+const spendOrderOnce = async () => {
+  const api = await request.newContext({
+    baseURL: base,
+    extraHTTPHeaders: { 'x-sanf-client': 'web' },
+  });
+
+  try {
+    const spent = await api.get(`/api/orders/download/${orderToken}`);
+    if (!spent.ok()) {
+      throw new Error(`spending the buyer's download answered ${spent.status()}: ${await spent.text()}`);
+    }
+  } finally {
+    await api.dispose();
+  }
+};
 
 /** One route, in one context: load it, run its steps, check the shell drew something, and shoot the viewport. */
 const captureRoute = async (page, route, width, scheme) => {
@@ -350,11 +372,18 @@ const main = async () => {
   await mkdir(out, { recursive: true });
   const browser = await chromium.launch();
 
-  const liveRoutes = captureRoutes.filter((route) => !route.afterWithdrawal);
+  const liveRoutes = captureRoutes.filter((route) => !route.afterWithdrawal && !route.afterSpend);
+  const spentRoutes = captureRoutes.filter((route) => route.afterSpend);
   const withdrawnRoutes = captureRoutes.filter((route) => route.afterWithdrawal);
 
   try {
     await captureAll(browser, liveRoutes);
+
+    // Spend the one-time buyer link once, after every live photograph, then capture its spent state at every width and theme.
+    if (spentRoutes.length > 0) {
+      await spendOrderOnce();
+      await captureAll(browser, spentRoutes);
+    }
 
     // Every live photograph is taken before anything is withdrawn. Withdrawing is one moment and it cannot be undone, so a pass
     // that withdrew inside the first width left the wider widths with a dead link and no live page anywhere in the artifact.

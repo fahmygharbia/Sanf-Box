@@ -2631,6 +2631,12 @@ button.ghost.danger-text {
 
 /* The buyer's page: the amount leads, the facts are one quiet line, and the one download is a button rather than a link in a
    sentence. An address long enough to spill out of a box is wrapped rather than allowed to leave it. */
+app-order-page .order-page {
+  width: 100%;
+  max-width: 42rem;
+  margin-inline: auto;
+}
+
 app-order-page .amount {
   font-size: 2.25rem;
   font-weight: 700;
