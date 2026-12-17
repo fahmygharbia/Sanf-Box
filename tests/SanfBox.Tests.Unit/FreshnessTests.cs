@@ -1,3 +1,4 @@
+using SanfBox.Domain.Catalogue;
 using SanfBox.Application.Refresh;
 
 namespace SanfBox.Tests.Unit;

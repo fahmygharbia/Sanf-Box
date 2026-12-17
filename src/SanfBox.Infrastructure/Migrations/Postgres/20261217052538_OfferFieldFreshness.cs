@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace SanfBox.Infrastructure.Migrations.SqlServer
+namespace SanfBox.Infrastructure.Migrations.Postgres
 {
     /// <inheritdoc />
     public partial class OfferFieldFreshness : Migration
@@ -15,11 +15,10 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                 name: "OfferFieldFreshness",
                 columns: table => new
                 {
-                    OfferId = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: false),
-                    Field = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: false),
-                    LastCheckedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
-                    ObservedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
-                    State = table.Column<string>(type: "nvarchar(16)", maxLength: 16, nullable: false)
+                    OfferId = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
+                    Field = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    LastCheckedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    ObservedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
                 },
                 constraints: table =>
                 {

@@ -100,7 +100,6 @@ public abstract class SanfBoxDbContext : DbContext
             freshness.HasKey(row => new { row.OfferId, row.Field });
             freshness.Property(row => row.OfferId).HasMaxLength(128);
             freshness.Property(row => row.Field).HasMaxLength(32);
-            freshness.Property(row => row.State).HasMaxLength(16);
             freshness.HasIndex(row => row.LastCheckedAt);
         });
 

@@ -12,7 +12,7 @@ using SanfBox.Infrastructure.Persistence;
 namespace SanfBox.Infrastructure.Migrations.SqlServer
 {
     [DbContext(typeof(SqlServerSanfBoxDbContext))]
-    [Migration("20261217051555_OfferFieldFreshness")]
+    [Migration("20261217052510_OfferFieldFreshness")]
     partial class OfferFieldFreshness
     {
         /// <inheritdoc />
@@ -472,11 +472,6 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
 
                     b.Property<DateTimeOffset?>("ObservedAt")
                         .HasColumnType("datetimeoffset");
-
-                    b.Property<string>("State")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("nvarchar(16)");
 
                     b.HasKey("OfferId", "Field");
 

@@ -288,15 +288,31 @@ The plan asks for price, stock, minimum order, carton quantity and tier to be in
 unknown and stale state. One date for the whole row would make a price read an hour ago look as old as a stock figure read
 last week, so the state lives in its own table:
 
-`OfferFieldFreshness` - `OfferId`, `Field`, `LastCheckedAt`, `ObservedAt`, `State` - with the pair of offer and field as the
-key, so a field cannot hold two states at once, and no row meaning unknown rather than stale. It is a side table rather than
+`OfferFieldFreshness` - `OfferId`, `Field`, `LastCheckedAt`, `ObservedAt` - with the pair of offer and field as the key, so a
+field cannot hold two rows at once, and no row meaning unknown rather than stale. The state is **not** a column: it is computed
+when the row is read, from the observation, the freshness policy and the clock, because a stored answer would go on saying
+Fresh after the window it was written in had passed - the one direction this must never fail in. A look that produced no value
+records the check with no observation and reads back Unknown. It is a side table rather than
 columns on the offer because a new field then needs no migration, and the row that carries the offer's own facts stays as it
-is. Migrations: `20261217051555_OfferFieldFreshness` for SQL Server and `20261217051610_OfferFieldFreshness` for PostgreSQL.
+is. Migrations: `20261217052510_OfferFieldFreshness` for SQL Server and `20261217052538_OfferFieldFreshness` for PostgreSQL, each a
+plain create of the table with no state column.
 
 `IOfferFieldFreshness` is the port; `EfOfferFieldFreshness` is the write, and it is an upsert for the same reason the cache's
 is - two readers can record the same pair at once, and a query followed by an insert would let both see no row and race on the
-key. Database tests, run twice, once per engine: a field state is recorded and read back, a second reading replaces the first
-on the same pair with one row left, and an offer with no rows reads empty while one offer's fields are never another's.
+key. There is one `FreshnessState` in the product, in the domain, with Fresh, Stale, Expired and Unknown: there used to be two enums
+with overlapping members, and "this field is now expired" parsed as Unknown through the refresh one, which is the wrong
+direction.
+
+The table has both a writer and a reader. The writer is the store path: `BuildStorePackHandler` records `price` and
+`availability` for every product it reads, with the observation time where the read established a value and no observation
+where it did not (`AStoreReadRecordsWhatItEstablishedAndWhatItDidNot`, mutation-checked: removing the recording fails it).
+The reader is `GET /api/offers/{offerId}/freshness`, which returns each field's state, observation and last check.
+
+Database tests, run twice, once per engine: a field state is recorded and read back; a row written while its reading was fresh
+reads back Stale three days later and Expired ten days later, and a reading dated in the future is Expired; a look with no value
+reads back Unknown; a second reading replaces the first with one row left; an offer with no rows reads empty while one offer's
+fields are never another's; and two concurrent records of one pair, held on a barrier between finding no row and inserting,
+leave one row with exactly one conflict retried.
 
 This is the last schema change in SP-010. Nothing else in this milestone adds a table or a column.
 

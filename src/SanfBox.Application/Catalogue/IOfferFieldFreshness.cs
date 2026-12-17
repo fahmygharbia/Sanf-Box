@@ -7,8 +7,10 @@ namespace SanfBox.Application.Catalogue;
 /// and tier each refreshed on their own - because a price read an hour ago and a stock figure read last week are different
 /// facts, and one date for the whole row would make the fresh one look as old as the stale one.
 ///
-/// <paramref name="State"/> is what the caller may present. A field with no row is unknown, which is not the same as stale:
-/// unknown means nothing has been read for it, stale means something was read and is now old.
+/// <paramref name="State"/> is what the caller may present, and it is computed when the row is read - from the timestamps, the
+/// freshness policy and the clock - rather than stored. A stored answer would go on saying Fresh after the window it was
+/// written in had passed, which is the one direction this must never fail in. A field with no row is Unknown, which is not the
+/// same as stale: unknown means nothing has been read for it, stale means something was read and is now old.
 /// </summary>
 public sealed record OfferFieldFreshness(
     string OfferId,

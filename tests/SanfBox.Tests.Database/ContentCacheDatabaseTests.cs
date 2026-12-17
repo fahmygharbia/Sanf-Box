@@ -1,3 +1,4 @@
+using SanfBox.Domain.Catalogue;
 using SanfBox.Application.Jobs;
 using SanfBox.Application.Refresh;
 using SanfBox.Infrastructure.Persistence;

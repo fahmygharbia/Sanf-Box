@@ -281,10 +281,15 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
         new SanfBox.Infrastructure.Persistence.EfContentCache(
             () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
 
+    // The freshness windows are one setting for the whole product, so the cache and the field table cannot drift apart.
+    builder.Services.AddSingleton(sp => SanfBox.Application.Refresh.FreshnessPolicy.Default);
+
     // Field-level freshness: one row per offer and field, and no row means unknown rather than stale.
     builder.Services.AddSingleton<SanfBox.Application.Catalogue.IOfferFieldFreshness>(sp =>
         new SanfBox.Infrastructure.Persistence.EfOfferFieldFreshness(
-            () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
+            () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
+            sp.GetRequiredService<SanfBox.Application.Refresh.FreshnessPolicy>(),
+            sp.GetRequiredService<TimeProvider>()));
 
     builder.Services.AddSingleton<SanfBox.Application.Jobs.IJobQueue>(sp =>
         new SanfBox.Infrastructure.Persistence.EfJobQueue(
@@ -915,6 +920,33 @@ app.MapPost("/api/refresh", async (
         }),
     });
 }).RequireAuthorization("Admin");
+
+// SP-010: how fresh each field of one offer is, for the screen that has to say so. A field with no row is Unknown, which is
+// a different answer from Stale, so the route returns the states rather than a single date for the row.
+app.MapGet("/api/offers/{offerId}/freshness", async (
+    string offerId,
+    [FromServices] SanfBox.Application.Catalogue.IOfferFieldFreshness? freshness,
+    CancellationToken cancellationToken) =>
+{
+    if (freshness is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة، فحالة الحقول مش متاحة." }, statusCode: 503);
+    }
+
+    var states = await freshness.ReadAsync(offerId, cancellationToken).ConfigureAwait(false);
+
+    return Results.Ok(new
+    {
+        offer = offerId,
+        fields = states.Select(state => new
+        {
+            field = state.Field,
+            state = state.State.ToString(),
+            observedAt = state.ObservedAt,
+            lastCheckedAt = state.LastCheckedAt,
+        }),
+    });
+}).RequireAuthorization();
 
 // SP-010: what is queued, what is running and what finished, for the screen that shows it. Admin-only, because it spans
 // every account's work.

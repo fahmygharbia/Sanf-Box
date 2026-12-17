@@ -470,11 +470,6 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                     b.Property<DateTimeOffset?>("ObservedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("State")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)");
-
                     b.HasKey("OfferId", "Field");
 
                     b.HasIndex("LastCheckedAt");

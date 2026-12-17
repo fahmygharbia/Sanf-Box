@@ -1,5 +1,6 @@
 using System.Text.Json;
 using SanfBox.Application.Jobs;
+using SanfBox.Domain.Catalogue;
 
 namespace SanfBox.Application.Refresh;
 

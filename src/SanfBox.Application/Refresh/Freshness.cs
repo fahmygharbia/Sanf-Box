@@ -1,18 +1,6 @@
+using SanfBox.Domain.Catalogue;
+
 namespace SanfBox.Application.Refresh;
-
-/// <summary>How much a stored reading can still be trusted. Three states, because "old" and "unusable" are different
-/// answers: a stale price can be shown with its date, an expired one must not be shown as current at all.</summary>
-public enum FreshnessState
-{
-    /// <summary>Inside its fresh window: it may be presented as current.</summary>
-    Fresh,
-
-    /// <summary>Past its fresh window but inside the stale one: usable only with the date it was read.</summary>
-    Stale,
-
-    /// <summary>Past both windows, or of an age that cannot be established: not to be presented as current.</summary>
-    Expired,
-}
 
 /// <summary>
 /// How old a stored reading is allowed to be. The plan asks for per-field freshness and for stale behaviour to be defined

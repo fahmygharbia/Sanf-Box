@@ -1,10 +1,23 @@
 namespace SanfBox.Domain.Catalogue;
 
-/// <summary>How fresh a price is. A price with no usable date is unknown, never fresh.</summary>
+/// <summary>
+/// How much a reading can still be trusted. Four states, because "old", "unusable" and "never read" are different answers: a
+/// stale price can be shown with its date, an expired one must not be shown as current at all, and an unknown one has no
+/// reading behind it. There is one of these in the product, not one per namespace: two enums with overlapping members made
+/// "this field is now expired" parse as Unknown, which is the wrong direction for the one mistake that costs money.
+/// </summary>
 public enum FreshnessState
 {
+    /// <summary>Inside its fresh window: it may be presented as current.</summary>
     Fresh,
+
+    /// <summary>Past the fresh window but inside the stale one: usable only with the date it was read.</summary>
     Stale,
+
+    /// <summary>Past both windows, or of an age that cannot be established: not to be presented as current.</summary>
+    Expired,
+
+    /// <summary>Nothing has been read for this field. Not the same as stale: stale means something was read and is old.</summary>
     Unknown,
 }
 

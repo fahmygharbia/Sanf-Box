@@ -1,4 +1,5 @@
 using System.Globalization;
+using SanfBox.Application.Catalogue;
 using SanfBox.Application.Ports;
 using SanfBox.Application.Sources;
 using SanfBox.Domain.Catalogue;
@@ -21,17 +22,20 @@ public sealed class BuildStorePackHandler
     private readonly IImageFetcher _fetcher;
     private readonly IPicturePreparer _pictures;
     private readonly TimeProvider _clock;
+    private readonly IOfferFieldFreshness? _freshness;
 
     public BuildStorePackHandler(
         StoreSourceOrchestrator orchestrator,
         IImageFetcher fetcher,
         IPicturePreparer pictures,
-        TimeProvider clock)
+        TimeProvider clock,
+        IOfferFieldFreshness? freshness = null)
     {
         _orchestrator = orchestrator;
         _fetcher = fetcher;
         _pictures = pictures;
         _clock = clock;
+        _freshness = freshness;
     }
 
     public async Task<BuildPackResult> HandleAsync(
@@ -50,6 +54,27 @@ public sealed class BuildStorePackHandler
             catalogue.Products.Count,
             catalogue.Products.Count,
             "Read " + catalogue.PagesRead.ToString(CultureInfo.InvariantCulture) + " pages"));
+
+        // Every field this read actually established is recorded with the moment it was observed, and every field it did not
+        // is recorded as checked with no observation - so the next screen can say which fields are fresh, which are old and
+        // which were never read, instead of one date standing for all of them.
+        if (_freshness is not null)
+        {
+            var checkedAt = _clock.GetUtcNow();
+
+            foreach (var product in catalogue.Products)
+            {
+                var offerId = product.ExternalId;
+
+                await _freshness.RecordAsync(
+                    new OfferFieldFreshness(offerId, "price", checkedAt, product.Price is null ? null : checkedAt, FreshnessState.Unknown),
+                    cancellationToken).ConfigureAwait(false);
+
+                await _freshness.RecordAsync(
+                    new OfferFieldFreshness(offerId, "availability", checkedAt, product.Availability is null ? null : checkedAt, FreshnessState.Unknown),
+                    cancellationToken).ConfigureAwait(false);
+            }
+        }
 
         var handle = ChannelHandle.ForWebsite(catalogue.Address.Host);
         var identity = new SupplierIdentity(

@@ -470,11 +470,6 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                     b.Property<DateTimeOffset?>("ObservedAt")
                         .HasColumnType("datetimeoffset");
 
-                    b.Property<string>("State")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("nvarchar(16)");
-
                     b.HasKey("OfferId", "Field");
 
                     b.HasIndex("LastCheckedAt");
