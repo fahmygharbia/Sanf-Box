@@ -2862,6 +2862,51 @@ app.MapPost("/api/publications/{token}/code", async (
         : Results.NotFound(new { error = "اللينك ده مش موجود." });
 }).RequireAuthorization("Admin");
 
+// The buyer's page. It arrives with the token and no account, like the download itself, and it prints only what the order and the
+// configuration hold: the amount, whether the file is ready, the two values the owner set, and nothing invented between them.
+app.MapGet("/api/orders/page/{token}", async (
+    string token,
+    [FromServices] SanfBox.Application.Publishing.IPilotOrderStore? orders,
+    [FromServices] IConfiguration configuration,
+    TimeProvider clock,
+    CancellationToken cancellationToken) =>
+{
+    if (orders is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var order = await orders.FindByGrantAsync(token, cancellationToken).ConfigureAwait(false);
+    if (order is null)
+    {
+        return Results.NotFound(new { error = "اللينك ده مش موجود." });
+    }
+
+    var settings = PilotSettings.FromConfiguration(configuration);
+    if (!settings.IsReady)
+    {
+        // A link is never issued without these, so this is a page whose configuration was removed after the fact. The buyer gets a
+        // neutral sentence rather than an operator's instruction.
+        return Results.Json(new { error = "الصفحة دي مش متاحة دلوقتي. كلّم اللي بعتهالك." }, statusCode: 410);
+    }
+
+    var now = clock.GetUtcNow();
+    return Results.Ok(new
+    {
+        reference = order.Reference,
+        state = order.State.ToString(),
+        amount = order.Amount,
+        currency = order.Currency,
+        fileName = order.DeliveredFileName,
+        ready = order.HasFile,
+        canDownload = order.GrantIsOpenAt(now),
+        downloadUsedAt = order.GrantUsedAt,
+        downloadExpiresAt = order.DownloadExpiresAt,
+        moneyDestination = settings.MoneyDestination,
+        supportAddress = settings.SupportAddress,
+    });
+});
+
 // The buyer's download. It arrives with the token and no account, because there is nothing to sign in to: the token is the whole of
 // the buyer's identity here. The file is the one stored with the order rather than one rebuilt now, and the grant is spent before
 // the bytes leave, so a link works once and the record says when.

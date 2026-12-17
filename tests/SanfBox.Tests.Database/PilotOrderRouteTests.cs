@@ -281,6 +281,38 @@ public sealed class PilotOrderRouteTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TheBuyersPagePrintsTheAmountAndTheTwoValuesTheOwnerSet()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var reference = await PlaceAsync();
+
+        await _owner.PostAsJsonAsync(
+            $"/api/orders/{reference}/confirm",
+            new { settlementReference = "bank-7781", amount = 4200m, verifiedBy = "operator@sanfbox" },
+            cancellationToken);
+
+        var store = _factory!.Services.GetRequiredService<SanfBox.Application.Publishing.IPilotOrderStore>();
+        var order = await store.FindAsync(reference, cancellationToken);
+        var issued = order!.IssueGrant("buyer-page-token", DateTimeOffset.UtcNow);
+        await store.SaveAsync(issued, cancellationToken);
+
+        using var buyer = _factory.CreateClient();
+        var page = await buyer.GetAsync("/api/orders/page/buyer-page-token", cancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        var body = await page.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("\"amount\":4200", body, StringComparison.Ordinal);
+        Assert.Contains("بنك مصر", body, StringComparison.Ordinal);
+        Assert.Contains("help@example.com", body, StringComparison.Ordinal);
+
+        // Nothing is ready to download yet: the file is attached when the link is issued through the route, not before.
+        Assert.Contains("\"ready\":false", body, StringComparison.Ordinal);
+
+        var unknown = await buyer.GetAsync("/api/orders/page/token-nobody-issued", cancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+    }
+
+    [Fact]
     public async Task AStrangerCanDoNoneOfIt()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
