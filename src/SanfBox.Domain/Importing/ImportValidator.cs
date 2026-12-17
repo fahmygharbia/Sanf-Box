@@ -133,7 +133,7 @@ public static class ImportValidator
 
         if (!TryDecimal(text, out var value))
         {
-            faults.Add(new ImportRowFault(number, fieldName, "bad-number", $"«{text}» مش رقم."));
+            faults.Add(new ImportRowFault(number, fieldName, "bad-number", "مش رقم."));
             return null;
         }
 
@@ -162,7 +162,7 @@ public static class ImportValidator
 
         if (!TryDecimal(text, out var value) || value != decimal.Truncate(value) || value < 1 || value > int.MaxValue)
         {
-            faults.Add(new ImportRowFault(number, fieldName, "bad-whole-number", $"«{text}» مش عدد صحيح أكبر من صفر."));
+            faults.Add(new ImportRowFault(number, fieldName, "bad-whole-number", "مش عدد صحيح أكبر من صفر."));
             return null;
         }
 

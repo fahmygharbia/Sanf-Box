@@ -58,7 +58,8 @@ public sealed class ImportValidatorTests
         Assert.Empty(rows);
         var fault = Assert.Single(faults);
         Assert.Equal("bad-number", fault.Code);
-        Assert.Contains("حوالي ٤٠", fault.Detail, StringComparison.Ordinal);
+        // The reason says what is wrong and does not echo the cell: the screen puts the field's word in front of it.
+        Assert.Equal("مش رقم.", fault.Detail);
     }
 
     [Fact]
