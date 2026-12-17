@@ -85,7 +85,9 @@ public sealed class EfJobQueue : IJobQueue
 
         var claimed = await context.Database
             // A null kind is passed as a parameter, not as a missing argument: the SQL asks ({5} IS NULL OR Kind = {5}), so one
-            // statement serves both "the oldest job of any kind" and "the oldest job of this kind".
+            // statement serves both "the oldest job of any kind" and "the oldest job of this kind". The parameter is cast to the
+            // column's own type in the SQL because a null parameter with no type is something PostgreSQL refuses to infer
+            // (42P08) while SQL Server guesses - so the unfiltered lease, which is most of them, has to carry the type with it.
             .SqlQueryRaw<string>(Claim(context), worker, expires, now, "Queued", "Running", (object?)kind ?? DBNull.Value)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -231,7 +233,8 @@ public sealed class EfJobQueue : IJobQueue
                 UPDATE "Jobs" SET "Status" = {4}, "LeaseOwner" = {0}, "LeaseExpiresAt" = {1}, "Attempts" = "Attempts" + 1, "UpdatedAt" = {2}
                 WHERE "Id" = (
                     SELECT "Id" FROM "Jobs"
-                    WHERE ({5} IS NULL OR "Kind" = {5}) AND ("Status" = {3} OR ("Status" = {4} AND "LeaseExpiresAt" < {2}))
+                    WHERE (CAST({5} AS character varying(32)) IS NULL OR "Kind" = CAST({5} AS character varying(32)))
+                        AND ("Status" = {3} OR ("Status" = {4} AND "LeaseExpiresAt" < {2}))
                     ORDER BY "CreatedAt"
                     LIMIT 1
                     FOR UPDATE SKIP LOCKED)
@@ -249,7 +252,8 @@ public sealed class EfJobQueue : IJobQueue
             FROM (
                 SELECT TOP(1) [Id]
                 FROM [Jobs] WITH (UPDLOCK, READPAST, ROWLOCK)
-                WHERE ({5} IS NULL OR [Kind] = {5}) AND ([Status] = {3} OR ([Status] = {4} AND [LeaseExpiresAt] < {2}))
+                WHERE (CAST({5} AS nvarchar(32)) IS NULL OR [Kind] = CAST({5} AS nvarchar(32)))
+                    AND ([Status] = {3} OR ([Status] = {4} AND [LeaseExpiresAt] < {2}))
                 ORDER BY [CreatedAt]
             ) AS next
             WHERE [Jobs].[Id] = next.[Id]
