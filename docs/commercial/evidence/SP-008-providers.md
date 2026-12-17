@@ -89,8 +89,10 @@ resetting a per-run allowance on every invocation.
 
 - The toggle's screen exists and was wrongly recorded as missing. `frontend/` is an Angular 20.3 app on this branch with
   eleven routes, and `/admin/access` is the local-only, Gemini and Cloudflare screen, wired to `GET` and `POST /api/settings`;
-  `/admin/suppliers`, `/admin/directory` and `/admin/keys` are there too. So the toggle was never half a milestone. What is
-  genuinely missing on that same shell is the jobs surface, cache and TTL, the review queue and the pack preview.
+  `/admin/suppliers`, `/admin/directory` and `/admin/keys` are there too, so the toggle was never half a milestone.
+  What the frontend should become is not ours to describe: `UX-EXPERIENCE.md` carries the owner's approved visual reference
+  (`UI-REFERENCE-v3.html`) and the three independent shells it requires, with their target route families. That document
+  outranks this file on the frontend, so this file records only what exists today and points there for what is required.
 - One open decision on the ceiling itself, described at the end of this file: one number for the installation or one per
   provider.
 
