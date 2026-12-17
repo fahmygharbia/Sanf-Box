@@ -242,8 +242,42 @@ if (!string.IsNullOrWhiteSpace(connectionString) && !string.IsNullOrWhiteSpace(m
         sp.GetRequiredService<SanfBox.Infrastructure.Security.CredentialCipher>(),
         sp.GetRequiredService<TimeProvider>()));
 
+    // The refresh path: one pass, shared by the admin route and the background worker, with the switch off by default.
+    builder.Services.Configure<SanfBox.Application.Refresh.RefreshOptions>(builder.Configuration.GetSection(SanfBox.Application.Refresh.RefreshOptions.SectionName));
+    builder.Services.AddSingleton(sp => sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SanfBox.Application.Refresh.RefreshOptions>>().Value);
+    builder.Services.AddSingleton(sp => new SanfBox.Application.Refresh.ReadingCache(
+        sp.GetRequiredService<SanfBox.Application.Jobs.IContentCache>(),
+        sp.GetRequiredService<SanfBox.Application.Refresh.RefreshOptions>().ToSettings().Freshness,
+        sp.GetRequiredService<TimeProvider>()));
+    builder.Services.AddSingleton(sp => new SanfBox.Application.Refresh.RefreshWork(
+        sp.GetRequiredService<SanfBox.Application.Refresh.ReadingCache>(),
+        new SanfBox.Application.Refresh.SourceRefreshRules(
+            sp.GetRequiredService<SanfBox.Application.Refresh.RefreshOptions>().ToSettings().Policy,
+            SanfBox.Application.Refresh.FailureBackoff.Default),
+        sp.GetRequiredService<TimeProvider>()));
+    builder.Services.AddSingleton(sp => new SanfBox.Application.Refresh.RefreshRunner(
+        sp.GetRequiredService<SanfBox.Application.Refresh.ReadingCache>(),
+        new SanfBox.Application.Refresh.SingleFlight(),
+        sp.GetRequiredService<TimeProvider>()));
+    builder.Services.AddSingleton(sp => new SanfBox.Application.Refresh.ChannelReading(
+        sp.GetRequiredService<SanfBox.Application.Ports.IChannelSource>()));
+    builder.Services.AddSingleton(sp => new SanfBox.Application.Refresh.ChannelRefresh(
+        sp.GetRequiredService<SanfBox.Application.Refresh.RefreshWork>(),
+        sp.GetRequiredService<SanfBox.Application.Refresh.RefreshRunner>(),
+        sp.GetRequiredService<SanfBox.Application.Refresh.ChannelReading>()));
+    builder.Services.AddSingleton(sp => new SanfBox.Application.Refresh.RefreshPass(
+        sp.GetRequiredService<SanfBox.Application.Refresh.ChannelRefresh>(),
+        sp.GetRequiredService<SanfBox.Application.Refresh.RefreshOptions>(),
+        sp.GetRequiredService<TimeProvider>()));
+    builder.Services.AddSingleton<Func<CancellationToken, Task<IReadOnlyList<SanfBox.Application.Refresh.RefreshTarget>>>>(sp => RefreshTargets.From(sp));
+    builder.Services.AddHostedService<RefreshWorker>();
+
     // Work that has to outlive the process: the queue's leases are rows, so a worker that dies leaves a job that comes
     // back rather than one that is stuck.
+    builder.Services.AddSingleton<SanfBox.Application.Jobs.IContentCache>(sp =>
+        new SanfBox.Infrastructure.Persistence.EfContentCache(
+            () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext()));
+
     builder.Services.AddSingleton<SanfBox.Application.Jobs.IJobQueue>(sp =>
         new SanfBox.Infrastructure.Persistence.EfJobQueue(
             () => sp.GetRequiredService<IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>().CreateDbContext(),
@@ -823,6 +857,48 @@ app.MapGet("/api/quality/queue", async (
             suppressed = row.Suppressed,
             approved = row.Approved,
             corrections = row.Corrections,
+        }),
+    });
+}).RequireAuthorization("Admin");
+
+// SP-010: one refresh pass, run on demand. Admin-only, and it reports every source with the reason it was skipped, because a
+// pass that quietly did nothing and a pass that is broken look the same without it. With Refresh:Enabled false it reads
+// nothing at all and says so per source.
+app.MapPost("/api/refresh", async (
+    [FromServices] SanfBox.Application.Refresh.RefreshPass? pass,
+    [FromServices] Func<CancellationToken, Task<IReadOnlyList<SanfBox.Application.Refresh.RefreshTarget>>>? targets,
+    CancellationToken cancellationToken) =>
+{
+    if (pass is null || targets is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة، فالقراءة الدورية مش متاحة." }, statusCode: 503);
+    }
+
+    var report = await pass
+        .RunAsync(
+            await targets(cancellationToken).ConfigureAwait(false),
+            _ => (0, null),
+            "on-demand",
+            0,
+            "pack",
+            "v1",
+            "30d",
+            "local",
+            cancellationToken)
+        .ConfigureAwait(false);
+
+    return Results.Ok(new
+    {
+        enabled = report.Enabled,
+        refreshed = report.Refreshed,
+        count = report.Sources.Count,
+        sources = report.Sources.Select(source => new
+        {
+            source = source.Source,
+            decision = source.Decision.ToString(),
+            refreshed = source.Refreshed,
+            reason = source.Reason,
+            retryAt = source.RetryAt,
         }),
     });
 }).RequireAuthorization("Admin");

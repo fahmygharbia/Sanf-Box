@@ -18,6 +18,10 @@ public enum SourceRefresh
 
     /// <summary>The pass's or the day's ceiling is reached.</summary>
     OverBudget,
+
+    /// <summary>The product is not allowed to refresh sources at all: the switch is off. Not the same as a paused source,
+    /// and reported separately so nobody goes looking for a source that was switched off when it was the product.</summary>
+    Disabled,
 }
 
 /// <summary>One source's answer, with the moment a waiting source may be tried again.</summary>

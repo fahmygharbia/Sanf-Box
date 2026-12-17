@@ -26,7 +26,7 @@ public sealed class ChannelRefresh
     /// month's posts - and it is separate from the post window because they answer different questions: one is the identity
     /// of the cached reading, the other is how far back to read.
     /// </summary>
-    public async Task<IReadOnlyList<RefreshResult>> RunAsync(
+    public async Task<IReadOnlyList<(RefreshWorkItem Plan, RefreshResult Result)>> RunAsync(
         ChannelHandle handle,
         ChannelPostWindow postWindow,
         Func<string, (int Failures, DateTimeOffset? LastFailureAt)> state,
@@ -51,7 +51,7 @@ public sealed class ChannelRefresh
                 cancellationToken)
             .ConfigureAwait(false);
 
-        return await _runner
+        var results = await _runner
             .RunAsync(
                 plan,
                 _ => _reading.ReadAsync(handle, postWindow, cancellationToken),
@@ -62,5 +62,9 @@ public sealed class ChannelRefresh
                 config,
                 cancellationToken)
             .ConfigureAwait(false);
+
+        // The decision travels with the result: a caller that only had the results could not tell "not due" from "over
+        // budget" from "waiting out a failure", and those are the answers a person running a pass needs.
+        return [.. plan.Zip(results, (item, result) => (item, result))];
     }
 }

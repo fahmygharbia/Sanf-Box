@@ -111,6 +111,38 @@ public sealed class RefreshWorkTests
     }
 
     /// <summary>
+    /// The cache is what knows when a source was last read: a caller that says nothing about the age does not make the
+    /// source look never read, which is the bug this rule was written for.
+    /// </summary>
+    [Fact]
+    public async Task ACachedReadingIsWhatMakesASourceNotDueWhenTheCallerSaysNothing()
+    {
+        var (work, store) = Build();
+        var cache = new ReadingCache(store, FreshnessPolicy.Default, new Clock());
+        await cache.WriteAsync("shop", "account-1", "pack", "v1", "30d", "local", "{\"p\":1}", Now.AddHours(-1), CacheKind.Observations, cancellationToken: TestContext.Current.CancellationToken);
+
+        var items = await Plan(work, [new RefreshCandidate("shop", null)]);
+
+        Assert.Equal(SourceRefresh.NotDue, Assert.Single(items).Decision);
+    }
+
+    /// <summary>
+    /// A caller that does know when the source was last read outranks the cache: the directory may have been read more
+    /// recently than anything cached here.
+    /// </summary>
+    [Fact]
+    public async Task AClaimedLastReadOutranksTheCachedReading()
+    {
+        var (work, store) = Build();
+        var cache = new ReadingCache(store, FreshnessPolicy.Default, new Clock());
+        await cache.WriteAsync("shop", "account-1", "pack", "v1", "30d", "local", "{\"p\":1}", Now.AddMinutes(-5), CacheKind.Observations, cancellationToken: TestContext.Current.CancellationToken);
+
+        var items = await Plan(work, [new RefreshCandidate("shop", Now.AddDays(-3))]);
+
+        Assert.True(Assert.Single(items).ShouldFetch);
+    }
+
+    /// <summary>
     /// The tight ceiling has to go to the source whose age cannot be established, not to one that merely looks older when
     /// sorted on the raw value. This is the same rule the planner uses, and it is one function for that reason.
     /// </summary>

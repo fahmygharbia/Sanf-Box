@@ -182,11 +182,11 @@ was last read - so a caller does not have to say so, and a caller that forgot ca
 then decides one pass: which sources to fetch, which to leave and why, and for every source - fetched or not -
 what the cache already holds and how much that reading can be trusted. It decides and does not fetch, so the rules can be
 tested without a network and the caller keeps ownership of the reading. The order is the plan's: paused, then the failure
-backoff, then the age rule, then the pass's ceiling. Tests: `RefreshWorkTests`, six cases - a never-read source fetched
+backoff, then the age rule, then the pass's ceiling. Tests: `RefreshWorkTests`, eight cases - a never-read source fetched
 and an hour-old one not, the cached reading reported for a source that is not being fetched, a source inside its backoff
 waiting with the moment it may be retried, a paused source never fetched, the run ceiling stopping the fetching while
-every source still appears in the answer, and a future-dated source taking the tight ceiling slot ahead of an ordinary due
-one.
+every source still appears in the answer, a future-dated source taking the tight ceiling slot ahead of an ordinary due one, a cached reading
+making a source not due when the caller says nothing, and a claimed last read outranking the cached reading.
 
 `RefreshRunner` carries a pass out: it fetches only what the plan decided, stores what came back through `ReadingCache` so
 the next pass sees it, reports a failing source instead of throwing so one broken source does not stop the others, and takes
@@ -198,6 +198,13 @@ The ordering rule is one function. `RefreshPlan.OrderKey` is used by both the pl
 bug appeared twice - ordering on the raw last-read value puts a future-dated source last, while the policy calls it due.
 Tests `AFutureDatedReadSortsWithTheOldestRatherThanTheNewest` and `AFutureDatedSourceTakesTheCeilingSlotAheadOfAnOrdinaryDueOne`
 pin it from both sides.
+
+`RefreshPass` is the one pass behind everything that runs a refresh: the admin route and the background worker both call it,
+so "what a pass does" is written once. With the switch off it reads nothing at all - not "runs and finds nothing due" but no
+read, no cache write - and it reports every source with the reason it was skipped, because a quiet pass and a broken one look
+identical otherwise. The route `POST /api/refresh` is admin-only and returns that per-source report; the worker is off unless
+`Refresh:Enabled` is true, and when it is off it logs that once and calls nothing. Tests: `RefreshPassTests`, four cases,
+including the switch being off meaning the reader is never called.
 
 `ChannelRefresh` puts the three together for one channel - the plan decides, the reader reads, the cache keeps it - so a
 caller does not have to hold them in the right order, because that order is the rule. Tests: `ChannelRefreshTests`, three

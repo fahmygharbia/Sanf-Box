@@ -35,6 +35,7 @@
     <EmbeddedResource Include="Documents\Fonts\*.ttf" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="SanfBox.Api" />
     <InternalsVisibleTo Include="SanfBox.Tests.Database" />
     <InternalsVisibleTo Include="SanfBox.Tests.Unit" />
   </ItemGroup>

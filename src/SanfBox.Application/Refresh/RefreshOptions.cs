@@ -11,6 +11,15 @@ public sealed class RefreshOptions
 {
     public const string SectionName = "Refresh";
 
+    /// <summary>
+    /// Whether the product refreshes sources on its own. Off by default: a crawler that switches itself on at install is a
+    /// decision nobody made, and in a pilot it is the wrong one.
+    /// </summary>
+    public bool Enabled { get; set; }
+
+    /// <summary>How often the background worker runs a pass, when it is on. An hour by default.</summary>
+    public int IntervalMinutes { get; set; } = 60;
+
     /// <summary>How long after a read of the same source another read is allowed. Twelve hours by default.</summary>
     public int MinimumAgeMinutes { get; set; } = 12 * 60;
 

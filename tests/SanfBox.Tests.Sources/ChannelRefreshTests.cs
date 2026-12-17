@@ -79,7 +79,7 @@ public sealed class ChannelRefreshTests
         return (new ChannelRefresh(work, runner, reading), store, source);
     }
 
-    private static Task<IReadOnlyList<RefreshResult>> Run(ChannelRefresh refresh, int refreshesToday = 0) =>
+    private static Task<IReadOnlyList<(RefreshWorkItem Plan, RefreshResult Result)>> Run(ChannelRefresh refresh, int refreshesToday = 0) =>
         refresh.RunAsync(
             Handle(),
             ChannelPostWindow.LastYear(Now),
@@ -100,7 +100,7 @@ public sealed class ChannelRefreshTests
         var results = await Run(refresh);
 
         Assert.Equal(1, source.Reads);
-        Assert.True(Assert.Single(results).Fetched);
+        Assert.True(Assert.Single(results).Result.Fetched);
         Assert.Single(store.Entries);
         Assert.Contains("\"posts\":", store.Entries.Values.Single().Payload, StringComparison.Ordinal);
     }
@@ -115,7 +115,8 @@ public sealed class ChannelRefreshTests
 
         // The first pass stored a reading observed now, so the second pass finds it too fresh to read again.
         Assert.Equal(1, source.Reads);
-        Assert.False(Assert.Single(second).Fetched);
+        Assert.False(Assert.Single(second).Result.Fetched);
+        Assert.Equal(SourceRefresh.NotDue, Assert.Single(second).Plan.Decision);
     }
 
     [Fact]
@@ -127,6 +128,7 @@ public sealed class ChannelRefreshTests
 
         Assert.Equal(0, source.Reads);
         Assert.Empty(store.Entries);
-        Assert.False(Assert.Single(results).Fetched);
+        Assert.False(Assert.Single(results).Result.Fetched);
+        Assert.Equal(SourceRefresh.OverBudget, Assert.Single(results).Plan.Decision);
     }
 }
