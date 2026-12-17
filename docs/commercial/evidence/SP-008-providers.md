@@ -165,11 +165,13 @@ go stale silently again.
 
 ## The model ids, set on 17 December 2026
 
-The catalogue used to name `gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-2.5-flash-lite` and `gemini-2.0-flash`, and
-`VisionOptions` defaulted to `gemini-2.5-flash`. Checked against Google's own model list on 17 December 2026
-(https://ai.google.dev/gemini-api/docs/models and https://ai.google.dev/gemini-api/docs/deprecations): the current family is
-Gemini 4, `gemini-2.5-flash` is deprecated with requests routed to a newer model, and `gemini-2.0-flash` is shut down. So the
-catalogue named ids that could not be called, and a benchmark on them would have measured a redirect or an error.
+The catalogue used to name four ids - `gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-2.5-flash-lite` and
+`gemini-2.0-flash` - and `VisionOptions` defaulted to `gemini-2.5-flash`. Checked against Google's own pages on 17 December
+2026 (https://ai.google.dev/gemini-api/docs/models and https://ai.google.dev/gemini-api/docs/deprecations), those four split
+into three retired and one legacy-but-served: `gemini-2.5-flash` and `gemini-2.5-pro` are deprecated with requests routed to
+newer models, `gemini-2.0-flash` is shut down, and `gemini-2.5-flash-lite` is not deprecated and remains available. So three
+of the four could not be called - a benchmark on them would have measured a redirect or an error - while the fourth still
+works for a configuration already using it.
 
 What this build calls now, all confirmed on that date:
 - `gemini-4-carbon` - the strongest reasoning tier.
