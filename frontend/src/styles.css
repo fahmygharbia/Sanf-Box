@@ -462,6 +462,23 @@ button[disabled] {
   width: 42px;
 }
 
+/* The results table has nine columns and the product and the supplier are the two that carry words, so they are given their
+   share explicitly instead of an equal ninth each. The table keeps a width it can be read at and the wrapper scrolls. */
+.table-wrap table.results th:nth-child(1) { width: 44px; }
+.table-wrap table.results th:nth-child(2) { width: 22%; }
+.table-wrap table.results th:nth-child(3) { width: 12%; }
+.table-wrap table.results th:nth-child(4) { width: 10%; }
+.table-wrap table.results th:nth-child(5) { width: 9%; }
+.table-wrap table.results th:nth-child(6) { width: 11%; }
+.table-wrap table.results th:nth-child(7) { width: 8%; }
+.table-wrap table.results th:nth-child(8) { width: 15%; }
+.table-wrap table.results th:nth-child(9) { width: 12%; }
+
+/* A supplier id and a product name wrap rather than pressing into the next column. */
+.table-wrap table.results td {
+  overflow-wrap: anywhere;
+}
+
 .compare thead th {
   vertical-align: bottom;
 }
@@ -1982,19 +1999,26 @@ button.ghost.danger-text {
     min-width: 720px;
   }
 
+  .table-wrap table.results {
+    min-width: 760px;
+  }
+
   .shell-body {
     display: block;
     padding: 12px;
   }
 
-  /* The reference turns the sidebar into a strip that scrolls sideways, so a phone keeps every destination reachable without
-     a menu that hides them. The group headings go: on a strip they are noise, and the screens they name are still there. */
+  /* The reference turns the sidebar into a strip on a phone so every destination stays reachable without a menu that hides
+     them. The strip wraps rather than scrolling sideways: a sideways strip in RTL clips the first destination against the
+     container's edge, and a destination nobody can read is the same as one that is missing. The group headings go, because
+     on a strip they are noise and the screens they name are still there. */
   .aside {
     position: static;
     flex-direction: row;
-    overflow-x: auto;
+    flex-wrap: wrap;
+    overflow: visible;
     gap: 6px;
-    padding: 6px;
+    padding: 8px;
     margin-bottom: 14px;
   }
 
