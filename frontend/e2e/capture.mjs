@@ -56,6 +56,10 @@ const routes = [
   { name: 'admin-jobs', path: '/admin/jobs' },
   { name: 'admin-cache', path: '/admin/cache' },
   { name: 'admin-settings', path: '/admin/settings' },
+
+  // The pilot order screen: a new screen is a new picture, and the architecture suite fails the build when the router has a leaf route the
+  // capture job never opens - which is how this one was caught before it shipped unphotographed.
+  { name: 'admin-orders', path: '/admin/orders' },
   {
     // The typed product, saved: the write and its sentence, not the empty form.
     name: 'admin-import-product',
