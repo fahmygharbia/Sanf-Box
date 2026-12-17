@@ -91,6 +91,38 @@ public sealed class CustomStoreJsonLdTests
     }
 
     /// <summary>
+    /// A shop's own placeholder is not a picture of the product: a real shop serves .../no-image-2048-....gif for products it
+    /// has no photograph of, and attaching that graphic to the pack would present it as the thing being sold.
+    /// </summary>
+    [Fact]
+    public async Task AShopsPlaceholderImageIsTreatedAsNoPicture()
+    {
+        var http = Shop(
+            "<urlset><url><loc>https://shop.example/products/shorts</loc></url></urlset>",
+            ("/products/shorts", Page(
+                "{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"شورت\"," +
+                "\"image\":\"https://shop.example/cdn/storefront/assets/no-image-2048-a2addb12_348x.gif\"}")));
+
+        var catalogue = await new CustomStoreSource(http).ReadAsync(Address(), TestContext.Current.CancellationToken);
+
+        Assert.Null(Assert.Single(catalogue.Products).ImageUrl);
+    }
+
+    [Fact]
+    public async Task ARealPictureIsKept()
+    {
+        var http = Shop(
+            "<urlset><url><loc>https://shop.example/products/shorts</loc></url></urlset>",
+            ("/products/shorts", Page(
+                "{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"شورت\"," +
+                "\"image\":[\"https://cdn.shop.example/files/shorts.webp?v=1\"]}")));
+
+        var catalogue = await new CustomStoreSource(http).ReadAsync(Address(), TestContext.Current.CancellationToken);
+
+        Assert.Equal("https://cdn.shop.example/files/shorts.webp?v=1", Assert.Single(catalogue.Products).ImageUrl);
+    }
+
+    /// <summary>
     /// More children than the cap allows: eight are read, the flag says the cap ended it, and the notice is partial rather
     /// than complete. Without this the cap and the flag could be deleted and every other test would still pass.
     /// </summary>

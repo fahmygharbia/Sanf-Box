@@ -322,13 +322,26 @@ public sealed partial class CustomStoreSource : IStoreSource
             return null;
         }
 
-        return image.ValueKind switch
+        var url = image.ValueKind switch
         {
             JsonValueKind.String => image.GetString(),
             JsonValueKind.Array when image.GetArrayLength() > 0 => image[0].ValueKind == JsonValueKind.String ? image[0].GetString() : null,
             _ => null,
         };
+
+        // A shop that states a placeholder has stated no picture. Attaching its "no image" graphic to the product would put a
+        // grey rectangle in the pack as if it were the thing being sold, which is worse than an honest gap.
+        return url is null || IsPlaceholder(url) ? null : url;
     }
+
+    /// <summary>
+    /// Whether a shop's image address is its own stand-in rather than a picture of the product. Shops name these plainly -
+    /// a real one serves `.../no-image-2048-....gif` for products it has no photograph of.
+    /// </summary>
+    private static bool IsPlaceholder(string url) =>
+        url.Contains("no-image", StringComparison.OrdinalIgnoreCase)
+        || url.Contains("noimage", StringComparison.OrdinalIgnoreCase)
+        || url.Contains("placeholder", StringComparison.OrdinalIgnoreCase);
 
     private static string? Text(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;

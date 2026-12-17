@@ -326,10 +326,17 @@ Two more defects came out of re-running the two shops that had failed:
 - with both fixed, allbirds.com reads 28 products, 28 named, 28 priced, 28 pictures, none failed; glossier.com reads 16
   products, all named and priced, but only 1 picture, which is a separate finding about its images.
 
-Tests: `CustomStoreJsonLdTests`, six cases - the array form yields price and currency, an array leading with an unpriced
+A third finding from the same shop: glossier.com publishes the same Shopify stand-in graphic
+(`.../cdn/shopifycloud/storefront/assets/no-image-2048-....gif`) as its `image` for every product sampled. The reader was
+faithful and the pack attached it as if it were a photograph. A placeholder is now treated as no picture - a shop that states
+a stand-in has stated no photograph - so glossier re-reads as 15 products, 15 priced, 0 pictures, which is the honest result,
+while a real image URL is kept.
+
+Tests: `CustomStoreJsonLdTests`, eight cases - the array form yields price and currency, an array leading with an unpriced
 offer still finds the priced one, a price with no currency keeps its amount with no currency, an index is followed one
-level with the sitemap count recorded, an index whose children carry a query string is still followed, and an index with more
-children than the cap reads eight, sets the cap flag and reports the notice as partial. The fixtures use invented product data in the real shapes; the repository is public, so
+level with the sitemap count recorded, an index whose children carry a query string is still followed, an index with more
+children than the cap reads eight, sets the cap flag and reports the notice as partial, a shop's placeholder image is treated
+as no picture, and a real image is kept. The fixtures use invented product data in the real shapes; the repository is public, so
 no supplier content is committed.
 
 ## Which sources a pass may read
