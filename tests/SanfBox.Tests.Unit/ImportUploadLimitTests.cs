@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using SanfBox.Api;
+using SanfBox.Application.Catalogue;
 using SanfBox.Application.Importing;
 using SanfBox.Domain.Importing;
 using SanfBox.Infrastructure.Importing;
@@ -212,6 +213,10 @@ public sealed class ImportUploadLimitTests
         public Task<SanfBox.Domain.Catalogue.SupplierOffer?> FindOfferAsync(string accountId, string offerId, CancellationToken cancellationToken) => Task.FromResult<SanfBox.Domain.Catalogue.SupplierOffer?>(null);
 
         public Task<IReadOnlyList<SanfBox.Domain.Catalogue.SupplierOffer>> ListOffersAsync(string accountId, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<SanfBox.Domain.Catalogue.SupplierOffer>>([]);
+
+        /// <summary>This fake never answers a search: the results route is driven against the real store.</summary>
+        public Task<OfferSearchResult> SearchAsync(string accountId, OfferSearch search, CancellationToken cancellationToken) =>
+            throw new NotSupportedException("the results search is driven against the real store");
 
         public Task<IReadOnlyList<SanfBox.Domain.Catalogue.OfferPriceRevision>> RevisionsAsync(string accountId, string offerId, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<SanfBox.Domain.Catalogue.OfferPriceRevision>>([]);
 

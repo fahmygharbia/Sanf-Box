@@ -30,6 +30,12 @@ public interface IOfferStore
 
     Task<IReadOnlyList<SupplierOffer>> ListOffersAsync(string accountId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The results screen's query: the account's own offers, narrowed by whatever filters are set, one page at a time. It
+    /// answers whether there was more, so the screen never shows a short list as if it were the whole catalogue.
+    /// </summary>
+    Task<OfferSearchResult> SearchAsync(string accountId, OfferSearch search, CancellationToken cancellationToken);
+
     /// <summary>The revisions of one offer, read through the offer so the account is always checked.</summary>
     Task<IReadOnlyList<OfferPriceRevision>> RevisionsAsync(string accountId, string offerId, CancellationToken cancellationToken);
 

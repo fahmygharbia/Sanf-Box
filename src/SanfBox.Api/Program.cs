@@ -2234,6 +2234,78 @@ app.MapGet("/api/directory/{id}/audit", async (
 // The catalogue: the offers one account holds, with their price revisions. Every route answers for the account that
 // is signed in and nothing else. A row belonging to somebody else answers 404 rather than 403, so a wrong id does not
 // confirm that an offer exists.
+// The results screen's own route: the account's offers, narrowed by what the filters say, one page at a time, with where each
+// row's numbers came from and when that reading was taken travelling with the row. It answers whether there was more, so the
+// screen can say so and offer to narrow instead of showing a short list as if it were the whole catalogue.
+app.MapGet("/api/catalogue/results", async (
+    string? supplier,
+    string? category,
+    string? sku,
+    string? name,
+    string? unit,
+    decimal? minPrice,
+    decimal? maxPrice,
+    int? cap,
+    [FromServices] SanfBox.Application.Catalogue.IOfferStore? offers,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (offers is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    if (minPrice is not null && maxPrice is not null && minPrice > maxPrice)
+    {
+        return Results.BadRequest(new { error = "أقل سعر أكبر من أعلى سعر. اقلبهم أو سيب واحد منهم فاضي." });
+    }
+
+    var search = new SanfBox.Application.Catalogue.OfferSearch
+    {
+        SupplierId = supplier,
+        Category = category,
+        Sku = sku,
+        Name = name,
+        Unit = unit,
+        MinPrice = minPrice,
+        MaxPrice = maxPrice,
+        Cap = cap ?? SanfBox.Application.Catalogue.OfferSearch.DefaultCap,
+    };
+
+    var found = await offers.SearchAsync(account, search, cancellationToken).ConfigureAwait(false);
+
+    return Results.Ok(new
+    {
+        cap = found.Cap,
+        more = found.More,
+        rows = found.Rows.Select(row => new
+        {
+            offerId = row.OfferId,
+            supplierId = row.SupplierId,
+            productId = row.ProductId,
+            title = row.Title,
+            category = row.Category,
+            sku = row.SourceSku,
+            variant = row.VariantName,
+            unit = row.SaleUnit,
+            price = row.Price,
+            currency = row.Currency,
+            stock = row.Stock.ToString(),
+            stockQuantity = row.StockQuantity,
+
+            // The two facts the row may never lose: where the numbers came from, and when that reading was taken.
+            readAt = row.ReadAt,
+            source = row.SourceReference,
+        }),
+    });
+}).RequireAuthorization().WithName("SearchOffers");
+
 app.MapGet("/api/catalogue/offers", async (
     [FromServices] SanfBox.Application.Catalogue.IOfferStore? offers,
     HttpContext http,

@@ -341,6 +341,145 @@ public sealed class EfOfferStore : IOfferStore
         return ToOffer(row, [.. revisions.Select(revision => revision.Revision)]);
     }
 
+    public async Task<OfferSearchResult> SearchAsync(string accountId, OfferSearch search, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
+        ArgumentNullException.ThrowIfNull(search);
+
+        var cap = search.BoundedCap;
+        await using var context = _contexts();
+
+        // The account is the first condition, not a filter someone can forget: nothing here can reach another account's rows.
+        var offers = context.Offers.AsNoTracking().Where(offer => offer.AccountId == accountId);
+
+        if (!string.IsNullOrWhiteSpace(search.SupplierId))
+        {
+            var supplier = search.SupplierId.Trim();
+            offers = offers.Where(offer => offer.SupplierId == supplier);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search.Sku))
+        {
+            var sku = search.Sku.Trim();
+            offers = offers.Where(offer => offer.SourceSku != null && offer.SourceSku.Contains(sku));
+        }
+
+        if (!string.IsNullOrWhiteSpace(search.Unit))
+        {
+            var unit = search.Unit.Trim();
+            offers = offers.Where(offer => offer.SaleUnit != null && offer.SaleUnit.Contains(unit));
+        }
+
+        // The name and the category belong to the product, so the narrowing happens where they live rather than on a join that
+        // would have to be repeated for each of them.
+        if (!string.IsNullOrWhiteSpace(search.Name) || !string.IsNullOrWhiteSpace(search.Category))
+        {
+            var name = search.Name?.Trim();
+            var category = search.Category?.Trim();
+
+            var products = context.CatalogueProducts.AsNoTracking().Where(product => product.AccountId == accountId);
+            if (!string.IsNullOrWhiteSpace(name))
+            {
+                products = products.Where(product => product.Title != null && product.Title.Contains(name));
+            }
+
+            if (!string.IsNullOrWhiteSpace(category))
+            {
+                products = products.Where(product =>
+                    (product.ApprovedCategory ?? product.SourceCategory) == category);
+            }
+
+            offers = offers.Where(offer => offer.ProductId != null && products.Any(product => product.Id == offer.ProductId));
+        }
+
+        // A price filter asks whether the offer has a price in the range at all, in any of its revisions: "cheaper than" is a
+        // question about the offer, not about which revision happened to be newest.
+        if (search.MinPrice is not null || search.MaxPrice is not null)
+        {
+            var min = search.MinPrice;
+            var max = search.MaxPrice;
+            offers = offers.Where(offer => context.OfferPriceRevisions.Any(revision =>
+                revision.OfferId == offer.Id
+                && context.OfferPriceTiers.Any(tier =>
+                    tier.RevisionId == revision.Id
+                    && (min == null || tier.Amount >= min)
+                    && (max == null || tier.Amount <= max))));
+        }
+
+        // One row more than the page: that is how "there is more" is known without counting the whole table.
+        var page = await offers
+            .OrderBy(offer => offer.SourceSku ?? offer.Id)
+            .Take(cap + 1)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var more = page.Count > cap;
+        if (more)
+        {
+            page = [.. page.Take(cap)];
+        }
+
+        if (page.Count == 0)
+        {
+            return new OfferSearchResult([], false, cap);
+        }
+
+        var ids = page.Select(offer => offer.Id).ToList();
+        var revisions = await context.OfferPriceRevisions.AsNoTracking()
+            .Where(revision => ids.Contains(revision.OfferId))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        // The reading a row shows is the newest one: when it was observed, and what it pointed at.
+        var latest = revisions
+            .GroupBy(revision => revision.OfferId)
+            .ToDictionary(group => group.Key, group => group.OrderByDescending(revision => revision.ObservedAt).First());
+
+        var revisionIds = latest.Values.Select(revision => revision.Id).ToList();
+        var tiers = await context.OfferPriceTiers.AsNoTracking()
+            .Where(tier => revisionIds.Contains(tier.RevisionId))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var productIds = page.Where(offer => offer.ProductId != null).Select(offer => offer.ProductId!).Distinct().ToList();
+        var productsById = await context.CatalogueProducts.AsNoTracking()
+            .Where(product => productIds.Contains(product.Id))
+            .ToDictionaryAsync(product => product.Id, cancellationToken)
+            .ConfigureAwait(false);
+
+        var rows = new List<OfferSearchRow>(page.Count);
+        foreach (var offer in page)
+        {
+            latest.TryGetValue(offer.Id, out var reading);
+            var price = reading is null
+                ? null
+                : tiers
+                    .Where(tier => tier.RevisionId == reading.Id)
+                    .OrderBy(tier => tier.MinimumQuantity)
+                    .FirstOrDefault();
+
+            productsById.TryGetValue(offer.ProductId ?? string.Empty, out var product);
+
+            rows.Add(new OfferSearchRow(
+                offer.Id,
+                offer.SupplierId,
+                offer.ProductId,
+                product?.Title,
+                product is null ? null : product.ApprovedCategory ?? product.SourceCategory,
+                offer.SourceSku,
+                offer.VariantName,
+                offer.SaleUnit,
+                price?.Amount,
+                price?.Currency,
+                offer.StockState,
+                offer.StockQuantity,
+                reading?.ObservedAt,
+                reading?.SourceReference));
+        }
+
+        return new OfferSearchResult(rows, more, cap);
+    }
+
     public async Task<IReadOnlyList<SupplierOffer>> ListOffersAsync(string accountId, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(accountId);

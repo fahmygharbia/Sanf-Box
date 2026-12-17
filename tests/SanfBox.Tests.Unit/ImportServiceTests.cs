@@ -515,6 +515,10 @@ public sealed class ImportServiceTests
         public Task<IReadOnlyList<SupplierOffer>> ListOffersAsync(string accountId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<SupplierOffer>>(Offers.Where(offer => offer.AccountId == accountId).ToList());
 
+        /// <summary>This fake never answers a search: the results route is driven against the real store.</summary>
+        public Task<OfferSearchResult> SearchAsync(string accountId, OfferSearch search, CancellationToken cancellationToken) =>
+            throw new NotSupportedException("the results search is driven against the real store");
+
         public Task<IReadOnlyList<OfferPriceRevision>> RevisionsAsync(string accountId, string offerId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<OfferPriceRevision>>(Offers.FirstOrDefault(offer => offer.OfferId == offerId)?.Prices ?? []);
 
