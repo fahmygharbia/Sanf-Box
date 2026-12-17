@@ -421,11 +421,24 @@ public sealed class EfOfferStore : IOfferStore
 
         if (page.Count == 0)
         {
-            return new OfferSearchResult([], false, cap);
+            var orphans = await context.Offers
+                .AsNoTracking()
+                .CountAsync(offer => offer.AccountId == accountId && offer.ProductId == null, cancellationToken)
+                .ConfigureAwait(false);
+
+            return new OfferSearchResult([], false, cap, orphans);
         }
 
         var rows = await RowsForAsync(context, page, cancellationToken).ConfigureAwait(false);
-        return new OfferSearchResult(rows, more, cap);
+
+        // Counted over the whole account, not over the page: the point is what the filters cannot see, and that is a fact
+        // about the catalogue rather than about the rows that happened to come back.
+        var unlinked = await context.Offers
+            .AsNoTracking()
+            .CountAsync(offer => offer.AccountId == accountId && offer.ProductId == null, cancellationToken)
+            .ConfigureAwait(false);
+
+        return new OfferSearchResult(rows, more, cap, unlinked);
     }
 
     /// <summary>

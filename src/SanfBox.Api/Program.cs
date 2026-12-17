@@ -2284,6 +2284,10 @@ app.MapGet("/api/catalogue/results", async (
     {
         cap = found.Cap,
         more = found.More,
+
+        // How many of the account's offers carry no product: the filters that narrow on the product cannot see them, so the
+        // screen has to be able to say so rather than return fewer rows than the person has.
+        unlinked = found.Unlinked,
         rows = found.Rows.Select(row => new
         {
             offerId = row.OfferId,

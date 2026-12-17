@@ -43,6 +43,15 @@
     </div>
   </div>
 
+  @if (!loading() && !error() && unlinked() > 0 && (filters().name || filters().category)) {
+    <div class="state warn" role="status">
+      <p>
+        في {{ unlinked() }} صف في حسابك لسه مش مربوط بمنتج، وفلتر الاسم أو التصنيف بيدوّر جوه المنتج، فالصفوف دي مش ظاهرة هنا.
+        امسح فلتر الاسم أو التصنيف تشوفها.
+      </p>
+    </div>
+  }
+
   @if (error()) {
     <div class="state warn" role="alert">
       <p class="hint">{{ error() }}</p>

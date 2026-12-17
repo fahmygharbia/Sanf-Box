@@ -40,6 +40,14 @@ export interface ResultRow {
 export interface ResultPage {
   cap: number;
   more: boolean;
+
+  /**
+   * How many of the account's offers carry no product. The name and category filters narrow through the product, so those
+   * rows cannot appear in a filtered answer: the screen says how many there are instead of returning fewer rows than the
+   * person has.
+   */
+  unlinked?: number;
+
   rows: ResultRow[];
 }
 

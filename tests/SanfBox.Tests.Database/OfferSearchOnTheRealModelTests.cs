@@ -139,6 +139,11 @@ public sealed class OfferSearchOnTheRealModelTests
         var byName = await store.SearchAsync(Account, new OfferSearch { Name = "شامبو" }, cancellationToken);
         Assert.Empty(byName.Rows);
 
+        // And the answer says how many rows the filters cannot see, so a person is never shown fewer rows than they have
+        // without being told why.
+        Assert.Equal(1, byName.Unlinked);
+        Assert.Equal(1, all.Unlinked);
+
         var byCategory = await store.SearchAsync(Account, new OfferSearch { Category = "عناية" }, cancellationToken);
         Assert.Empty(byCategory.Rows);
     }
@@ -160,5 +165,8 @@ public sealed class OfferSearchOnTheRealModelTests
 
         var byCategory = await store.SearchAsync(Account, new OfferSearch { Category = "عناية" }, cancellationToken);
         Assert.Equal("offer-1", Assert.Single(byCategory.Rows).OfferId);
+
+        // Nothing is unlinked here, so the warning has nothing to say.
+        Assert.Equal(0, byName.Unlinked);
     }
 }

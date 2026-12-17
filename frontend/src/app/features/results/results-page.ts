@@ -26,6 +26,7 @@ export class ResultsPage implements OnInit {
   protected readonly rows = signal<ResultRow[]>([]);
   protected readonly more = signal(false);
   protected readonly cap = signal(0);
+  protected readonly unlinked = signal(0);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly searched = signal(false);
@@ -84,6 +85,7 @@ export class ResultsPage implements OnInit {
         this.rows.set(Array.isArray(page?.rows) ? page.rows : []);
         this.more.set(page?.more === true);
         this.cap.set(page?.cap ?? 0);
+        this.unlinked.set(page?.unlinked ?? 0);
         this.searched.set(true);
         this.loading.set(false);
       },

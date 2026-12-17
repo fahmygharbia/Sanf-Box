@@ -57,5 +57,11 @@ public sealed record OfferSearchRow(
     DateTimeOffset? ReadAt,
     string? SourceReference);
 
-/// <summary>The page, and whether the search found more than it.</summary>
-public sealed record OfferSearchResult(IReadOnlyList<OfferSearchRow> Rows, bool More, int Cap);
+/// <summary>
+/// The page, whether the search found more than it, and how many of the account's offers carry no product at all.
+///
+/// That last number exists because an offer written without its product - a manual entry, an import row - is invisible to the
+/// name and category filters while still appearing in an unfiltered list. It is a real hole rather than a screen's business,
+/// and until it is closed the answer says so instead of quietly returning fewer rows than the person has.
+/// </summary>
+public sealed record OfferSearchResult(IReadOnlyList<OfferSearchRow> Rows, bool More, int Cap, int Unlinked = 0);

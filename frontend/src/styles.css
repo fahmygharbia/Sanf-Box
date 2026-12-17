@@ -411,6 +411,16 @@ button[disabled] {
   color: var(--danger);
 }
 
+/* A warning that is not an error: the meaning-carrying pair is already in the palette, so the sentence sits on its own
+   surface instead of reading as ordinary help text. */
+.state.warn {
+  color: var(--warn);
+  background: var(--warn-bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
 .downloads {
   display: flex;
   flex-wrap: wrap;
