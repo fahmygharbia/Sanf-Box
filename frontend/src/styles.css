@@ -70,25 +70,12 @@ body {
   flex-shrink: 0;
 }
 
-/* The name is one line whatever the width: a wrapped brand reads as a broken header. */
-.brand .name {
-  white-space: nowrap;
-}
-
-.mark {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: var(--brand);
-  color: var(--brand-ink);
-  font-weight: 700;
-  font-size: 14px;
-}
-
-.name {
-  font-weight: 700;
+/* The v7 lockup, at its own size: the file is a 2x crop of 176x44, so it sits at 88x22 and the bar's own padding places
+   it. Nothing here recolours or re-cuts it. */
+.brand .lockup {
+  display: block;
+  width: 88px;
+  height: 22px;
 }
 
 .tag {
@@ -116,8 +103,6 @@ main {
 
 h1,
 h2,
-.name,
-.mark,
 th,
 button,
 .primary,
@@ -492,13 +477,8 @@ tbody tr.selected {
     gap: 8px;
   }
 
-  .mark {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-    font-size: 13px;
-  }
-
+  /* On a phone the lockup keeps its own size rather than shrinking: it is a fixed crop, and scaling it down is a re-cut
+     this bar is not allowed to do. The tag beside it is what gives way, below. */
   .bar-actions {
     gap: 6px;
     width: 100%;

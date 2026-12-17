@@ -22,8 +22,14 @@ interface NavLink {
     @if (showHeader()) {
     <header class="bar">
       <div class="brand">
-        <span class="name">Sanf Box</span>
-        <span class="mark">SB</span>
+        <!-- The lockup carries the mark and the wordmark, at its own 2x size (176x44 -> 88x22). The theme decides which
+             file, because the app's toggle sets data-theme and no media query can follow it. -->
+        <img
+          class="lockup"
+          [src]="lockup()"
+          width="88"
+          height="22"
+          alt="Sanf Box" />
         <span class="tag">ملف المنتجات من قناة أو متجر</span>
       </div>
       <nav class="bar-actions">
@@ -108,6 +114,17 @@ export class App implements OnInit {
   protected readonly auth = inject(Auth);
   private readonly router = inject(Router);
   private readonly url = signal(this.router.url);
+
+  /**
+   * The bar's lockup for the current theme. Two files rather than one with a media query, because the theme toggle sets
+   * data-theme on the document and a CSS media query cannot see that: the lockup has to follow the person's choice in the
+   * app, not their operating system.
+   */
+  protected lockup(): string {
+    return this.theme.isDark()
+      ? 'sanfbox-topbar-lockup-dark@2x.png'
+      : 'sanfbox-topbar-lockup-light@2x.png';
+  }
 
   /**
    * One bar on every screen, whatever the route: an allowed account sees what it may use, an admin sees
