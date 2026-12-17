@@ -1556,6 +1556,35 @@ select {
   padding: 10px 8px;
 }
 
+/* The directory's table has four columns, not the five the widths above were written for, so its actions column came out at
+   137px and its buttons - one nowrap flex row - ran about 20px past the cell and past the card at 768. They wrap inside the
+   cell instead: widening the column only moves the same overflow to the next width down, and wrapping does not. Same answer
+   as the accounts table, for the same reason. */
+.directory-table th:nth-child(1),
+.directory-table td:nth-child(1) {
+  width: 30%;
+}
+
+.directory-table th:nth-child(2),
+.directory-table td:nth-child(2) {
+  width: 12%;
+}
+
+.directory-table th:nth-child(3),
+.directory-table td:nth-child(3) {
+  width: 30%;
+}
+
+.directory-table th:nth-child(4),
+.directory-table td:nth-child(4) {
+  width: 28%;
+  white-space: normal;
+}
+
+.directory-table .actions {
+  flex-wrap: wrap;
+}
+
 .suppliers-table .supplier-name {
   font-weight: 600;
 }
