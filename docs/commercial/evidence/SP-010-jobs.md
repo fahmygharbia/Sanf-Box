@@ -332,6 +332,10 @@ faithful and the pack attached it as if it were a photograph. A placeholder is n
 a stand-in has stated no photograph - so glossier re-reads as 15 products, 15 priced, 0 pictures, which is the honest result,
 while a real image URL is kept.
 
+Re-run of chubbiesshorts.com on the tip that carries the placeholder rule, to check the rule did not touch real pictures:
+products=294 posts=294 named=294 priced=294 duplicates=0 pictures=292 failed=1 - identical to the run before it, so the
+placeholder rule removes only a shop's stand-in graphic.
+
 Tests: `CustomStoreJsonLdTests`, eight cases - the array form yields price and currency, an array leading with an unpriced
 offer still finds the priced one, a price with no currency keeps its amount with no currency, an index is followed one
 level with the sitemap count recorded, an index whose children carry a query string is still followed, an index with more
