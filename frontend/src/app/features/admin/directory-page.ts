@@ -132,22 +132,6 @@ export class DirectoryPage implements OnInit {
     }
   }
 
-  /**
-   * The site's own name rather than the tail of its address. This column exists to tell an operator which site a supplier
-   * came from, and an ellipsis at the end of a long link hid exactly that - "...ple-supplier.example" says nothing. The
-   * whole address stays on the tag's title for the times the path matters.
-   */
-  protected sourceLabel(value: string): string {
-    const trimmed = (value ?? '').trim();
-    if (!trimmed) {
-      return '—';
-    }
-
-    const withoutScheme = trimmed.replace(/^https?:\/\//i, '');
-    const host = withoutScheme.split(/[/?#]/)[0];
-    return host || trimmed;
-  }
-
   protected kindLabel(kind: string): string {
     return kind === 'Website' ? 'موقع' : kind === 'Manual' ? 'إدخال يدوي' : kind === 'DirectFile' ? 'ملف' : 'قناة تلجرام';
   }

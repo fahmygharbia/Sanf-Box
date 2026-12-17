@@ -48,7 +48,7 @@
                   <ul class="tags">
                     @for (source of row.sources; track source.identityKey) {
                       <li [title]="source.value">
-                        <span class="source-value" dir="ltr">{{ sourceLabel(source.value) }}</span>
+                        <span class="source-value" dir="ltr">{{ source.value }}</span>
                         <span class="source-meta">{{ kindLabel(source.kind) }} · {{ statusLabel(source.status) }}</span>
                       </li>
                     }
