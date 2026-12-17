@@ -78,15 +78,20 @@ jobs:
       # deployment takes, and the step waits for its health route rather than for a sleep to end.
       # The key that seals stored provider credentials is generated here too: a literal one in a workflow is a secret to
       # every scanner, and a real deployment supplies its own.
+      #
+      # The two logging keys live in this step's env, not in the shell: their names contain periods, so no shell can
+      # assign them, and `export Logging__LogLevel__Microsoft.EntityFrameworkCore=...` is a syntax error that killed the
+      # step before the API ever started. Configuration does not care where the variable comes from.
       - name: Start the API
+        env:
+          Logging__LogLevel__Microsoft.EntityFrameworkCore: "Warning"
+          Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command: "Warning"
         run: |
           export ASPNETCORE_URLS="http://127.0.0.1:5210"
           export ConnectionStrings__SanfBox="Server=127.0.0.1,1433;Database=sanf_capture;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True;Encrypt=False"
           export Security__MasterKey="$(openssl rand -base64 32)"
           export Accounts__OwnerEmail="$SANF_SEED_EMAIL"
           export Database__AutoMigrate="true"
-          export Logging__LogLevel__Microsoft.EntityFrameworkCore="Warning"
-          export Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command="Warning"
           nohup dotnet run --project src/SanfBox.Api --configuration Release --no-build > api.log 2>&1 &
           for attempt in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:5210/api/health > /dev/null; then
