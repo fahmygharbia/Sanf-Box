@@ -46,3 +46,21 @@ public static class PackageFormats
         return known.Count == 0 ? null : known;
     }
 }
+
+/// <summary>
+/// The one value a draft's version is counted under, so the database can hold it: the supplier the draft is for, or a fixed
+/// value of its own for the every-supplier draft. It is never null, which is what makes one unique index work on both engines -
+/// a nullable supplier column leaves SQL Server's filtered index and Postgres's null-distinct one each letting the same version
+/// exist twice, and not even in the same way as each other.
+/// </summary>
+public static class PackageSupplierKey
+{
+    /// <summary>
+    /// The fixed value an every-supplier draft carries. No supplier id can be this: an id is an id, and this is not one.
+    /// </summary>
+    public const string EverySupplier = "*";
+
+    /// <summary>The key a draft is stored and versioned under. Blank is the every-supplier draft rather than a supplier called "".</summary>
+    public static string For(string? supplierId) =>
+        string.IsNullOrWhiteSpace(supplierId) ? EverySupplier : supplierId.Trim();
+}

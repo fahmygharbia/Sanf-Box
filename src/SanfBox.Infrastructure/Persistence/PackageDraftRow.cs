@@ -10,6 +10,12 @@ public sealed class PackageDraftRow
     /// <summary>The supplier the package is for, or null for every supplier the account has.</summary>
     public string? SupplierId { get; set; }
 
+    /// <summary>
+    /// The supplier the version is counted under, never null: the supplier id, or <see cref="SanfBox.Domain.Packaging.PackageSupplierKey.EverySupplier"/>
+    /// for a package that covers every supplier. A nullable column could not be indexed the same way on both engines.
+    /// </summary>
+    public required string SupplierKey { get; set; }
+
     /// <summary>The formats, comma-joined in the product's own order: a short list that is read whole, never queried by part.</summary>
     public required string Formats { get; set; }
 

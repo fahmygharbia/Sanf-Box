@@ -824,6 +824,11 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<string>("SupplierKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<int>("Version")
                         .HasColumnType("int");
 
@@ -831,9 +836,8 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
 
                     b.HasIndex("AccountId", "CreatedAt");
 
-                    b.HasIndex("AccountId", "SupplierId", "Version")
-                        .IsUnique()
-                        .HasFilter("[SupplierId] IS NOT NULL");
+                    b.HasIndex("AccountId", "SupplierKey", "Version")
+                        .IsUnique();
 
                     b.ToTable("PackageDrafts", (string)null);
                 });

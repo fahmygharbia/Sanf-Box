@@ -396,6 +396,7 @@ public abstract class SanfBoxDbContext : DbContext
             draft.Property(row => row.Id).HasMaxLength(64);
             draft.Property(row => row.AccountId).HasMaxLength(64).IsRequired();
             draft.Property(row => row.SupplierId).HasMaxLength(64);
+            draft.Property(row => row.SupplierKey).HasMaxLength(64).IsRequired();
             draft.Property(row => row.Formats).HasMaxLength(64).IsRequired();
             draft.Property(row => row.CreatedAt).IsRequired();
 
@@ -403,8 +404,10 @@ public abstract class SanfBoxDbContext : DbContext
             draft.HasIndex(row => new { row.AccountId, row.CreatedAt });
 
             // A version is per account and supplier, so a package that was sent can be pointed at by the number it carried. The
-            // database holds that, not the store's read-then-write: two drafts made at once must not both be version one.
-            draft.HasIndex(row => new { row.AccountId, row.SupplierId, row.Version }).IsUnique();
+            // database holds that, not the store's read-then-write: two drafts made at once must not both be version one. The key
+            // is never null - an every-supplier draft carries a fixed value of its own - because a nullable column would leave
+            // SQL Server and Postgres each letting the same version through, and not in the same way as each other.
+            draft.HasIndex(row => new { row.AccountId, row.SupplierKey, row.Version }).IsUnique();
         });
 
         modelBuilder.Entity<CatalogueVariantRow>(variant =>

@@ -31,8 +31,10 @@ public sealed class EfPackageDrafts : IPackageDraftStore
 
         await using var context = _contexts();
 
+        var supplierKey = PackageSupplierKey.For(supplierId);
+
         var lastVersion = await context.PackageDrafts
-            .Where(row => row.AccountId == accountId && row.SupplierId == supplierId)
+            .Where(row => row.AccountId == accountId && row.SupplierKey == supplierKey)
             .Select(row => (int?)row.Version)
             .MaxAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -42,6 +44,7 @@ public sealed class EfPackageDrafts : IPackageDraftStore
             Id = Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture),
             AccountId = accountId,
             SupplierId = supplierId,
+            SupplierKey = supplierKey,
             Formats = string.Join(',', formats),
             RowCap = rowCap,
             Version = (lastVersion ?? 0) + 1,

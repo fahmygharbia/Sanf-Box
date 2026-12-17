@@ -18,6 +18,7 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                     Id = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
                     AccountId = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
                     SupplierId = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                    SupplierKey = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
                     Formats = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
                     RowCap = table.Column<int>(type: "integer", nullable: true),
                     Version = table.Column<int>(type: "integer", nullable: false),
@@ -34,9 +35,9 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                 columns: new[] { "AccountId", "CreatedAt" });
 
             migrationBuilder.CreateIndex(
-                name: "IX_PackageDrafts_AccountId_SupplierId_Version",
+                name: "IX_PackageDrafts_AccountId_SupplierKey_Version",
                 table: "PackageDrafts",
-                columns: new[] { "AccountId", "SupplierId", "Version" },
+                columns: new[] { "AccountId", "SupplierKey", "Version" },
                 unique: true);
         }
 

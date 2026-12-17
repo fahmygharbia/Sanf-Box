@@ -823,6 +823,11 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("SupplierKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<int>("Version")
                         .HasColumnType("integer");
 
@@ -830,7 +835,7 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
 
                     b.HasIndex("AccountId", "CreatedAt");
 
-                    b.HasIndex("AccountId", "SupplierId", "Version")
+                    b.HasIndex("AccountId", "SupplierKey", "Version")
                         .IsUnique();
 
                     b.ToTable("PackageDrafts", (string)null);
