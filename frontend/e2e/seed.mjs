@@ -3,6 +3,7 @@
 // supplier's: every name, SKU and price here is invented, and the supplier's address is on the reserved .example domain.
 //
 //   node frontend/e2e/seed.mjs [--api http://127.0.0.1:5210]
+import { readFile, writeFile } from 'node:fs/promises';
 import process from 'node:process';
 
 const args = process.argv.slice(2);
@@ -124,11 +125,44 @@ const main = async () => {
     const token = published?.token ?? published?.Token;
     const code = published?.code ?? published?.Code;
     if (token && code) {
-      const { writeFile } = await import('node:fs/promises');
       await writeFile('.capture-published-token', token, 'utf8');
       // The code travels separately from the link in real use; the capture pass is the operator, so it holds both.
       await writeFile('.capture-published-code', code, 'utf8');
       process.stdout.write(`published a draft, token and code written for the capture pass\n`);
+
+      // The buyer's page exists only for a confirmed order with a file, so the seed walks the whole way: an order placed, a payment
+      // somebody verified, the file the operator delivers, and the one link that hands it over. The file is the workbook the pack
+      // writer produced (tools/fixture-pack), not a stub - the point of the page is that a buyer receives what was sold.
+      const placed = await call('/api/orders', { draftId, amount: 4200, currency: 'EGP' });
+      const reference = placed?.reference;
+      await call(`/api/orders/${reference}/confirm`, {
+        settlementReference: 'BANK-7781',
+        amount: 4200,
+        verifiedBy: 'owner@example.com',
+      });
+
+      const packBytes = await readFile(new URL('./fixtures/sample-pack.xlsx', import.meta.url));
+      const form = new FormData();
+      form.append(
+        'file',
+        new Blob([packBytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+        'sample-pack.xlsx',
+      );
+      const delivered = await fetch(`${api}/api/orders/${reference}/file`, {
+        method: 'POST',
+        headers: { 'x-sanf-client': 'web', ...(cookie ? { cookie } : {}) },
+        body: form,
+      });
+      if (!delivered.ok) {
+        throw new Error(`delivering the pack answered ${delivered.status}: ${await delivered.text()}`);
+      }
+
+      const grant = await call(`/api/orders/${reference}/grant`, {});
+      const orderToken = String(grant?.downloadUrl ?? '').split('/').pop();
+      if (orderToken) {
+        await writeFile('.capture-order-token', orderToken, 'utf8');
+        process.stdout.write(`placed order ${reference} and wrote its buyer link for the capture pass\n`);
+      }
     }
   }
 

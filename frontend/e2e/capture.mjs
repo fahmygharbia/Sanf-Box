@@ -126,6 +126,26 @@ const routes = [
     },
   },
   {
+    // The buyer's page as a stranger opens it: what they paid, the one download, and where the money went.
+    name: 'order',
+    path: '/o/:order',
+    anonymous: true,
+  },
+  {
+    // The same page after the one download has been spent - a normal Tuesday for a buyer who closed the tab.
+    name: 'order-spent',
+    path: '/o/:order',
+    anonymous: true,
+    act: async (page) => {
+      const spent = await page.request.get(`${base}/api/orders/download/${orderToken}`);
+      if (!spent.ok()) {
+        throw new Error(`spending the buyer's download answered ${spent.status()}: ${await spent.text()}`);
+      }
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.waitForTimeout(300);
+    },
+  },
+  {
     // The same link once it has been withdrawn. This pass runs only after every live photograph is taken - a withdrawal is one
     // moment and cannot be undone, so a pass that withdrew at the first width would leave the wider widths with nothing live to
     // photograph, which is what happened: every 768 and 1440 public shot showed a dead link.
@@ -156,9 +176,26 @@ if (!publishedToken) {
   process.stdout.write('no published token: the public page and its withdrawal will not be photographed this run\n');
 }
 
+// The code that opens the published page, and the buyer's link. Both are read here rather than at the top of the file, because both
+// only exist when the seed published something. publishedCode was used by the two published routes without ever being declared - a
+// ReferenceError that would have failed the capture job on its first public route - so it is declared here, once, beside its token.
+const publishedCode = await readFile(path.join(repository, '.capture-published-code'), 'utf8')
+  .then((value) => value.trim())
+  .catch(() => '');
+const orderToken = await readFile(path.join(repository, '.capture-order-token'), 'utf8')
+  .then((value) => value.trim())
+  .catch(() => '');
+if (!orderToken) {
+  process.stdout.write('no buyer link: the buyer page will not be photographed this run\n');
+}
+
 const captureRoutes = routes
-  .filter((route) => !route.path.includes(':token') || publishedToken)
-  .map((route) => ({ ...route, path: route.path.replace(':token', publishedToken) }));
+  .filter((route) => (!route.path.includes(':token') || publishedToken) && (!route.path.includes(':order') || orderToken))
+  .map((route) =>
+    route.path.includes(':order')
+      ? { ...route, path: route.path.replace(':order', orderToken) }
+      : { ...route, path: route.path.replace(':token', publishedToken) },
+  );
 const schemes = ['light', 'dark'];
 
 /** How many pictures this run wrote. */
