@@ -2690,3 +2690,10 @@ app-order-page .pay-to dd {
   overflow-wrap: anywhere;
 }
 
+/* An amount is never half-visible: the column keeps its width and the table scrolls past it, because a clipped number is a wrong number
+   - "٤٥,٠" on a phone reads as forty-five, not four thousand five hundred. */
+.order-amount {
+  display: block;
+  font-weight: 600;
+  white-space: nowrap;
+}

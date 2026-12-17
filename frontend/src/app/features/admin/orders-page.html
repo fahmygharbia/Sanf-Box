@@ -81,7 +81,6 @@
           <tr>
             <th>المرجع</th>
             <th>الحالة</th>
-            <th>المبلغ</th>
             <th>النسخة</th>
             <th>التحميل</th>
           </tr>
@@ -91,10 +90,10 @@
             <tr>
               <td>
                 {{ order.reference }}
+                <span class="order-amount">{{ money(order.amount, order.currency) }}</span>
                 <span class="hint">{{ stamp(order.placedAt) }}</span>
               </td>
               <td>{{ stateWords(order.state) }}</td>
-              <td>{{ money(order.amount, order.currency) }}</td>
               <td>{{ order.version }}</td>
               <td>{{ order.canDownload ? 'مفتوح' : 'مقفول' }}</td>
             </tr>

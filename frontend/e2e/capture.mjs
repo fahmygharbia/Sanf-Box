@@ -292,6 +292,24 @@ const spendOrderOnce = async () => {
 
 /** One route, in one context: load it, run its steps, check the shell drew something, and shoot the viewport. */
 const captureRoute = async (page, route, width, scheme) => {
+  // Every image the page asks for and does not get is a picture of a broken placeholder, and a placeholder in the corner of every screen
+  // survives any number of captures because nobody looks there. A relative source resolves against the current route, so the wordmark
+  // loaded at "/" and 404ed on every screen with a path - which is how it shipped. The capture fails on the request, not on the pixels.
+  const brokenImages = [];
+  const watchImages = (response) => {
+    if (response.request().resourceType() === 'image' && response.status() >= 400) {
+      brokenImages.push(`${response.status()} ${response.url()}`);
+    }
+  };
+  const watchFailures = (request) => {
+    if (request.resourceType() === 'image') {
+      brokenImages.push(`failed ${request.url()}`);
+    }
+  };
+
+  page.on('response', watchImages);
+  page.on('requestfailed', watchFailures);
+
   await page.goto(`${base}${route.path}`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(300);
 
@@ -300,6 +318,10 @@ const captureRoute = async (page, route, width, scheme) => {
   if (route.act) {
     await route.act(page);
     await page.waitForTimeout(300);
+  }
+
+  if (brokenImages.length > 0) {
+    throw new Error(`${route.name} at ${width}px ${scheme} asked for images it did not get: ${brokenImages.join(', ')}`);
   }
 
   // A shell can render around an empty outlet: the header draws, the page looks built, and the screen inside it is nothing. That

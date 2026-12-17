@@ -32,6 +32,14 @@ Two faults were found by looking, not by reading the DOM:
 2. **The date column clipped its own text at 1440.** `stamp()` is a day and a clock, and in a sixth column it was cut off mid-word. The date
    moved under the order reference as a second line, which removed a column and made the whole row readable at 768 as well.
 
+3. **The wordmark was a broken image on every screen with a path.** The lockup source was relative, so it resolved against the route -
+   `/sanfbox-lockup-bar-28.svg` at `/` and `/admin/sanfbox-lockup-bar-28.svg` everywhere else, which 404s. It is root-absolute now, and the
+   capture job fails on the request rather than on the pixels: `capture.mjs` records every image response that is 4xx or that fails, and
+   refuses the route with the URLs named.
+4. **The amount was clipped at 390.** The row read `٤٥,٠` where the value is `٤٥٠٠` - a cut-off number is a wrong number, and on a phone it
+   reads as forty-five. A minimum width did not survive the table's own layout, so the amount moved under the order reference, beside the
+   date, where nothing can clip it. The scroll hint stays.
+
 A third thing was checked and left alone: the `حدّث` button's label renders thin at small sizes. It is the same button and the same word the
 jobs screen uses, so it is not this screen's defect to change.
 

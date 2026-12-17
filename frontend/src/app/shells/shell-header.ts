@@ -28,7 +28,9 @@ export class ShellHeader {
    * which one, not the operating system's colour scheme.
    */
   protected lockup(): string {
-    return this.theme.isDark() ? 'sanfbox-lockup-bar-28-dark.svg' : 'sanfbox-lockup-bar-28.svg';
+    // Root-absolute, not relative: a relative source resolves against the current route, so the wordmark loaded at "/" and 404ed on every
+    // screen with a path - which is most of them, including every admin page.
+    return this.theme.isDark() ? '/sanfbox-lockup-bar-28-dark.svg' : '/sanfbox-lockup-bar-28.svg';
   }
 
   /** The line beside the mark, when the shell wants one. */
