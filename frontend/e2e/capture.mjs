@@ -36,6 +36,7 @@ const routes = [
   { name: 'admin-access', path: '/admin/access' },
   { name: 'admin-jobs', path: '/admin/jobs' },
   { name: 'admin-cache', path: '/admin/cache' },
+  { name: 'admin-import', path: '/admin/import' },
   { name: 'admin-email', path: '/admin/email' },
   { name: 'login', path: '/login', anonymous: true },
   { name: 'forgot', path: '/forgot', anonymous: true },

@@ -123,6 +123,12 @@ export const routes: Routes = [
         data: { shell: 'admin' },
         loadComponent: () => import('./features/admin/cache-page').then((module) => module.CachePage),
       },
+      {
+        path: 'import',
+        canActivate: [signedIn, adminOnly],
+        data: { shell: 'admin' },
+        loadComponent: () => import('./features/admin/import-page').then((module) => module.ImportPage),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

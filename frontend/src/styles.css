@@ -1485,6 +1485,89 @@ select {
   font-size: 14px;
 }
 
+/* The import screen's tables have seven columns of their own. The shared pack widths are written for the pack screen's eight,
+   and under them the product name was squeezed to three lines, so this table names its own - the name gets the room, and the
+   problem column may wrap because a sentence is the thing that has to be read there. */
+.import-table th:nth-child(1),
+.import-table td:nth-child(1) {
+  width: 5%;
+}
+
+.import-table th:nth-child(2),
+.import-table td:nth-child(2) {
+  width: 26%;
+  white-space: normal;
+}
+
+.import-table th:nth-child(3),
+.import-table td:nth-child(3) {
+  width: 13%;
+}
+
+.import-table th:nth-child(4),
+.import-table td:nth-child(4) {
+  width: 12%;
+  white-space: nowrap;
+}
+
+.import-table th:nth-child(5),
+.import-table td:nth-child(5) {
+  width: 14%;
+  white-space: nowrap;
+}
+
+.import-table th:nth-child(6),
+.import-table td:nth-child(6) {
+  width: 10%;
+  white-space: normal;
+}
+
+.import-table th:nth-child(7),
+.import-table td:nth-child(7) {
+  width: 20%;
+  white-space: normal;
+}
+
+/* The past-imports table is a different seven columns - a file name, not a row number - so it cannot borrow the preview's
+   widths any more than the preview could borrow the pack screen's. */
+.runs-table th:nth-child(1),
+.runs-table td:nth-child(1) {
+  width: 24%;
+  white-space: normal;
+}
+
+.runs-table th:nth-child(2),
+.runs-table td:nth-child(2) {
+  width: 12%;
+}
+
+.runs-table th:nth-child(3),
+.runs-table td:nth-child(3) {
+  width: 16%;
+  white-space: normal;
+}
+
+.runs-table th:nth-child(4),
+.runs-table td:nth-child(4) {
+  width: 8%;
+}
+
+.runs-table th:nth-child(5),
+.runs-table td:nth-child(5) {
+  width: 8%;
+}
+
+.runs-table th:nth-child(6),
+.runs-table td:nth-child(6) {
+  width: 10%;
+}
+
+.runs-table th:nth-child(7),
+.runs-table td:nth-child(7) {
+  width: 16%;
+  white-space: normal;
+}
+
 /* The message a person writes to a supplier: a box, then one link per contact that can take it. The words never leave this
    screen as a send - the link carries them into the supplier's own chat or mail, and the person presses send there. */
 .compose {

@@ -43,6 +43,7 @@ export function adminGroups(): NavGroup[] {
       links: [
         { path: '/admin/directory', label: 'الدليل', glyph: 'suppliers', matches: ['/admin/directory'] },
         { path: '/admin/suppliers', label: 'موردين الإدارة', glyph: 'suppliers', matches: ['/admin/suppliers'] },
+        { path: '/admin/import', label: 'استيراد', glyph: 'jobs', matches: ['/admin/import'] },
       ],
     },
     {

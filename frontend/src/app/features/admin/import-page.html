@@ -1,0 +1,130 @@
+<section class="card">
+  <h1>استيراد</h1>
+  <p class="hint">
+    ملف عندك بالفعل، بيتقرا الأول ومفيش حاجة بتتحفظ غير لما تقول. القراءة بتوريك كل صف وكل مشكلة فيه قبل الحفظ، عشان
+    تعرف الملف ده هيدخل إيه بالظبط.
+  </p>
+
+  @if (error()) {
+    <p class="hint warn-text" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="hint ok-text">{{ notice() }}</p>
+  }
+
+  <div class="form-row">
+    <label>
+      <span>المورد</span>
+      <select [value]="supplierId()" (change)="supplierId.set($any($event.target).value)">
+        @for (supplier of suppliers(); track supplier.id) {
+          <option [value]="supplier.id">{{ supplier.title }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      <span>الملف</span>
+      <input type="file" accept=".csv,.xlsx,.docx,.pdf" (change)="chooseFile($event)" />
+    </label>
+  </div>
+
+  <div class="actions">
+    <button class="primary" type="button" (click)="preview()" [disabled]="previewing() || committing()">
+      {{ previewing() ? 'بنقرا الملف…' : 'اعرض قبل الحفظ' }}
+    </button>
+    @if (outcome()?.id && outcome()?.state !== 'Committed') {
+      <button class="ghost" type="button" (click)="commit()" [disabled]="committing()">
+        {{ committing() ? 'بنحفظ…' : 'احفظ' }}
+      </button>
+    }
+  </div>
+
+  @if (outcome(); as outcome) {
+    <p class="hint">{{ commitSentence() }}</p>
+
+    @if (outcome.alreadyImported) {
+      <p class="hint">الملف ده اتستورد قبل كده بنفس المحتوى، فالنتيجة اللي تحت هي اللي اتسجلت وقتها.</p>
+    }
+
+    @if (outcome.faults.length > 0) {
+      <ul class="tags faults">
+        @for (fault of outcome.faults; track fault.code + fault.detail) {
+          <li class="fault">{{ fault.detail }}</li>
+        }
+      </ul>
+    }
+
+    <p class="hint">
+      {{ arabicDigits(outcome.rows) }} صف · {{ arabicDigits(outcome.rowFaults.length) }} فيهم مشكلة ·
+      {{ arabicDigits(outcome.committed) }} اتحفظ · {{ stateLabel(outcome.state) }}
+    </p>
+
+    <app-table-wrap>
+      <table class="pack-table import-table">
+        <thead>
+          <tr>
+            <th>صف</th>
+            <th>الاسم</th>
+            <th>الكود</th>
+            <th>سعر الوحدة</th>
+            <th>سعر الكرتونة</th>
+            <th>الوحدة</th>
+            <th>مشكلة</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of outcome.preview; track row.row) {
+            <tr>
+              <td>{{ arabicDigits(row.row) }}</td>
+              <td>{{ row.title || '—' }}</td>
+              <td dir="ltr">{{ row.sku || '—' }}</td>
+              <td dir="ltr">{{ row.unitPrice || '—' }}</td>
+              <td dir="ltr">{{ row.cartonPrice || '—' }}</td>
+              <td>{{ row.unit || '—' }}</td>
+              <td>
+                @for (fault of outcome.rowFaults; track fault.row + fault.code) {
+                  @if (fault.row === row.row) {
+                    <span class="fault">{{ fieldLabel(fault.field) }}: {{ fault.detail }}</span>
+                  }
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </app-table-wrap>
+  }
+
+  <h2>الاستيرادات اللي فاتت</h2>
+  @if (runs().length === 0) {
+    <p class="hint empty">مفيش استيراد اتسجل لسه.</p>
+  } @else {
+    <app-table-wrap>
+      <table class="pack-table runs-table">
+        <thead>
+          <tr>
+            <th>الملف</th>
+            <th>المصدر</th>
+            <th>الحالة</th>
+            <th>صفوف</th>
+            <th>مشاكل</th>
+            <th>اتحفظ</th>
+            <th>امتى</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (run of runs(); track run.id) {
+            <tr>
+              <td dir="ltr">{{ run.fileName }}</td>
+              <td>{{ run.source }}</td>
+              <td>{{ stateLabel(run.state) }}</td>
+              <td>{{ arabicDigits(run.rows) }}</td>
+              <td>{{ arabicDigits(run.faults) }}</td>
+              <td>{{ arabicDigits(run.committed) }}</td>
+              <td class="muted">{{ stamp(run.createdAt) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </app-table-wrap>
+  }
+</section>
