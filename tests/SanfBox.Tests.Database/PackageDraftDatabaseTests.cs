@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using SanfBox.Domain.Packaging;
 using SanfBox.Infrastructure.Persistence;
 
 namespace SanfBox.Tests.Database;
@@ -82,6 +84,47 @@ public abstract class PackageDraftDatabaseTests : LiveDatabaseTests
         Assert.Equal(1, everySupplier.Version);
         Assert.Equal(2, everySupplierAgain.Version);
         Assert.Null(everySupplier.SupplierId);
+    }
+
+    /// <summary>
+    /// The hole the key column closed, stated where only a database can answer it: two rows with one account, one supplier key and
+    /// one version. A nullable supplier column let this through on both engines - SQL Server's filtered index left the NULL rows
+    /// out and Postgres treated them as distinct - so the every-supplier draft could be versioned twice. The second write is
+    /// refused by the index, not by the store's read-then-write.
+    /// </summary>
+    [Fact]
+    public async Task TwoDraftsCannotTakeTheSameVersionForTheEverySupplierPackage()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        await using (var first = Context())
+        {
+            first.PackageDrafts.Add(new PackageDraftRow
+            {
+                Id = "draft-a",
+                AccountId = "account-1",
+                SupplierId = null,
+                SupplierKey = PackageSupplierKey.EverySupplier,
+                Formats = "pdf",
+                Version = 1,
+                CreatedAt = Start,
+            });
+            await first.SaveChangesAsync(cancellationToken);
+        }
+
+        await using var second = Context();
+        second.PackageDrafts.Add(new PackageDraftRow
+        {
+            Id = "draft-b",
+            AccountId = "account-1",
+            SupplierId = null,
+            SupplierKey = PackageSupplierKey.EverySupplier,
+            Formats = "pdf",
+            Version = 1,
+            CreatedAt = Start,
+        });
+
+        await Assert.ThrowsAnyAsync<DbUpdateException>(() => second.SaveChangesAsync(cancellationToken));
     }
 
     [Fact]
