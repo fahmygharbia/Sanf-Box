@@ -369,8 +369,8 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         var offer = await created.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
         Assert.NotNull(offer);
 
-        var before = await _owner.GetFromJsonAsync<List<CatalogueFreshnessRow>>($"/api/catalogue/offers/{offer!.Id}/freshness", cancellationToken);
-        var stated = Assert.Single(before!, row => row.Field == "minimumOrder");
+        var before = await _owner.GetFromJsonAsync<CatalogueFreshnessView>($"/api/catalogue/offers/{offer!.Id}/freshness", cancellationToken);
+        var stated = Assert.Single(before!.Fields, row => row.Field == "minimumOrder");
         Assert.NotNull(stated.ObservedAt);
 
         var appended = await _owner.PostAsJsonAsync(
@@ -379,8 +379,8 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
             cancellationToken);
         await ExpectAsync(appended, HttpStatusCode.OK, "appending a price");
 
-        var after = await _owner.GetFromJsonAsync<List<CatalogueFreshnessRow>>($"/api/catalogue/offers/{offer.Id}/freshness", cancellationToken);
-        var stillStated = Assert.Single(after!, row => row.Field == "minimumOrder");
+        var after = await _owner.GetFromJsonAsync<CatalogueFreshnessView>($"/api/catalogue/offers/{offer.Id}/freshness", cancellationToken);
+        var stillStated = Assert.Single(after!.Fields, row => row.Field == "minimumOrder");
         Assert.NotNull(stillStated.ObservedAt);
     }
 
@@ -396,8 +396,8 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         await ExpectAsync(created, HttpStatusCode.OK, "saving an offer with no minimum order");
         var offer = await created.Content.ReadFromJsonAsync<CatalogueOfferRow>(cancellationToken);
 
-        var fields = await _owner.GetFromJsonAsync<List<CatalogueFreshnessRow>>($"/api/catalogue/offers/{offer!.Id}/freshness", cancellationToken);
-        var minimum = Assert.Single(fields!, row => row.Field == "minimumOrder");
+        var view = await _owner.GetFromJsonAsync<CatalogueFreshnessView>($"/api/catalogue/offers/{offer!.Id}/freshness", cancellationToken);
+        var minimum = Assert.Single(view!.Fields, row => row.Field == "minimumOrder");
         Assert.Null(minimum.ObservedAt);
     }
 
@@ -940,6 +940,12 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
 
     private sealed record AuditRow(string Actor, string? Reason);
 }
+
+/// <summary>
+/// The freshness route's answer as it is actually shaped: one offer and its fields, not a bare list. Deserialising it as a
+/// list throws on the object root before any assertion runs, which is how the first version of these tests failed.
+/// </summary>
+internal sealed record CatalogueFreshnessView(string Offer, IReadOnlyList<CatalogueFreshnessRow> Fields);
 
 /// <summary>One field's freshness as the catalogue route returns it.</summary>
 internal sealed record CatalogueFreshnessRow(string Field, string State, DateTimeOffset? ObservedAt, DateTimeOffset LastCheckedAt);
