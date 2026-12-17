@@ -156,4 +156,38 @@ public sealed class ImportValidatorTests
         var dirty = new ImportPreview("d", ImportSource.Csv, "a.csv", map, rows2, faults2, map.Faults);
         Assert.False(dirty.IsClean);
     }
+
+    /// <summary>
+    /// Every key the validator can put on a fault has a word a person can read. Written the other way round from the map - it
+    /// drives the validator with a bad value for each field and asks the labels for what came back - so a key added to a
+    /// refusal fails here instead of reaching a screen as an English identifier or as "حقل".
+    /// </summary>
+    [Fact]
+    public void EveryKeyARefusalCanNameHasAWordForIt()
+    {
+        var map = Map("name", "price", "carton", "units per carton", "minimum order", "currency");
+        var (_, faults) = ImportValidator.Read(
+            [
+                ["", "40", "50", "12", "6", "EGP"],          // no name
+                ["شامبو", "مش رقم", "50", "12", "6", "EGP"],  // unit price is not a number
+                ["بلسم", "40", "مش رقم", "12", "6", "EGP"],   // carton price is not a number
+                ["صابون", "40", "50", "نص", "6", "EGP"],      // units per carton is not a whole number
+                ["كريم", "40", "50", "12", "ولا حاجة", "EGP"],// minimum order is not a whole number
+                ["زيت", "40", "50", "12", "6", "جنيه"],       // currency is not a code
+            ],
+            map);
+
+        Assert.NotEmpty(faults);
+        foreach (var fault in faults)
+        {
+            Assert.NotEqual(ImportFieldLabels.Unknown, ImportFieldLabels.For(fault.Field));
+        }
+
+        // The picture batch reports its refusals under "image", and that key is on the same path to the same screen.
+        Assert.Equal("الصورة", ImportFieldLabels.For("image"));
+
+        // A key nobody knows is called a field rather than printed.
+        Assert.Equal(ImportFieldLabels.Unknown, ImportFieldLabels.For("somethingNew"));
+        Assert.Equal(ImportFieldLabels.Unknown, ImportFieldLabels.For(null));
+    }
 }

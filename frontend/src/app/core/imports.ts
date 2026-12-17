@@ -21,6 +21,8 @@ export interface ImportFault {
 export interface ImportRowFault {
   row: number;
   field: string;
+  /** The word for the field, from the server's own map: a payload key never reaches a person. */
+  fieldLabel: string;
   code: string;
   detail: string;
 }

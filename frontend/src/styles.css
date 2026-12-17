@@ -1854,8 +1854,11 @@ select {
   gap: 2px;
 }
 
+/* The address itself, whole. A title attribute is not a substitute for reading it - there is no hover on a phone - so a long
+   address wraps inside its tag rather than being shortened or hidden. */
 .directory-table .source-value {
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .directory-table .source-meta {

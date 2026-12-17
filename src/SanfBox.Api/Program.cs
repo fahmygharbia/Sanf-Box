@@ -2962,7 +2962,16 @@ app.MapPost("/api/imports/pictures", async (
         {
             error = "مفيش صور صالحة في الطلب.",
             faults = outcome.FileFaults.Select(fault => new { code = fault.Code, detail = fault.Detail }),
-            rowFaults = outcome.RowFaults.Select(fault => new { row = fault.Row, field = fault.Field, code = fault.Code, detail = fault.Detail }),
+            rowFaults = outcome.RowFaults.Select(fault => new
+            {
+                row = fault.Row,
+                field = fault.Field,
+                // The word for the field travels with the fault, from the one map that knows the keys: a screen never has to
+                // translate a payload's vocabulary, and a key added to a refusal cannot reach a person without a label.
+                fieldLabel = SanfBox.Domain.Importing.ImportFieldLabels.For(fault.Field),
+                code = fault.Code,
+                detail = fault.Detail,
+            }),
         })
         : Results.Ok(ImportView(outcome));
 }).RequireAuthorization().DisableAntiforgery();
@@ -3012,7 +3021,16 @@ static object ImportView(SanfBox.Application.Importing.ImportOutcome outcome) =>
     committed = outcome.Run?.CommittedCount ?? 0,
     columns = outcome.Preview.Map.Columns.Select(column => new { index = column.Index, header = column.Header, field = column.Field.ToString() }),
     faults = outcome.FileFaults.Select(fault => new { code = fault.Code, detail = fault.Detail }),
-    rowFaults = outcome.RowFaults.Select(fault => new { row = fault.Row, field = fault.Field, code = fault.Code, detail = fault.Detail }),
+    rowFaults = outcome.RowFaults.Select(fault => new
+            {
+                row = fault.Row,
+                field = fault.Field,
+                // The word for the field travels with the fault, from the one map that knows the keys: a screen never has to
+                // translate a payload's vocabulary, and a key added to a refusal cannot reach a person without a label.
+                fieldLabel = SanfBox.Domain.Importing.ImportFieldLabels.For(fault.Field),
+                code = fault.Code,
+                detail = fault.Detail,
+            }),
     preview = outcome.Preview.Rows.Take(200).Select(row => new
     {
         row = row.Row,

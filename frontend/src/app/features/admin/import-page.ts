@@ -231,7 +231,7 @@ export class ImportPage implements OnInit {
           this.productError.set(body?.error ?? 'المنتج مش اتسجل.');
           this.productFaults.set([
             ...(body?.faults ?? []).map((fault) => fault.detail),
-            ...(body?.rowFaults ?? []).map((fault) => `${this.fieldLabel(fault.field)}: ${fault.detail}`),
+            ...(body?.rowFaults ?? []).map((fault) => `${fault.fieldLabel}: ${fault.detail}`),
           ]);
           this.savingProduct.set(false);
         },
@@ -263,12 +263,12 @@ export class ImportPage implements OnInit {
         this.batch.set([]);
         this.loadRuns();
       },
-      error: (failure: { error?: { error?: string; faults?: { detail: string }[]; rowFaults?: { field: string; detail: string }[] } }) => {
+      error: (failure: { error?: { error?: string; faults?: { detail: string }[]; rowFaults?: { field: string; fieldLabel: string; detail: string }[] } }) => {
         const body = failure?.error;
         this.batchError.set(body?.error ?? 'الصور مش اترفعت.');
         this.batchFaults.set([
           ...(body?.faults ?? []).map((fault) => fault.detail),
-          ...(body?.rowFaults ?? []).map((fault) => `${this.fieldLabel(fault.field)}: ${fault.detail}`),
+          ...(body?.rowFaults ?? []).map((fault) => `${fault.fieldLabel}: ${fault.detail}`),
         ]);
         this.sendingBatch.set(false);
       },
@@ -344,45 +344,11 @@ export class ImportPage implements OnInit {
       unit: null,
       problems: outcome.rowFaults
         .filter((fault) => fault.row === number)
-        .map((fault) => `${this.fieldLabel(fault.field)}: ${fault.detail}`),
+        .map((fault) => `${fault.fieldLabel}: ${fault.detail}`),
       refused: true,
     }));
 
     return [...saved, ...refused].sort((left, right) => left.row - right.row);
-  }
-
-  /**
-   * The API names a field with its own key - cartonPrice, minimumOrder - and printing that key put an English identifier in
-   * the middle of an Arabic sentence. The key is matched case-insensitively, and anything this screen does not know is called
-   * a field rather than shown raw: the reason beside it already says what is wrong, and a payload's vocabulary is not
-   * something a merchant should have to read.
-   */
-  protected fieldLabel(field: string): string {
-    switch ((field ?? '').toLowerCase()) {
-      case 'title':
-        return 'الاسم';
-      case 'sku':
-        return 'الكود';
-      case 'category':
-        return 'التصنيف';
-      case 'unitprice':
-        return 'سعر الوحدة';
-      case 'cartonprice':
-        return 'سعر الكرتونة';
-      case 'currency':
-        return 'العملة';
-      case 'unit':
-        return 'الوحدة';
-      case 'unitspercarton':
-        return 'الكرتونة كام';
-      case 'minimumorder':
-        return 'أقل طلب';
-      case 'imagerereference':
-      case 'imagereference':
-        return 'الصورة';
-      default:
-        return 'حقل';
-    }
   }
 
   protected stateLabel(state: string | null): string {
