@@ -387,6 +387,7 @@ internal static class PackBuild
                 var files = services.GetService<SanfBox.Infrastructure.Storage.PackFileStore>();
                 var docxPath = files?.Save(store.Bytes(built, SanfBox.Application.Ports.PackFormat.Docx), "docx");
                 var pdfPath = files?.Save(store.Bytes(built, SanfBox.Application.Ports.PackFormat.Pdf), "pdf");
+                var xlsxPath = files?.Save(store.Bytes(built, SanfBox.Application.Ports.PackFormat.Xlsx), "xlsx");
 
                 try
                 {
@@ -407,7 +408,8 @@ internal static class PackBuild
                                 [],
                                 DateTimeOffset.UtcNow,
                                 docxPath,
-                                pdfPath),
+                                pdfPath,
+                                xlsxPath),
                             token),
                         cancellationToken).ConfigureAwait(false);
                 }

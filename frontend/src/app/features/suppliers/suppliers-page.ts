@@ -236,6 +236,7 @@ export class SuppliersPage implements OnInit {
     const files = [
       { href: summary.docx, name: summary.docxName },
       { href: summary.pdf, name: summary.pdfName },
+      { href: summary.xlsx, name: summary.xlsxName },
     ];
     for (const file of files) {
       if (!file.href) {

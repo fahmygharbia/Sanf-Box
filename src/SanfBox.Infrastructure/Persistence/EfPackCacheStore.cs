@@ -52,6 +52,7 @@ public sealed class EfPackCacheStore : IPackCacheStore
                 Docx = [],
                 Pdf = [],
                 DocxPath = entry.DocxPath,
+                XlsxPath = entry.XlsxPath,
                 PdfPath = entry.PdfPath,
                 PackId = entry.Id,
             };
@@ -66,6 +67,7 @@ public sealed class EfPackCacheStore : IPackCacheStore
         // The bytes are on disk; the row carries the paths. A row that claims files it does not have is the
         // bug that made a download say "expired" for a pack the cache was holding.
         row.DocxPath = entry.DocxPath;
+        row.XlsxPath = entry.XlsxPath;
         row.PdfPath = entry.PdfPath;
         row.Docx = [];
         row.Pdf = [];
@@ -88,12 +90,13 @@ public sealed class EfPackCacheStore : IPackCacheStore
         }
 
         _files.Delete(row.DocxPath);
+        _files.Delete(row.XlsxPath);
         _files.Delete(row.PdfPath);
         context.PackCache.Remove(row);
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<(byte[] Docx, byte[] Pdf, string? Source, string? DocxPath, string? PdfPath, DateTimeOffset BuiltAt, string? AccountId)?> FindByPackIdAsync(string packId, CancellationToken cancellationToken)
+    public async Task<(byte[] Docx, byte[] Pdf, string? Source, string? DocxPath, string? PdfPath, string? XlsxPath, DateTimeOffset BuiltAt, string? AccountId)?> FindByPackIdAsync(string packId, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packId);
 
@@ -103,7 +106,7 @@ public sealed class EfPackCacheStore : IPackCacheStore
             .FirstOrDefaultAsync(cached => cached.PackId == packId, cancellationToken)
             .ConfigureAwait(false);
 
-        return row is null ? null : (row.Docx, row.Pdf, row.Value, row.DocxPath, row.PdfPath, row.BuiltAt, row.AccountId);
+        return row is null ? null : (row.Docx, row.Pdf, row.Value, row.DocxPath, row.PdfPath, row.XlsxPath, row.BuiltAt, row.AccountId);
     }
 
     public async Task<IReadOnlyList<PackCacheSummary>> ListAsync(CancellationToken cancellationToken)
@@ -123,6 +126,7 @@ public sealed class EfPackCacheStore : IPackCacheStore
                 DocxBytes = cached.Docx.Length,
                 PdfBytes = cached.Pdf.Length,
                 DocxPath = cached.DocxPath,
+                XlsxPath = cached.XlsxPath,
                 PdfPath = cached.PdfPath,
             })
             .ToListAsync(cancellationToken)
@@ -172,5 +176,5 @@ public sealed class EfPackCacheStore : IPackCacheStore
     }
 
     private static PackCacheEntry ToRecord(PackCache row) =>
-        new(row.Id, row.AccountId, row.Kind, row.Value, row.Signal, row.ProductCount, row.SummaryJson, row.Docx, row.Pdf, row.BuiltAt, row.DocxPath, row.PdfPath);
+        new(row.Id, row.AccountId, row.Kind, row.Value, row.Signal, row.ProductCount, row.SummaryJson, row.Docx, row.Pdf, row.BuiltAt, row.DocxPath, row.PdfPath, row.XlsxPath);
 }

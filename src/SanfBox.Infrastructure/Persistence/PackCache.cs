@@ -37,6 +37,9 @@ public sealed class PackCache
     /// <summary>Where the finished Word file is on disk. The bytes are not kept in this row.</summary>
     public string? DocxPath { get; set; }
 
+    /// <summary>The workbook on disk. Null on a row written before the workbook existed, which is why it is nullable.</summary>
+    public string? XlsxPath { get; set; }
+
     /// <summary>Where the finished PDF is on disk.</summary>
     public string? PdfPath { get; set; }
 }

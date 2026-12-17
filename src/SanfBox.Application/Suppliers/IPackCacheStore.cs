@@ -16,7 +16,8 @@ public sealed record PackCacheEntry(
     byte[] Pdf,
     DateTimeOffset BuiltAt,
     string? DocxPath = null,
-    string? PdfPath = null);
+    string? PdfPath = null,
+    string? XlsxPath = null);
 
 /// <summary>One cached pack as the admin screen sees it: what it is, when, by which reader, and how big.</summary>
 public sealed record PackCacheSummary(
@@ -49,7 +50,7 @@ public interface IPackCacheStore
     /// The cached files for one built pack, so a download does not die with the process. The account that built it
     /// comes back too: a cached pack is one person's document and the download has to check who is asking.
     /// </summary>
-    Task<(byte[] Docx, byte[] Pdf, string? Source, string? DocxPath, string? PdfPath, DateTimeOffset BuiltAt, string? AccountId)?> FindByPackIdAsync(string packId, CancellationToken cancellationToken);
+    Task<(byte[] Docx, byte[] Pdf, string? Source, string? DocxPath, string? PdfPath, string? XlsxPath, DateTimeOffset BuiltAt, string? AccountId)?> FindByPackIdAsync(string packId, CancellationToken cancellationToken);
 
     /// <summary>Every cached pack, newest first, without its bytes.</summary>
     Task<IReadOnlyList<PackCacheSummary>> ListAsync(CancellationToken cancellationToken);

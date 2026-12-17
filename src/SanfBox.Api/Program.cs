@@ -2856,6 +2856,7 @@ app.MapGet("/api/catalogue/products", async (
 
 app.MapGet("/api/packs/{id}/pack.docx", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, HttpContext http, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Docx, cache, AccountOf(http), cancellationToken)).RequireAuthorization();
 app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, HttpContext http, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Pdf, cache, AccountOf(http), cancellationToken)).RequireAuthorization();
+app.MapGet("/api/packs/{id}/pack.xlsx", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, HttpContext http, CancellationToken cancellationToken) => store.FileAsync(id, PackFormat.Xlsx, cache, AccountOf(http), cancellationToken)).RequireAuthorization();
 
 app.MapPost("/api/imports", async (
     HttpContext http,

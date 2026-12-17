@@ -749,6 +749,9 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                         .HasMaxLength(400)
                         .HasColumnType("character varying(400)");
 
+                    b.Property<string>("XlsxPath")
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AccountId", "Kind", "Value")

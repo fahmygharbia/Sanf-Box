@@ -13,9 +13,6 @@ namespace SanfBox.Api;
 /// </summary>
 public sealed class PackStore
 {
-    private static readonly string DocxContentType =
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
     private readonly ConcurrentDictionary<string, BuiltPack> _packs = new(StringComparer.Ordinal);
 
     private readonly SanfBox.Infrastructure.Storage.PackFileStore? _files;
@@ -37,10 +34,13 @@ public sealed class PackStore
         var pdf = writer.WriteAsync(result.Document, result.Pictures, PackFormat.Pdf, CancellationToken.None)
             .GetAwaiter()
             .GetResult();
+        var xlsx = writer.WriteAsync(result.Document, result.Pictures, PackFormat.Xlsx, CancellationToken.None)
+            .GetAwaiter()
+            .GetResult();
 
         // The day on the name is the day the pack was built, not the day someone opened the screen.
         var name = PackFileName.For(result.Document.Supplier.Title, result.Document.GeneratedAt, "docx");
-        _packs[id] = new BuiltPack(docx, pdf, name, accountId);
+        _packs[id] = new BuiltPack(docx, pdf, xlsx, name, accountId);
         return id;
     }
 
@@ -81,11 +81,13 @@ public sealed class PackStore
             quality,
             docx = $"/api/packs/{id}/pack.docx",
             pdf = $"/api/packs/{id}/pack.pdf",
+            xlsx = $"/api/packs/{id}/pack.xlsx",
 
             // The name the file arrives with. The screen sets it on the download itself, because a file fetched
             // by the page and saved from a blob has no header the browser reads a name from.
             docxName = NameFor(id, document.Supplier.Title, document.GeneratedAt, "docx"),
             pdfName = NameFor(id, document.Supplier.Title, document.GeneratedAt, "pdf"),
+            xlsxName = NameFor(id, document.Supplier.Title, document.GeneratedAt, "xlsx"),
         };
     }
 
@@ -133,7 +135,7 @@ public sealed class PackStore
                 statusCode: 404);
         }
 
-        var (docx, pdf, source, docxPath, pdfPath, builtAt, cacheOwner) = cached.Value;
+        var (docx, pdf, source, docxPath, pdfPath, xlsxPath, builtAt, cacheOwner) = cached.Value;
 
         // The cached path is the one a restart takes, and it is where a guessed id used to download somebody else's
         // pack. It fails closed: a row with no owner is not served to anyone.
@@ -145,9 +147,12 @@ public sealed class PackStore
         }
 
         var files = _files ?? SanfBox.Infrastructure.Storage.PackFileStore.BesideApp();
-        var bytes = format == PackFormat.Pdf
-            ? files.Read(pdfPath) ?? (pdf.Length > 0 ? pdf : null)
-            : files.Read(docxPath) ?? (docx.Length > 0 ? docx : null);
+        var bytes = format switch
+        {
+            PackFormat.Pdf => files.Read(pdfPath) ?? (pdf.Length > 0 ? pdf : null),
+            PackFormat.Xlsx => files.Read(xlsxPath),
+            _ => files.Read(docxPath) ?? (docx.Length > 0 ? docx : null),
+        };
 
         if (bytes is null)
         {
@@ -156,10 +161,8 @@ public sealed class PackStore
                 statusCode: 404);
         }
 
-        var name = NameFor(id, source, builtAt, format == PackFormat.Pdf ? "pdf" : "docx");
-        return format == PackFormat.Pdf
-            ? Results.File(bytes, "application/pdf", name)
-            : Results.File(bytes, DocxContentType, name);
+        var name = NameFor(id, source, builtAt, PackFileFacts.Extension(format));
+        return Results.File(bytes, PackFileFacts.ContentType(format), name);
     }
 
     public IResult File(string id, PackFormat format)
@@ -173,11 +176,16 @@ public sealed class PackStore
                 statusCode: 404);
         }
 
-        // One name for both formats: the same pack, the same source, the same day.
-        var stem = pack.Name[..^"docx".Length];
-        return format == PackFormat.Pdf
-            ? Results.File(pack.Pdf, "application/pdf", stem + "pdf")
-            : Results.File(pack.Docx, DocxContentType, pack.Name);
+        // One name for every format: the same pack, the same source, the same day, and the extension the format is served as.
+        var stem = pack.Name[..^PackFileFacts.Extension(PackFormat.Docx).Length];
+        var bytes = format switch
+        {
+            PackFormat.Pdf => pack.Pdf,
+            PackFormat.Xlsx => pack.Xlsx,
+            _ => pack.Docx,
+        };
+
+        return Results.File(bytes, PackFileFacts.ContentType(format), stem + PackFileFacts.Extension(format));
     }
 
     /// <summary>
@@ -207,5 +215,5 @@ public sealed class PackStore
 
     /// <summary>A pack that was built, and the account that asked for it. The account is what stops one person
     /// downloading another person's build by guessing an id.</summary>
-    private sealed record BuiltPack(byte[] Docx, byte[] Pdf, string Name, string? AccountId);
+    private sealed record BuiltPack(byte[] Docx, byte[] Pdf, byte[] Xlsx, string Name, string? AccountId);
 }
