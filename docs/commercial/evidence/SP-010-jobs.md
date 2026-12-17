@@ -304,8 +304,9 @@ with overlapping members, and "this field is now expired" parsed as Unknown thro
 direction.
 
 The table has both a writer and a reader, and they share one identity. The writer is the offer store, on both of its write
-paths - `SaveOfferAsync` and, after its commit, `SaveBatchAsync`, which a manual product entry and a batch of pictures both come
-through: each records `price`, `minimumOrder`, `carton`, `stock` and `tier` under `offer.OfferId`, the same string
+paths - `SaveOfferAsync` and `SaveBatchAsync` after its commit and outside the block that rolls back, which a manual product entry and a
+batch of pictures both come through (a recording that throws must not roll back products that are already saved, nor report a
+saved batch as failed): each records `price`, `minimumOrder`, `carton`, `stock` and `tier` under `offer.OfferId`, the same string
 `FindOfferAsync` and `/api/catalogue/offers/{id}` hand back, with the observation time where the offer states a value and no
 observation where it does not, so a field the offer does not state reads back Unknown instead of a date somebody guessed. The
 writer is a required constructor argument, not an optional one: when it defaulted to null the composition root built a store
@@ -320,10 +321,15 @@ Which fields each path can establish: a store adapter reads `price`, the shop's 
 availability words from a post, and establishes nothing about minimum order, carton quantity or tier, because shops do not
 publish them; the import path establishes price, minimum order, carton quantity and stock from the supplier's own row. The
 freshness table records whichever of those the saved offer actually carries. Two of those fields need care rather than a null
-check: the minimum order is never null, because a sale is at least one thing and the validator substitutes that floor when a
-file has no minimum-order column, so `SupplierOffer.MinimumOrderSource` says whether anything stated one and an unstated
-minimum order records no observation; and a tier is a quantity break, not a second price kind, so a unit price beside a carton
-price records no tier while a band starting above one or ending anywhere does. Which fields count as stated, and when each was observed, is
+check. The minimum order is never null, because a sale is at least one thing and the validator substitutes that floor when a
+cell is empty, so `SupplierOffer.MinimumOrderSource` says whether anything stated one and an unstated minimum order records no
+observation. That source is a column on the offer row (`20261217054651_OfferMinimumOrderSource` for SQL Server,
+`20261217054707_OfferMinimumOrderSource` for PostgreSQL), not a value that lives only in memory: an offer is rebuilt from its
+row whenever a price is appended, so a source kept out of the row made "minimum 12" read Fresh after import and Unknown after
+the first revision. `APriceRevisionDoesNotUnreadTheMinimumOrder` states it, on both engines. The rule is per cell rather than
+per file: a file that maps a minimum-order column still has rows whose cell is blank, and those rows state nothing. A tier is a
+quantity break, not a second price kind, so a unit price beside a carton price records no tier while a band starting above one
+or ending anywhere does. Which fields count as stated, and when each was observed, is
 `OfferFieldReadings.Of` - a rule kept out of the store so it is testable without a database; `OfferFieldReadingsTests` states
 it case by case, including an unstated minimum order and a unit price beside a carton price, and one of them fails when the rule
 is mutated to observe a carton the offer does not state (checked: the mutation compiled and the test failed). `AnOffersFieldsAreFreshUnderTheIdTheOffersApiHandsBack` and

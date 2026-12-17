@@ -78,6 +78,7 @@ public sealed class EfOfferStore : IOfferStore
                     SaleUnit = item.Offer.SaleUnit,
                     UnitsPerCarton = item.Offer.UnitsPerCarton,
                     MinimumOrderQuantity = item.Offer.MinimumOrderQuantity,
+                    MinimumOrderSource = item.Offer.MinimumOrderSource,
                     StockState = item.Offer.StockState,
                     StockQuantity = item.Offer.StockQuantity,
                     SourceUpdatedAt = item.Offer.SourceUpdatedAt,
@@ -130,14 +131,6 @@ public sealed class EfOfferStore : IOfferStore
             {
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             }
-
-            // The batch is a second write path - a manual product and a batch of pictures both come through it - and a row
-            // with no freshness beside it reads as nothing ever read. Recorded after the commit so a batch that rolls back
-            // leaves no reading behind.
-            foreach (var item in batch)
-            {
-                await RecordFreshnessAsync(item.Offer, cancellationToken).ConfigureAwait(false);
-            }
         }
         catch
         {
@@ -147,6 +140,15 @@ public sealed class EfOfferStore : IOfferStore
             }
 
             throw;
+        }
+
+        // The batch is a second write path - a manual product and a batch of pictures both come through it - and a row with no
+        // freshness beside it reads as nothing ever read. Recorded outside the try, after the commit: a batch that rolls back
+        // leaves no reading behind, and a recording that throws cannot roll back products that are already saved or turn a
+        // saved batch into a reported failure.
+        foreach (var item in batch)
+        {
+            await RecordFreshnessAsync(item.Offer, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -261,6 +263,7 @@ public sealed class EfOfferStore : IOfferStore
         row.SaleUnit = offer.SaleUnit;
         row.UnitsPerCarton = offer.UnitsPerCarton;
         row.MinimumOrderQuantity = offer.MinimumOrderQuantity;
+        row.MinimumOrderSource = offer.MinimumOrderSource;
         row.StockState = offer.StockState;
         row.StockQuantity = offer.StockQuantity;
         row.SourceUpdatedAt = offer.SourceUpdatedAt;
@@ -485,7 +488,8 @@ public sealed class EfOfferStore : IOfferStore
             row.StockState,
             row.StockQuantity,
             revisions,
-            row.SourceUpdatedAt);
+            row.SourceUpdatedAt,
+            row.MinimumOrderSource);
 
     private static CatalogueProduct ToProduct(CatalogueProductRow row, IReadOnlyList<string> variants) =>
         new(

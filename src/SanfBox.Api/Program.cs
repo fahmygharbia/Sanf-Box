@@ -2199,7 +2199,8 @@ app.MapPost("/api/catalogue/offers", async (
             body.MinimumOrder ?? 1,
             stock,
             body.StockQuantity,
-            []);
+            [],
+            minimumOrderSource: body.MinimumOrder is null ? SanfBox.Domain.Catalogue.FieldSource.None : SanfBox.Domain.Catalogue.FieldSource.Manual);
 
         await offers.SaveOfferAsync(offer, cancellationToken).ConfigureAwait(false);
         return Results.Ok(OfferView(offer));

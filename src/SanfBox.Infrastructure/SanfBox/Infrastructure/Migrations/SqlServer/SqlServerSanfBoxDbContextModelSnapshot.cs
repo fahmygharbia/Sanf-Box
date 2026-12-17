@@ -568,6 +568,9 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                     b.Property<int>("MinimumOrderQuantity")
                         .HasColumnType("int");
 
+                    b.Property<int>("MinimumOrderSource")
+                        .HasColumnType("int");
+
                     b.Property<string>("ProductId")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");

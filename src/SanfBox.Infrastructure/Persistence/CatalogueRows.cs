@@ -58,6 +58,12 @@ public sealed class OfferRow
 
     public int MinimumOrderQuantity { get; set; }
 
+    /// <summary>
+    /// Where the minimum order came from. Persisted, because the offer is rebuilt from this row whenever a price is appended:
+    /// a source that lived only in memory made "minimum 12" read Fresh after import and Unknown after the first revision.
+    /// </summary>
+    public FieldSource MinimumOrderSource { get; set; }
+
     public StockState StockState { get; set; }
 
     public int? StockQuantity { get; set; }

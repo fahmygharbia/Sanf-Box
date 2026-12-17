@@ -128,6 +128,47 @@ public abstract class CatalogueDatabaseTests : LiveDatabaseTests
     }
 
     [Fact]
+    public async Task APriceRevisionDoesNotUnreadTheMinimumOrder()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var freshness = new EfOfferFieldFreshness(Context, FreshnessPolicy.Default, TimeProvider.System);
+        var store = new EfOfferStore(Context, TimeProvider.System, freshness);
+
+        await store.SaveOfferAsync(Offer(Revision()), cancellationToken).ConfigureAwait(true);
+        Assert.Contains(
+            await freshness.ReadAsync("offer-1", cancellationToken).ConfigureAwait(true),
+            state => state.Field == "minimumOrder" && state.ObservedAt is not null);
+
+        // What POST /api/catalogue/offers/{id}/prices does: read the stored offer back, append a revision, save it again. If
+        // the source were not on the row, the rebuilt offer would carry None and overwrite the reading with a null one.
+        var stored = await store.FindOfferAsync(Account, "offer-1", cancellationToken).ConfigureAwait(true);
+        Assert.NotNull(stored);
+        Assert.Equal(FieldSource.Text, stored!.MinimumOrderSource);
+
+        var appended = new OfferPriceRevision("revision-2", [new PriceTier(PriceKind.Unit, new Money(13m, "EGP"))], Now, Now, FieldSource.Text, "https://shop.example/post/2");
+        var rebuilt = new SupplierOffer(
+            stored.OfferId,
+            stored.AccountId,
+            stored.SupplierId,
+            stored.SourceSku,
+            stored.VariantName,
+            stored.SaleUnit,
+            stored.UnitsPerCarton,
+            stored.MinimumOrderQuantity,
+            stored.StockState,
+            stored.StockQuantity,
+            [.. stored.Prices, appended],
+            stored.SourceUpdatedAt,
+            stored.MinimumOrderSource);
+
+        await store.SaveOfferAsync(rebuilt, cancellationToken).ConfigureAwait(true);
+
+        Assert.Contains(
+            await freshness.ReadAsync("offer-1", cancellationToken).ConfigureAwait(true),
+            state => state.Field == "minimumOrder" && state.ObservedAt is not null);
+    }
+
+    [Fact]
     public async Task AFieldTheOfferDoesNotStateIsUnknownRatherThanStale()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

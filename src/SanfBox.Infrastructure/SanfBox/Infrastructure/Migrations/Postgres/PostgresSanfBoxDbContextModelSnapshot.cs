@@ -568,6 +568,9 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                     b.Property<int>("MinimumOrderQuantity")
                         .HasColumnType("integer");
 
+                    b.Property<int>("MinimumOrderSource")
+                        .HasColumnType("integer");
+
                     b.Property<string>("ProductId")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");

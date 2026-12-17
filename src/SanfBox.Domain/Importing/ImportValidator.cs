@@ -13,7 +13,8 @@ public sealed record ImportDraft(
     string? Currency,
     string? Unit,
     int? UnitsPerCarton,
-    int MinimumOrder,
+    /// <summary>The minimum order the row stated, or null when the cell was empty or the file had no column for it.</summary>
+    int? MinimumOrder,
     string? ImageReference);
 
 /// <summary>What reading a file produced: the mapping, the rows that passed, and every fault with its row and field.</summary>
