@@ -436,6 +436,33 @@ button[disabled] {
 .table-wrap {
   max-width: 100%;
   overflow-x: auto;
+
+  /* A table wider than its wrapper scrolls, and the scroll has to be visible: a table that is silently cut at the card's edge
+     is indistinguishable from a broken one. The scrollbar is given a height and a colour pair from the palette so it shows on
+     every platform instead of being an overlay nobody sees. */
+  padding-bottom: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) var(--line);
+}
+
+.table-wrap::-webkit-scrollbar {
+  height: 10px;
+}
+
+.table-wrap::-webkit-scrollbar-track {
+  background: var(--line);
+  border-radius: 6px;
+}
+
+.table-wrap::-webkit-scrollbar-thumb {
+  background: var(--muted);
+  border-radius: 6px;
+}
+
+/* When the table really is wider than its box, the edge it is hiding fades, so the cut reads as "there is more" rather than as a
+   broken table. In RTL the hidden side is the left one. */
+.table-wrap.scrollable {
+  mask-image: linear-gradient(to left, #000 0, #000 calc(100% - 32px), transparent 100%);
 }
 
 /* A supplier's contacts inside its card: one line per contact, the value in the supplier's own writing, and the two things a
@@ -514,14 +541,20 @@ button[disabled] {
 /* The results table has nine columns and the product and the supplier are the two that carry words, so they are given their
    share explicitly instead of an equal ninth each. The table keeps a width it can be read at and the wrapper scrolls. */
 .table-wrap table.results th:nth-child(1) { width: 44px; }
-.table-wrap table.results th:nth-child(2) { width: 22%; }
+.table-wrap table.results th:nth-child(2) { width: 20%; }
 .table-wrap table.results th:nth-child(3) { width: 12%; }
 .table-wrap table.results th:nth-child(4) { width: 10%; }
 .table-wrap table.results th:nth-child(5) { width: 9%; }
-.table-wrap table.results th:nth-child(6) { width: 11%; }
+.table-wrap table.results th:nth-child(6) { width: 13%; }
 .table-wrap table.results th:nth-child(7) { width: 8%; }
 .table-wrap table.results th:nth-child(8) { width: 15%; }
 .table-wrap table.results th:nth-child(9) { width: 12%; }
+
+/* A price and its currency are one fact: they never break apart, whatever width the column ends up with. */
+.table-wrap table.results th:nth-child(6),
+.table-wrap table.results td:nth-child(6) {
+  white-space: nowrap;
+}
 
 /* A supplier id and a product name wrap rather than pressing into the next column. */
 .table-wrap table.results td {
@@ -2056,7 +2089,18 @@ button.ghost.danger-text {
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
+  /* With the nav above the content the card is the page, so the results table can hold its columns in the width a tablet in
+     portrait actually has - no hidden columns, and the fade is left to the phones that genuinely cannot fit it. */
+  .table-wrap table.results {
+    min-width: 690px;
+  }
+}
+
+@media (max-width: 900px) {
+  /* A tablet in portrait is not a two-column screen: at 768 the nav was taking about 220px and leaving the card 486 for a table
+     that needs 760. Below 900 the nav goes above the content at full width, exactly as it does on a phone, and the card takes
+     the page. */
   .shell-body {
     display: block;
     padding: 12px;

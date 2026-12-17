@@ -92,7 +92,7 @@
       </button>
     </div>
 
-    <div class="table-wrap">
+    <div class="table-wrap" #tableWrap [class.scrollable]="tableOverflows()">
       <table class="results">
         <thead>
           <tr>
@@ -146,6 +146,10 @@
         </tbody>
       </table>
     </div>
+
+    @if (tableOverflows()) {
+      <p class="hint" role="status">الجدول أوسع من الشاشة، اسحبه أفقيًا عشان تشوف باقي الأعمدة.</p>
+    }
 
     @if (compareError()) {
       <div class="state warn" role="alert">

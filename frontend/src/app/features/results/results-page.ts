@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { ApiError } from '../../core/models';
@@ -27,6 +27,15 @@ export class ResultsPage implements OnInit {
   protected readonly more = signal(false);
   protected readonly cap = signal(0);
   protected readonly unlinked = signal(0);
+
+  /**
+   * Whether the table is wider than the box that holds it. A table that is silently cut at the card's edge looks broken, so
+   * the wrapper fades at the edge it is hiding and the screen says which way to drag. Measured, not assumed: at 1440 the table
+   * fits and nothing is shown.
+   */
+  protected readonly tableOverflows = signal(false);
+
+  @ViewChild('tableWrap') private tableWrap?: ElementRef<HTMLElement>;
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly searched = signal(false);
@@ -88,6 +97,9 @@ export class ResultsPage implements OnInit {
         this.unlinked.set(page?.unlinked ?? 0);
         this.searched.set(true);
         this.loading.set(false);
+
+        // After the rows are in the DOM, not before: the widths are only real once the table exists.
+        setTimeout(() => this.measureTable(), 0);
       },
       // The route answers its refusals as { error }: the screen shows that sentence when there is one.
       error: (failure: { error?: ApiError }) => {
@@ -106,6 +118,12 @@ export class ResultsPage implements OnInit {
     this.minPrice.set(null);
     this.maxPrice.set(null);
     this.search();
+  }
+
+  @HostListener('window:resize')
+  protected measureTable(): void {
+    const element = this.tableWrap?.nativeElement;
+    this.tableOverflows.set(element ? element.scrollWidth > element.clientWidth + 1 : false);
   }
 
   /** A price as it should read, or the honest word for one the source did not state. */
