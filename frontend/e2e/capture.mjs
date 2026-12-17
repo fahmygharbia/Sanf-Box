@@ -20,6 +20,10 @@ const option = (name, fallback) => {
 
 const base = option('base', process.env.SANF_CAPTURE_BASE ?? 'http://127.0.0.1:4300');
 const out = path.resolve(option('out', 'screens'));
+
+// A route's steps may need a file from the repository, and the workflow copies this script out of it before running it, so
+// the repository is the directory the job runs from rather than the script's own.
+const repository = process.cwd();
 const email = process.env.SANF_SEED_EMAIL ?? 'owner@example.com';
 const password = process.env.SANF_SEED_PASSWORD;
 if (!password) {
@@ -31,12 +35,25 @@ const routes = [
   { name: 'pack', path: '/' },
   { name: 'results', path: '/results' },
   { name: 'suppliers', path: '/suppliers' },
+  // The merchant's card lives on the website tab: /suppliers opens the channels tab, so every capture so far photographed
+  // an empty screen while the card, its contacts panel and the message box beside it were never looked at.
+  { name: 'suppliers-website', path: '/suppliers?kind=website' },
   { name: 'admin', path: '/admin' },
   { name: 'admin-directory', path: '/admin/directory' },
   { name: 'admin-access', path: '/admin/access' },
   { name: 'admin-jobs', path: '/admin/jobs' },
   { name: 'admin-cache', path: '/admin/cache' },
-  { name: 'admin-import', path: '/admin/import' },
+  {
+    name: 'admin-import',
+    path: '/admin/import',
+    // A preview with a refused row in it. Without this the capture shows the form and "No file chosen", which is the one
+    // state of this screen nobody needs to look at.
+    act: async (page) => {
+      await page.setInputFiles('input[type=file]', path.join(repository, 'frontend', 'e2e', 'fixtures', 'import-sample.csv'));
+      await page.getByRole('button', { name: 'اعرض قبل الحفظ' }).click();
+      await page.waitForSelector('table.import-table tbody tr', { timeout: 20000 });
+    },
+  },
   { name: 'admin-email', path: '/admin/email' },
   { name: 'login', path: '/login', anonymous: true },
   { name: 'forgot', path: '/forgot', anonymous: true },
@@ -81,6 +98,13 @@ const main = async () => {
         for (const route of routes) {
           await page.goto(`${base}${route.path}`, { waitUntil: 'networkidle' });
           await page.waitForTimeout(300);
+
+          // A route that carries steps runs them before the picture is taken, so the capture is of the state that matters
+          // rather than of the screen before anyone touched it.
+          if (route.act) {
+            await route.act(page);
+            await page.waitForTimeout(300);
+          }
 
           // A shell can render around an empty outlet: the header draws, the page looks built, and the screen inside it is
           // nothing. That shipped once, on `/`, and every test passed. So a capture that finds no text inside the shell's

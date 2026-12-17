@@ -47,8 +47,8 @@
                 } @else {
                   <ul class="tags">
                     @for (source of row.sources; track source.identityKey) {
-                      <li [title]="source.identityKey">
-                        {{ kindLabel(source.kind) }} · <span dir="ltr">{{ source.value }}</span> ·
+                      <li [title]="source.value">
+                        {{ kindLabel(source.kind) }} · <span dir="ltr">{{ sourceLabel(source.value) }}</span> ·
                         {{ statusLabel(source.status) }}
                       </li>
                     }
