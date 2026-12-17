@@ -119,12 +119,25 @@ const routes = [
     path: '/p/:token',
     anonymous: true,
     act: async (page) => {
+      // Withdrawing is an admin route, and this page was loaded as a stranger: the session is restored for this one call and
+      // dropped again before the reload, so the second picture is a stranger's view of a withdrawn link rather than an
+      // operator's. A stranger cannot withdraw anything, which is what the 401 said.
+      const signIn = await page.request.post(`${base}/api/auth/sign-in`, {
+        headers: { 'x-sanf-client': 'web' },
+        data: { email, password },
+      });
+      if (!signIn.ok()) {
+        throw new Error(`sign-in before the withdrawal answered ${signIn.status()}: ${await signIn.text()}`);
+      }
+
       const answer = await page.request.post(`${base}/api/publications/${publishedToken}/unpublish`, {
         headers: { 'x-sanf-client': 'web' },
       });
       if (!answer.ok()) {
         throw new Error(`the withdrawal answered ${answer.status()}: ${await answer.text()}`);
       }
+
+      await page.context().clearCookies();
       await page.reload({ waitUntil: 'networkidle' });
       await page.waitForTimeout(200);
     },

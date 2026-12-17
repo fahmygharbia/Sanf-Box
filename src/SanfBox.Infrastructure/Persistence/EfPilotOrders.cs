@@ -21,6 +21,15 @@ public sealed class EfPilotOrders : IPilotOrderStore
             .FirstOrDefaultAsync(candidate => candidate.Reference == order.Reference, cancellationToken)
             .ConfigureAwait(false);
 
+        if (row is not null && !string.Equals(row.AccountId, order.AccountId, StringComparison.Ordinal))
+        {
+            // The reference is the key, so a save that names somebody else's reference is either a collision or an attempt to move
+            // another account's sale. Either way it is refused loudly: the row belongs to the account that placed it, and a store
+            // that quietly rewrote it would let one account edit another's order.
+            throw new InvalidOperationException(
+                $"Order {order.Reference} belongs to another account: a reference is quoted to a person, not shared between accounts.");
+        }
+
         if (row is null)
         {
             row = new PilotOrderRow

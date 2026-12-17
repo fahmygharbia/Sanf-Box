@@ -49,13 +49,23 @@ public abstract class PilotOrderStoreTests : LiveDatabaseTests
         var first = NewOrder();
 
         await Store().SaveAsync(first, cancellationToken);
-        await Store().SaveAsync(NewOrder(sequence: 1, account: "account-2"), cancellationToken);
 
-        // The second save found the existing row by key and moved it, so the reference still names one order and the account that
-        // first placed it keeps it.
+        // The reference is the key, so a second account naming it is refused rather than allowed to move the row: a sale belongs to
+        // the account that placed it.
+        //
+        // This test used to assert only that account-2's list was empty, and it passed for the wrong reason: the store was silently
+        // rewriting the first order's row, so the second account's order never existed at all. An empty collection was the symptom
+        // of a swallowed collision, not the proof of a refusal. The refusal is what is asserted now, and the first order is checked
+        // afterwards to show it was left alone.
+        var collision = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => Store().SaveAsync(NewOrder(sequence: 1, account: "account-2"), cancellationToken));
+        Assert.Contains("belongs to another account", collision.Message, StringComparison.Ordinal);
+
         var found = await Store().FindAsync(first.Reference, cancellationToken);
         Assert.Equal("account-1", found!.AccountId);
-        Assert.Single(await Store().ListAsync("account-2", cancellationToken));
+        Assert.Equal(4200m, found.Amount);
+        Assert.Empty(await Store().ListAsync("account-2", cancellationToken));
+        Assert.Single(await Store().ListAsync("account-1", cancellationToken));
     }
 
     [Fact]
