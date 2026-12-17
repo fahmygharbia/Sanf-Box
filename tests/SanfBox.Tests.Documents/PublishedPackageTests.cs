@@ -61,6 +61,40 @@ public sealed class PublishedPackageTests
         }
     }
 
+    /// <summary>
+    /// The published shape, named in full. A field added to the console's row cannot reach this payload at all, because the
+    /// projection copies by name; a field added to the published row or the published package fails here until somebody writes it
+    /// into these lists on purpose - which is the moment to ask whether a stranger should see it.
+    /// </summary>
+    [Fact]
+    public void ThePublishedShapeIsNamedInFullSoNothingRidesAlong()
+    {
+        Assert.Equal(
+            new[] { "ApprovedPrice", "ApprovedPriceCurrency", "ExpiresAt", "PublishedAt", "Rows", "SupplierTitle", "Version" },
+            typeof(PublishedPackage).GetProperties().Select(property => property.Name).OrderBy(name => name, StringComparer.Ordinal));
+
+        Assert.Equal(
+            new[] { "Availability", "CartonPrice", "Category", "Code", "Currency", "Name", "PublishedAt", "UnitPrice" },
+            typeof(PublishedRow).GetProperties().Select(property => property.Name).OrderBy(name => name, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// Stated in terms of the console's own type, so the property is checked against the thing it is a claim about: the console's
+    /// row carries the source address and the channel label, and the published row carries neither.
+    /// </summary>
+    [Fact]
+    public void AFieldOnTheConsoleRowIsNotPublishedByExisting()
+    {
+        var consoleFields = typeof(ProductEntry).GetProperties().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+        var publishedFields = typeof(PublishedRow).GetProperties().Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+
+        Assert.Contains("Permalink", consoleFields);
+        Assert.Contains("SourceText", consoleFields);
+        Assert.DoesNotContain("Permalink", publishedFields);
+        Assert.DoesNotContain("SourceText", publishedFields);
+        Assert.DoesNotContain(publishedFields, name => name.Contains("Source", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void TheApprovedPriceSitsBesideTheSample()
     {
