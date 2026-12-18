@@ -27,6 +27,9 @@ public sealed class SupplierSourceTests
     [InlineData(SourceKind.TelegramChannel, "https://t.me/s/tarek_wholesale", "tarek_wholesale")]
     [InlineData(SourceKind.TelegramChannel, "  tarek_wholesale  ", "tarek_wholesale")]
     [InlineData(SourceKind.TelegramChannel, "@tarek-wholesale", "tarekwholesale")]
+    // The row a directory wrote before this form existed holds "telegram:tarek-wholesale"; the key derived from the
+    // value it stores is the one a lookup asks for today, which is what lets the lookup find that row at all.
+    [InlineData(SourceKind.TelegramChannel, "@old-shop", "oldshop")]
     [InlineData(SourceKind.Website, "https://Shop.Example/path?x=1", "https://shop.example")]
     [InlineData(SourceKind.Manual, "  record  ", "record")]
     public void AValueIsWrittenInOneCanonicalFormForItsKind(SourceKind kind, string typed, string stored)

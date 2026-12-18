@@ -60,6 +60,28 @@ key a source is written with is the key a build looks up. Proven in `SupplierDir
 row and the value read back for a typed "@typed_shop" and for a row holding the typed form, and in `SupplierSourceTests` for the
 canonical form of each kind.
 
+### The key changed, so rows written before it have to still match
+
+Changing what a channel is called changes the identity key of every source already stored. The key is a column with a unique index, and
+three places compare against it: the dedupe in `AddSourceAsync`, the lookup a build makes in `FindBySourceAsync`, and the status change an
+admin sends. A row written under the older rule (which kept a hyphen the parser drops) would miss all three - a second row for one source,
+a build that does not see the directory entry, a source that cannot be qualified.
+
+The fix is a tolerant lookup rather than a migration: each of the three tries the stored key first, and on a miss derives the key from the
+value the row holds (`SourceIdentity.Key(row.Kind, row.Value)`) within that kind, which is the same rule the write uses. When the fallback
+finds the row it writes the canonical key onto it, so the column converges and the next lookup takes the fast path. A rewrite migration was
+the other option and was not taken: two rows that collapse to one key would violate the unique index, and choosing which to keep is a
+product decision, not a migration's.
+
+The source ceiling was already safe: the cache stores the value as it was written and `SourceKeyOf` derives each key from it at comparison
+time, so a cache row holding "@supplier-one" and a build of "@supplier-one" produce one key and one source. That is now a test rather than an
+argument.
+
+Proven in `SupplierDirectoryDatabaseTests` (a legacy row is answered rather than duplicated, and can still be qualified, both asserting the
+repaired key) and `SourceCeilingRouteTests` (two cache rows holding the typed form, a rebuild of one allowed at the ceiling, a genuinely new
+source still refused). Those are database tests: they need a live SQL Server, so they run in CI and skip here. The rule the fallback rests on
+is covered locally in `SupplierSourceTests`, which asserts the key derived from a typed value is the canonical key.
+
 ## What this sweep does not cover
 
 The remaining twenty-one pictures, the `/admin` screens beyond the supplier directory (package, jobs, cache, access, email, settings),

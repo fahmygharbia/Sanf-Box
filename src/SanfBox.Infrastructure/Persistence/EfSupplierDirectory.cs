@@ -60,6 +60,15 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
+        if (owner is null)
+        {
+            // A row written before a source value was canonicalised holds the key the older rule produced - a hyphen
+            // kept where the channel parser drops it, for one. The key derived from the value the row stores is the
+            // key being asked for, so the source is still found, and the row is repaired below when it is next written.
+            var legacy = await LegacySourceAsync(context, identityKey, supplierId: null, cancellationToken).ConfigureAwait(false);
+            owner = legacy?.SupplierId;
+        }
+
         return owner is null ? null : await FindAsync(owner, cancellationToken).ConfigureAwait(false);
     }
 
@@ -131,6 +140,18 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
             return ToSource(existing);
         }
 
+        // The same source added before the value was canonicalised holds a key the older rule produced. It is the same
+        // source, so the add answers it rather than making a second row, and the row's key is brought to the canonical
+        // form now so the next lookup finds it the fast way.
+        var legacy = await LegacySourceAsync(context, identity, supplierId: null, cancellationToken, tracked: true).ConfigureAwait(false);
+        if (legacy is not null)
+        {
+            legacy.IdentityKey = identity;
+            legacy.Value = stored;
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return ToSource(legacy);
+        }
+
         var now = _clock.GetUtcNow();
         var row = new SupplierSourceRow
         {
@@ -167,7 +188,14 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
             .ConfigureAwait(false);
         if (row is null)
         {
-            return false;
+            // The screen sends the canonical key, which a row written before that form existed does not hold.
+            row = await LegacySourceAsync(context, identityKey, supplierId, cancellationToken, tracked: true).ConfigureAwait(false);
+            if (row is null)
+            {
+                return false;
+            }
+
+            row.IdentityKey = identityKey;
         }
 
         var now = _clock.GetUtcNow();
@@ -254,6 +282,41 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
             Reason = reason,
             At = at,
         });
+
+    /// <summary>
+    /// A row whose stored key was produced by the older rule: the key derived from the value it holds is the one asked
+    /// for, even though the column says something else. The kind is read off the key, so the scan is one kind's rows
+    /// and not the whole table. When <paramref name="tracked"/> is set the row comes back attached, so the caller can
+    /// write the canonical key onto it in the same save.
+    /// </summary>
+    private static async Task<SupplierSourceRow?> LegacySourceAsync(
+        SanfBoxDbContext context,
+        string identityKey,
+        string? supplierId,
+        CancellationToken cancellationToken,
+        bool tracked = false)
+    {
+        var kind = identityKey.StartsWith("telegram:", StringComparison.Ordinal)
+            ? SourceKind.TelegramChannel
+            : identityKey.StartsWith("website:", StringComparison.Ordinal)
+                ? SourceKind.Website
+                : (SourceKind?)null;
+
+        if (kind is null)
+        {
+            return null;
+        }
+
+        var query = tracked ? context.SupplierSources : context.SupplierSources.AsNoTracking();
+        var rows = await query
+            .Where(row => row.Kind == kind && (supplierId == null || row.SupplierId == supplierId))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return rows.FirstOrDefault(row =>
+            string.Equals(SourceIdentity.Key(row.Kind, row.Value), identityKey, StringComparison.Ordinal)
+            && !string.Equals(row.IdentityKey, identityKey, StringComparison.Ordinal));
+    }
 
     private static SupplierSource ToSource(SupplierSourceRow row) =>
         // A row written before the value was canonicalised still holds what was typed, so the read answers the

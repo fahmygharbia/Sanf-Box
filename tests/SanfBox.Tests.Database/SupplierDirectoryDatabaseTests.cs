@@ -89,6 +89,82 @@ public abstract class SupplierDirectoryDatabaseTests : LiveDatabaseTests
     }
 
     [Fact]
+    public async Task ASourceStoredUnderTheOldKeyIsFoundRatherThanAddedAgain()
+    {
+        // The identity key now comes from the channel parser, which drops a hyphen the older rule kept. A row written
+        // before that holds "telegram:old-shop"; adding the same channel today must answer that row, not make a second
+        // one, and must leave the row holding the key a lookup asks for.
+        var id = await NewSupplierAsync("old-shop");
+        var legacyKey = "telegram:old-shop";
+        var canonicalKey = "telegram:oldshop";
+
+        await using (var context = Context())
+        {
+            context.SupplierSources.Add(new SupplierSourceRow
+            {
+                Id = Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture),
+                SupplierId = id,
+                Kind = SourceKind.TelegramChannel,
+                Value = "@old-shop",
+                IdentityKey = legacyKey,
+                Status = SourceStatus.Qualified,
+                CreatedAt = DateTimeOffset.UtcNow,
+            });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var directory = Directory();
+        var added = await directory.AddSourceAsync(id, SourceKind.TelegramChannel, "@old-shop", SourceStatus.Qualified, null, "owner@example.com", "found it", TestContext.Current.CancellationToken);
+
+        Assert.NotNull(added);
+        Assert.Equal(canonicalKey, added!.IdentityKey);
+        Assert.Equal("oldshop", added.Value);
+
+        await using (var context = Context())
+        {
+            var rows = await context.SupplierSources.Where(row => row.SupplierId == id).ToListAsync(TestContext.Current.CancellationToken);
+            Assert.Single(rows);
+            Assert.Equal(canonicalKey, rows[0].IdentityKey);
+        }
+
+        var found = await directory.FindBySourceAsync(canonicalKey, TestContext.Current.CancellationToken);
+        Assert.Equal(id, found!.SupplierId);
+    }
+
+    [Fact]
+    public async Task ASourceStoredUnderTheOldKeyCanStillBeQualifiedOrDenied()
+    {
+        // The screen sends the key it is given, which is the canonical one; a row written under the older rule has to
+        // answer to it or an admin cannot qualify a source that is already in the directory.
+        var id = await NewSupplierAsync("old-status");
+        await using (var context = Context())
+        {
+            context.SupplierSources.Add(new SupplierSourceRow
+            {
+                Id = Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture),
+                SupplierId = id,
+                Kind = SourceKind.TelegramChannel,
+                Value = "@old-status",
+                IdentityKey = "telegram:old-status",
+                Status = SourceStatus.Proposed,
+                CreatedAt = DateTimeOffset.UtcNow,
+            });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var directory = Directory();
+        var changed = await directory.SetSourceStatusAsync(id, "telegram:oldstatus", SourceStatus.Qualified, "admin@example.com", "checked the channel", TestContext.Current.CancellationToken);
+
+        Assert.True(changed);
+        await using (var context = Context())
+        {
+            var row = await context.SupplierSources.SingleAsync(source => source.SupplierId == id, TestContext.Current.CancellationToken);
+            Assert.Equal(SourceStatus.Qualified, row.Status);
+            Assert.Equal("telegram:oldstatus", row.IdentityKey);
+        }
+    }
+
+    [Fact]
     public async Task TheIdentityIndexRefusesASecondRowWithTheSameKey()
     {
         var id = await NewSupplierAsync("indexed-shop");

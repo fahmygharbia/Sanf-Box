@@ -89,6 +89,27 @@ public sealed class SourceCeilingRouteTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ACacheRowFromBeforeTheCanonicalFormIsTheSameSourceAndNotANewOne()
+    {
+        // The cache stores the source as it was written, and the ceiling derives each key from that value. A row written
+        // before a source value was canonicalised - "@supplier-one" kept as typed - has to answer for the same source as a
+        // build of "@supplier-one" today, or the account's own source would count twice against its ceiling.
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var account = await OwnerAccountAsync();
+        var builtAt = new DateTimeOffset(2026, 12, 17, 18, 0, 0, TimeSpan.FromHours(2));
+
+        await SeedCachedAsync(account, "@supplier-one", "مورد أ", builtAt, asStoredBeforeCanonicalForm: true);
+        await SeedCachedAsync(account, "@supplier-two", "مورد ب", builtAt, asStoredBeforeCanonicalForm: true);
+
+        var allowed = await _owner.PostAsJsonAsync("/api/packs", new { channel = "@supplier-one", days = 7, maxPosts = 100 }, cancellationToken);
+        Assert.NotEqual(HttpStatusCode.TooManyRequests, allowed.StatusCode);
+
+        // A source that really is new is still refused, which is what says the count did not collapse to nothing.
+        var refused = await _owner.PostAsJsonAsync("/api/packs", new { channel = "@supplier-three", days = 7, maxPosts = 100 }, cancellationToken);
+        Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+    }
+
+    [Fact]
     public async Task TheSuppliersOwnDownloadRouteIsHeldToTheSameCeiling()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -121,7 +142,7 @@ public sealed class SourceCeilingRouteTests : IAsyncLifetime
     private static string Canonical(string supplier) =>
         SanfBox.Domain.Channels.ChannelHandle.TryCreate(supplier, out var handle, out _) ? handle.Value : supplier;
 
-    private async Task SeedCachedAsync(string accountId, string supplier, string title, DateTimeOffset builtAt)
+    private async Task SeedCachedAsync(string accountId, string supplier, string title, DateTimeOffset builtAt, bool asStoredBeforeCanonicalForm = false)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var cache = _factory!.Services.GetRequiredService<SanfBox.Application.Suppliers.IPackCacheStore>();
@@ -132,7 +153,7 @@ public sealed class SourceCeilingRouteTests : IAsyncLifetime
                 "pack-" + supplier,
                 accountId,
                 SanfBox.Application.Suppliers.SupplierKind.TelegramChannel,
-                Canonical(supplier),
+                asStoredBeforeCanonicalForm ? supplier : Canonical(supplier),
                 Signal: null,
                 ProductCount: 3,
                 ImageCount: 0,
