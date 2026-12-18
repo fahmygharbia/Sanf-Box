@@ -35,6 +35,20 @@ import { TableWrap } from '../../core/table-wrap';
       align-items: stretch;
       gap: 0.25rem;
     }
+
+    /*
+      The product dims a disabled button to 0.6 opacity and sets the cursor to "progress", which reads as "busy" rather than
+      "waiting on you". On the primary button that dimming is not visible enough to tell from enabled - the review could not
+      tell, looking at the picture - so a button that is waiting for a reason says so: no fill, muted text, and a cursor that
+      does not invite a click.
+    */
+    .state.warn .primary[disabled] {
+      background: transparent;
+      color: var(--muted);
+      border: 1px dashed var(--line);
+      opacity: 1;
+      cursor: not-allowed;
+    }
   `],
 })
 export class QualityPage implements OnInit {
