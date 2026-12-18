@@ -344,9 +344,6 @@ jobs:
           for name, block in failures[:10]:
               print("::error title=" + escape(name) + "::" + escape(" / ".join(block) or "no message in the log"))
 
-          for suspect in suspects:
-              print("::error title=" + escape("the run named this test class without a failure line") + "::" + escape(suspect))
-
           kept = [line for line in lines if not noise.match(line)]
           # A red run's summary carries the whole of what the runner said, not a tail: the failing block is often further up than
           # eighty lines once the app's own logging is in between, and a summary nobody can scroll is a summary that hides it.
@@ -366,6 +363,11 @@ jobs:
               line.strip() for line in kept
               if re.search(r"SanfBox\.Tests\.Database\.[A-Za-z0-9_.]+", line)
           ][-6:] if not failures and status not in ("0", "") else []
+
+          # Printed here, below the assignment: the first version of this put the loop above the list and the step raised NameError on
+          # every failure path - a reporter that crashes on failure hides the error it exists to show.
+          for suspect in suspects:
+              print("::error title=" + escape("the run named this test class without a failure line") + "::" + escape(suspect))
 
           # Two different facts, and the summary must not blur them: a test failed, or the job died before any test ran. A log
           # with no test-run summary in it is the second one - CI #227 printed SqlClient login failures and process exit 1, and
