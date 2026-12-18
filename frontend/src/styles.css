@@ -1098,9 +1098,18 @@ tbody tr.selected {
 }
 
 /* The access table: the email column carries the most, so it gets the room. */
+/* The widths below are for the content column this table actually sits in, which is about 610px once the sidebar has its room - the
+   old 760px minimum pushed the table wider than its card, so the last column scrolled out of sight and احذف was cut at the edge. */
 .access-table {
-  min-width: 760px;
+  width: 100%;
+  min-width: 600px;
   table-layout: fixed;
+}
+
+/* Every cell but the email keeps its line: a date, a count and a button label are short, and breaking them is what made the rows wrap. */
+.access-table td,
+.access-table th {
+  white-space: nowrap;
 }
 
 /* Six columns: the checkbox, then email, status, attempts, added and actions. */
@@ -1111,27 +1120,29 @@ tbody tr.selected {
 
 .access-table th:nth-child(2),
 .access-table td:nth-child(2) {
-  width: 28%;
+  width: 21%;
+  white-space: normal;
+  word-break: break-word;
 }
 
 .access-table th:nth-child(3),
 .access-table td:nth-child(3) {
-  width: 11%;
+  width: 8%;
 }
 
 .access-table th:nth-child(4),
 .access-table td:nth-child(4) {
-  width: 17%;
+  width: 18%;
 }
 
 .access-table th:nth-child(5),
 .access-table td:nth-child(5) {
-  width: 12%;
+  width: 15%;
 }
 
 .access-table th:nth-child(6),
 .access-table td:nth-child(6) {
-  width: 26%;
+  width: 38%;
 }
 
 .access-table .select-col {
