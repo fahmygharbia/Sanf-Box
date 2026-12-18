@@ -414,12 +414,12 @@ Every row above carries a notes section here, on the milestone it belongs to. Th
 
 The sweep's state is one table, in [evidence/SP-015-captures.md](evidence/SP-015-captures.md): one row per capture, with the screen, the width, the theme, whether a picture exists, whether the capture stub answers that screen's routes, whether it has been read, and what the read found. Counts are read from that table, never from a sentence here.
 
-As the table stands: 36 rows - twenty-four sweep pictures, eight admin pictures at 1440 light, and four screens with no picture at all. Captured 32, not captured 4. Read 13, not read 19, and fifteen of those nineteen are sweep pictures whose read no record covers - marked that way rather than guessed.
+As the table stands, in its own states: 36 rows - twenty-four sweep pictures, eight admin pictures at 1440 light, and four screens with no picture at all. Captured 32, not captured 4. Read 13, unread 4, and 15 not recorded - pictures that exist with no record saying whether they were read. Still to read is 19, the sum of the four unread and the fifteen not recorded, not a state of its own.
 
 What is left, in the order the work is being done:
 
 - **Stub answers first.** Four screens read routes the capture stub does not answer (`/admin/cache`, `/admin/access`, `/admin/import`, the email routes), so their pictures are of loading and empty states. Each route gets a shape in `RouteShapes`, keys in `capture-fixtures.json`, a case in `RouteShapeTests`, and an answer in the stub - the way `/api/jobs` and `/api/settings` were done - before its screen is shot again.
-- **Then the reads.** The nineteen unread rows, starting with the four admin pictures already captured.
+- **Then the reads.** The nineteen rows still to read - four unread and fifteen not recorded - starting with the four admin pictures already captured.
 - **No capture at all**: `/admin/directory`, `/admin/email/template`, `/p/{token}` (public sample), `/o/{token}` (public order); and every `/admin` screen at 390, at 768, and in dark.
 - **Not started**: the accessibility pass (keyboard, focus order, contrast, screen-reader labels) and the bounded capacity and cost test.
 

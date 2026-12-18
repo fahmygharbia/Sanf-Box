@@ -70,9 +70,17 @@ Eight pictures named `admin-<screen>-1440-light.png`, taken in the same run.
 
 - Rows: 36 - twenty-four sweep pictures, eight admin pictures, four screens with no picture.
 - Captured: 32. Not captured: 4.
-- Read: 13. Not read: 19. Of those not read, fifteen are sweep pictures whose read is not recorded anywhere.
+- **Read: 13.** Rows whose picture has been looked at and whose findings are written in the row.
+- **Unread: 4.** Rows where a picture exists, the stub answers the screen's routes, and nobody has read it: `/admin/package`,
+  `/admin/access`, `/admin/import`, `/admin/email` at 1440 light.
+- **Not recorded: 15.** Rows where a picture exists and no record says whether it was read - the sweep pictures the sweep file's own list
+  does not name. They are not called unread, because nothing establishes that, and not called read, because nothing establishes that
+  either.
+- **Still to read: 19.** A sum, not a state: the four unread plus the fifteen not recorded. It means "rows whose content no read has
+  established", which is the only thing the two states share.
 
-The sweep file's own list names nine pictures as read; the ledger has said at times that all twenty-four were read. Both sentences are
-gone. The table records the nine the file names, and the fifteen that no record covers are marked as not recorded rather than as read or
-as unread - the difference between those two words is exactly what has been lost three times, and a table that guesses it would lose it
-again.
+## The rule for every count here, and in the documents that cite this file
+
+A count in prose is a sum of named table states. If a state has no name in the prose, it gets one before the sentence is written. Three
+times tonight a sentence in one document disagreed with the pictures, and each of those sentences was a count whose states had been
+collapsed into a word the data did not have.
