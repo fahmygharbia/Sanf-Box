@@ -66,3 +66,61 @@ unrecognised shape and fail rather than slip through; there is one router file a
 Nothing here says a screen *works*: the capture job proves a picture exists and that its outlet drew something, and the
 browser walks prove a journey. A screen can belong to the right shell, be photographed, and still be wrong - that is what
 the reads in `evidence/SP-015-captures.md` are for.
+
+## MigrationParityTests, five cases
+
+### What it claims
+
+Every migration in one engine has one with the same name in the other, and each has the designer file EF needs.
+
+### What it read before this pass
+
+Three holes, and the first one is not hypothetical:
+
+1. It read one folder per engine, named in the test: `src/SanfBox.Infrastructure/Migrations/{SqlServer,Postgres}`.
+   The repository has two such folders. The second, `src/SanfBox.Infrastructure/SanfBox/Infrastructure/Migrations/`,
+   holds fifteen migrations per engine - a third of each engine's forty-five - and it is tracked, compiled into the same
+   assembly and found by EF like the rest. A migration added for one engine only, in that half, passed the build. The
+   guard could not see a third of what it guards.
+2. The id EF records in `__EFMigrationsHistory` is the `[Migration("...")]` attribute inside the designer file, never the
+   file name. Nothing compared the two, so a renamed migration file keeps its old id and the folder stops describing what
+   runs.
+3. The designer's `[DbContext(typeof(...))]` was never read either. A Postgres migration carrying the SQL Server context
+   is a change Postgres never gets, while every test that applies migrations to SQL Server still passes.
+
+### What it reads now
+
+The folders are found by shape rather than named: every directory under `src/` whose parent is called `Migrations`, and
+the engine set has to be exactly the two engines. Parity is checked across the union of an engine's folders, so a
+migration in either folder counts. The pair is compared by name and by order - the same names sorted by stamp have to be
+the same sequence on both engines, because a change that depends on an earlier one runs before it on one engine and after
+it on the other. Each migration's designer has to exist, carry the id its file name says, and name its own engine's
+context. And every file under `src/` that declares itself a migration (`class X : Migration`) has to be inside a folder
+this suite reads, so a third location cannot appear unseen.
+
+### The mutations that prove it
+
+| Mutation | Check | What it said |
+|---|---|---|
+| A migration added for SQL Server only, in the second folder | `EveryMigrationExistsForBothEngines` | SQL Server only: Probe |
+| A migration whose designer carries an older id | `EveryMigrationIdMatchesItsFileName` | carries the id 20261218000001_SomeOlderName |
+| A Postgres migration written against `SqlServerSanfBoxDbContext` | `EveryMigrationTargetsItsEnginesContext` | is written against SqlServerSanfBoxDbContext |
+| Two migrations stamped in opposite orders on the two engines | `EveryMigrationExistsForBothEngines` | the two engines apply the same migrations in a different order |
+| A migration in `src/SanfBox.Infrastructure/StrayMigration/` | `EveryMigrationIsInAFolderThisSuiteReads` | migrations in a folder nothing here reads |
+| A migration with its designer file removed | `EveryMigrationHasItsDesignerFile` | migrations without their designer file |
+
+### Sound and left alone
+
+The designer-file check and the "no migrations were found" assertion on each engine. The engine set is asserted rather
+than derived from whatever exists, so a third engine's folder cannot be added and left unchecked.
+
+### Recorded, not changed
+
+The migrations live in two folders, which is where they were generated rather than a decision: thirty per engine in
+`Migrations/` and fifteen in the nested path. Both are compiled and both are applied, and the two engines' forty-five
+sort to the same order today, which is why the suite is green. Consolidating them touches sixty-three tracked files and
+is a change to the assembly's contents rather than to a guard, so it is recorded here and left alone.
+
+The stamps themselves differ between engines by seconds for every pair, because each engine's history was generated in
+its own run. That is why the check compares the order of the names rather than the stamps: requiring equal stamps would
+be a rule the migrations never followed, and a rule that fails on a repository that works is the wrong rule.
