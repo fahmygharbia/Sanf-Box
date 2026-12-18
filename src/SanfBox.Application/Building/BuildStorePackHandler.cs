@@ -126,6 +126,10 @@ public sealed class BuildStorePackHandler
         var entries = new List<ProductEntry>(catalogue.Products.Count);
         var position = 0;
 
+        // One read time for the run: every row in this pack was seen when this build read the store, and a per-row clock call
+        // would spread one read across several milliseconds and print as two different days at a midnight boundary.
+        var readAt = _clock.GetUtcNow();
+
         foreach (var product in catalogue.Products)
         {
             position++;
@@ -152,6 +156,7 @@ public sealed class BuildStorePackHandler
                 SourceLabel = catalogue.Platform.InArabic(),
                 PermalinkOverride = product.Url,
                 RepostCount = 1,
+                ObservedAt = readAt,
                 SourcePostIds = [position],
             });
         }

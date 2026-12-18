@@ -53,14 +53,56 @@ public sealed class XlsxPackWriterTests
     }
 
     [Fact]
+    public async Task TheReadColumnIsTheDayTheRowWasReadAndNotTheDayTheFileWasBuilt()
+    {
+        var built = new DateTimeOffset(2026, 12, 17, 9, 30, 0, TimeSpan.Zero);
+        var read = new DateTimeOffset(2026, 12, 10, 21, 5, 0, TimeSpan.Zero);
+        var fixture = PackFixture.Document();
+        var document = fixture with
+        {
+            GeneratedAt = built,
+            Products = [fixture.Products[0] with { ObservedAt = read }],
+        };
+
+        using var package = Open(await WorkbookAsync(document));
+        var rows = SheetNamed(package, "المنتجات").Elements<Row>().ToList();
+        var column = Array.IndexOf(Texts(rows[0]), "قُرئ في");
+
+        Assert.True(column >= 0, "the workbook has no column for the day the row was read");
+        Assert.Equal(ExportDates.At(read, ExportDates.Zone), Texts(rows[1])[column]);
+        Assert.NotEqual(ExportDates.At(built, ExportDates.Zone), Texts(rows[1])[column]);
+    }
+
+    [Fact]
+    public async Task ARowWithNoRecordedReadPrintsADashRatherThanTheDayTheFileWasBuilt()
+    {
+        var fixture = PackFixture.Document();
+        var document = fixture with
+        {
+            GeneratedAt = new DateTimeOffset(2026, 12, 17, 9, 30, 0, TimeSpan.Zero),
+            Products = [fixture.Products[0] with { ObservedAt = null }],
+        };
+
+        using var package = Open(await WorkbookAsync(document));
+        var rows = SheetNamed(package, "المنتجات").Elements<Row>().ToList();
+        var column = Array.IndexOf(Texts(rows[0]), "قُرئ في");
+
+        Assert.True(column >= 0, "the workbook has no column for the day the row was read");
+        Assert.Equal("—", Texts(rows[1])[column]);
+    }
+
+    [Fact]
     public async Task TheFilterCoversTheHeaderAndEveryRow()
     {
         using var package = Open(await WorkbookAsync());
         var sheet = SheetNamed(package, "المنتجات");
         var filter = sheet.Parent!.Elements<AutoFilter>().Single();
 
-        var rows = sheet.Elements<Row>().Count();
-        Assert.Equal($"A1:I{rows}", filter.Reference!.Value);
+        // The last column is derived from the header rather than written down: a column added to the sheet is a column the filter
+        // must cover, and a hardcoded letter turns that into a red build for the wrong reason.
+        var rows = sheet.Elements<Row>().ToList();
+        var lastColumn = (char)('A' + Texts(rows[0]).Length - 1);
+        Assert.Equal($"A1:{lastColumn}{rows.Count}", filter.Reference!.Value);
     }
 
     [Fact]

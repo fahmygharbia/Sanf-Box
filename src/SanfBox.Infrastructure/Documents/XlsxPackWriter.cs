@@ -29,6 +29,7 @@ public sealed class XlsxPackWriter
         ("المتاح", 14),
         ("المصدر", 34),
         ("نُشر في", 22),
+        ("قُرئ في", 22),
     ];
 
     public byte[] Write(SanfBoxDocument document)
@@ -98,6 +99,7 @@ public sealed class XlsxPackWriter
             row.Append(TextCell(Reference(6, rowIndex), product.AvailabilityText));
             row.Append(TextCell(Reference(7, rowIndex), product.SourceText));
             row.Append(TextCell(Reference(8, rowIndex), ExportDates.At(product.PublishedAt, zone)));
+            row.Append(TextCell(Reference(9, rowIndex), product.ObservedAt is { } read ? ExportDates.At(read, zone) : "—"));
 
             data.Append(row);
         }

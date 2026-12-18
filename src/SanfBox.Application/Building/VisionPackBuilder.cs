@@ -37,17 +37,20 @@ public sealed class VisionPackBuilder
     private readonly IImageFetcher _fetcher;
     private readonly VisionOptions _options;
     private readonly SanfBox.Application.Catalogue.IProductPictures? _kept;
+    private readonly TimeProvider _clock;
 
     public VisionPackBuilder(
         IProductVisionReader vision,
         IImageFetcher fetcher,
         VisionOptions options,
-        SanfBox.Application.Catalogue.IProductPictures? kept = null)
+        SanfBox.Application.Catalogue.IProductPictures? kept = null,
+        TimeProvider? clock = null)
     {
         _vision = vision;
         _fetcher = fetcher;
         _options = options;
         _kept = kept;
+        _clock = clock ?? TimeProvider.System;
     }
 
     public async Task<VisionPack> BuildAsync(
@@ -63,6 +66,10 @@ public sealed class VisionPackBuilder
         var fetch = new PictureFetch(_fetcher, _kept, accountId);
 
         var ordered = posts.OrderBy(post => post.PublishedAt).ThenBy(post => post.Id).ToList();
+        // The run's read time, taken once: every row this build sees was seen now, and a clock call per row would print two
+        // different days at a midnight boundary for one read.
+        var readAt = _clock.GetUtcNow();
+
         var groups = PostRunGrouper.Group(ordered);
         var entries = new List<ProductEntry>(groups.Count);
         var pictures = new Dictionary<string, byte[]>(StringComparer.Ordinal);
@@ -133,6 +140,12 @@ public sealed class VisionPackBuilder
 
                 entries.Add(Row(group, position, product, currency, status, _options.ReviewFloor));
             }
+        }
+
+        // A row the vision path built carries the read time of this run, the same way the store and channel paths stamp theirs.
+        for (var index = 0; index < entries.Count; index++)
+        {
+            entries[index] = entries[index] with { ObservedAt = readAt };
         }
 
         return new VisionPack(entries, pictures, requests, pictureFailures, modelFailures)

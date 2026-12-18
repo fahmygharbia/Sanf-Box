@@ -48,6 +48,13 @@ public sealed record ProductEntry
 
     public DateTimeOffset PublishedAt => Post.PublishedAt;
 
+    /// <summary>
+    /// When Sanf Box read this row, which is not when the source published it and not when the file was built. A buyer looking at
+    /// a price needs the date it was seen, and a pack that printed only the post's own date would answer a different question.
+    /// Null for a row whose read time was not recorded, and the writers print an em dash rather than guess one.
+    /// </summary>
+    public DateTimeOffset? ObservedAt { get; init; }
+
     /// <summary>Which platform the row came from, so one pack can mix sources without changing columns.</summary>
     public string SourceLabel { get; init; } = "تلجرام";
 

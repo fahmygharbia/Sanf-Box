@@ -214,7 +214,7 @@ public sealed class BuildSanfBoxHandler
             throw new PackBuildException(lookup.Status, "المصدر ده مفيهوش هوية، فمش ممكن ننسب له منتجات. جرّب تبعت اللينك تاني.");
         }
 
-        var entries = Collapse(candidates, request.ReadPictures, supplierKey);
+        var entries = Collapse(candidates, request.ReadPictures, supplierKey, _clock.GetUtcNow());
         var stats = new PackStats
         {
             PostsRead = posts.Count,
@@ -295,7 +295,11 @@ public sealed class BuildSanfBoxHandler
         };
     }
 
-    private static IReadOnlyList<ProductEntry> Collapse(IReadOnlyList<ProductCandidate> candidates, bool picturesRead, string supplier)
+    private static IReadOnlyList<ProductEntry> Collapse(
+        IReadOnlyList<ProductCandidate> candidates,
+        bool picturesRead,
+        string supplier,
+        DateTimeOffset readAt)
     {
         var byPost = candidates.ToDictionary(candidate => candidate.PostId);
         var images = candidates
@@ -324,9 +328,12 @@ public sealed class BuildSanfBoxHandler
             .ToList();
 
         var entries = new List<ProductEntry>(all.Count);
+
+        // Every row this run produced was seen when this build read the source: a row's date is when Sanf Box saw it, which is
+        // neither the post's own publication date nor the day the file was written.
         for (var index = 0; index < all.Count; index++)
         {
-            entries.Add(ProductMerger.Merge(all[index], index + 1));
+            entries.Add(ProductMerger.Merge(all[index], index + 1) with { ObservedAt = readAt });
         }
 
         return entries;
