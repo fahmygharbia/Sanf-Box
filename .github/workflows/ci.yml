@@ -319,6 +319,11 @@ jobs:
               if name.lower() in ("tests", "test", "to", "with"):
                   continue
 
+              # Twenty lines above the failure as well as the block under it: xUnit prints the test's name a few lines before the
+              # assertion, so a window that starts at the assertion loses the name - which is what happened on CI #229, where the only
+              # clue on the page was an expected value.
+              above = [earlier.strip() for earlier in lines[max(0, index - 20):index] if earlier.strip()]
+
               block = []
               for following in lines[index + 1:]:
                   if following.startswith(("  ", "\t")) and not failure_line.match(following):
@@ -326,6 +331,9 @@ jobs:
                           block.append(following.strip())
                       continue
                   break
+
+              if above:
+                  block = ["... " + earlier for earlier in above[-6:]] + block
 
               failures.append((name, block))
 
@@ -352,6 +360,20 @@ jobs:
           summary = os.environ.get("GITHUB_STEP_SUMMARY")
           if summary:
               with open(summary, "a", encoding="utf-8") as handle:
+                  # Two facts, in that order, when a run reports both: CI #229 had an Assert.Equal mismatch and a "Login failed for user"
+                  # in the same output, and a summary that merges them sends a reader looking for one fault where there may be two.
+                  # The connection lines are read from the whole log, not from the failure list: a SqlException names no test, so it never
+                  # becomes a failure entry, and a summary that only looked there would say nothing about it.
+                  connection_words = re.compile(r"SqlException|Login failed|connection pool|Timeout expired|Npgsql|socket", re.IGNORECASE)
+                  assertions = [(name, block) for name, block in failures if any("Assert." in line or "Expected" in line for line in block)]
+                  connection_lines = [line.strip() for line in lines if connection_words.search(line)][:6]
+
+                  if status not in ("0", "") and assertions and connection_lines:
+                      handle.write("### Database job: two failures, not one\n\n")
+                      handle.write("**1. An assertion failed** - " + assertions[0][0] + "\n\n```\n" + "\n".join(assertions[0][1][:6]) + "\n```\n\n")
+                      handle.write("**2. The database connection failed as well**\n\n```\n" + "\n".join(connection_lines) + "\n```\n\n")
+                      handle.write("They may be one fault or two; the order above is the order the log gives them.\n\n")
+
                   if status not in ("0", "") and not tests_ran:
                       handle.write("### Database job: no test failed - the job died before the tests ran (exit " + status + ")\n\n")
                   elif failures:

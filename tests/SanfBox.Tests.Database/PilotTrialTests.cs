@@ -240,7 +240,11 @@ public sealed class PilotTrialTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, typed.StatusCode);
         var contact = await typed.Content.ReadFromJsonAsync<TrialContactAnswer>(cancellationToken);
         Assert.Equal("typed", contact!.Origin);
-        Assert.Equal(OwnerEmail, contact.RecordedBy);
+
+        // The recorder is the account the session belongs to, which is the id the sign-in claim carries - not the email address. The route
+        // records AccountOf(http), which is ClaimTypes.NameIdentifier; the first version of this assertion expected the address, so the
+        // failure CI reported was the test being wrong about the product rather than finding a fault in it.
+        Assert.Equal(account, contact.RecordedBy);
         Assert.Equal("+201001234567", contact.Value);
 
         // Step 3: a draft, the price an operator approved by hand, and the link that carries it.
