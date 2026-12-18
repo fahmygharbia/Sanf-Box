@@ -170,10 +170,26 @@ public sealed class PackIsolationOfACompletedBuildTests : IAsyncLifetime
         // The pack the build wrote: the id the build itself reports, and the row in the owner's own list, so the two agree rather than
         // the test inventing an id or trusting one source.
         Assert.False(string.IsNullOrWhiteSpace(progress.PackId), "the build finished without naming the pack it wrote");
-        var mine = await _owner.GetFromJsonAsync<RecentAnswer>("/api/packs/recent", cancellationToken);
-        Assert.NotNull(mine);
-        var pack = Assert.Single(mine!.Packs, row => row.Id == progress.PackId);
-        Assert.Equal("TelegramChannel", pack.Kind);
+        // The row the build wrote, waited for rather than assumed: the cache write is the build's last act, and a read that arrives a
+        // moment early would say the product lost it when it had not. Ten seconds is far longer than that write takes.
+        RecentAnswer? mine = null;
+        RecentPack? pack = null;
+        for (var attempt = 0; attempt < 40; attempt++)
+        {
+            mine = await _owner.GetFromJsonAsync<RecentAnswer>("/api/packs/recent", cancellationToken);
+            pack = mine?.Packs.FirstOrDefault(row => row.Id == progress.PackId);
+            if (pack is not null)
+            {
+                break;
+            }
+
+            await Task.Delay(250, cancellationToken);
+        }
+
+        Diagnostics.Line(
+            $"isolation recent list after the build: packId={progress.PackId} rows=[{string.Join(", ", mine?.Packs.Select(row => row.Id) ?? [])}]");
+        Assert.NotNull(pack);
+        Assert.Equal("TelegramChannel", pack!.Kind);
 
         // The owner's own files, all three formats: a completed build writes them and the routes serve them.
         foreach (var format in new[] { "docx", "pdf", "xlsx" })

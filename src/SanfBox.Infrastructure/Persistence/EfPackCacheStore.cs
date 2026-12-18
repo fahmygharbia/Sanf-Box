@@ -119,6 +119,7 @@ public sealed class EfPackCacheStore : IPackCacheStore
             .Select(cached => new
             {
                 cached.Id,
+                cached.PackId,
                 cached.Kind,
                 cached.Value,
                 cached.BuiltAt,
@@ -138,7 +139,12 @@ public sealed class EfPackCacheStore : IPackCacheStore
         return
         [
             .. rows.Select(row => new PackCacheSummary(
-                row.Id,
+                // The id this list hands out has to be the id the download routes accept, and those resolve a cached pack by its pack id
+                // rather than by the cache row's own key. The two were different: a build announced one id, this list printed another, and a
+                // screen that took an id from the list and asked for that pack's file was answered 404 once the in-memory copy was gone.
+                // The pack id is the one the build announced, so it is the one everything hands out; a row written before the column
+                // existed has none and falls back to its own key.
+                string.IsNullOrEmpty(row.PackId) ? row.Id : row.PackId,
                 row.Kind,
                 row.Value,
                 row.BuiltAt,
