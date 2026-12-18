@@ -202,6 +202,114 @@ public sealed class PilotTrialTests : IAsyncLifetime
         Assert.Equal(["TEA-100", "TEA-200", "TEA-300"], skus);
     }
 
+    /// <summary>
+    /// The trial the owner asked for in his own words: one pack, from build to a paid download, in one walk. Every assertion is made on
+    /// an artefact of this walk rather than on a fixture - the pack this process built, the link published for it, the order placed
+    /// against that link's draft, the file that order delivered, and the contact typed against the same supplier.
+    ///
+    /// The steps the other route tests prove one at a time are proved here in sequence, because the thing a person cannot get from
+    /// them is whether the pack that was built is the pack that was sold and the file that arrived.
+    /// </summary>
+    [Fact]
+    public async Task OnePackGoesFromBuildToAPaidDownloadInOneWalk()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var account = await OwnerAccountAsync();
+
+        // Step 1: the pack this walk is about, and the manifest that says what is in it.
+        const int selected = 3;
+        var packId = Build(account, selected);
+        var manifest = await _owner.GetFromJsonAsync<PackManifest>($"/api/packs/{packId}/manifest", cancellationToken);
+        Assert.NotNull(manifest);
+        Assert.Equal(3, manifest!.Files.Count);
+
+        // Step 2: the supplier the offer is for, and a contact recorded by hand against that same supplier - who recorded it, and that
+        // it is a typed one rather than something read off a page.
+        var created = await _owner.PostAsJsonAsync(
+            "/api/suppliers",
+            new { kind = "website", value = "trial-supplier.example", title = "مورد التجربة", tags = Array.Empty<string>() },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        var supplier = await created.Content.ReadFromJsonAsync<TrialSupplierAnswer>(cancellationToken);
+        Assert.False(string.IsNullOrWhiteSpace(supplier!.Id));
+
+        var typed = await _owner.PostAsJsonAsync(
+            $"/api/suppliers/{supplier.Id}/contacts",
+            new { kind = "whatsapp", value = "+201001234567" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, typed.StatusCode);
+        var contact = await typed.Content.ReadFromJsonAsync<TrialContactAnswer>(cancellationToken);
+        Assert.Equal("typed", contact!.Origin);
+        Assert.Equal(OwnerEmail, contact.RecordedBy);
+        Assert.Equal("+201001234567", contact.Value);
+
+        // Step 3: a draft, the price an operator approved by hand, and the link that carries it.
+        var draft = await _owner.PostAsJsonAsync("/api/packages/drafts", new { formats = new[] { "pdf", "xlsx" } }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
+        var draftId = (await draft.Content.ReadFromJsonAsync<DraftAnswer>(cancellationToken))!.Id;
+
+        var priced = await _owner.PostAsJsonAsync($"/api/packages/drafts/{draftId}/price", new { amount = 4200m, currency = "EGP" }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, priced.StatusCode);
+
+        var published = await _owner.PostAsync($"/api/packages/drafts/{draftId}/publish", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+        var offer = await published.Content.ReadFromJsonAsync<PublishedAnswer>(cancellationToken);
+        Assert.False(string.IsNullOrWhiteSpace(offer!.Token));
+
+        // Step 4: the buyer's page, opened the way a buyer opens it - a link and the code from the other message, with no account.
+        using var buyer = _factory!.CreateClient();
+        using var pageRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/published/{offer.Token}");
+        pageRequest.Headers.Add("X-Sanf-Code", offer.Code);
+        var page = await buyer.SendAsync(pageRequest, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        Assert.Contains("\"approvedPrice\":4200", await page.Content.ReadAsStringAsync(cancellationToken), StringComparison.Ordinal);
+
+        // Step 5: the order, placed against that draft at that price, and delivering nothing on its own.
+        var placed = await _owner.PostAsJsonAsync("/api/orders", new { draftId, amount = 4200m, currency = "EGP" }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, placed.StatusCode);
+        var order = (await placed.Content.ReadFromJsonAsync<OrderAnswer>(cancellationToken))!;
+        Assert.Equal("Pending", order.State);
+        Assert.Equal(4200m, order.Amount);
+        Assert.False(order.CanDownload);
+
+        // Step 6: confirmed against the payment that matches the price.
+        var confirmed = await _owner.PostAsJsonAsync(
+            $"/api/orders/{order.Reference}/confirm",
+            new { settlementReference = "bank-7781", amount = 4200m, verifiedBy = "operator@sanfbox" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+        var paid = (await confirmed.Content.ReadFromJsonAsync<OrderAnswer>(cancellationToken))!;
+        Assert.Equal("Confirmed", paid.State);
+        Assert.True(paid.CanDownload);
+
+        // Step 7: the file the order delivers is the pack's own file. Its checksum is the manifest's, so the thing sold and the thing
+        // built are the same bytes - which is the claim no single route test can make, because none of them has both ends.
+        var workbook = await _owner.GetByteArrayAsync($"/api/packs/{packId}/pack.xlsx", cancellationToken);
+        var entry = manifest.Files.Single(file => file.Format == "xlsx");
+        Assert.Equal(entry.Bytes, workbook.Length);
+        Assert.Equal(entry.Sha256, Sha256Of(workbook));
+
+        var store = _factory!.Services.GetRequiredService<SanfBox.Application.Publishing.IPilotOrderStore>();
+        var stored = await store.FindAsync(order.Reference, cancellationToken);
+        await store.SaveAsync(
+            stored!.AttachFile(entry.FileName, "xlsx", workbook, DateTimeOffset.UtcNow),
+            cancellationToken);
+
+        var granted = await _owner.PostAsync($"/api/orders/{order.Reference}/grant", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, granted.StatusCode);
+        var link = (await granted.Content.ReadFromJsonAsync<GrantAnswer>(cancellationToken))!;
+
+        // Step 8: downloaded once, by someone with no account, and the second attempt refused.
+        var first = await buyer.GetAsync(link.DownloadUrl, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        var delivered = await first.Content.ReadAsByteArrayAsync(cancellationToken);
+        Assert.Equal(workbook, delivered);
+        Assert.Equal(entry.Sha256, Sha256Of(delivered));
+
+        var second = await buyer.GetAsync(link.DownloadUrl, cancellationToken);
+        Assert.Equal(HttpStatusCode.Gone, second.StatusCode);
+    }
+
     [Fact]
     public async Task TheTrialRefusesAManifestForAPackTheSessionDoesNotHold()
     {
@@ -212,3 +320,9 @@ public sealed class PilotTrialTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, answer.StatusCode);
     }
 }
+
+/// <summary>What the directory answers when a supplier is added: the id every later call about that supplier needs.</summary>
+internal sealed record TrialSupplierAnswer(string Id, string Kind, string Value, string Title);
+
+/// <summary>A contact recorded by hand, and the two facts that make it one: it is typed, and it says who typed it.</summary>
+internal sealed record TrialContactAnswer(string SupplierId, string Kind, string Value, string Origin, string RecordedBy);

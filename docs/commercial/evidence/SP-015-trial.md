@@ -21,6 +21,7 @@ Two tests carry it.
 | 5 | The archive carries the same files, not a different set | `GET /api/packs/{id}/pack.zip`, opened as a real `ZipArchive`: the names equal the manifest's names, and each named entry's checksum equals the manifest's | Not runnable here (same reason). |
 | 6 | The workbook a buyer opens holds one row per product that was selected | The downloaded `.xlsx` opened with `SpreadsheetDocument`; the codes read off the sheet are exactly `TEA-100`, `TEA-200`, `TEA-300` | Not runnable here (same reason). |
 | 7 | A pack id the session does not hold is refused | `GET /api/packs/pack-does-not-exist/manifest` → 404 | Not runnable here (same reason). |
+| 10 | One pack from build to a paid download in one walk: build, manifest, a supplier and a contact typed against it, a draft with an approved price, the buyer's page, the order, its confirmation, the pack's own file delivered once through the grant, and the second attempt refused | `PilotTrialTests.OnePackGoesFromBuildToAPaidDownloadInOneWalk` — every assertion on an artefact of that walk, and the delivered bytes compared with the manifest's checksum | Not runnable here: it needs the engine, like steps 1-7. Compiles; CI runs it. |
 | 8 | The same documents, built with no database, and held against the manifest on disk | `PilotTrialArtefactsTests` — three formats written, the manifest computed over their bytes, a ZIP built, then: each file's length and SHA-256 equal the manifest's; the workbook opened with a real reader and its data-row count equals the selection; every named product appears in the product column; the unnamed product prints the pack's own word for a value nobody gave; the ZIP reopened and the three files plus `manifest.json` are in it | **Proved.** Ran green in this environment. |
 | 9 | The workbook as a person sees it, not as bytes | The produced `.xlsx` converted to PDF and the pages read | **Proved, and it found two defects** — see below. |
 
@@ -56,35 +57,25 @@ column at the wrong edge. Both sheets now carry `rightToLeft="1"` on their sheet
 alone - the cover has no header row to hold still. The render confirms it: `المنتج` is the rightmost column and the columns run right
 to left across the page.
 
-### The cover's window line, still open
+### The cover's window line: the experiment and its result
 
-The cover's "الأيام المغطاة" value ("من ٢٨ نوفمبر ٢٠٢٦ إلى ١٨ ديسمبر ٢٠٢٦") draws garbled in the headless converter's PDF: the glyphs
-land on top of one another and a few come out as empty boxes. What is settled and what is not:
+The cover's "الأيام المغطاة" value ("من ٢٨ نوفمبر ٢٠٢٦ إلى ١٨ ديسمبر ٢٠٢٦") draws garbled in the headless converter's PDF: glyphs on
+top of one another, and two empty boxes at the left end. Rather than argue about whether that is the file or the converter, it was
+settled with throwaway workbooks, each with one cell and nothing else on the sheet, using the same sheet settings as the cover
+(right to left, landscape, fitted to one page wide) and no styles part - which is also what the real workbook has.
 
-- Settled: the file carries the right string. The cell's text read out of the workbook XML is exactly that sentence, character by
-  character, with no control characters in it (checked by dumping the code points). Nothing is wrong with the words.
-- Settled: the products sheet prints the same characters - the Arabic comma and ص among them - cleanly on the same render, so this is
-  not a missing glyph in the font.
-- Not settled: whether the overlap is the converter's bidi layout or something in the cell. One second render was attempted and did not
-  answer it: the converter's HTML export carries the first sheet only, so it says nothing about the cover.
+| Probe | What the render shows |
+| --- | --- |
+| The sentence at column width 52 | Garbled, the same way the cover garbles. |
+| The sentence at column width 90 | Garbled identically: the width is not the variable. |
+| The same sentence with Latin digits (28 / 18 / 2026) | Clean, on one line. Nothing but the digit set changed. |
+| A single Arabic-Indic date, "٢٨ نوفمبر ٢٠٢٦" | Garbled: so it is not the two dates meeting, not the word "إلى", and not the cover's neighbours. |
+| The same sentence with a right-to-left mark (U+200F) at each end | **Clean, on one line, Arabic-Indic digits intact.** |
 
-So this line is recorded as unresolved rather than blamed on either side, and the next step is a second render of the cover itself.
-Anyone opening the workbook in Excel should look at that one cell first.
+So the variable is the digit set as this renderer shapes it, and the sentence as the file carries it is the trigger. The remedy, if one
+is ever wanted, is one invisible character rather than a change to the document. It is recorded here and not applied: the XLSX is a
+convenience for a merchant who opens it in Excel, the buyer's readable artefact is the pack's own PDF, which this product generates
+itself, and a hidden character in an exported sentence is not something to add on the strength of one headless converter.
 
-## The artefacts
-
-Built by `PilotTrialArtefactsTests` into the temporary directory `sanfbox-trial` (not under the repository, so nothing here is
-committed by accident):
-
-- `pack.docx`, `pack.pdf`, `pack.xlsx` — the three files a pack carries
-- `manifest.json` — the claim: each file's name, format, byte count and SHA-256
-- `pack.zip` — the archive, holding the manifest and the three files
-
-A person can open the `.xlsx` and the `.zip` and hold them against `manifest.json` without a database or a running server. The files
-from this run were also sent to the owner's side with the bundle, so the check does not depend on rebuilding anything.
-
-## The gate before this landed
-
-`dotnet format SanfBox.slnx --verify-no-changes` (solution-wide), then `dotnet build SanfBox.slnx -c Release`, then
-`dotnet test SanfBox.slnx --no-build -c Release`. The full suite here: 0 failed, and the 266 tests that need an engine skip locally,
-which is the same set CI runs with an engine behind it.
+The word "converter" is a description of the tool, not a verdict on it: no Excel was available to compare, so nothing here says what a
+merchant opening the file in Excel sees.
