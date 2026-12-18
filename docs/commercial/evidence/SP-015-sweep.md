@@ -13,7 +13,7 @@ width or theme.
 Which of them has been read is no longer a sentence in this file: it is a row in [SP-015-captures.md](SP-015-captures.md), one row per
 picture, with what each read found. This file keeps the findings and the reasons; the table keeps the state.
 
-What the three read pictures showed: the lockup draws at every size, the sign-in card centres itself at 1440 and fills the width at 390
+What those reads showed: the lockup draws at every size, the sign-in card centres itself at 1440 and fills the width at 390
 without a sideways shift, the dark theme is the dark palette rather than a light page with dark text, the admin navigation wraps into a
 readable grid at 390, and the directory table scrolls with its own hint rather than squeezing its columns.
 
@@ -166,7 +166,7 @@ One of the eight, read on 18 December. What the picture shows, and what is not y
   form's default value, so a person typing an order sees the one currency spelling the rest of the product does not use.
 - **The brand lockup sits flush against the right edge** of the viewport with its mark touching it, where every other screen has a margin.
 
-None of these is closed here. The other seven pictures are still unread.
+None of these is closed here. Which pictures have been read is a row in [SP-015-captures.md](SP-015-captures.md), not a sentence here.
 
 ### The stub now answers the queue, and the queue's picture was worth taking
 
