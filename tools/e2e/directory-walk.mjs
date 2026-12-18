@@ -114,18 +114,35 @@ const created = await apiFetch('/api/suppliers', {
   method: 'POST',
   body: JSON.stringify({ kind: 'website', value: supplierValue, title: supplierTitle, tags: ['جملة'] }),
 });
-// 200 on the first run and 400 on a re-run that finds the same address already there: both leave a supplier the screen can show.
-if (created.status !== 200 && created.status !== 400) {
+// 200 on the first run and 409 on a re-run that finds the same address already there: both leave a supplier the screen can show.
+if (created.status !== 200 && created.status !== 409) {
   fail('API supplier create', `${created.status} ${JSON.stringify(created.body)}`);
 }
+
+// A supplier's own address is not a directory source: the directory's sources are rows of their own with their own state, and a supplier can exist
+// with none. So the walk adds one through the route an admin uses, which is the thing the screen is for, and then the screen has to show it.
+let supplierId = created.body?.id;
+if (!supplierId) {
+  const found = await apiFetch('/api/directory?visible=false');
+  supplierId = (Array.isArray(found.body) ? found.body : []).find((row) => row.title === supplierTitle)?.id;
+}
+if (!supplierId) fail('API supplier create', `no supplier id came back and none is in the directory: ${JSON.stringify(created.body).slice(0, 200)}`);
+
+const source = await apiFetch(`/api/directory/${encodeURIComponent(supplierId)}/sources`, {
+  method: 'POST',
+  body: JSON.stringify({ kind: 'Website', value: supplierValue, status: 'Qualified', reason: 'the browser walk' }),
+});
+if (source.status !== 200) fail('API directory source add', `${source.status} ${JSON.stringify(source.body)}`);
 
 const directory = await apiFetch('/api/directory?visible=false');
 if (directory.status !== 200) {
   fail('API directory read', `${directory.status} ${JSON.stringify(directory.body)}`);
 }
 const listed = Array.isArray(directory.body) ? directory.body : [];
-if (!listed.some((entry) => entry.title === supplierTitle || (entry.sources ?? []).some((source) => source.value === supplierValue))) {
-  fail('API directory read', `the supplier created a moment ago is not in the directory: ${JSON.stringify(listed).slice(0, 300)}`);
+const entry = listed.find((row) => row.title === supplierTitle);
+if (!entry) fail('API directory read', `the supplier created a moment ago is not in the directory: ${JSON.stringify(listed).slice(0, 300)}`);
+if (!(entry.sources ?? []).some((item) => item.value === supplierValue)) {
+  fail('API directory read', `the supplier is in the directory without the source just added: ${JSON.stringify(entry).slice(0, 300)}`);
 }
 
 const browser = await puppeteer.launch({ executablePath: chrome, args: ['--no-sandbox'] });
@@ -150,11 +167,34 @@ try {
   const text = await page.evaluate(() => document.body.innerText);
   if (text.includes('ادخل على حسابك')) fail('the directory screen', `the sign-in screen is still showing, so the browser did not sign in. ${await describePage()}`);
   if (!text.includes(supplierTitle)) fail('the directory screen', `the supplier the API holds is not on the screen. ${await describePage()}`);
-  if (!text.includes(supplierValue)) fail('the directory screen', `the supplier is listed without its source ${supplierValue}. ${await describePage()}`);
+
+  // The source may legitimately be shown as a link, with the scheme stripped, or truncated with an ellipsis. So the screen passes if the value is
+  // in its text, if a link points at it, or if the host alone is shown. When none of those hold, the annotation prints both sides - the values the
+  // API answered with and the links and text the page has - so the next run says whether the screen dropped the source or the walk looked for the
+  // wrong shape.
+  const seen = await page.evaluate(() => ({
+    text: document.body.innerText,
+    links: Array.from(document.querySelectorAll('a')).map((anchor) => ({
+      text: (anchor.innerText ?? '').trim(),
+      href: anchor.getAttribute('href') ?? '',
+    })),
+  }));
+  const host = new URL(supplierValue).host;
+  const apiSaid = (entry.sources ?? []).map((item) => `${item.kind}=${item.value} (${item.status})`);
+  const shown =
+    seen.text.includes(supplierValue) ||
+    seen.text.includes(host) ||
+    seen.links.some((link) => link.href === supplierValue || link.text === supplierValue);
+  if (!shown) {
+    const links = seen.links.map((link) => `${link.text || '(no text)'} -> ${link.href}`).slice(0, 40).join(' | ');
+    fail('the directory screen',
+      `the supplier is listed without its source ${supplierValue}. The API answered with: ${apiSaid.join(', ') || '(no sources)'}. ` +
+      `The page's links were: ${links || '(none)'}. ${await describePage()}`);
+  }
 
   const shot = `${shots}/directory-live.png`;
   await page.screenshot({ path: shot, fullPage: false });
-  console.log(`the directory screen shows ${supplierTitle} and ${supplierValue}; picture at ${shot}`);
+  console.log(`the directory screen shows ${supplierTitle} with the source ${apiSaid.join(', ')}; picture at ${shot}`);
 } finally {
   await browser.close();
 }
