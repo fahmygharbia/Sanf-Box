@@ -382,6 +382,7 @@ Every row above carries a notes section here, on the milestone it belongs to. Th
 
 - Started the visual acceptance sweep: twenty-four pictures (four routes at 390, 768 and 1440, light and dark) measured before each shot for a page that scrolls sideways and for images that failed to load - all twenty-four clean on both - and three of them read so far, with the rest named in evidence/SP-015-sweep.md as shot-but-unread. The same pass rendered a real PDF and read its second page: the product card prints "قُرئ" with the day the row was read, in Arabic-Indic digits, distinct from the cover's build date, which closes the gap the previous bundle left open.
 
+- Read five more of the sweep's pictures and fixed what two of them showed. The results table printed "576.00 EGP" beside "١٧ ديسمبر ٢٠٢٦" because that page carried its own price function next to the shared `money()` helper; it calls the helper now and prints "٥٧٦ ج.م". The admin supplier directory at 768 was eighteen pixels wider than its card - the page scrolled by that much and cut the last column's button - and its two action buttons were one nowrap row running seventy pixels past the cell; the table now fits that width and the buttons wrap inside the cell, the answer the directory table already had. Both are in evidence/SP-015-sweep.md with the pictures that found them.
 ### SP-015 — MVP release candidate, acceptance evidence and continuation
 - Open: nothing recorded yet.
 
