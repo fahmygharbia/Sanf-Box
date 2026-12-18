@@ -91,14 +91,31 @@ public sealed class ExportDatesTests
         Assert.DoesNotContain("دلوقتي", written, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The window sentence carries its direction, and carries nothing else hidden. A mark at each end is what makes a spreadsheet draw the
+    /// Arabic-Indic digits apart instead of on top of one another; a mark anywhere else, or a second control character, would be a change
+    /// to the sentence that nobody asked for.
+    /// </summary>
+    [Fact]
+    public void TheWindowSentenceCarriesItsDirectionAndNothingElseHidden()
+    {
+        var window = ExportDates.Window(Winter.AddDays(-7), Winter, Cairo);
+
+        Assert.Equal('\u200f', window[0]);
+        Assert.Equal('\u200f', window[^1]);
+        Assert.Equal(2, window.Count(character => character == '\u200f'));
+        Assert.DoesNotContain(window[1..^1], character => char.IsControl(character) || character == '\u200e');
+    }
+
     [Fact]
     public void AWindowIsTwoDaysAndTheGenerationIsItsOwnFact()
     {
         var window = ExportDates.Window(Winter.AddDays(-7), Winter, Cairo);
         var generated = ExportDates.Generated(Winter, Cairo);
 
-        Assert.StartsWith("من ", window, StringComparison.Ordinal);
+        Assert.StartsWith("\u200fمن ", window, StringComparison.Ordinal);
         Assert.Contains(" إلى ", window, StringComparison.Ordinal);
+        Assert.EndsWith("\u200f", window, StringComparison.Ordinal);
         Assert.StartsWith("اتبنى ", generated, StringComparison.Ordinal);
         Assert.Contains("٨:٠٤", generated, StringComparison.Ordinal);
         Assert.DoesNotContain("اتبنى", window, StringComparison.Ordinal);

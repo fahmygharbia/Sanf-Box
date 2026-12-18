@@ -72,10 +72,11 @@ settled with throwaway workbooks, each with one cell and nothing else on the she
 | A single Arabic-Indic date, "٢٨ نوفمبر ٢٠٢٦" | Garbled: so it is not the two dates meeting, not the word "إلى", and not the cover's neighbours. |
 | The same sentence with a right-to-left mark (U+200F) at each end | **Clean, on one line, Arabic-Indic digits intact.** |
 
-So the variable is the digit set as this renderer shapes it, and the sentence as the file carries it is the trigger. The remedy, if one
-is ever wanted, is one invisible character rather than a change to the document. It is recorded here and not applied: the XLSX is a
-convenience for a merchant who opens it in Excel, the buyer's readable artefact is the pack's own PDF, which this product generates
-itself, and a hidden character in an exported sentence is not something to add on the strength of one headless converter.
+So the variable is the digit set as this renderer shapes it, and the sentence as the file carries it is the trigger. **The remedy is
+applied**: `ExportDates.Window` carries a right-to-left mark at each end, so the sentence draws correctly in a spreadsheet as well as in
+the Word document and the PDF, where the character is invisible. It is one character in one function, not a change to the document's
+structure - the sentence reads the same, and the cover now renders on one line with the digits intact. `ExportDatesTests` states the
+property: a mark at each end, exactly two of them, and no other hidden character inside.
 
 The word "converter" is a description of the tool, not a verdict on it: no Excel was available to compare, so nothing here says what a
 merchant opening the file in Excel sees.

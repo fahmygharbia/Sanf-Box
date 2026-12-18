@@ -71,8 +71,15 @@ public static class ExportDates
         Digits(TimeZoneInfo.ConvertTime(instant, zone).ToString("d MMMM yyyy", Arabic));
 
     /// <summary>The days a package covers.</summary>
+    /// <summary>
+    /// The days a document covers, as one sentence. It carries a right-to-left mark at each end, and that is not decoration: a spreadsheet
+    /// renderer that lays the sentence out itself draws the Arabic-Indic digits of this line on top of one another without it, while the
+    /// same sentence with Latin digits draws cleanly and the same sentence with the mark draws cleanly too. Five throwaway workbooks
+    /// settled that the digits are the variable and the mark is the remedy (evidence/SP-015-trial.md); the character is invisible in the
+    /// Word document, in the PDF and in the cell, so the sentence reads the same everywhere and draws correctly in all three.
+    /// </summary>
     public static string Window(DateTimeOffset from, DateTimeOffset to, TimeZoneInfo zone) =>
-        $"من {Day(from, zone)} إلى {Day(to, zone)}";
+        $"\u200fمن {Day(from, zone)} إلى {Day(to, zone)}\u200f";
 
     /// <summary>When the document was written - the export's own date, never a row's.</summary>
     public static string Generated(DateTimeOffset at, TimeZoneInfo zone) => $"اتبنى {At(at, zone)}";
