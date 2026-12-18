@@ -295,6 +295,15 @@ with cases of their own:
 - **A real screen reader, a real phone, or a real merchant's file.** The accessibility pass, the capture sweep and the trial each say
   what they covered and what they did not, in their own files.
 
+## Scripts a document invokes directly
+
+A command written in a document has to work when a reader copies it. Three scripts are invoked directly rather than through an
+interpreter, and each is executable in git rather than only in somebody's working tree: `tools/test-inventory.sh` and
+`tools/capture-counts.sh` at 100755, `tools/check-evidence-counts.sh` already at 100755. The check is `git ls-tree -r HEAD tools`, which
+reports the mode the commit carries - a `chmod +x` in a working tree does not travel with the commit, and a document that tells a reader
+to run a script that answers "permission denied" is worse than one that says nothing. The scripts under `tools/a11y/`, `tools/e2e/` and
+`tools/capture/` stay 100644 on purpose: every document invokes those through `node`, so their mode is not part of the instruction.
+
 ## Reproducing it
 
 ```
