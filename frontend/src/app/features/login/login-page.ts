@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
 import { Auth } from '../../core/auth';
+import { ThemeService } from '../../core/theme';
 import { ApiError } from '../../core/models';
 
 /** The sign-in screen: one card, the brand above it, and the same answer for every refusal. */
@@ -14,12 +15,18 @@ import { ApiError } from '../../core/models';
 })
 export class LoginPage {
   private readonly auth = inject(Auth);
+  private readonly theme = inject(ThemeService);
   private readonly router = inject(Router);
 
   protected readonly email = signal('');
   protected readonly password = signal('');
   protected readonly message = signal('');
   protected readonly busy = signal(false);
+
+  /** The bar lockup for the current theme, root-absolute for the same reason the bar's is. */
+  protected lockup(): string {
+    return this.theme.isDark() ? '/sanfbox-lockup-bar-28-dark.svg' : '/sanfbox-lockup-bar-28.svg';
+  }
 
   protected submit(): void {
     const email = this.email().trim();

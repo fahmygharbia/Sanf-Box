@@ -26,7 +26,7 @@ public sealed class PackWriterTests
         var text = body!.InnerText;
         Assert.Contains("Sanf Box", text, StringComparison.Ordinal);
         Assert.Contains("اسكوتر للاطفال", text, StringComparison.Ordinal);
-        Assert.Contains("1000", text, StringComparison.Ordinal);
+        Assert.Contains("١٠٠٠", text, StringComparison.Ordinal);
         Assert.Contains("—", text, StringComparison.Ordinal);
     }
 
@@ -146,7 +146,7 @@ public sealed class PackWriterTests
     [Fact]
     public void PriceFormattingKeepsTheCurrencyWithTheNumber()
     {
-        Assert.Equal("1000 جنيه مصري", PackText.Price(new SanfBox.Domain.Catalogue.Money(1000m, "EGP")).Replace("\u200E", string.Empty, StringComparison.Ordinal));
+        Assert.Equal("١٠٠٠ جنيه مصري", PackText.Price(new SanfBox.Domain.Catalogue.Money(1000m, "EGP")).Replace("\u200E", string.Empty, StringComparison.Ordinal));
         Assert.Equal("ريال سعودي", PackText.CurrencyWord("SAR"));
     }
 

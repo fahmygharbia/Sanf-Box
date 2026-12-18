@@ -1,7 +1,8 @@
 <div class="login-shell">
   <div class="login-brand">
-    <span class="mark">SB</span>
-    <span class="name">Sanf Box</span>
+    <!-- The same drawn lockup the bar uses, not initials standing in for it: the sign-in screen is the first thing a new user
+         reads, and it was the one screen printing "SB" beside the wordmark instead of the wordmark itself. -->
+    <img class="lockup" [src]="lockup()" width="112" height="28" alt="Sanf Box" />
   </div>
 
   <form class="card login-card" (ngSubmit)="submit()">

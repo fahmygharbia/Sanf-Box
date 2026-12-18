@@ -2612,6 +2612,21 @@ button.ghost.danger-text {
   .table-wrap table.results th:nth-child(7) {
     width: 128px;
   }
+
+  /* The five columns share the row in proportion rather than by percentage of a table that is no longer nine columns wide: the
+     base rules add up to less than the width at this breakpoint, and the slack went to the last column, which left the stock
+     sitting at the right edge of a wide empty cell. */
+  .table-wrap table.results th:nth-child(2) {
+    width: 38%;
+  }
+
+  .table-wrap table.results th:nth-child(3) {
+    width: 22%;
+  }
+
+  .table-wrap table.results th:nth-child(6) {
+    width: 18%;
+  }
 }
 
 @media (max-width: 900px) {

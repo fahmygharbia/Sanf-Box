@@ -26,6 +26,17 @@ product card, and its product-data group carries "قُرئ ١٠ ديسمبر ٢�
 the code, the category and the availability, and different from the build date on the cover. That closes the one thing the previous
 bundle left proven only by the shared function.
 
+## What the sweep found, and what was fixed with it
+
+Reading the PDF page found the defect that mattered: the document printed its dates in Arabic-Indic digits and its money in Latin
+ones - "1000 جنيه مصري" beside "١٧ ديسمبر ٢٠٢٦". `PackText.Price` and `PackText.Number` now fold their digits through the same rule
+the dates use, so the Word card, the PDF card and the workbook all print "١٠٠٠ جنيه مصري" and "١٢". Four document tests had the old
+Latin form written into them; they now assert the rule rather than the previous behaviour, and one of them (the header band) had to
+learn that a row's position is "١" and not "1".
+
+The sign-in screen was printing the initials "SB" beside the wordmark instead of the drawn lockup - the one screen in the product
+that did. It uses the same theme-aware lockup the bar uses now.
+
 ## What this sweep does not cover
 
 The remaining twenty-one pictures, the `/admin` screens beyond the supplier directory (package, jobs, cache, access, email, settings),

@@ -59,11 +59,11 @@ public sealed class RtlLayoutTests
 
         // The card header is the paragraph that opens with the row number: number, then name, then status.
         var header = body.Descendants<Paragraph>()
-            .First(paragraph => paragraph.InnerText.StartsWith("1 ", StringComparison.Ordinal));
+            .First(paragraph => paragraph.InnerText.StartsWith("١ ", StringComparison.Ordinal));
         var runs = header.Descendants<Run>().Select(run => run.InnerText).ToList();
 
         Assert.Equal(3, runs.Count);
-        Assert.StartsWith("1", runs[0], StringComparison.Ordinal);
+        Assert.StartsWith("١", runs[0], StringComparison.Ordinal);
         Assert.Contains("اسكوتر", runs[1], StringComparison.Ordinal);
         Assert.Contains("نص", runs[2], StringComparison.Ordinal);
         Assert.Equal(JustificationValues.Start, header.ParagraphProperties!.Justification!.Val!.Value);
@@ -76,7 +76,7 @@ public sealed class RtlLayoutTests
         var price = PackText.Price(new SanfBox.Domain.Catalogue.Money(1000m, "EGP"));
 
         Assert.DoesNotContain('\u200E', price);
-        Assert.StartsWith("1000", price, StringComparison.Ordinal);
+        Assert.StartsWith("١٠٠٠", price, StringComparison.Ordinal);
         Assert.EndsWith("جنيه مصري", price, StringComparison.Ordinal);
     }
 }

@@ -161,13 +161,19 @@ public static class PackText
     /// The amount then its currency, in that order, with no left-to-right marker: the digits are a number
     /// run inside Arabic text, so a right-to-left line reads "1000 جنيه مصري" from the right.
     /// </summary>
+    /// <summary>
+    /// A price as the document prints it. The digits are folded to Arabic-Indic by the same rule the dates use: a price of 1000 in
+    /// Latin digits beside a date in Arabic-Indic is one document with two number systems, and the product had exactly that in the
+    /// artefact that leaves the building. InvariantCulture decides the decimal point; the digits are the reader's.
+    /// </summary>
     public static string Price(Money? money) => money is { } value
-        ? value.Amount.ToString("0.##", CultureInfo.InvariantCulture)
+        ? SanfBox.Domain.Exporting.ExportDates.Digits(value.Amount.ToString("0.##", CultureInfo.InvariantCulture))
           + (value.Currency is { } code && CurrencyWord(code) is { Length: > 0 } word ? " " + word : string.Empty)
         : "—";
 
+    /// <summary>A count, in the digits an Arabic page reads. See <see cref="Price"/> for why.</summary>
     public static string Number(int? value) => value is { } number
-        ? number.ToString(CultureInfo.InvariantCulture)
+        ? SanfBox.Domain.Exporting.ExportDates.Digits(number.ToString(CultureInfo.InvariantCulture))
         : "—";
 
     public static string Status(DataStatus status) => status switch
