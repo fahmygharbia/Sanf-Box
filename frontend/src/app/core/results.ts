@@ -22,6 +22,9 @@ export interface ResultFilters {
 export interface ResultRow {
   offerId: string;
   supplierId: string;
+
+  /** The supplier's name. Null when its row is gone, and the screen says so rather than printing the id as a name. */
+  supplier: string | null;
   productId: string | null;
   title: string | null;
   category: string | null;

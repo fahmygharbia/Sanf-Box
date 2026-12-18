@@ -605,12 +605,12 @@ button[disabled] {
 /* The results table has nine columns and the product and the supplier are the two that carry words, so they are given their
    share explicitly instead of an equal ninth each. The table keeps a width it can be read at and the wrapper scrolls. */
 .table-wrap table.results th:nth-child(1) { width: 44px; }
-.table-wrap table.results th:nth-child(2) { width: 20%; }
+.table-wrap table.results th:nth-child(2) { width: 16%; }
 .table-wrap table.results th:nth-child(3) { width: 12%; }
 .table-wrap table.results th:nth-child(4) { width: 10%; }
 .table-wrap table.results th:nth-child(5) { width: 9%; }
 .table-wrap table.results th:nth-child(6) { width: 13%; }
-.table-wrap table.results th:nth-child(7) { width: 8%; }
+.table-wrap table.results th:nth-child(7) { width: 12%; }
 .table-wrap table.results th:nth-child(8) { width: 15%; }
 .table-wrap table.results th:nth-child(9) { width: 12%; }
 

@@ -108,6 +108,7 @@ public sealed class RouteShapeTests
         var row = new SanfBox.Application.Catalogue.OfferSearchRow(
             "offer-1",
             "supplier-1",
+            "توريد طارق",
             "product-1",
             "شاي كشري ٢٥٠ جرام",
             "مواد غذائية",
@@ -125,6 +126,14 @@ public sealed class RouteShapeTests
 
         AssertSameKeys("/api/catalogue/results", SanfBox.Api.RouteShapes.Results(found));
         AssertSameKeys("/api/catalogue/results#row", SanfBox.Api.RouteShapes.ResultRow(row));
+
+        // The row must carry the supplier's name, and it must not be the id: a column headed "supplier" that prints
+        // "supplier-1" is the defect this key exists to prevent, and it reached a screenshot once.
+        using var serialised = JsonDocument.Parse(JsonSerializer.Serialize(SanfBox.Api.RouteShapes.ResultRow(row), Json));
+        var supplier = serialised.RootElement.GetProperty("supplier").GetString();
+        Assert.Equal("توريد طارق", supplier);
+        Assert.NotEqual(row.SupplierId, supplier);
+        Assert.False(string.IsNullOrWhiteSpace(supplier));
     }
 
     [Fact]

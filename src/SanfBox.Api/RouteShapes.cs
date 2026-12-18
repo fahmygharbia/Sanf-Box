@@ -60,6 +60,9 @@ internal static class RouteShapes
     {
         offerId = row.OfferId,
         supplierId = row.SupplierId,
+
+        // The name the merchant reads. The id stays beside it for the screen's fallback, not for display.
+        supplier = row.SupplierTitle,
         productId = row.ProductId,
         title = row.Title,
         category = row.Category,

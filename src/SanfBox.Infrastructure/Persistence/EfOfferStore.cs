@@ -531,6 +531,14 @@ public sealed class EfOfferStore : IOfferStore
             .ConfigureAwait(false);
 
         var productIds = page.Where(offer => offer.ProductId != null).Select(offer => offer.ProductId!).Distinct().ToList();
+        // The supplier's name, read once for the page rather than per row: a results screen that prints an id where a
+        // merchant expects a name is showing its plumbing.
+        var supplierIds = page.Select(offer => offer.SupplierId).Distinct().ToList();
+        var supplierTitles = await context.Suppliers.AsNoTracking()
+            .Where(supplier => supplierIds.Contains(supplier.Id))
+            .ToDictionaryAsync(supplier => supplier.Id, supplier => supplier.Title, cancellationToken)
+            .ConfigureAwait(false);
+
         var productsById = await context.CatalogueProducts.AsNoTracking()
             .Where(product => productIds.Contains(product.Id))
             .ToDictionaryAsync(product => product.Id, cancellationToken)
@@ -549,9 +557,12 @@ public sealed class EfOfferStore : IOfferStore
 
             productsById.TryGetValue(offer.ProductId ?? string.Empty, out var product);
 
+            supplierTitles.TryGetValue(offer.SupplierId, out var supplierTitle);
+
             rows.Add(new OfferSearchRow(
                 offer.Id,
                 offer.SupplierId,
+                supplierTitle,
                 offer.ProductId,
                 product?.Title,
                 product is null ? null : product.ApprovedCategory ?? product.SourceCategory,

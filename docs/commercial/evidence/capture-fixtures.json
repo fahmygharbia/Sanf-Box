@@ -62,6 +62,7 @@
     "/api/catalogue/results#row": [
       "offerId",
       "supplierId",
+      "supplier",
       "productId",
       "title",
       "category",

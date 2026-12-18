@@ -44,6 +44,12 @@ public sealed record OfferSearch
 public sealed record OfferSearchRow(
     string OfferId,
     string SupplierId,
+
+    /// <summary>
+    /// The supplier's name, so a screen never has to print an identifier in a column headed "supplier". Null when the
+    /// supplier row is gone: the screen then says so rather than inventing a name.
+    /// </summary>
+    string? SupplierTitle,
     string? ProductId,
     string? Title,
     string? Category,

@@ -141,8 +141,8 @@ createServer(async (request, response) => {
       more: false,
       unlinked: 0,
       rows: [
-        { offerId: 'offer-1', supplierId: 'supplier-1', productId: 'product-1', title: 'شاي كشري ٢٥٠ جرام', category: 'مواد غذائية', sku: 'TEA-250', variant: null, unit: 'كرتونة', price: 576, currency: 'EGP', stock: 'متاح', stockQuantity: 40, readAt: '2026-12-17T18:40:00+02:00', source: 'https://elmasry-market.example/tea' },
-        { offerId: 'offer-2', supplierId: 'supplier-1', productId: 'product-2', title: 'سكر ١ كيلو', category: 'مواد غذائية', sku: 'SUG-1', variant: null, unit: 'كرتونة', price: 420, currency: 'EGP', stock: 'متاح', stockQuantity: 12, readAt: '2026-12-17T18:40:00+02:00', source: '@tarek-wholesale' },
+        { offerId: 'offer-1', supplierId: 'supplier-1', supplier: 'توريد طارق', productId: 'product-1', title: 'شاي كشري ٢٥٠ جرام', category: 'مواد غذائية', sku: 'TEA-250', variant: null, unit: 'كرتونة', price: 576, currency: 'EGP', stock: 'متاح', stockQuantity: 40, readAt: '2026-12-17T18:40:00+02:00', source: 'https://elmasry-market.example/tea' },
+        { offerId: 'offer-2', supplierId: 'supplier-1', supplier: 'توريد طارق', productId: 'product-2', title: 'سكر ١ كيلو', category: 'مواد غذائية', sku: 'SUG-1', variant: null, unit: 'كرتونة', price: 420, currency: 'EGP', stock: 'متاح', stockQuantity: 12, readAt: '2026-12-17T18:40:00+02:00', source: '@tarek-wholesale' },
       ],
     });
   }

@@ -78,6 +78,7 @@ public sealed class PublishedPackageTests
         var fromSearch = PublishedRows.FromSearch(new OfferSearchRow(
             OfferId: "offer-1",
             SupplierId: "supplier-1",
+            SupplierTitle: "توريد طارق",
             ProductId: "product-1",
             Title: entry.Name,
             Category: entry.Category,
