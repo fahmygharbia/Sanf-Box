@@ -95,6 +95,29 @@ The lesson is the one this file already carries in another form: a stub that ans
 screen nobody will see. It is worth saying plainly that the doubled at-sign the product did have lived in the directory-source write
 path, which is a different list, and is fixed and tested there.
 
+## What stands behind each picture: the stub against the route
+
+Every picture in this sweep is drawn from a stub (`/tmp/ordersstub.mjs`, outside the repository) that answers the routes the screens
+read. A picture is worth what its stub is worth, so here is the comparison for every route the sweep touches. The comparison is against
+the response object each route builds, read in `src/SanfBox.Api/Program.cs` at the line named; it is not a captured response from a
+running API, because the API needs a database this machine does not have. No test in the repository asserts these payload shapes, so the
+route source is the only authority available here.
+
+| Route | The route's own answer | Verdict |
+|---|---|---|
+| `/api/auth/me` | `Program.cs:696` sends `email, role, allowance, used, remaining` | **Was wrong, corrected.** The stub sent `id, email, role, name` - two keys the route never sends - and left out the three numbers. Every `/login` picture taken before the correction rests on that stub. |
+| `/api/orders` | `PilotOrderViews.Of`, `Program.cs:4936`, sends the stub's twelve keys plus `settlement` and `refund` | **Was wrong, corrected.** The stub left both blocks out, including on a refunded order where the route always sends one. No orders picture has been taken yet. |
+| `/api/packages/drafts` | `PackageDraftView`, `Program.cs:4382` | Matches field for field. |
+| `/api/suppliers?kind=` | `SupplierView`, `Program.cs:4826` | Matches; the stub now honours the `kind` filter and sends the value the route stores. |
+| `/api/suppliers/{id}/contacts` | the contacts route, `Program.cs:2242` | Matches, including the `compose` sentence and the `state` values. |
+| `/api/catalogue/results` | the results route, `Program.cs:3450` | Matches field for field. |
+| `/api/packs/recent` | the route at `Program.cs:4108` | Keys match. The stub's `value` carried an at-sign the cache does not store; corrected. |
+
+So of the four routes the sweep has photographed, `/suppliers` and `/admin/suppliers` rest on a verified stub, `/results` rests on two
+verified stubs, and `/login` rested on one that sent the wrong keys - corrected after those pictures were taken, which is why the login
+pictures in this sweep are marked as taken against a stub that was later found wrong. Every picture taken from now on is against the
+corrected stub.
+
 ## What this sweep does not cover
 
 The remaining twenty-one pictures, the `/admin` screens beyond the supplier directory (package, jobs, cache, access, email, settings),
