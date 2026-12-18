@@ -13,7 +13,7 @@ width or theme.
 Read and checked by eye so far: `sweep-login-390-light`, `sweep-login-1440-dark`, `sweep-admin-suppliers-390-light`,
 `sweep-admin-suppliers-768-light`, `sweep-results-768-light`, `sweep-results-390-light`, `sweep-results-1440-dark`,
 `sweep-suppliers-390-light`, `sweep-suppliers-1440-dark`, and the sign-in screen again after its lockup was removed from the card. The
-other fourteen were shot and measured but not yet read. This file will be updated as they are read; a sweep is not complete because the
+other fifteen were shot and measured but not yet read. This file will be updated as they are read; a sweep is not complete because the
 pictures exist.
 
 What the three read pictures showed: the lockup draws at every size, the sign-in card centres itself at 1440 and fills the width at 390
