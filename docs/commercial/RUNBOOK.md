@@ -13,17 +13,26 @@ Two things, and they must be backed up together or a restored system looks healt
 | The database | `ConnectionStrings:SanfBox`, or `SANF_DB_CONNECTION` in the environment, which wins when both are set | Accounts, suppliers, the pack cache rows, provider credentials, email templates and reset tokens |
 | The pack files | the `packs` folder beside the application (`PackFileStore.BesideApp`, `src/SanfBox.Infrastructure/Storage/PackFileStore.cs`) | The built Word, PDF and workbook files the downloads hand over |
 
-The database tables the app creates, from the migration designer (`src/SanfBox.Infrastructure/Migrations/Postgres/…PackCache.Designer.cs`):
-`Accounts`, `EmailProviders`, `EmailTemplates`, `PackCache`, `Packs`, `PasswordResetTokens`, `ProviderCredentials`, `Suppliers`.
+The tables the app creates are the migrations, not a list copied into this file: thirty of them in
+`src/SanfBox.Infrastructure/Migrations/SqlServer` and the same set in `…/Postgres`, each with its designer beside it. A list written
+here went stale once already - it named eight tables and the schema had grown to suppliers, sources, contacts, offers and their
+revisions, catalogue products and variants, jobs, import runs, the content cache, provider usage and calls, operator actions,
+package drafts, publications, orders and account usage. When in doubt, read the migrations directory; it cannot disagree with the
+schema.
 
 Pack files are addressed by their own content hash: a file is named `<sha256>.<ext>`, written to a `.part` name and moved into
 place, so a half-written file is never served, and the same bytes saved twice land on the same path. That has one consequence
 worth knowing before a restore: a missing pack file is not corruption the app notices, it is a download that answers 404 for a
 cached row until the pack is built again. The row survives the file, never the other way round.
 
-Provider credentials live in `ProviderCredentials` in the database, not in the environment. A restored database therefore
-carries the keys with it — which is a reason to treat a database dump as a secret, not a reason to keep a second copy of the
-keys in a settings file.
+Provider credentials live in `ProviderCredentials` in the database, not in the environment, and the file a buyer is delivered is
+kept with the order rather than rebuilt on demand. A restored database therefore carries the provider keys and every delivered
+buyer document with it — which is a reason to treat a database dump as a secret, not a reason to keep a second copy of the keys in
+a settings file.
+
+The master key is the exception in the other direction: it is never in the database. A dump restored onto a host with a different
+`Security:MasterKey` starts, serves, and fails to read any stored provider credential. Keep the key with the deployment's other
+secrets, not with the dump.
 
 ## Configuration
 
@@ -31,12 +40,29 @@ keys in a settings file.
 | --- | --- | --- | --- |
 | Database | `SANF_DB_CONNECTION`, else `ConnectionStrings:SanfBox` | none: every `/api` route except `/api/health` answers 503 and says which two places to set it (`src/SanfBox.Api/Program.cs`) | Everything that reads or writes |
 | Export time zone | `SANF_EXPORT_TIMEZONE` | `Africa/Cairo` | The zone every exported date is printed in, through `ExportDates` |
+| Master key | `Security:MasterKey` | none: readiness fails without it | Encrypts provider credentials at rest. It is not in the database, so a restore without it leaves the stored keys unreadable and they have to be entered again |
+| Owner account | `Accounts:OwnerEmail` | none: readiness fails without it | The one address that signs in as the owner. There is no first-come owner, and the owner cannot be demoted, stopped or deleted |
+| Migrations at startup | `Database:AutoMigrate` | on in Development, off everywhere else | Set `true` to apply pending migrations when the API starts, or `false` and run `dotnet ef database update` yourself. Production stays explicit because two instances migrating together is a real race |
+| Password-reset link | `Accounts:ResetLinkBase` | `http://localhost:4200/reset` | The address the reset email links to. It is the screen's address, not the API's, because the API has no reset page |
+| Imported files | `Importing:Files:Root` | the app's own working folder | Where an uploaded file is kept while it is being read |
+| Upload ceiling | `Importing:MaxUploadBytes` | the configured default | The largest file an import accepts |
+| Per-account ceilings | `Quotas:Sources`, `Quotas:Rows`, `Quotas:Images`, `Quotas:ExportsPerHour`, `Quotas:ParallelBuilds` | finite defaults, never unlimited | Each is clamped to a range rather than accepted as given, so an absent value means the default and an absurd one means the nearest end |
 | Provider keys | the `ProviderCredentials` table | none: the vision path is off until a key is stored | Which reader a pack build uses |
-| Vision limits | `vision.MaxCallsPerDay`, `vision.MaxConcurrentCalls` in configuration | the configured defaults | The provider budget a build may spend |
+| Vision limits | `vision.MaxCallsPerDay`, `vision.MaxConcurrentCalls` in configuration | 200 calls a day, 2 at once | The provider budget a build may spend |
+| Buyer page settings | `Pilot:MoneyDestination`, `Pilot:SupportAddress` | none | A buyer's link is not issued while either is unset: the route refuses with a conflict naming the missing setting rather than showing a placeholder a buyer might act on. Set both before the first link |
+| Fixture seeding | `Pilot:FixtureSeeding` | off | Opens a route that can backdate an order's payment, for the capture environment only. It must stay unset on any host a buyer can reach, and the route answers 404 - not 403 - when it is off, so it does not announce itself |
 
-`/api/health` answers `{"status":"ok"}` with no database configured. That is deliberate — it is a liveness answer, not a
-readiness one — so a deployment check that only calls `/api/health` will call a database-less instance healthy. Call
-`/api/auth/me` (which needs a session) or any other `/api` route to prove the database is wired.
+`Two health routes, and they answer different questions (`src/SanfBox.Api/Program.cs`, `src/SanfBox.Api/Readiness.cs`):
+
+- `/api/health/live` answers `{"status":"ok"}` whenever the process is up. It checks nothing else, so it is the route for a
+  supervisor deciding whether to restart, and it is useless as a deployment check.
+- `/api/health` is readiness. It answers 200 only when all three of these hold: the settings are configured
+  (`ConnectionStrings:SanfBox`, `Security:MasterKey` and `Accounts:OwnerEmail`), the database answers, and the pack folder can be
+  written. When one is missing it answers 503 and names every missing part in order, so one restart fixes all of them rather than
+  one per attempt.
+
+An earlier version of this file said `/api/health` was a liveness answer that called a database-less instance healthy. That was
+true of an older build and is wrong now: the readiness route is the one a deployment checks, and a 503 from it names the reason.
 
 ## Backup
 
@@ -65,6 +91,32 @@ readiness one — so a deployment check that only calls `/api/health` will call 
    files the old one wrote without a migration of its own.
 4. Run the checks in the restore step.
 
+## After a deploy: the journey, not a route
+
+A health check proves the process can reach its dependencies. It does not prove a merchant can buy anything. The two browser walks
+are the check that does, and they run against any address rather than only in CI
+(`tools/e2e/directory-walk.mjs`, `tools/e2e/order-walk.mjs`):
+
+```
+SANF_API=https://api.example SANF_APP=https://app.example \
+SANF_OWNER_EMAIL=... SANF_OWNER_PASSWORD=... \
+SANF_CHROME=/usr/bin/google-chrome SANF_PUPPETEER=puppeteer-core \
+  node tools/e2e/directory-walk.mjs
+
+SANF_API=https://api.example SANF_APP=https://app.example \
+SANF_OWNER_EMAIL=... SANF_OWNER_PASSWORD=... \
+SANF_CHROME=/usr/bin/google-chrome SANF_PUPPETEER=puppeteer-core \
+  node tools/e2e/order-walk.mjs
+```
+
+The first creates a supplier and its source and checks the directory screen shows them. The second imports one product, publishes a
+package with an approved price, opens the link with its code, places and confirms an order, delivers the file, spends the download
+and checks the second attempt is refused. Both leave rows behind - a supplier, an import, a draft, a publication, an order - so run
+them against a host you are willing to have test data on, and note that the order walk needs `Pilot:MoneyDestination` and
+`Pilot:SupportAddress` set or it stops at the grant with the API's own sentence saying so.
+
+`evidence/SP-015-walks.md` says what each asserts and what neither covers.
+
 ## Tests against a real database
 
 The database suite skips when no database is configured, which is what makes it green on a machine without one. Two
@@ -77,4 +129,9 @@ environment variables change that (`tests/SanfBox.Tests.Database/LiveDatabase.cs
 ## What this runbook does not cover
 
 Hosting, DNS, TLS, the payment destination, the refund policy and the terms are owner decisions and are recorded separately
-from this repository. No step above has been executed against a real host as part of writing it.
+from this repository. No step above has been executed against a real host as part of writing it, and this repository contains no
+pipeline that would deploy one: the CI jobs build, test and walk the branch, and stop there.
+
+What has been executed, and where: the migrations apply against a real SQL Server on every CI run, the API starts against a fresh
+database and answers its readiness check, and both walks pass in the same job (`evidence/SP-015-walks.md`, run 50307649319). What
+has not: a backup, a restore, an upgrade of a database with rows in it under load, and any of it on a host with a name.
