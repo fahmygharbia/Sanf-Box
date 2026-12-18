@@ -10,11 +10,8 @@ width or theme.
 
 ## What has been read, and what has only been shot
 
-Read and checked by eye so far: `sweep-login-390-light`, `sweep-login-1440-dark`, `sweep-admin-suppliers-390-light`,
-`sweep-admin-suppliers-768-light`, `sweep-results-768-light`, `sweep-results-390-light`, `sweep-results-1440-dark`,
-`sweep-suppliers-390-light`, `sweep-suppliers-1440-dark`, and the sign-in screen again after its lockup was removed from the card. The
-other fifteen were shot and measured but not yet read. This file will be updated as they are read; a sweep is not complete because the
-pictures exist.
+Which of them has been read is no longer a sentence in this file: it is a row in [SP-015-captures.md](SP-015-captures.md), one row per
+picture, with what each read found. This file keeps the findings and the reasons; the table keeps the state.
 
 What the three read pictures showed: the lockup draws at every size, the sign-in card centres itself at 1440 and fills the width at 390
 without a sideways shift, the dark theme is the dark palette rather than a light page with dark text, the admin navigation wraps into a
@@ -153,11 +150,9 @@ dates on one line and the buttons in two rows inside their cell; at 1024 the tab
 
 ## What this sweep does not cover
 
-All twenty-four pictures have been read, several of them re-shot after a fix and read again. What is left is a list, not a number:
-eight pictures captured at 1440 light and not yet read (`admin-orders`, `admin-cache`, `admin-jobs`, `admin-package`,
-`admin-settings`, `admin-access`, `admin-import`, `admin-email`); four screens with no capture at any width (`/admin/directory`,
-`/admin/email/template`, `/p/{token}`, `/o/{token}`); every `/admin` screen at 390, at 768 and in dark; the accessibility pass; and
-the bounded capacity and cost test. Nothing here is a claim that those are correct.
+What is left is in the table: [SP-015-captures.md](SP-015-captures.md). Its rows carry whether a picture exists, whether the stub
+answers the screen's routes, whether it has been read and what the read found; this file carries only the findings. Nothing here is a
+claim that an unread picture is correct.
 
 ### Read since: `/admin/orders` at 1440 light
 
