@@ -433,6 +433,130 @@ jobs:
           path: database.log
           if-no-files-found: warn
 
+  browser-walk:
+    name: Browser walk
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # GATE. The sweep photographed every screen against a stub, which proves the layout and proves nothing about the API behind it. This job runs
+    # the real API against a real database, serves the built screen in front of it, and drives the journey a picture cannot: the directory screen
+    # showing a supplier that exists only because the API created it. It is new, and a red run here while it settles is the job being born rather
+    # than the product regressing - the report says which.
+    env:
+      DOTNET_NOLOGO: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+      MSSQL_SA_PASSWORD: "Sanf!Ci2026Pass"
+      SANF_OWNER_EMAIL: "owner@example.com"
+      SANF_OWNER_PASSWORD: "owner-password-1"
+      SANF_API: "http://127.0.0.1:5080"
+      SANF_APP: "http://127.0.0.1:4200"
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: "Sanf!Ci2026Pass"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P $MSSQL_SA_PASSWORD -C -Q 'SELECT 1' -b"
+          --health-interval 10s --health-timeout 5s --health-retries 30 --health-start-period 30s
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.405"
+
+      - name: Restore
+        run: dotnet restore SanfBox.slnx
+
+      - name: Build
+        run: dotnet build SanfBox.slnx --no-restore --configuration Release
+
+      - name: Create the walk's database
+        run: |
+          docker exec ${{ job.services.sqlserver.id }} /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b \
+            -Q "IF DB_ID('sanf_walk') IS NULL CREATE DATABASE sanf_walk;"
+
+      - name: Start the API
+        run: |
+          ConnectionStrings__SanfBox="Server=127.0.0.1,1433;Database=sanf_walk;User Id=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True;Encrypt=False" \
+          Security__MasterKey="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" \
+          Accounts__OwnerEmail="$SANF_OWNER_EMAIL" \
+          Database__AutoMigrate="true" \
+          ASPNETCORE_URLS="$SANF_API" \
+          ASPNETCORE_ENVIRONMENT="Production" \
+            dotnet run --project src/SanfBox.Api --no-build --configuration Release > api.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS "$SANF_API/api/health" >/dev/null 2>&1; then
+              echo "the API answered on attempt ${attempt}"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::the API never answered on $SANF_API/api/health"
+          tail -60 api.log
+          exit 1
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build the screen
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Serve the screen in front of the API
+        run: |
+          node tools/e2e/serve.mjs > serve.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS "$SANF_APP/" >/dev/null 2>&1; then
+              echo "the screen is served on attempt ${attempt}"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::the static server never answered on $SANF_APP"
+          cat serve.log
+          exit 1
+
+      - name: Install the browser driver
+        run: npm install --no-save --no-package-lock puppeteer-core@24
+
+      - name: The directory screen, against the running API
+        env:
+          SANF_CHROME: /usr/bin/google-chrome
+          SANF_PUPPETEER: puppeteer-core
+          SANF_SHOTS: ${{ runner.temp }}/shots
+        run: node tools/e2e/directory-walk.mjs
+
+      - name: The API log and the pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-walk
+          path: |
+            api.log
+            serve.log
+            ${{ runner.temp }}/shots
+          if-no-files-found: warn
+
+      - name: The API's own words when the walk failed
+        if: failure()
+        run: |
+          echo "### the API log" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -80 api.log >> "$GITHUB_STEP_SUMMARY" 2>&1 || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
   frontend:
     name: Build the screen
     runs-on: ubuntu-latest
