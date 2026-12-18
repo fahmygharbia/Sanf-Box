@@ -168,11 +168,39 @@ jobs:
 
       # GATE. Both engines have to answer before any test runs: a container that never came up would otherwise be
       # discovered as a wall of failing tests, or worse, as a job that looks like it tested something.
+      # GATE, and the one that makes every later red readable. The service health check says the container is up; it does
+      # not say a client can log in. CI #227 died with SqlClient login failures and process exit 1 before any test ran, and
+      # the report said only that no test could be named - which is true and useless. So the engine has to answer over the
+      # same road the tests use, from the runner rather than from inside the container, with a bounded wait and a failure
+      # that names which engine never answered.
       - name: Confirm both engines answer
+        env:
+          SANF_TEST_SQLSERVER: "Server=127.0.0.1,1433;Database=sanf_ci;User Id=sa;Password=${{ env.MSSQL_SA_PASSWORD }};TrustServerCertificate=True;Encrypt=False"
         run: |
-          docker exec ${{ job.services.postgres.id }} pg_isready -U postgres -d sanf_ci
-          docker exec ${{ job.services.sqlserver.id }} /opt/mssql-tools18/bin/sqlcmd \
-            -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -Q "SELECT 1"
+          set -o pipefail
+          echo "waiting for postgres"
+          for attempt in $(seq 1 30); do
+            if docker exec ${{ job.services.postgres.id }} pg_isready -U postgres -d sanf_ci; then
+              echo "postgres answered on attempt ${attempt}"
+              break
+            fi
+            [ "${attempt}" -eq 30 ] && { echo "::error::postgres never answered after 30 attempts"; exit 1; }
+            sleep 4
+          done
+
+          echo "waiting for sql server, over the road the tests use"
+          for attempt in $(seq 1 30); do
+            if docker exec ${{ job.services.sqlserver.id }} /opt/mssql-tools18/bin/sqlcmd \
+                 -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -Q "SELECT 1" >/dev/null 2>&1 \
+               && (exec 3<>/dev/tcp/127.0.0.1/1433) 2>/dev/null; then
+              echo "sql server answered on attempt ${attempt}"
+              break
+            fi
+            [ "${attempt}" -eq 30 ] && { echo "::error::sql server never accepted a connection on 127.0.0.1:1433 after 30 attempts"; exit 1; }
+            sleep 4
+          done
+
+          echo "both engines answered; the tests are next"
 
       # GATE. Every test in the project skips when no database is configured, and CI is not allowed to skip:
       # SANF_REQUIRE_LIVE_DB=1 turns a missing connection into a failure, and the count check below catches a
@@ -259,7 +287,13 @@ jobs:
 
               remainder = match.group(1)
               named = name_like.search(remainder)
-              name = named.group(1) if named else remainder.strip()
+              if not named:
+                  # A line can carry the word "failed" without naming a test: CI #227's log says "Login failed for user 'sa'"
+                  # inside a SqlClient exception, and a reporter that took that as a test name printed "for user 'sa'." as the
+                  # failing test. No dotted identifier, no test.
+                  continue
+
+              name = named.group(1)
               if name.lower() in ("tests", "test", "to", "with"):
                   continue
 
@@ -288,10 +322,20 @@ jobs:
               if re.search(r"Assert\.|Exception|error|Error|refus|\bexpected\b|\bExpected\b", line)
           ][:8] if not failures and status not in ("0", "") else []
 
+          # Two different facts, and the summary must not blur them: a test failed, or the job died before any test ran. A log
+          # with no test-run summary in it is the second one - CI #227 printed SqlClient login failures and process exit 1, and
+          # "no failing test could be named" was true, useless, and indistinguishable from a real assertion failure.
+          tests_ran = bool(re.search(r"Test run summary|total: *\d+", text))
+
           summary = os.environ.get("GITHUB_STEP_SUMMARY")
           if summary:
               with open(summary, "a", encoding="utf-8") as handle:
-                  handle.write("### Database job: test exit status " + status + ", " + str(len(failures)) + " failure line(s) found\n\n")
+                  if status not in ("0", "") and not tests_ran:
+                      handle.write("### Database job: no test failed - the job died before the tests ran (exit " + status + ")\n\n")
+                  elif failures:
+                      handle.write("### Database job: a test failed and is named below (exit " + status + ")\n\n")
+                  else:
+                      handle.write("### Database job: test exit status " + status + ", " + str(len(failures)) + " failure line(s) found\n\n")
                   for name, block in failures[:10]:
                       handle.write("**" + name + "**\n\n```\n" + "\n".join(block[:6]) + "\n```\n\n")
                   if reasons:
@@ -308,7 +352,10 @@ jobs:
               print("::error title=Database job: a failing test did not name itself::" + escape(reason[:900]))
 
           if not failures and status not in ("0", ""):
-              print("::error title=Database job: no failing test could be named (exit " + escape(status) + ")::" + escape(tail or "database.log was not written"))
+              if tests_ran:
+                  print("::error title=Database job: tests ran, no failing test could be named (exit " + escape(status) + ")::" + escape(tail or "database.log was not written"))
+              else:
+                  print("::error title=Database job: no test failed - the job died before the tests ran (exit " + escape(status) + ")::" + escape(tail or "database.log was not written"))
 
           if status not in ("0", "") or failures:
               raise SystemExit(1)
