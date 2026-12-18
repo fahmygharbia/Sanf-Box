@@ -28,27 +28,31 @@ public sealed class PackStore
         ArgumentNullException.ThrowIfNull(result);
         var id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
         var writer = new PackWriter();
-        var docx = writer.WriteAsync(result.Document, result.Pictures, PackFormat.Docx, CancellationToken.None)
+
+        // A withdrawn row is not sold: the files are written from the document without it. The summary keeps it, marked, so the
+        // queue shows what happened to it.
+        var document = SanfBox.Application.Building.WithdrawnRows.Without(result.Document, result.Withdrawn);
+        var docx = writer.WriteAsync(document, result.Pictures, PackFormat.Docx, CancellationToken.None)
             .GetAwaiter()
             .GetResult();
-        var pdf = writer.WriteAsync(result.Document, result.Pictures, PackFormat.Pdf, CancellationToken.None)
+        var pdf = writer.WriteAsync(document, result.Pictures, PackFormat.Pdf, CancellationToken.None)
             .GetAwaiter()
             .GetResult();
-        var xlsx = writer.WriteAsync(result.Document, result.Pictures, PackFormat.Xlsx, CancellationToken.None)
+        var xlsx = writer.WriteAsync(document, result.Pictures, PackFormat.Xlsx, CancellationToken.None)
             .GetAwaiter()
             .GetResult();
 
         // The day on the name is the day the pack was built, not the day someone opened the screen.
-        var name = PackFileName.For(result.Document.Supplier.Title, result.Document.GeneratedAt, "docx");
-        _packs[id] = new BuiltPack(docx, pdf, xlsx, name, accountId, result.Document.Supplier.Title, result.Document.GeneratedAt);
+        var name = PackFileName.For(document.Supplier.Title, document.GeneratedAt, "docx");
+        _packs[id] = new BuiltPack(docx, pdf, xlsx, name, accountId, document.Supplier.Title, document.GeneratedAt);
         return id;
     }
 
     public object Summary(string id, BuildPackResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
-        var document = result.Document;
-        var quality = SanfBox.Application.Building.QualitySummary.Of(document);
+        var document = SanfBox.Application.Building.WithdrawnRows.Without(result.Document, result.Withdrawn);
+        var quality = SanfBox.Application.Building.QualitySummary.Of(result.Document, result.Withdrawn);
         return new
         {
             id,

@@ -23,6 +23,9 @@ public enum RowProblem
 
     /// <summary>A person has to look at this row before it is published.</summary>
     NeedsReview,
+
+    /// <summary>The source no longer carries it: the post was deleted, hidden, or the offer was withdrawn.</summary>
+    Withdrawn,
 }
 
 /// <summary>One row and what is wrong with it, in the order the rows appear in the pack.</summary>

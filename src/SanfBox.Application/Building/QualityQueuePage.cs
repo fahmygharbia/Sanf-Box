@@ -111,58 +111,13 @@ public static class QualityQueuePage
     /// The row facts in one cached summary, or null when this pack cannot contribute to the queue: blank, unparseable, or
     /// written before the facts were carried.
     /// </summary>
-    private static IReadOnlyList<QualitySummaryRow>? Read(string? summaryJson)
-    {
-        if (string.IsNullOrWhiteSpace(summaryJson))
-        {
-            return null;
-        }
-
-        JsonNode? node;
-        try
-        {
-            node = JsonNode.Parse(summaryJson);
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return null;
-        }
-
-        if (Member(node as JsonObject, "quality") is not JsonObject quality)
-        {
-            return null;
-        }
-
-        if (Member(quality, QualitySummary.RowsMember) is not JsonArray array)
-        {
-            return null;
-        }
-
-        var facts = new List<QualitySummaryRow>(array.Count);
-
-        foreach (var item in array)
-        {
-            if (item is not JsonObject row || Member(row, "rowKey")?.GetValue<string>() is not { Length: > 0 } rowKey)
-            {
-                // A pack whose rows cannot all be read contributes nothing. Returning the rows that happen to parse would
-                // show a partial queue as if it were the whole of that pack, and the missing row could be exactly the one
-                // somebody made a decision about.
-                return null;
-            }
-
-            facts.Add(new QualitySummaryRow(
-                rowKey,
-                Member(row, "position")?.GetValue<int>() ?? 0,
-                Member(row, "name")?.GetValue<string>(),
-                Member(row, "status")?.GetValue<string>() ?? "NeedsReview",
-                Member(row, "sentence")?.GetValue<string>() ?? string.Empty,
-                Member(row, "reasons") is JsonArray reasons
-                    ? [.. reasons.Select(reason => reason?.GetValue<string>() ?? string.Empty).Where(reason => reason.Length > 0)]
-                    : []));
-        }
-
-        return facts;
-    }
+    /// <summary>
+    /// The row facts in one cached summary, or null when this pack cannot contribute to the queue. The reading itself lives on
+    /// <see cref="QualitySummary.Read"/>, because a second reader of the same JSON is how the queue and the comparison would come
+    /// to disagree about what a summary says.
+    /// </summary>
+    private static IReadOnlyList<QualitySummaryRow>? Read(string? summaryJson) =>
+        QualitySummary.Read(summaryJson)?.AllRows;
 
     /// <summary>
     /// A property by name, ignoring case. The summary is serialized without a naming policy on the path that stores it and

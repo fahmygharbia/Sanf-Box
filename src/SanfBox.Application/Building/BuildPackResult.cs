@@ -9,6 +9,12 @@ public sealed record BuildPackResult(
     /// <summary>Every post the run read, in the order it read them, before any rule touched them.</summary>
     public IReadOnlyList<SanfBox.Domain.Posts.ChannelPost> Posts { get; init; } = [];
 
+    /// <summary>
+    /// The rows a later read no longer carries: out of the files and the preview, still in the summary as rejected, because a
+    /// row that vanished is a fact somebody has to see.
+    /// </summary>
+    public IReadOnlySet<string> Withdrawn { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
     /// <summary>The path this run actually took, which is not always the one that was asked for.</summary>
     public PackMode Mode { get; init; } = PackMode.Ocr;
 

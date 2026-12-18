@@ -351,6 +351,36 @@ internal static class PackBuild
             built = built with { ReaderNote = planFailure is null ? plan.Reason : "plan-failed" };
         }
 
+        // Before anything is written: which of the rows the previous reading carried this one no longer has. That is the one
+        // input `OfferValidation` has taken since it was written and never received, and without it a post the supplier
+        // deleted kept its price in the next pack. The comparison itself refuses to answer across a different window, a
+        // partial read, or a summary too old to know when its rows were published - see WithdrawnRows.
+        if (cache is not null && probe is not null && accountId is not null)
+        {
+            try
+            {
+                var previous = await Bounded(
+                    logger,
+                    buildId,
+                    "cache-read",
+                    token => cache.FindAsync(SupplierKind.TelegramChannel, handle.Value, accountId, token),
+                    cancellationToken).ConfigureAwait(false);
+
+                var withdrawn = SanfBox.Application.Building.WithdrawnRows.Between(previous?.SummaryJson, built.Document);
+                if (withdrawn.Count > 0)
+                {
+                    built = built with { Withdrawn = withdrawn };
+                    registry?.Warn(buildId ?? string.Empty, withdrawn.Count + " صف اتسحب من المصدر ومش هينزل في الباقة");
+                }
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                // The comparison is an improvement on the pack, not a condition for building one: a cache that cannot be read
+                // leaves the pack as it was before this rule existed, and says so in the log rather than failing the build.
+                logger?.LogError(error, "Build {BuildId}: the previous reading could not be read, so no row was compared for withdrawal", buildId ?? "-");
+            }
+        }
+
         try
         {
             // The pack is stored first, so its id exists for the cached copy: a download can then be answered

@@ -70,6 +70,7 @@ public sealed record OfferValidation(ValidationStatus Status, IReadOnlyList<RowP
         RowProblem.NoUnitsPerCarton => "بلا عدد في الكرتونة",
         RowProblem.TextOnly => "من النص فقط",
         RowProblem.NeedsReview => "قيمة غير مؤكدة",
+        RowProblem.Withdrawn => "اتسحب من المصدر",
         _ => problem.ToString(),
     };
 }

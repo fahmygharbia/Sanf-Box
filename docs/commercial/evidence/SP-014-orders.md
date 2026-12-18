@@ -51,7 +51,11 @@ jobs screen uses, so it is not this screen's defect to change.
 
 ## The form's filled and error states
 
-The two states this file listed as unphotographed are photographed against the stub at 1440, and read before they were kept.
+The two states this file listed as unphotographed are photographed at 1440 and read before they were kept. **Where the pictures are:**
+they are not committed to this repository and they are not in the CI capture sweep - the sweep photographs `/admin/orders` in its
+default state only. Both were taken on the execution machine against a stub answering the routes' real shapes (a draft, a recent
+pack, and a refusal from `POST /api/orders`), and they are attached to the delivery that recorded them rather than stored here.
+That is the honest gap this section leaves: a reader of this file has the description, and the picture lives with the delivery.
 
 **Filled.** A package version chosen, the build it carries chosen, an amount typed. The three fields keep what was typed, the two
 selects print the version, the approved price and the build's source, row count and date, and `سجّل الطلب` is enabled. One thing

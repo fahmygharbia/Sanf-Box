@@ -503,3 +503,12 @@ mutation compiled and both tests failed).
 
 What this does not do yet: no build path supplies the `withdrawn` input that `OfferValidation` already accepts, so a
 withdrawn post is recorded and not yet used to reject its rows.
+
+## The withdrawal signal, which this milestone was waiting on
+
+A refresh exists so that the previous reading can be compared with the next one, and until now nothing did the comparing:
+`OfferValidation` took a `withdrawn` input and no caller passed it. The comparison is `WithdrawnRows.Between`, and it sits in the
+build path rather than in the refresh worker, because that is where the previous summary is already read for the cache probe. Its
+three refusals are the part that matters: a row outside the window the new read covered, a read that stopped at a ceiling or lost
+a page, and a summary written before rows carried their publication date all compare with nothing rather than turning "we did not
+look" into "it is gone".

@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using SanfBox.Application.Building;
 using SanfBox.Application.Catalogue;
 using SanfBox.Application.Refresh;
 using SanfBox.Application.Suppliers;
 using SanfBox.Domain.Catalogue;
+using SanfBox.Domain.Channels;
 using SanfBox.Domain.Suppliers;
 using SanfBox.Infrastructure.Persistence;
 
@@ -298,6 +300,80 @@ public abstract class CatalogueDatabaseTests : LiveDatabaseTests
         Assert.Equal("١٢ جنيه للقطعة", evidence.Excerpt);
         Assert.True(evidence.MayPublish);
         Assert.Empty(theirs);
+    }
+
+    /// <summary>
+    /// The withdrawal comparison against what the cache actually stores. The rule it protects is the window: the pack cache is
+    /// keyed by supplier and not by window, so a twenty-day reading after a forty-day one must not look as though everything
+    /// older than twenty days was withdrawn - and a row that really did disappear from inside the window must still be caught.
+    /// The dates and the window have to survive the row, which is the part only a real store can answer.
+    /// </summary>
+    [Fact]
+    public async Task AShorterWindowAfterALongerOneIsNotAMassWithdrawal()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        Assert.True(SanfBox.Domain.Channels.ChannelHandle.TryCreate("kidsworldstore", out var handle, out _));
+
+        var files = new SanfBox.Infrastructure.Storage.PackFileStore(
+            Path.Combine(Path.GetTempPath(), "sanf-withdrawn-" + Guid.NewGuid().ToString("N")));
+        var cache = new EfPackCacheStore(Context, Fixed(), files);
+
+        // A forty-day reading, stored the way a build stores it: the summary on the row, the bytes on disk.
+        var wide = WithdrawalDocument(handle, days: 40, (6540, Now.AddDays(-2)), (6541, Now.AddDays(-3)), (6542, Now.AddDays(-30)));
+        await cache.SaveAsync(
+            new PackCacheEntry(
+                "pack-wide",
+                Account,
+                SupplierKind.TelegramChannel,
+                handle.Value,
+                Signal: null,
+                ProductCount: wide.Products.Count,
+                ImageCount: 0,
+                SummaryJson: System.Text.Json.JsonSerializer.Serialize(new { quality = QualitySummary.Of(wide) }),
+                Docx: [],
+                Pdf: [],
+                BuiltAt: Now,
+                DocxPath: files.Save([1], "docx"),
+                PdfPath: files.Save([2], "pdf")),
+            cancellationToken);
+
+        var stored = await cache.FindAsync(SupplierKind.TelegramChannel, handle.Value, Account, cancellationToken);
+        Assert.NotNull(stored);
+
+        // Twenty days now: the row from thirty days ago was not asked for, so it is not a withdrawal.
+        var narrow = WithdrawalDocument(handle, days: 20, (6540, Now.AddDays(-2)), (6541, Now.AddDays(-3)));
+        Assert.Empty(WithdrawnRows.Between(stored!.SummaryJson, narrow));
+
+        // A row that really disappeared from inside the window is one, and it is named.
+        var missing = WithdrawalDocument(handle, days: 20, (6540, Now.AddDays(-2)));
+        var withdrawn = WithdrawnRows.Between(stored.SummaryJson, missing);
+        Assert.Equal([QualityQueue.RowKeyOf(narrow.Products[1])], withdrawn);
+    }
+
+    /// <summary>One product per post, so a row key names one row - which is what a real build produces.</summary>
+    private static SanfBox.Domain.Catalogue.SanfBoxDocument WithdrawalDocument(
+        SanfBox.Domain.Channels.ChannelHandle handle,
+        int days,
+        params (int Id, DateTimeOffset Published)[] posts)
+    {
+        var products = posts
+            .Select((post, index) => new ProductEntry
+            {
+                Position = index + 1,
+                Post = new SanfBox.Domain.Posts.ChannelPost(handle, post.Id, post.Published, "منتج", []),
+                Name = "منتج " + post.Id,
+                UnitPrice = new Money(100m, "EGP"),
+                Status = DataStatus.Text,
+            })
+            .ToList();
+
+        return new SanfBox.Domain.Catalogue.SanfBoxDocument(
+            new SupplierIdentity(handle, "متجر", string.Empty, [], null, null),
+            products,
+            new PackStats { Products = products.Count, PostsRead = products.Count },
+            SanfBox.Domain.Posts.ChannelPostWindow.LastDays(Now, days),
+            Now,
+            "EGP");
     }
 
     [Fact]

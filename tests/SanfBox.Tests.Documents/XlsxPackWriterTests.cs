@@ -2,6 +2,8 @@ using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using SanfBox.Application.Ports;
 using SanfBox.Domain.Catalogue;
+using SanfBox.Domain.Channels;
+using SanfBox.Domain.Posts;
 using SanfBox.Domain.Exporting;
 using SanfBox.Infrastructure.Documents;
 
@@ -50,6 +52,53 @@ public sealed class XlsxPackWriterTests
         Assert.True(category >= 0, "the workbook has no column of its own for the category");
         Assert.NotEqual(code, category);
         Assert.False(string.IsNullOrWhiteSpace(Texts(rows[1])[code]));
+    }
+
+    /// <summary>
+    /// The row a later read no longer carries is not in the workbook the buyer opens. The filtering is `WithdrawnRows.Without`
+    /// and the build hands its result to the writer; what only reading the file can show is that the row is gone from the sheet
+    /// rather than marked inside it, and that the row beside it is untouched.
+    /// </summary>
+    [Fact]
+    public async Task AWithdrawnRowIsNotInTheWorkbook()
+    {
+        Assert.True(SanfBox.Domain.Channels.ChannelHandle.TryCreate("kidsworldstore", out var handle, out _));
+        var now = new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
+
+        // One product per post, so a row key names one row - which is what a real build produces and what the comparison reads.
+        ProductEntry Row(int position, long postId, string name) => new()
+        {
+            Position = position,
+            Post = new SanfBox.Domain.Posts.ChannelPost(handle, postId, now.AddDays(-position), "منتج", []),
+            Name = name,
+            UnitPrice = new Money(100m, "EGP"),
+            Status = DataStatus.Text,
+        };
+
+        var document = new SanfBoxDocument(
+            new SupplierIdentity(handle, "متجر", string.Empty, [], null, null),
+            [Row(1, 6540, "اسكوتر للاطفال"), Row(2, 6541, "دراجة للاطفال")],
+            new PackStats { Products = 2, PostsRead = 2 },
+            SanfBox.Domain.Posts.ChannelPostWindow.LastDays(now, 20),
+            now,
+            "EGP");
+
+        // Both rows first, so the second assertion is about the withdrawal rather than about a workbook that never had rows.
+        using (var full = Open(await WorkbookAsync(document)))
+        {
+            Assert.Equal(2, SheetNamed(full, "المنتجات").Elements<Row>().Count() - 1);
+        }
+
+        var withdrawn = new HashSet<string>(StringComparer.Ordinal)
+        {
+            SanfBox.Application.Building.QualityQueue.RowKeyOf(document.Products[1]),
+        };
+
+        using var package = Open(await WorkbookAsync(SanfBox.Application.Building.WithdrawnRows.Without(document, withdrawn)));
+
+        var names = SheetNamed(package, "المنتجات").Elements<Row>().Skip(1).Select(row => Texts(row)).ToList();
+        var only = Assert.Single(names);
+        Assert.Contains("اسكوتر للاطفال", only);
     }
 
     [Fact]
