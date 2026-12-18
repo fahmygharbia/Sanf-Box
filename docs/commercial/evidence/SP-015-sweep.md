@@ -158,3 +158,17 @@ eight pictures captured at 1440 light and not yet read (`admin-orders`, `admin-c
 `admin-settings`, `admin-access`, `admin-import`, `admin-email`); four screens with no capture at any width (`/admin/directory`,
 `/admin/email/template`, `/p/{token}`, `/o/{token}`); every `/admin` screen at 390, at 768 and in dark; the accessibility pass; and
 the bounded capacity and cost test. Nothing here is a claim that those are correct.
+
+### Read since: `/admin/orders` at 1440 light
+
+One of the eight, read on 18 December. What the picture shows, and what is not yet fixed:
+
+- **The amount column wraps inside itself.** A row prints "٤٥٠.٠" and then "ج.م" on the next line, and the date beside it
+  ("١٧ ديسمبر ٢٠٢٦ ٨:١٥ م") runs to three lines. At 1440 the table has room; the two columns are simply sized for a shorter value. The
+  same for the second row's "٤٣٠.٠ ج.م". Whether the trailing ".٠" is the amount the server sent or the formatter's doing is not settled
+  by a picture, so the next step is the code, not a guess.
+- **The currency field prints Latin "EGP"** while every other screen in the product prints "ج.م" beside a number. The field is the order
+  form's default value, so a person typing an order sees the one currency spelling the rest of the product does not use.
+- **The brand lockup sits flush against the right edge** of the viewport with its mark touching it, where every other screen has a margin.
+
+None of these is closed here. The other seven pictures are still unread.
