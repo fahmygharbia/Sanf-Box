@@ -213,7 +213,11 @@ body {
   grid-template-columns: 218px minmax(0, 1fr);
   gap: 24px;
   align-items: start;
-  max-width: 1180px;
+  /* 1180 left the card 856 wide, and six columns of a table - an email, a status, an allowance with an input, a date and three action
+     buttons - do not fit in 856 without breaking somewhere. The card gets the room instead of the table losing a column: removing a
+     column takes something away from the merchant, and a wider card only changes the layout. Below 900 the sidebar moves above the
+     content and this width stops mattering. */
+  max-width: 1340px;
   margin: 0 auto;
   padding: 20px;
 }
