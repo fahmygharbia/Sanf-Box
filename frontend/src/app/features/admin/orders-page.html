@@ -57,7 +57,11 @@
 
       <label>
         <span>العملة</span>
-        <input type="text" maxlength="3" [value]="chosen().currency" (input)="setCurrency($any($event.target).value)" />
+        <input
+          type="text"
+          [value]="currencyMark(chosen().currency)"
+          (input)="setCurrency(currencyCode($any($event.target).value))"
+        />
       </label>
     </div>
 
@@ -91,7 +95,7 @@
               <td>
                 {{ order.reference }}
                 <span class="order-amount">{{ money(order.amount, order.currency) }}</span>
-                <span class="hint">{{ stamp(order.placedAt) }}</span>
+                <span class="hint stamp">{{ stamp(order.placedAt) }}</span>
               </td>
               <td>{{ stateWords(order.state) }}</td>
               <td>{{ order.version }}</td>

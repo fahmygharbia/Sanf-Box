@@ -15,15 +15,31 @@ export const latinDigits = (value: string | null | undefined): string =>
  * its Arabic mark rather than its ISO code - EGP is a code for a system, ج.م is what a person writes. An unknown code is left
  * as it came rather than guessed at.
  */
+const currencyMarks: Record<string, string> = { EGP: 'ج.م', USD: 'دولار', SAR: 'ر.س', AED: 'د.إ', EUR: 'يورو' };
+
 export const money = (value: number | null | undefined, currency: string | null | undefined): string => {
   if (value === null || value === undefined) {
     return '—';
   }
 
   const amount = new Intl.NumberFormat('ar-EG', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(value);
-  const marks: Record<string, string> = { EGP: 'ج.م', USD: 'دولار', SAR: 'ر.س', AED: 'د.إ', EUR: 'يورو' };
-  const mark = currency ? marks[currency.toUpperCase()] ?? currency : '';
+  const mark = currency ? currencyMarks[currency.toUpperCase()] ?? currency : '';
   return mark ? `${amount} ${mark}` : amount;
+};
+
+/**
+ * The mark a currency is written with, for a field a person types in. The orders screen's currency field printed EGP - the code a system
+ * passes around - where every price beside it printed ج.م, so one currency had two names on one screen. This is the same map `money` uses,
+ * exported so a form field cannot hold a second copy of it.
+ */
+export const currencyMark = (code: string | null | undefined): string =>
+  code ? currencyMarks[code.toUpperCase()] ?? code : '';
+
+/** The code behind a mark, so a person can type either and the API still receives EGP. An unknown value is passed through unchanged. */
+export const currencyCode = (typed: string | null | undefined): string => {
+  const text = String(typed ?? '').trim();
+  const found = Object.entries(currencyMarks).find(([, mark]) => mark === text);
+  return found ? found[0] : text.toUpperCase();
 };
 
 /**

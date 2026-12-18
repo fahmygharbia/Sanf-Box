@@ -79,7 +79,10 @@ body {
   /* A 56px bar, sized around the 28px mark rather than around its padding: the mark is the identity, and it needs the height
      to keep the scoop it is drawn with. */
   min-height: 56px;
-  padding: 0 20px;
+  /* The bar's content lines up with the content column instead of the window: at 1440 the shell is 1340 centred with 20px inside it, so the
+     lockup sat 20px from the window edge while the card below started 70px in. The lockup reads as flush against the edge when nothing else
+     on the page is. */
+  padding-inline: max(20px, calc((100% - 1340px) / 2 + 20px));
   background: var(--panel);
   border-bottom: 1px solid var(--line);
   position: sticky;

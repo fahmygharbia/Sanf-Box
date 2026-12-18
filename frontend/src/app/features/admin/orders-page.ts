@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 
 import { ApiError } from '../../core/models';
 import { OrderBuild, OrderDraft, OrderRow, OrdersApi } from '../../core/orders';
-import { money, stamp } from '../../core/format';
+import { money, stamp, currencyMark, currencyCode } from '../../core/format';
 import { TableWrap } from '../../core/table-wrap';
 
 /**
@@ -33,6 +33,9 @@ export class OrdersPage implements OnInit {
   protected readonly error = signal('');
   protected readonly notice = signal('');
   protected readonly placing = signal(false);
+
+  protected readonly currencyMark = currencyMark;
+  protected readonly currencyCode = currencyCode;
 
   protected readonly chosen = signal<{ draftId: string; packId: string; amount: number | null; currency: string }>({
     draftId: '',
