@@ -72,6 +72,20 @@ public sealed class LayeringTests
         Assert.True(Directory.Exists(Path.Combine(migrations, "SqlServer")), "the SQL Server migrations folder is missing");
         Assert.True(Directory.Exists(Path.Combine(migrations, "Postgres")), "the Postgres migrations folder is missing");
         Assert.Empty(Directory.EnumerateFiles(Path.Combine(root, "src"), "*Migrations*.csproj", SearchOption.AllDirectories));
+
+        // And it is the only place they live. They were generated into a second tree once, from the wrong working
+        // directory, and this check could not see it: both folders were inside the project, so the sentence above was
+        // true while a third of the migrations sat somewhere nobody expected. A migration folder anywhere else fails now.
+        var elsewhere = Directory
+            .EnumerateDirectories(Path.Combine(root, "src"), "*", SearchOption.AllDirectories)
+            .Where(directory => string.Equals(Path.GetFileName(Path.GetDirectoryName(directory)), "Migrations", StringComparison.Ordinal))
+            .Where(directory => !Path.GetFullPath(directory).StartsWith(Path.GetFullPath(migrations), StringComparison.Ordinal))
+            .Select(directory => Path.GetRelativePath(root, directory))
+            .ToList();
+
+        Assert.True(
+            elsewhere.Count == 0,
+            "migration folders outside the Infrastructure project's Migrations folder: " + string.Join(", ", elsewhere));
     }
 
     [Fact]
@@ -110,15 +124,23 @@ public sealed class LayeringTests
                 continue;
             }
 
-            var declared = DeclaredNamespace(file);
-            if (declared is null)
-            {
-                continue;
-            }
-
             var relative = Path.GetRelativePath(Path.Combine(root, "src"), file);
             var segments = relative.Split(Path.DirectorySeparatorChar).ToList();
             var expected = string.Join('.', segments.Take(segments.Count - 1));
+            var declared = DeclaredNamespace(file);
+
+            if (declared.Length == 0)
+            {
+                // Top-level statements are the global namespace by design, so a host's own Program.cs may declare none.
+                // Anywhere else a type without a namespace cannot match the folder it is in.
+                if (segments.Count == 2 && segments[1] == "Program.cs")
+                {
+                    continue;
+                }
+
+                offenders.Add($"{relative} declares no namespace, expected {expected}");
+                continue;
+            }
 
             if (!declared.Equals(expected, StringComparison.Ordinal))
             {
@@ -129,18 +151,31 @@ public sealed class LayeringTests
         Assert.True(offenders.Count == 0, string.Join(Environment.NewLine, offenders));
     }
 
-    private static string? DeclaredNamespace(string file)
+    /// <summary>
+    /// The namespace a file declares, in either form: `namespace X;` on one line, or `namespace X { ... }` around a block.
+    /// A file that declares none comes back empty rather than null, because a type in the global namespace cannot match the
+    /// folder it lives in - and the first version of this check skipped every file it could not parse, which is the check
+    /// failing open on exactly the files most likely to be wrong. The EF migration files are all written as blocks, so that
+    /// version did not read a single one of them.
+    /// </summary>
+    private static string DeclaredNamespace(string file)
     {
         foreach (var line in File.ReadLines(file))
         {
             var trimmed = line.Trim();
-            if (trimmed.StartsWith("namespace ", StringComparison.Ordinal) && trimmed.EndsWith(';'))
+            if (!trimmed.StartsWith("namespace ", StringComparison.Ordinal))
             {
-                return trimmed["namespace ".Length..].TrimEnd(';').Trim();
+                continue;
             }
+
+            var rest = trimmed["namespace ".Length..].Trim();
+            var end = rest.IndexOfAny([';', '{']);
+
+            // The brace of a block-scoped namespace sits on the line after the name, so a line with neither is the name.
+            return end < 0 ? rest : rest[..end].Trim();
         }
 
-        return null;
+        return string.Empty;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

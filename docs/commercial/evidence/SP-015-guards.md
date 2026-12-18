@@ -114,12 +114,18 @@ this suite reads, so a third location cannot appear unseen.
 The designer-file check and the "no migrations were found" assertion on each engine. The engine set is asserted rather
 than derived from whatever exists, so a third engine's folder cannot be added and left unchecked.
 
-### Recorded, not changed
+### Recorded, and then changed
 
-The migrations live in two folders, which is where they were generated rather than a decision: thirty per engine in
-`Migrations/` and fifteen in the nested path. Both are compiled and both are applied, and the two engines' forty-five
-sort to the same order today, which is why the suite is green. Consolidating them touches sixty-three tracked files and
-is a change to the assembly's contents rather than to a guard, so it is recorded here and left alone.
+The migrations lived in two folders, which is where they were generated rather than a decision: thirty per engine in
+`Migrations/` and fifteen in the nested path. Both were compiled and both were applied, and the two engines' forty-five
+sorted to the same order, which is why the suite stayed green while a third of the migrations sat where nothing expected
+them.
+
+They were consolidated in the same pass that fixed the namespace check below, because that check began reading the
+block-scoped namespace form the migration files are written in and named all sixty-three of them as offenders. The fix
+was to move the files rather than to rename their namespaces: `git mv` into `Migrations/<Engine>/`, no content changed,
+so the namespaces, the class names and the project are the same and the compiled assembly is identical. EF finds a
+migration by type rather than by path, so where the file sits cannot change what is applied.
 
 The stamps themselves differ between engines by seconds for every pair, because each engine's history was generated in
 its own run. That is why the check compares the order of the names rather than the stamps: requiring equal stamps would
@@ -182,3 +188,55 @@ These three read the assemblies built beside the test assembly rather than the s
 produced. CI builds the solution and then tests it with `--no-build`, which is the order that makes them mean anything; a
 run against a stale output would describe an assembly nobody is shipping. That was observed here: after a mutation was
 reverted, the stale `SanfBox.Infrastructure.dll` still held the parser and the check failed until the project was rebuilt.
+
+## LayeringTests, eight cases
+
+### What it claims
+
+Domain depends on nothing else in the solution; Application depends on Domain and nothing else of ours; Infrastructure
+never references a host; the solution has exactly five projects and nothing else is one; both engines' migrations live
+inside the one Infrastructure project; the two hosts do not reference each other; no production assembly references a
+test project; and a file's namespace matches the folder it lives in.
+
+### What it read before this pass
+
+1. The namespace check parsed one form: `namespace X;` on a single line. The EF migration files are written as blocks -
+   `namespace X` with the brace on the next line - so not one of them was read, and a file it could not parse was
+   skipped rather than reported. That is the check failing open on exactly the files most likely to be wrong, and it is
+   why the misplaced migrations below went unnoticed by it.
+2. The migrations rule asserted that the canonical folders exist and that no `*Migrations*.csproj` exists. Both were
+   true while a second migrations tree sat inside the same project, so the sentence was true and the repository was not
+   what it described.
+
+### What it reads now
+
+Both namespace forms, with a file that declares none treated as an offender rather than a skip - the one exemption being
+a host's own `Program.cs`, where top-level statements are the global namespace by design. And every
+`Migrations/<engine>` folder under `src/` has to be inside `src/SanfBox.Infrastructure/Migrations`.
+
+Reading the block form named sixty-three files at once: the migrations generated into the nested path declared
+`SanfBox.Infrastructure.Migrations.<Engine>`, which is not the namespace their folder spelled. They were moved into
+`Migrations/<Engine>/` rather than renamed, because moving changes no namespace, no class name and no project - the
+compiled assembly is identical - while renaming would have written the duplicated segment into the type names.
+
+### The mutations that prove it
+
+| Mutation | Check | What it said |
+|---|---|---|
+| A migration's block-scoped namespace changed to the other engine's | `NamespacesMatchTheFoldersTheyLiveIn` | declares SanfBox.Infrastructure.Migrations.SqlServer, expected ...Postgres |
+| A file added under Domain with no namespace at all | `NamespacesMatchTheFoldersTheyLiveIn` | declares no namespace, expected SanfBox.Domain |
+| A `Migrations/Postgres` folder created under the API project | `BothEnginesMigrationsLiveInsideTheOneInfrastructureProject` | migration folders outside the Infrastructure project's Migrations folder |
+
+### Sound and left alone
+
+The five reference rules, each reading the built assemblies' direct references, which is the only way a project
+reference can exist. The project-count rule is what keeps the hardcoded five-assembly list honest: a sixth project fails
+there before any list here can go stale. The two-hosts rule and the test-reference rule read the same references and are
+sound as written.
+
+### Recorded, not changed
+
+`Migrations/SqlServer/` holds two model snapshots: `SqlServerSanfBoxDbContextModelSnapshot` and a generic
+`SanfBoxDbContextModelSnapshot` whose `[DbContext]` names the abstract base class. EF picks a snapshot by context type,
+so the generic one is inert - it belongs to no context that can be scaffolded. It is left where it is; deleting it is a
+separate question from whether the layering holds, and nothing reads it.
