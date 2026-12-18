@@ -137,6 +137,18 @@ What this still does not prove: that the stub serves what the running API sends.
 route to them, so neither can drift alone - but a captured response from the API is what would close the gap, and that needs a database this
 machine does not have.
 
+### The admin table at 1440 hid its third button
+
+The admin directory at 1440 asked to be dragged sideways, and the measurement said why: the wrapper was 856 wide and the table's
+content 899, so 43px was out of sight - and what was out of sight was the third action button, "شيل". The five columns were
+30/14/22/16/18 percent, which gave the actions column 154px for three buttons that need about 235. The cue was right; the column
+width was wrong.
+
+The widths are now 24/12/20/14/30, sized so the actions column holds what it contains. Measured after the change: at 1440 the
+wrapper and the table are both 856 with no cue and the three buttons in one row (51, 105 and 52 wide); at 768 both are 702 with no
+cue; at 1024 the table keeps its 720 minimum inside a 700 wrapper, so 20px is hidden - under the 32px the cue needs, marked by the
+fade at the cut edge, which is the behaviour the cue was built for.
+
 ## What this sweep does not cover
 
 The remaining twenty-one pictures, the `/admin` screens beyond the supplier directory (package, jobs, cache, access, email, settings),

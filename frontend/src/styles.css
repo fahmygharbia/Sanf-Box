@@ -1891,27 +1891,30 @@ select {
 
 .suppliers-table th:nth-child(1),
 .suppliers-table td:nth-child(1) {
-  width: 30%;
+  width: 24%;
 }
 
 .suppliers-table th:nth-child(2),
 .suppliers-table td:nth-child(2) {
-  width: 14%;
+  width: 12%;
 }
 
 .suppliers-table th:nth-child(3),
 .suppliers-table td:nth-child(3) {
-  width: 22%;
+  width: 20%;
 }
 
 .suppliers-table th:nth-child(4),
 .suppliers-table td:nth-child(4) {
-  width: 16%;
+  width: 14%;
 }
 
+/* The actions column is sized for the three buttons it holds, not for the space the other four leave over. At 18% they were a
+   nowrap row 43px wider than the column, so the third button sat outside the table and the screen asked the operator to drag a
+   table that looked complete - the width was wrong, not the cue. */
 .suppliers-table th:nth-child(5),
 .suppliers-table td:nth-child(5) {
-  width: 18%;
+  width: 30%;
 }
 
 .suppliers-table th,
