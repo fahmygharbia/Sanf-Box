@@ -154,12 +154,12 @@ public sealed class PublicationRouteTests : IAsyncLifetime
         // Both sides in the failure, the way the walks do it: the rows the draft was published from, and what the page actually carries.
         // A bare "substring not found" cannot say whether the import landed where the draft reads or the page renders it differently.
         var offers = await _owner.GetStringAsync($"/api/catalogue/offers?supplierId={Uri.EscapeDataString(supplierId)}", cancellationToken);
+        Diagnostics.Line($"publish offers: {offers}");
+        Diagnostics.Line($"publish page: {body}");
         Assert.True(
             body.Contains("شامبو الملف", StringComparison.Ordinal),
-            "the published page does not carry the row the file imported. The offers the draft reads from: "
-            + offers[..Math.Min(offers.Length, 1200)]
-            + " | the page said: "
-            + body[..Math.Min(body.Length, 1200)]);
+            "the published page does not carry the row the file imported. The two SANF-DIAG lines above carry the offers the draft "
+            + "reads from and the text the page returned.");
     }
 
     [Fact]

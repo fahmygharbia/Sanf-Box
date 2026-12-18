@@ -149,6 +149,7 @@ public sealed class PackIsolationOfACompletedBuildTests : IAsyncLifetime
         // The API's own readiness before anything else, so a failure below can say whether the host could reach its database at all.
         var ready = await _owner.GetAsync("/api/health", cancellationToken);
         var readyBody = await ready.Content.ReadAsStringAsync(cancellationToken);
+        Diagnostics.Line($"isolation readiness before the build: status={ready.StatusCode} body={readyBody}");
         Assert.True(
             ready.StatusCode == HttpStatusCode.OK,
             $"the host is not ready before the build starts: {ready.StatusCode} {readyBody}");
@@ -235,9 +236,13 @@ public sealed class PackIsolationOfACompletedBuildTests : IAsyncLifetime
                 // Report it beside the host's readiness: "the database went away" and "the build never finished" are different faults,
                 // and the first red run of this test could not tell them apart.
                 var health = await _owner.GetAsync("/api/health", cancellationToken);
+                var healthBody = await health.Content.ReadAsStringAsync(cancellationToken);
+                Diagnostics.Line(
+                    $"isolation progress threw {failure.GetType().Name}: {failure.Message} | /api/health={health.StatusCode} {healthBody} "
+                    + $"| build={buildId} attempt={attempt} lastStatus={last?.Status} finished={last?.Finished} error={last?.Error}");
                 Assert.Fail(
                     $"reading the build's progress threw {failure.GetType().Name}: {failure.Message}. "
-                    + $"The host answers /api/health with {health.StatusCode} {await health.Content.ReadAsStringAsync(cancellationToken)}");
+                    + $"The host answers /api/health with {health.StatusCode} {healthBody}");
                 return null!;
             }
 
@@ -256,7 +261,12 @@ public sealed class PackIsolationOfACompletedBuildTests : IAsyncLifetime
             await Task.Delay(500, cancellationToken);
         }
 
-        Assert.Fail($"the build {buildId} did not finish within the wait, so there is no completed pack to check. Last answer: {last?.Status}");
+        Diagnostics.Line(
+            $"isolation build never reported a terminal state: build={buildId} attempts=120 lastStatus={last?.Status} "
+            + $"finished={last?.Finished} error={last?.Error} packId={last?.PackId}");
+        Assert.Fail(
+            $"the build {buildId} did not finish within the wait, so there is no completed pack to check. "
+            + $"Last answer: status={last?.Status} finished={last?.Finished} error={last?.Error}");
         return last!;
     }
 

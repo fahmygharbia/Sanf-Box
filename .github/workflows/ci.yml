@@ -240,6 +240,10 @@ jobs:
           # than repeating it. The value is a throwaway for a container in this job only.
           SANF_TEST_SQLSERVER: "Server=127.0.0.1,1433;Database=sanf_ci;User Id=sa;Password=${{ env.MSSQL_SA_PASSWORD }};TrustServerCertificate=True;Encrypt=False"
           SANF_TEST_POSTGRES: "Host=127.0.0.1;Port=5432;Database=sanf_ci;Username=postgres;Password=${{ env.MSSQL_SA_PASSWORD }}"
+          # A test writes its own evidence here, one line per fact, and the reporter below prints every line. The reporter otherwise
+          # prints the tail of the log, so a diagnostic in the middle of a long run never reaches an annotation - which is the only
+          # part of a red run a person can read without a token. Two rounds of added evidence were lost that way.
+          SANF_DIAG_FILE: ${{ github.workspace }}/sanf-diagnostics.log
         run: |
           set -o pipefail
           set +e
@@ -340,6 +344,22 @@ jobs:
                   block = ["... " + earlier for earlier in above[-6:]] + block
 
               failures.append((name, block))
+
+          # Whatever a test chose to say about itself, printed by marker rather than by position: this is the channel that makes a
+          # diagnostic survive a long log.
+          diag_path = pathlib.Path(os.environ.get("SANF_DIAG_FILE", "sanf-diagnostics.log"))
+          diagnostics = []
+          if diag_path.exists():
+              diagnostics = [
+                  line.strip() for line in diag_path.read_text(encoding="utf-8", errors="replace").splitlines()
+                  if line.strip().startswith("SANF-DIAG:")
+              ]
+
+          # Only on a red run: a diagnostic is evidence for a failure, and printing it as an error annotation on a green run would be
+          # a warning nobody needs about a run that passed.
+          if status not in ("0", ""):
+              for diagnostic in diagnostics:
+                  print("::error title=" + escape("SANF-DIAG") + "::" + escape(diagnostic))
 
           for name, block in failures[:10]:
               print("::error title=" + escape(name) + "::" + escape(" / ".join(block) or "no message in the log"))
