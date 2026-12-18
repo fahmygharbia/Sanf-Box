@@ -44,13 +44,13 @@ internal static class RouteShapes
         DateTimeOffset? readAt,
         string? source,
         IReadOnlyList<object> contacts) => new
-    {
-        supplierId,
-        state,
-        readAt,
-        source,
-        contacts,
-    };
+        {
+            supplierId,
+            state,
+            readAt,
+            source,
+            contacts,
+        };
 
     /// <summary>
     /// One offer row. The search and the comparison both answer with it, from here, so a compared price cannot arrive carrying a
