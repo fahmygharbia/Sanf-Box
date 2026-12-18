@@ -68,16 +68,32 @@ Eight pictures named `admin-<screen>-1440-light.png`, taken in the same run.
 
 ## The counts, read from the table
 
-- Rows: 36 - twenty-four sweep pictures, eight admin pictures, four screens with no picture.
-- Captured: 32. Not captured: 4.
-- **Read: 13.** Rows whose picture has been looked at and whose findings are written in the row.
-- **Unread: 4.** Rows where a picture exists, the stub answers the screen's routes, and nobody has read it: `/admin/package`,
-  `/admin/access`, `/admin/import`, `/admin/email` at 1440 light.
-- **Not recorded: 15.** Rows where a picture exists and no record says whether it was read - the sweep pictures the sweep file's own list
-  does not name. They are not called unread, because nothing establishes that, and not called read, because nothing establishes that
-  either.
-- **Still to read: 19.** A sum, not a state: the four unread plus the fifteen not recorded. It means "rows whose content no read has
-  established", which is the only thing the two states share.
+These are not written by hand. `./tools/capture-counts.sh` reads the rows above and prints them, and the output below is that command's
+output, pasted:
+
+```
+rows: 36
+read: 14
+unread: 4
+not recorded: 14
+not captured: 4
+still to read: 18 (unread + not recorded, a sum and not a state)
+```
+
+The four states mean:
+
+- **Read** - a picture exists, it has been looked at, and its findings are in the row.
+- **Unread** - a picture exists, the stub answers the screen's routes, and nobody has read it: `/admin/package`, `/admin/access`,
+  `/admin/import`, `/admin/email` at 1440 light.
+- **Not recorded** - a picture exists and no record says whether it was read. Not called unread, because nothing establishes that, and not
+  called read, because nothing establishes that either.
+- **Not captured** - no picture at any width: `/admin/directory`, `/admin/email/template`, `/p/{token}`, `/o/{token}`.
+
+**Still to read** is the sum of unread and not recorded, and it is a sum rather than a state: it means "rows whose content no read has
+established", which is the only thing those two states share.
+
+The script exits non-zero if a row's read column is none of those three words, or if the states do not add up to the rows, so a table that
+drifts from its own counts fails instead of printing a tidy number.
 
 ## The rule for every count here, and in the documents that cite this file
 
