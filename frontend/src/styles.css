@@ -2585,6 +2585,35 @@ button.ghost.danger-text {
   }
 }
 
+/* A tablet in portrait is the only width where the results table has to give columns up. At 768 nine columns in 702 pixels
+   broke the stock as "مش / معرو / ف" and the reading date over three lines, and widening only moved the break to the next
+   column - watched three times. So the four an operator opens rather than compares at a glance - the code, the unit, the
+   reading date and the source - step out here and the five that carry a price comparison fill the row.
+   The phone is left alone on purpose: it keeps all nine columns and scrolls sideways with the wrapper's own hint, because a
+   column dropped on a phone is a column nobody can reach, while a sideways scroll is visible and reversible. */
+@media (min-width: 601px) and (max-width: 900px) {
+  .table-wrap table.results {
+    min-width: 0;
+  }
+
+  .table-wrap table.results th:nth-child(4),
+  .table-wrap table.results td:nth-child(4),
+  .table-wrap table.results th:nth-child(5),
+  .table-wrap table.results td:nth-child(5),
+  .table-wrap table.results th:nth-child(8),
+  .table-wrap table.results td:nth-child(8),
+  .table-wrap table.results th:nth-child(9),
+  .table-wrap table.results td:nth-child(9) {
+    display: none;
+  }
+
+  /* The stock is the one cell left that reads as a phrase, so it is given the width that phrase needs instead of breaking
+     "مش معروف" over three lines. nowrap alone made the cell overflow its column and the table overflow its wrapper. */
+  .table-wrap table.results th:nth-child(7) {
+    width: 128px;
+  }
+}
+
 @media (max-width: 900px) {
   /* With the nav above the content the card is the page, so every table can hold its columns in the width a tablet in
      portrait actually has - no hidden columns, and the fade is left to the phones that genuinely cannot fit it. The width
@@ -2594,13 +2623,6 @@ button.ghost.danger-text {
      its nowrap. */
   .table-wrap table {
     min-width: 690px;
-  }
-
-  /* The results table is the one that does not fit: it gained a tenth column when the supplier contact panel arrived, and at
-     690 the ten columns were squeezed to a letter or two each and every row read one character per line. It keeps the width
-     it had at this breakpoint before that column existed, and its wrapper scrolls. */
-  .table-wrap table.results {
-    min-width: 760px;
   }
 
   /* The package preview needs a few pixels more than 690 once a unit keeps its count on one line: at 690 the code and the
