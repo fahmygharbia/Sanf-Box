@@ -99,7 +99,7 @@ public sealed class XlsxPackWriter
             row.Append(TextCell(Reference(6, rowIndex), product.AvailabilityText));
             row.Append(TextCell(Reference(7, rowIndex), product.SourceText));
             row.Append(TextCell(Reference(8, rowIndex), ExportDates.At(product.PublishedAt, zone)));
-            row.Append(TextCell(Reference(9, rowIndex), product.ObservedAt is { } read ? ExportDates.At(read, zone) : "—"));
+            row.Append(TextCell(Reference(9, rowIndex), PackText.ReadLine(product)));
 
             data.Append(row);
         }

@@ -165,7 +165,7 @@ public sealed class DocxPackWriter
             var bodyRow = new TableRow(new TableRowProperties(new CantSplit()),
                 GroupCell("الأسعار", ("سعر الوحدة", PackText.Price(product.UnitPrice), true), ("سعر الكرتونة", PackText.Price(product.CartonPrice), false)),
                 GroupCell("المخزون", ("قطع/كرتونة", PackText.Number(product.UnitsPerCarton), false), ("الكمية", PackText.Number(product.Quantity), false), ("مكرر", PackText.Number(product.RepostCount), false)),
-                GroupCell("بيانات المنتج", ("الكود", product.Sku ?? "—", false), ("التصنيف", PackText.Category(product.Category), false), ("المتاح", product.AvailabilityText, false)),
+                GroupCell("بيانات المنتج", ("الكود", product.Sku ?? "—", false), ("التصنيف", PackText.Category(product.Category), false), ("المتاح", product.AvailabilityText, false), ("قُرئ", PackText.ReadLine(product), false)),
                 PictureCell(main, product.ImageUrl, pictures));
             table.AppendChild(bodyRow);
 

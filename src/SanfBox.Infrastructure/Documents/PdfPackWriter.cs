@@ -177,7 +177,7 @@ public sealed class PdfPackWriter
                                 groups.Spacing(10);
                                 Group(groups, "الأسعار", ("سعر الوحدة", PackText.Price(product.UnitPrice), true), ("سعر الكرتونة", PackText.Price(product.CartonPrice), false));
                                 Group(groups, "المخزون", ("قطع/كرتونة", PackText.Number(product.UnitsPerCarton), false), ("الكمية", PackText.Number(product.Quantity), false), ("مكرر", PackText.Number(product.RepostCount), false));
-                                Group(groups, "بيانات المنتج", ("الكود", product.Sku ?? "—", false), ("التصنيف", PackText.Category(product.Category), false), ("المتاح", product.AvailabilityText, false));
+                                Group(groups, "بيانات المنتج", ("الكود", product.Sku ?? "—", false), ("التصنيف", PackText.Category(product.Category), false), ("المتاح", product.AvailabilityText, false), ("قُرئ", PackText.ReadLine(product), false));
                             });
 
                             body.ConstantItem(96).Column(picture =>

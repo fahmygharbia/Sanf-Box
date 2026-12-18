@@ -181,4 +181,17 @@ public static class PackText
 
     public static string Category(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
 
+    /// <summary>
+    /// The day Sanf Box read the row, which is a different question from the day the source published it and from the day the
+    /// file was built. One function for all three formats: a date printed by hand in each writer is how the product ended up
+    /// with three ways of writing the same day. A row with no recorded read says so rather than borrowing the build day.
+    /// </summary>
+    public static string ReadLine(ProductEntry product)
+    {
+        ArgumentNullException.ThrowIfNull(product);
+        return product.ObservedAt is { } read
+            ? SanfBox.Domain.Exporting.ExportDates.At(read, SanfBox.Domain.Exporting.ExportDates.Zone)
+            : "—";
+    }
+
 }

@@ -55,6 +55,37 @@ public sealed class PackWriterTests
     }
 
     [Fact]
+    public async Task TheWordDocumentPrintsTheDayTheRowWasReadAndNotTheDayItWasBuilt()
+    {
+        var built = new DateTimeOffset(2026, 12, 17, 9, 30, 0, TimeSpan.Zero);
+        var read = new DateTimeOffset(2026, 12, 10, 21, 5, 0, TimeSpan.Zero);
+        var fixture = PackFixture.Document();
+        var document = fixture with
+        {
+            GeneratedAt = built,
+            Products = [fixture.Products[0] with { ObservedAt = read }],
+        };
+
+        var bytes = await new PackWriter().WriteAsync(document, NoPictures, PackFormat.Docx, CancellationToken.None);
+
+        using var stream = new MemoryStream(bytes);
+        using var package = WordprocessingDocument.Open(stream, false);
+        var text = package.MainDocumentPart!.Document!.Body!.InnerText;
+
+        var readLine = SanfBox.Domain.Exporting.ExportDates.At(read, SanfBox.Domain.Exporting.ExportDates.Zone);
+        var builtLine = SanfBox.Domain.Exporting.ExportDates.At(built, SanfBox.Domain.Exporting.ExportDates.Zone);
+
+        var label = text.IndexOf("قُرئ", StringComparison.Ordinal);
+        Assert.True(label >= 0, "the document has no read date on the row");
+
+        // The cover prints the build date on purpose ("آخر تحديث"), so the question is not whether the build date appears at all
+        // but what sits beside the row's read label: the day the row was read, never the day the file was built.
+        var beside = text.Substring(label, Math.Min(60, text.Length - label));
+        Assert.Contains(readLine, beside, StringComparison.Ordinal);
+        Assert.DoesNotContain(builtLine, beside, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task WritesAPdfWithTheArabicFontEmbedded()
     {
         var bytes = await new PackWriter().WriteAsync(PackFixture.Document(), NoPictures, PackFormat.Pdf, CancellationToken.None);
