@@ -23,7 +23,7 @@
     <h2>مدة استخدام الملفات المحفوظة</h2>
     <p class="hint">
       البناء بيستخدم الملف المحفوظ طول المدة دي، وبعدها بيقرا المصدر من الأول.
-      <strong>الشغال دلوقتي {{ inForce() }}</strong>
+      <strong>المحفوظ دلوقتي: {{ inForce() }}</strong>
     </p>
 
     <div class="row">
@@ -34,15 +34,18 @@
           [min]="current.cacheHoursRange.min"
           [max]="current.cacheHoursRange.max"
           [ngModel]="draft()"
-          (ngModelChange)="draft.set($event)"
-          [placeholder]="rangeText(current.cacheHoursRange.min, current.cacheHoursRange.max)" />
+          (ngModelChange)="draft.set($event)" />
       </label>
       <button class="primary" type="button" (click)="save()" [disabled]="saving()">
         {{ saving() ? 'بنحفظ…' : 'احفظ المدة' }}
       </button>
     </div>
+    <!-- The range used to sit in the field as its placeholder, so an empty field read "من ١ إلى ٧٢٠" and looked like another value on a
+         screen that already states the number in force and the default. The range is a sentence now and the field is empty until someone
+         types in it. -->
     <p class="hint">
-      سيب الخانة فاضية لو عايز ترجع للافتراضي ({{ arabicDigits(current.supplierCacheHoursDefault) }} ساعة).
+      الافتراضي لو مفيش حاجة محفوظة: {{ arabicDigits(current.supplierCacheHoursDefault) }} ساعة. المدى المسموح: من
+      {{ arabicDigits(current.cacheHoursRange.min) }} إلى {{ arabicDigits(current.cacheHoursRange.max) }} ساعة. سيب الخانة فاضية ترجع للافتراضي.
     </p>
   }
 

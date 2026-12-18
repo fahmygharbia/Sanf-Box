@@ -57,9 +57,11 @@ export class CachePage implements OnInit {
     // One number and one source: the default is already stated under the field, so it is not repeated here.
     // The number goes through the digits rule like every other number on the product: "24 ساعة" beside "٢٤" elsewhere is two number
     // systems in one product again.
+    // Three hour figures can be true at once - what is saved, what the default is, and what someone is typing - so the saved one says which
+    // it is in words rather than leaving a reader to work out whether the number they are looking at is theirs or the deployment's.
     return current.supplierCacheHours === null
-      ? `${arabicDigits(current.supplierCacheHoursInForce)} ساعة، وهو الافتراضي`
-      : `${arabicDigits(current.supplierCacheHoursInForce)} ساعة، وأنت اللي ظبطتها`;
+      ? `${arabicDigits(current.supplierCacheHoursInForce)} ساعة — مفيش حاجة محفوظة، فده الافتراضي`
+      : `${arabicDigits(current.supplierCacheHoursInForce)} ساعة — انت اللي ظبطتها`;
   });
 
   protected readonly totalBytes = computed(() =>
