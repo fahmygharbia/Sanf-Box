@@ -242,6 +242,41 @@ internal static class RouteShapes
         }).ToList(),
     };
 
+    /// <summary>
+    /// One supplier in the directory: who it is, how visible, and every source it has with the state an admin set. Hiding a supplier or
+    /// denying a source changes what a build may read, so this is the answer the directory screen acts on, not a summary of it.
+    /// </summary>
+    internal static object Directory(SanfBox.Application.Suppliers.DirectoryEntry entry) => new
+    {
+        id = entry.SupplierId,
+        title = entry.Title,
+        visibility = entry.Visibility.ToString(),
+        category = entry.Category,
+        geography = entry.Geography,
+        tags = entry.Tags,
+        sources = entry.Sources.Select(source => new
+        {
+            kind = source.Kind.ToString(),
+            value = source.Value,
+            status = source.Status.ToString(),
+            identityKey = source.IdentityKey,
+            proposedBy = source.ProposedBy,
+            qualifiedAt = source.QualifiedAt,
+        }),
+    };
+
+    /// <summary>
+    /// The reset email as the store holds it, with the placeholders the template understands spelled the way the API spells them - the
+    /// screen prints them verbatim as the words a merchant may type, so a renamed placeholder has to fail a test rather than a send.
+    /// </summary>
+    internal static object ResetTemplate(SanfBox.Application.Email.EmailTemplate template) => new
+    {
+        subject = template.Subject,
+        body = template.Body,
+        buttonLabel = template.ButtonLabel,
+        placeholders = SanfBox.Application.Email.EmailTemplate.Placeholders,
+    };
+
     /// <summary>One package draft: what it will contain, at which version, and the price an operator approved for it.</summary>
     internal static object PackageDraft(SanfBox.Domain.Packaging.PackageDraft draft) => new
     {

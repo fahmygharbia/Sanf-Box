@@ -169,6 +169,21 @@
       "recipient",
       "sentAt",
       "subject"
+    ],
+    "/api/directory": [
+      "id",
+      "title",
+      "visibility",
+      "category",
+      "geography",
+      "tags",
+      "sources"
+    ],
+    "/api/email/template": [
+      "subject",
+      "body",
+      "buttonLabel",
+      "placeholders"
     ]
   }
 }

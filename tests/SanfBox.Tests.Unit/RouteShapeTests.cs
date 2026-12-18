@@ -304,6 +304,38 @@ public sealed class RouteShapeTests
     }
 
     [Fact]
+    public void TheDirectoryAnswerCarriesExactlyWhatTheCaptureFixtureServes()
+    {
+        // The directory screen had no picture at all until this route answered, and its answer was built by a static function inside Program.cs
+        // where no test could reach it. It is a named shape now, and the stub serves the same keys.
+        var entry = new SanfBox.Application.Suppliers.DirectoryEntry(
+            "supplier-1",
+            "توريد طارق",
+            SanfBox.Domain.Suppliers.SupplierVisibility.Visible,
+            [
+                new SanfBox.Domain.Suppliers.SupplierSource(
+                    SanfBox.Domain.Suppliers.SourceKind.TelegramChannel,
+                    "tarekwholesale",
+                    SanfBox.Domain.Suppliers.SourceStatus.Qualified,
+                    "owner@example.com",
+                    DateTimeOffset.Parse("2026-12-10T09:00:00+02:00", System.Globalization.CultureInfo.InvariantCulture)),
+            ],
+            ["جملة"],
+            "مواد غذائية",
+            "القاهرة");
+
+        AssertSameKeys("/api/directory", SanfBox.Api.RouteShapes.Directory(entry));
+    }
+
+    [Fact]
+    public void TheTemplateAnswerCarriesExactlyWhatTheCaptureFixtureServes()
+    {
+        var template = new SanfBox.Application.Email.EmailTemplate("موضوع", "نص فيه {{name}}", "زر");
+
+        AssertSameKeys("/api/email/template", SanfBox.Api.RouteShapes.ResetTemplate(template));
+    }
+
+    [Fact]
     public void TheContactsAnswerCarriesExactlyWhatTheCaptureFixtureServes()
     {
         AssertSameKeys(

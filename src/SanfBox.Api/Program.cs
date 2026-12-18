@@ -2018,13 +2018,7 @@ app.MapGet("/api/email/template", async (
     }
 
     var template = await templates.GetAsync(cancellationToken).ConfigureAwait(false);
-    return Results.Ok(new
-    {
-        subject = template.Subject,
-        body = template.Body,
-        buttonLabel = template.ButtonLabel,
-        placeholders = SanfBox.Application.Email.EmailTemplate.Placeholders,
-    });
+    return Results.Ok(SanfBox.Api.RouteShapes.ResetTemplate(template));
 }).RequireAuthorization("Admin");
 
 app.MapPut("/api/email/template", async (
@@ -2345,7 +2339,7 @@ app.MapGet("/api/directory", async (
     }
 
     var entries = await directory.ListAsync(visible ?? false, cancellationToken).ConfigureAwait(false);
-    return Results.Ok(entries.Select(DirectoryView));
+    return Results.Ok(entries.Select(SanfBox.Api.RouteShapes.Directory));
 }).RequireAuthorization("Admin");
 
 app.MapPost("/api/directory/{id}/sources", async (
@@ -4617,25 +4611,6 @@ static object TierView(SanfBox.Domain.Catalogue.PriceTier tier) => new
 
 static string Actor(HttpContext http) =>
     http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "unknown";
-
-static object DirectoryView(SanfBox.Application.Suppliers.DirectoryEntry entry) => new
-{
-    id = entry.SupplierId,
-    title = entry.Title,
-    visibility = entry.Visibility.ToString(),
-    category = entry.Category,
-    geography = entry.Geography,
-    tags = entry.Tags,
-    sources = entry.Sources.Select(source => new
-    {
-        kind = source.Kind.ToString(),
-        value = source.Value,
-        status = source.Status.ToString(),
-        identityKey = source.IdentityKey,
-        proposedBy = source.ProposedBy,
-        qualifiedAt = source.QualifiedAt,
-    }),
-};
 
 
 static bool TryParseKind(string? kind, out SanfBox.Application.Suppliers.SupplierKind parsed)
