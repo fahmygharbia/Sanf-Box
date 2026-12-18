@@ -124,3 +124,61 @@ is a change to the assembly's contents rather than to a guard, so it is recorded
 The stamps themselves differ between engines by seconds for every pair, because each engine's history was generated in
 its own run. That is why the check compares the order of the names rather than the stamps: requiring equal stamps would
 be a rule the migrations never followed, and a rule that fails on a repository that works is the wrong rule.
+
+## PdfWorkerBoundaryTests, three cases
+
+### What it claims
+
+No assembly outside the API links the PDF parser; the only `IPdfTextSource` is one that starts a child process rather than
+parsing in place; and the parser's entry point has exactly one caller, the dispatch at startup.
+
+### What it read before this pass
+
+1. Two assemblies, `SanfBox.Infrastructure` and `SanfBox.Api`, named in the test - while the interface it looks for is
+   declared in `SanfBox.Application`, and the output beside the test holds `SanfBox.Domain` and `SanfBox.Cli` as well. An
+   implementation added in the assembly that owns the interface, which is where somebody would put one, was invisible.
+2. The caller check read the API module only, and matched the method name `Run` exactly. A second dispatch method on the
+   same type - `RunAsync`, say - would not have been seen, and neither would a caller in another assembly.
+3. The first test's name said "the assembly a request path runs in", and it read Infrastructure. The file's own comment
+   says the API is the assembly a request path runs in and that it does link the parser, so the name asserted something
+   the file itself calls false.
+4. The implementation's assembly was collected and never asserted, so an implementation in any scanned assembly passed as
+   long as it was the only one and was named `PdfWorkerTextSource`.
+
+### What it reads now
+
+Every production assembly beside the test assembly, with the test assemblies excluded and the five that must exist
+asserted. No assembly but the API links the parser, and the API is asserted to link it - so a scan that could not see an
+assembly reference at all would fail rather than pass quietly. Exactly one `IPdfTextSource` is declared and exactly one
+type implements it, in Infrastructure, named `PdfWorkerTextSource`, with a process launch in its body and no
+`PdfDocument`. Every method on a type named `PdfWorker` whose name begins with `Run` has exactly one caller, and that
+caller is the entry point.
+
+### The mutations that prove it
+
+| Mutation | Check | What it said |
+|---|---|---|
+| A second text source added to `SanfBox.Application` | `TheReadersOnlyTextSourceIsTheOneThatStartsAChildProcess` | the collection contained 2 items |
+| A second caller of `PdfWorker.Run`, in the API | `TheParsersEntryPointHasExactlyOneCallerAndItIsTheStartupDispatch` | the collection contained 2 items |
+| `PdfPig` referenced and used from Infrastructure | `NoAssemblyButTheApiLinksThePdfParser` | SanfBox.Infrastructure links UglyToad.PdfPig |
+
+Each mutation was made in source, the architecture project was rebuilt, the named check was run, and the source was
+reverted.
+
+### Sound and left alone
+
+The body scan of the single implementation - every method of the type, not only `ReadAsync` - and the requirement that
+its body names `System.Diagnostics.Process` and no `PdfDocument`. The boundary is composed rather than asserted in one
+place: Infrastructure cannot reach the parser because it does not link it, and the only thing that does is the API, whose
+one entry point is the dispatch.
+
+### Recorded, not changed
+
+The stronger form of this boundary - a worker assembly of its own, so the API process never loads the parser - is a
+deployment decision and is recorded in `evidence/SP-005-import.md`. PdfPig 0.1.16 is used knowingly, with two published
+advisories against it, which is the reason the parser is contained at all.
+
+These three read the assemblies built beside the test assembly rather than the sources, so they prove what the last build
+produced. CI builds the solution and then tests it with `--no-build`, which is the order that makes them mean anything; a
+run against a stale output would describe an assembly nobody is shipping. That was observed here: after a mutation was
+reverted, the stale `SanfBox.Infrastructure.dll` still held the parser and the check failed until the project was rebuilt.
