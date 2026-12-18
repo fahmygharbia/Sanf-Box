@@ -11,11 +11,7 @@ And a third, because the failure was not the picture's: on 18 December the paren
 the field's placeholder "من ١ إلى ٧٢٠" as a value of ٧٢, and reported three conflicting retention figures. There were two figures and a range, and
 none of them wrong. The cause was a low-resolution read of the picture by a person, not a defect in the screen - though it did surface a real
 one, that an empty field carrying a range as its placeholder reads as a value. **A figure that looks wrong gets read at full size, or measured
-in the DOM, before it is written down as a defect.** The same applies to anyone reading a picture, and it happened to the reviewer of this work
-twice in one hour: ٢٤ was read as ٤٢ on the cache screen, and ٦٫٧٥ and ٤٠٢ were read as ١٧٥ and ٤٢ on the buyer's page, which produced a request
-to change a fixture that was correct. Arabic-Indic numerals at 15px are small enough that a digit's position within the glyph is guesswork; the
-reading is a reading, and the measurement is the payload or the DOM. Before a number in a picture changes anything, print the value the stub or the
-route actually sends beside the digits the picture shows.
+in the DOM, before it is written down as a defect.** The same applies to anyone reading a picture. It happened twice in one hour on this work: ٢٤ was read as ٤٢ on the cache screen, and ٦٫٧٥ and ٤٠٢ were read as ١٧٥ and ٤٢ on the buyer's page, which produced a request to change a stub that was already correct. Arabic-Indic numerals at 15px are small enough that a digit's position within the glyph is guesswork; the reading is a reading, and the measurement is the payload or the DOM. Before a number in a picture changes anything, print the value the stub or the route actually sends beside the digits the picture shows.
 
  Two of the defects reported this way did not exist; one of the two was a range bound.
 
