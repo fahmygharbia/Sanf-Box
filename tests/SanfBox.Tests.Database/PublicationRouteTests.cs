@@ -244,10 +244,14 @@ public sealed class PublicationRouteTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, shown.StatusCode);
     }
 
-    /// <summary>The results the console reads for one supplier, as far as this file needs them: the rows and the count beside them.</summary>
+    /// <summary>
+    /// The results the console reads for one supplier: `/api/catalogue/results`, which is the route `core/results.ts` calls and the
+    /// one that applies the visibility rule. It is not `/api/catalogue/offers` - that route answers the account's raw list, which the
+    /// import's duplicate check reads through the same store method, so it is deliberately unfiltered and would prove nothing here.
+    /// </summary>
     private async Task<OfferSearchAnswer> SearchAsync(string supplierId, CancellationToken cancellationToken)
     {
-        var body = await _owner.GetStringAsync($"/api/catalogue/offers?supplierId={Uri.EscapeDataString(supplierId)}", cancellationToken);
+        var body = await _owner.GetStringAsync($"/api/catalogue/results?supplier={Uri.EscapeDataString(supplierId)}", cancellationToken);
         Diagnostics.Line($"search for {supplierId}: {body}");
         return System.Text.Json.JsonSerializer.Deserialize<OfferSearchAnswer>(body, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
     }
