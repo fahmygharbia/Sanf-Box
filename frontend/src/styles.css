@@ -1735,6 +1735,13 @@ select {
   min-width: 96px;
 }
 
+/* The inline variant holds three or four short pairs, so the bar hugs them: stretched to the card it was a bordered box with the facts
+   packed against one end and half its width empty, which on the buyer's page read as a field nobody had filled in. */
+.facts.inline {
+  width: fit-content;
+  max-width: 100%;
+}
+
 /* A fact on one line: the label, then its value beside it. */
 .facts.inline div {
   flex-direction: row;

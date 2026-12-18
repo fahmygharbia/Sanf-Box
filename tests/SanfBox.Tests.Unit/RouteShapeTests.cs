@@ -336,6 +336,27 @@ public sealed class RouteShapeTests
     }
 
     [Fact]
+    public void TheBuyerPageAnswerCarriesExactlyWhatTheCaptureFixtureServes()
+    {
+        // The page a buyer opens with no account, and the one screen where a field the route does not send would be visible to somebody outside
+        // the business. It was an inline anonymous object until the screen got a picture; it is a named shape now, and the stub serves its keys.
+        var answer = SanfBox.Api.RouteShapes.OrderPage(
+            "SB-2026-0041",
+            "Confirmed",
+            1250m,
+            "EGP",
+            "tarekwholesale-7.xlsx",
+            true,
+            true,
+            null,
+            DateTimeOffset.Parse("2026-12-21T18:40:00+02:00", System.Globalization.CultureInfo.InvariantCulture),
+            "إنستاباي على 01000000000",
+            "owner@example.com");
+
+        AssertSameKeys("/api/orders/page/{token}", answer);
+    }
+
+    [Fact]
     public void TheContactsAnswerCarriesExactlyWhatTheCaptureFixtureServes()
     {
         AssertSameKeys(

@@ -243,6 +243,37 @@ internal static class RouteShapes
     };
 
     /// <summary>
+    /// The buyer's page: the order's reference and state, what it cost, the one file and the window on it, and the two answers the owner
+    /// configured - where the money goes and who to ask. Every value is the server's; the page computes none of them, which is why the
+    /// projection is here where a test can read it rather than inline in the route.
+    /// </summary>
+    internal static object OrderPage(
+        string reference,
+        string state,
+        decimal amount,
+        string currency,
+        string? fileName,
+        bool ready,
+        bool canDownload,
+        DateTimeOffset? downloadUsedAt,
+        DateTimeOffset? downloadExpiresAt,
+        string? moneyDestination,
+        string? supportAddress) => new
+        {
+            reference,
+            state,
+            amount,
+            currency,
+            fileName,
+            ready,
+            canDownload,
+            downloadUsedAt,
+            downloadExpiresAt,
+            moneyDestination,
+            supportAddress,
+        };
+
+    /// <summary>
     /// One supplier in the directory: who it is, how visible, and every source it has with the state an admin set. Hiding a supplier or
     /// denying a source changes what a build may read, so this is the answer the directory screen acts on, not a summary of it.
     /// </summary>

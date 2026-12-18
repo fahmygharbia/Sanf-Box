@@ -184,6 +184,19 @@
       "body",
       "buttonLabel",
       "placeholders"
+    ],
+    "/api/orders/page/{token}": [
+      "reference",
+      "state",
+      "amount",
+      "currency",
+      "fileName",
+      "ready",
+      "canDownload",
+      "downloadUsedAt",
+      "downloadExpiresAt",
+      "moneyDestination",
+      "supportAddress"
     ]
   }
 }

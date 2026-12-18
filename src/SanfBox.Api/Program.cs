@@ -3144,20 +3144,18 @@ app.MapGet("/api/orders/page/{token}", async (
     }
 
     var now = clock.GetUtcNow();
-    return Results.Ok(new
-    {
-        reference = order.Reference,
-        state = order.State.ToString(),
-        amount = order.Amount,
-        currency = order.Currency,
-        fileName = order.DeliveredFileName,
-        ready = order.HasFile,
-        canDownload = order.GrantIsOpenAt(now),
-        downloadUsedAt = order.GrantUsedAt,
-        downloadExpiresAt = order.DownloadExpiresAt,
-        moneyDestination = settings.MoneyDestination,
-        supportAddress = settings.SupportAddress,
-    });
+    return Results.Ok(SanfBox.Api.RouteShapes.OrderPage(
+        order.Reference,
+        order.State.ToString(),
+        order.Amount,
+        order.Currency,
+        order.DeliveredFileName,
+        order.HasFile,
+        order.GrantIsOpenAt(now),
+        order.GrantUsedAt,
+        order.DownloadExpiresAt,
+        settings.MoneyDestination,
+        settings.SupportAddress));
 });
 
 // The buyer's download. It arrives with the token and no account, because there is nothing to sign in to: the token is the whole of

@@ -278,6 +278,42 @@ createServer(async (request, response) => {
     });
   }
 
+  if (path.startsWith('/api/published/') && request.method === 'GET') {
+    // The publication's payload exactly as it was stored at publish time - the shape the buyer's page renders, with the version as a number
+    // because that is what the payload holds. Rows carry a price, a carton price, a currency and an availability, and none of them carries a
+    // source address or a contact detail, because the published payload never held one.
+    return json(response, {
+      supplierTitle: 'توريد طارق',
+      version: 7,
+      publishedAt: '2026-12-17T18:40:00+02:00',
+      expiresAt: '2026-12-24T18:40:00+02:00',
+      approvedPrice: 1250,
+      approvedPriceCurrency: 'EGP',
+      rows: [
+        { name: 'شاي كشري ٥٠ جرام', code: 'TEA-250', category: 'مشروبات', unitPrice: 6.75, cartonPrice: 402, currency: 'EGP', availability: 'متوفر', publishedAt: '2026-12-17T18:40:00+02:00' },
+        { name: 'سكر ١ كيلو', code: 'SUG-1', category: 'بقالة', unitPrice: 4.5, cartonPrice: 270, currency: 'EGP', availability: 'متوفر', publishedAt: '2026-12-17T18:40:00+02:00' },
+      ],
+    });
+  }
+
+  if (path.startsWith('/api/orders/page/') && request.method === 'GET') {
+    // The buyer's own page: the order's reference, its state, what it cost, the one file and the window on it, and the two answers the owner
+    // configured - where the money goes and who to ask. Every value here is the server's; the page computes none of it.
+    return json(response, {
+      reference: 'SB-2026-0041',
+      state: 'Confirmed',
+      amount: 1250,
+      currency: 'EGP',
+      fileName: 'tarekwholesale-7.xlsx',
+      ready: true,
+      canDownload: true,
+      downloadUsedAt: null,
+      downloadExpiresAt: '2026-12-21T18:40:00+02:00',
+      moneyDestination: 'إنستاباي على 01000000000',
+      supportAddress: 'owner@example.com',
+    });
+  }
+
   if (path.startsWith('/api/')) {
     response.writeHead(200, { 'content-type': 'application/json' });
     return response.end('{}');
