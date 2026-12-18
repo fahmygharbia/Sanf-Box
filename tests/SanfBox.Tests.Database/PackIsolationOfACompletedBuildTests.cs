@@ -104,38 +104,33 @@ public sealed class PackIsolationOfACompletedBuildTests : IAsyncLifetime
 
     /// <summary>
     /// A build started through the route runs past the request that started it, so it can still be holding the database when the fixture
-    /// drops it. Dropping it under a running worker fails intermittently, and it fails on whichever test happened to start a build.
+    /// drops it. This cancels it through the route the screen cancels with and waits for the registry to say it stopped, which is the same
+    /// shape the rest of this suite uses - and deliberately not a lease taken off the queue, which would claim work the worker is holding.
     /// </summary>
     private async Task StopBuildsAsync()
     {
-        if (_factory is null)
+        var registry = _factory?.Services.GetService<BuildProgressRegistry>();
+        if (registry is null)
         {
             return;
         }
 
-        var registry = _factory.Services.GetRequiredService<BuildProgressRegistry>();
         foreach (var id in registry.Unfinished())
         {
-            registry.Finish(id, "الاختبار خلص");
-        }
-
-        // The worker leases from the queue rather than from the registry, so a job it has not settled yet is waited for rather than
-        // assumed away: a job that keeps running after the fixture closes is the intermittent failure this exists to prevent.
-        var queue = _factory.Services.GetService<SanfBox.Application.Jobs.IJobQueue>();
-        if (queue is null)
-        {
-            return;
-        }
-
-        for (var attempt = 0; attempt < 40; attempt++)
-        {
-            var pending = await queue.LeaseNextAsync("the-isolation-fixture", DateTimeOffset.UtcNow, TimeSpan.FromSeconds(1), kind: null, CancellationToken.None);
-            if (pending is null)
+            try
             {
-                break;
+                await _owner.PostAsync($"/api/packs/{id}/cancel", content: null, CancellationToken.None);
             }
+            catch (Exception exception) when (exception is HttpRequestException or ObjectDisposedException or InvalidOperationException)
+            {
+                // The host may already be on its way down; the wait below is what decides whether the build stopped.
+            }
+        }
 
-            await Task.Delay(250, CancellationToken.None);
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (DateTime.UtcNow < deadline && registry.Unfinished().Count > 0)
+        {
+            await Task.Delay(100, CancellationToken.None);
         }
     }
 
