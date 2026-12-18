@@ -481,6 +481,9 @@ jobs:
             -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b \
             -Q "IF DB_ID('sanf_walk') IS NULL CREATE DATABASE sanf_walk;"
 
+      # --no-launch-profile matters: the project's launchSettings pins the API to 127.0.0.1:5210, and dotnet run honours that over
+      # ASPNETCORE_URLS. The first run of this job listened on 5210 while the health check asked 5080, and the step failed saying only that
+      # nothing answered. --urls is passed as well so the address the walk uses is the address the API binds, stated rather than inherited.
       - name: Start the API
         run: |
           ConnectionStrings__SanfBox="Server=127.0.0.1,1433;Database=sanf_walk;User Id=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True;Encrypt=False" \
@@ -489,7 +492,7 @@ jobs:
           Database__AutoMigrate="true" \
           ASPNETCORE_URLS="$SANF_API" \
           ASPNETCORE_ENVIRONMENT="Production" \
-            dotnet run --project src/SanfBox.Api --no-build --configuration Release > api.log 2>&1 &
+            dotnet run --project src/SanfBox.Api --no-build --configuration Release --no-launch-profile --urls "$SANF_API" > api.log 2>&1 &
           for attempt in $(seq 1 60); do
             if curl -fsS "$SANF_API/api/health" >/dev/null 2>&1; then
               echo "the API answered on attempt ${attempt}"
@@ -497,7 +500,9 @@ jobs:
             fi
             sleep 2
           done
-          echo "::error::the API never answered on $SANF_API/api/health"
+          # An annotation rather than only a log line: the job's log is not readable without a credential, and an annotation is.
+          reason=$(tail -c 600 api.log | tr '\n' ' ' | tr -d '\r')
+          echo "::error::the API never answered on $SANF_API/api/health. Its own last words: ${reason}"
           tail -60 api.log
           exit 1
 

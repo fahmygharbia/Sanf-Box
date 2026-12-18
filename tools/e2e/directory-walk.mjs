@@ -34,15 +34,21 @@ function fail(step, detail) {
 let cookie = '';
 
 async function apiFetch(path, init = {}) {
-  const response = await fetch(new URL(path, api), {
-    ...init,
-    headers: {
-      'content-type': 'application/json',
-      'X-Sanf-Client': 'web',
-      ...(cookie ? { cookie } : {}),
-      ...(init.headers ?? {}),
-    },
-  });
+  let response;
+  try {
+    response = await fetch(new URL(path, api), {
+      ...init,
+      headers: {
+        'content-type': 'application/json',
+        'X-Sanf-Client': 'web',
+        ...(cookie ? { cookie } : {}),
+        ...(init.headers ?? {}),
+      },
+    });
+  } catch (error) {
+    // A refusal and an absent API are different faults and the report has to say which: this one means nothing is listening at all.
+    fail(`the API at ${api}`, `no answer at all: ${error.message}`);
+  }
 
   // Keep the session cookie, and keep it current: a later response may rotate it.
   const set = response.headers.getSetCookie?.() ?? [];
