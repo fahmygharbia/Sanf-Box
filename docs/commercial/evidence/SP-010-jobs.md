@@ -470,6 +470,22 @@ target carries no failure state: the source is read once in total and the second
 `CountingTodaysReadingsIsWhatTheDailyCeilingIsMeasuredFrom` (database, both engines: a media entry stored today does not
 change the count).
 
+## A build with no stated window was accepted and then died in the worker
+
+Found by the isolation test in the pack suite, which posts a build request with no window at all - and reported it as a build that never
+finished, three runs running, before the cause was read out of the log.
+
+The route normalises a missing window through `PackLimits.TryNormalise` and accepts the request, then writes the request it received into
+the queue. `BuildJobRunner` read the same missing window as zero and normalised again, and zero is refused with the one-to-365 sentence,
+so the job failed in the worker with a message about the merchant's request that the merchant had never made. The route's in-process path
+was never affected, because it hands over the already-normalised window; only the queued path, which is the one a deployment runs, was
+wrong.
+
+The fix is one line and it is about which rule applies rather than about the number: the runner passes the window through as it arrived -
+null - and `TryNormalise` answers the default, exactly as it did at the route. Two paths, one function, one answer. A regression test would
+have to be a build that completes without a window, and the isolation test is that test, so its request stays as it is: giving it an
+explicit window would hide the mismatch it exists to catch.
+
 ## A post that disappears from a source
 
 A fresh read is compared with the reading it replaces. `WithdrawnPosts.FactsOf` reads the facts out of a stored payload -

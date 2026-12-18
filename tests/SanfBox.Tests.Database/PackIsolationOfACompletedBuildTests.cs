@@ -18,6 +18,11 @@ namespace SanfBox.Tests.Database;
 /// <summary>
 /// The pack half of the two-account isolation matrix, on a build that actually completed.
 ///
+/// It also guards a defect it found: the request below names no window, the route accepts that and normalises it, and the queued build
+/// used to die in the worker because the payload's missing window was read as zero. A build that never finishes is what this test
+/// reported for three runs before the cause was found, so the no-window request stays as it is - giving it an explicit window would hide
+/// the mismatch again.
+///
 /// Every other test around this either builds in process through <see cref="PackStore"/> or seeds a cache row by hand, so none of them can
 /// say whether the row a real build writes carries the account that started it. This one drives `POST /api/packs` and waits for the build
 /// to finish, then asks the second account for the pack. The channel reader is the one fake: the build, the queue, the worker, the cache

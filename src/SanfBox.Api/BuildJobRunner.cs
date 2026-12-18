@@ -59,7 +59,11 @@ public sealed class BuildJobRunner
             return "المهمة مفيهاش لا قناة ولا متجر، فمفيش حاجة تتبني.";
         }
 
-        var days = request.Days ?? 0;
+        // Null is a request that did not name a window, and it means the default - the same thing it means at the route, which
+        // accepted this job in the first place. Reading it as zero made a build with no stated duration pass the route and then die
+        // here with the 1-to-365 sentence, so a merchant saw a build that never finished. The route's in-process path was never
+        // affected because it hands over the normalised window; only the queued path, which is the one a deployment runs, was wrong.
+        var days = request.Days;
         var maxPosts = request.MaxPosts;
         if (!SanfBox.Domain.Posts.PackLimits.TryNormalise(days, maxPosts, out var windowDays, out var boundedPosts, out var refusal))
         {
