@@ -34,11 +34,22 @@ The master key is the exception in the other direction: it is never in the datab
 `Security:MasterKey` starts, serves, and fails to read any stored provider credential. Keep the key with the deployment's other
 secrets, not with the dump.
 
+## Which engine the API runs on
+
+SQL Server, and only SQL Server. The host registers one context and one provider - `AddDbContextFactory<SqlServerSanfBoxDbContext>(options =>
+options.UseSqlServer(connectionString))` in `src/SanfBox.Api/Program.cs` - so a deployment's connection string has to point at SQL Server,
+and pointing `SANF_DB_CONNECTION` at a PostgreSQL database does not make the API run on it.
+
+PostgreSQL exists in the repository and is not wired to the host: `PostgresSanfBoxDbContext`, its own migrations under
+`src/SanfBox.Infrastructure/Migrations/Postgres`, its own design-time factory, and database tests that run against it in CI. That is a
+working path for the migration tools and for the tests, and it is not a supported runtime. An earlier version of this file said "both
+engines are supported" without that distinction, which reads as a promise the host does not keep.
+
 ## Configuration
 
 | Setting | Read from | Default when unset | What it changes |
 | --- | --- | --- | --- |
-| Database | `SANF_DB_CONNECTION`, else `ConnectionStrings:SanfBox` | none: without the three required settings every `/api` route except the health ones answers 503 with a sentence naming all three (`src/SanfBox.Api/Program.cs`), and `/api/health` answers 503 as not ready - only `/api/health/live` still answers | Everything that reads or writes |
+| Database | `SANF_DB_CONNECTION`, else `ConnectionStrings:SanfBox` | none. Two different states, and the second is the one that misleads: while the three required settings are missing, the middleware answers 503 on every `/api` route except the health ones, naming all three; once they are set but the database does not answer, `/api/health` is the only route that says so - other routes fail on their own terms, and an authorization-protected route answers 401 before it touches the database, so a 401 is not evidence that the database is fine | Everything that reads or writes |
 | Export time zone | `SANF_EXPORT_TIMEZONE` | `Africa/Cairo` | The zone every exported date is printed in, through `ExportDates` |
 | Master key | `Security:MasterKey` | none: readiness fails without it | Encrypts provider credentials at rest. It is not in the database, so a restore without it leaves the stored keys unreadable and they have to be entered again |
 | Owner account | `Accounts:OwnerEmail` | none: readiness fails without it | The one address that signs in as the owner. There is no first-come owner, and the owner cannot be demoted, stopped or deleted |
@@ -66,8 +77,9 @@ true of an older build and is wrong now: the readiness route is the one a deploy
 
 ## Backup
 
-1. Dump the database with the provider's own tool — `pg_dump` for PostgreSQL, `BACKUP DATABASE` for SQL Server. Both engines
-   are supported and each has its own migration set (`src/SanfBox.Infrastructure/Migrations/README.md`).
+1. Dump the database with the engine's own tool: `BACKUP DATABASE` for SQL Server, which is what the API runs on, or `pg_dump` for a
+   PostgreSQL database you are working with through the migration tools or the tests. Each engine has its own migration set
+   (`src/SanfBox.Infrastructure/Migrations/README.md`).
 2. Copy the `packs` folder. It is not inside the database and nothing regenerates it on demand.
 3. Store the two together, with the same timestamp in both names. A pack file without its `PackCache` row is unreachable; a
    row without its file is a 404.
@@ -77,15 +89,25 @@ true of an older build and is wrong now: the readiness route is the one a deploy
 1. Stop the application. A restore under a running instance leaves the cache pointing at files that are being replaced.
 2. Restore the database dump into an empty database.
 3. Restore the `packs` folder to the path the application will read — beside the executable unless it has been moved.
-4. Apply migrations (`dotnet ef database update --project src/SanfBox.Infrastructure -- --provider postgres`, or
-   `--provider sqlserver`). A dump from an older build is brought forward by this step, not by the application starting.
+4. Apply migrations, naming the context:
+
+   ```
+   dotnet ef database update --project src/SanfBox.Infrastructure --context SqlServerSanfBoxDbContext
+   dotnet ef database update --project src/SanfBox.Infrastructure --context PostgresSanfBoxDbContext
+   ```
+
+   The context is what selects the engine: the project holds two design-time factories, so a command without `--context` either
+   refuses or picks one. The `-- --provider postgres` form this file used to print is not a selector - the factories ignore their
+   arguments - and the connection string comes from `SANF_DB_CONNECTION` or the API's own configuration, so the environment has to
+   point at the database being migrated. A dump from an older build is brought forward by this step, not by the application
+   starting.
 5. Start the application and check, in this order: `/api/health`, then a route that touches the database, then one download
    of a pack the cache claims to hold. The third check is the one that catches a restored database with no pack files.
 
 ## Upgrade
 
-1. Take a backup as above. The migrations are additive where the code intends them to be, but a backup is the only undo.
-2. Apply migrations for the provider in use. Fresh and upgrade paths are both part of SP-015's acceptance; the upgrade path
+1. Take a backup as above. Every migration carries a `Down` method, so `dotnet ef database update <the-previous-migration>` can step back one - but stepping a schema back on a database with rows in it is a change nobody has run here, and the backup is the undo that does not depend on a migration being reversible in practice.
+2. Apply migrations, naming the context as the restore step does. Fresh and upgrade paths are both part of SP-015's acceptance; the upgrade path
    is the one that runs against a database that already has rows.
 3. Deploy the new build with the `packs` folder left in place. Its contents are addressed by hash, so a new build reads the
    files the old one wrote without a migration of its own.
