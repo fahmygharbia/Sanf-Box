@@ -23,6 +23,19 @@ import { TableWrap } from '../../core/table-wrap';
   imports: [FormsModule, TableWrap],
   templateUrl: './quality-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // The three decisions stacked rather than in a row, and the reason column bounded: side by side they pushed the table wider
+  // than the card, so the last column was clipped at every width and a person could not read the button they were aiming at.
+  styles: [`
+    .quality-table .why {
+      max-width: 22rem;
+    }
+
+    .quality-table td:last-child .actions {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.25rem;
+    }
+  `],
 })
 export class QualityPage implements OnInit {
   private readonly api = inject(QualityApi);
@@ -89,6 +102,19 @@ export class QualityPage implements OnInit {
   /** True when the decision being taken changes a field, which needs the field and its new value as well as the reason. */
   protected correcting(): boolean {
     return this.decision() === 'Correct';
+  }
+
+  /**
+   * Whether the button may be pressed. A reason is required by the server, and a correction also needs the field and what it
+   * becomes - so the button stays shut until the answer would be accepted, rather than letting a person press something that
+   * comes back refused. A form that offers a button it will reject is the kind of thing somebody notices.
+   */
+  protected canConfirm(): boolean {
+    if (this.reason().trim().length === 0) {
+      return false;
+    }
+
+    return !this.correcting() || (this.field().trim().length > 0 && this.newValue().trim().length > 0);
   }
 
   protected confirm(): void {
@@ -177,7 +203,7 @@ export class QualityPage implements OnInit {
     }
   }
 
-  /** A correction is shown as the field and what it became, so a reader sees the decision rather than the map. */
+  /** A correction is shown as the field and what it became, in the field's own Arabic name rather than its key. */
   protected correctionsOf(row: QualityRow): string {
     const corrections = row.corrections;
     if (!corrections) {
@@ -185,7 +211,39 @@ export class QualityPage implements OnInit {
     }
 
     return Object.entries(corrections)
+      .map(([name, value]) => `${this.fieldLabel(name)}: ${value}`)
+      .join(' · ');
+  }
+
+  /** The keys as they were recorded, for the title attribute: the operator can still see the product's own field name. */
+  protected rawCorrectionsOf(row: QualityRow): string {
+    return Object.entries(row.corrections ?? {})
       .map(([name, value]) => `${name}: ${value}`)
       .join(' · ');
+  }
+
+  /** The reasons a row is in the queue, in one line: the pills said the same thing in more width than the table had. */
+  protected problemsOf(row: QualityRow): string {
+    return row.reasons.map((problem) => this.problemLabel(problem)).join(' · ');
+  }
+
+  /** A field's name in words. The recorded key is not Arabic and does not belong on this screen. */
+  protected fieldLabel(name: string): string {
+    switch (name.toLowerCase()) {
+      case 'name':
+        return 'الاسم';
+      case 'price':
+        return 'السعر';
+      case 'sku':
+        return 'الكود';
+      case 'unitspercarton':
+        return 'عدد الكرتونة';
+      case 'unit':
+        return 'الوحدة';
+      case 'minimumorderquantity':
+        return 'أقل كمية';
+      default:
+        return name;
+    }
   }
 }
