@@ -1,8 +1,8 @@
 # SP-005 — Direct input and file import
 
-Status: PARTIAL. Everything below is built and the tests named here ran; the open items at the end are not built,
-and the file says so rather than implying otherwise. Tested at 2fda11e: unit 272, documents 32, architecture 11, all
-passing. The database tests for the import store run in the CI database job (they skip without a server).
+Status: DONE_OUR_SIDE. Everything below is built and the tests named here ran, including the two clauses this file
+carried as open last: route-level isolation over HTTP, and a supplier whose only input is a file published as a package.
+Both are green in run 50345941848 step 10. The database tests for the import store run in the CI database job.
 
 ## What exists
 
@@ -60,7 +60,7 @@ passing. The database tests for the import store run in the CI database job (the
 | Malformed and excess input | `ImportFileKindTests` (unknown kind, no name, macro by name), `ImportReaderTests.AFileWithMoreRowsThanTheCapIsRefusedWholeRatherThanCut`, `ImportUploadLimitTests` (declared oversize refused unread, chunked oversize stopped at the cap, exactly-at-cap accepted) |
 | Formula and macro never executed | `ImportReaderTests.ACellHoldingAFormulaAndNoStoredValueIsReportedAndNeverEvaluated`, `AWorkbookThatCarriesAMacroPartIsRefusedEvenWhenItsNameSaysXlsx` |
 | Repeated file idempotency | `ImportServiceTests.TheSameFileTwiceIsOneImportAndTheSecondAnswerSaysSo`, `ReplayingACommitOfTheSameRunWritesNothingAndKeepsTheRevisionCount`, `ImportDatabaseTests.TheSameDigestCannotBecomeTwoRunsForOneAccount` |
-| Isolation and permission | `ImportDatabaseTests` (two accounts hold the same digest and see only their own; a commit cannot be made from another account), `ImportServiceTests.AnotherAccountsImportIsNotFoundRatherThanRefused`. Route-level isolation over HTTP is **open** |
+| Isolation and permission | `ImportDatabaseTests` (two accounts hold the same digest and see only their own; a commit cannot be made from another account), `ImportServiceTests.AnotherAccountsImportIsNotFoundRatherThanRefused`, and over HTTP `AnotherAccountCannotCommitAnImportItDoesNotOwn`, which posts a preview as the owner and has a second account refused 404 on the commit |
 | No Telegram link needed | The whole path takes a file; nothing asks for a handle |
 
 ## The PDF parser, and why it is contained rather than trusted
@@ -143,9 +143,9 @@ Each of these was found by review or by a test, fixed, and is covered by the tes
    offer rather than a second revision. Matching those needs the product link, which is SP-009's dedup work. Recorded
    here and asserted in `ImportServiceTests` rather than left as a surprise.
 
-## Open items
+## Closed since this list was written
 
-- **Closed since this list was written, each by a test that now exists.** Route-level isolation over HTTP:
+- **Each by a test that now exists.** Route-level isolation over HTTP:
   `AnotherAccountCannotCommitAnImportItDoesNotOwn` posts a preview as the owner, has a second account refused 404 on the
   commit, commits as the owner, and checks the second account's own list does not contain the run. Reader-level oversize:
   `ImportUploadLimitTests` drives `BoundedRead` at the ceiling, under it and over it on a stream that cannot seek, which
@@ -161,5 +161,5 @@ Each of these was found by review or by a test, fixed, and is covered by the tes
 
 ## Next
 
-- The scanned-PDF fixture, and HTTP tests for the five import routes in the CI database job.
-- Then SP-006 (source acquisition and lifecycle).
+Nothing in this milestone is outstanding as work. The one honest limit is the file the publish test imports: a CSV rather than a
+workbook, with the XLSX reader proven by its own test in the documents project. Owner acceptance is not ours to give.

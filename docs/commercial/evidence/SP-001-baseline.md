@@ -1,8 +1,8 @@
 # SP-001 — Baseline and regression reproduction
 
-Recorded 2026-12-16 on branch `execution/commercial-launch`. This is evidence, not a claim of closure: the
-SQL Server half of the acceptance is BLOCKED on this machine and is recorded below with the command that
-would run it.
+Recorded 2026-12-16 on branch `execution/commercial-launch`. State: DONE_OUR_SIDE. The SQL Server half of the
+acceptance could not run on this machine when this file was written; it runs in the CI database job now, and the
+run is named under "Runtime evidence, now run in CI" below.
 
 ## Pinned revision
 
@@ -102,4 +102,6 @@ Still not covered, and why:
 ## State
 
 - Engineering evidence: recorded above.
-- SP-001 state: PARTIAL — BLOCKED on SQL Server runtime evidence. No acceptance is claimed.
+- SP-001 state: DONE_OUR_SIDE — the pinned SHA, the toolchain, the API and Angular startup and the PDF/DOCX output are
+  recorded above, and the SQL Server half that was blocked on this machine runs in the CI database job, green in run
+  50307649319 step 10. Owner acceptance is not ours to give.

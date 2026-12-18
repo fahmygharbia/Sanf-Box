@@ -1,7 +1,8 @@
 # SP-002 — Pilot security and controls
 
-Recorded 2026-12-16 on branch `execution/commercial-launch`. State: PARTIAL. The database-dependent half of
-the acceptance cannot run on this machine and is recorded as BLOCKED with the reason, not as passed.
+Recorded 2026-12-16 on branch `execution/commercial-launch`. State: DONE_OUR_SIDE. The database-dependent half of
+the acceptance could not run on this machine when this file was written; it runs in the CI database job, and the
+clauses that were blocked are answered one by one under "Runtime evidence, now run in CI".
 
 ## What this milestone changed
 
@@ -80,13 +81,13 @@ listed as BLOCKED are observed on live requests:
 
 First green run: CI run 49793673027 on 87990ab, Database job 22 of 22.
 
-Still not covered, and why - stated rather than dropped:
+Both clauses this list used to carry are answered now, and neither is left to a reader's good will:
 
-- **Two accounts cannot see each other's pack, cache row or progress.** The admin-surface half of the matrix runs
-  now. The pack half needs a completed build to exist before a second account can be refused it, and a completed
-  build needs a live source; that harness is not written. It stays on this list until a test refuses one account
-  another account's pack, and it is the first thing to add when the pack flow moves onto the directory in SP-004.
-- **Oversized uploads**: there is no upload route at this SHA. Upload safety is SP-005 scope.
+- **Two accounts cannot see each other's pack, cache row or progress.** The admin-surface half of the matrix runs in the
+  database job. The pack half is `PackIsolationOfACompletedBuildTests`, described below: it builds a pack, then asks a second
+  account for it every way the bytes can be reached and is answered 404 each time.
+- **Oversized uploads.** The upload routes arrived with SP-005, and `ImportUploadLimitTests` drives them: a declared oversize
+  is refused unread, a chunked one is stopped at the cap, and exactly-at-cap is accepted.
 
 ## The pack half of the matrix, and the two defects it found
 
@@ -108,14 +109,15 @@ It found two defects before it passed, and neither could have been found by read
   string, so a screen that took an id from the list and asked for that pack's file was answered 404 as soon as the in-memory copy was gone
   - after every restart. Fixed in the store's projection: one pack, one id, and it is the one the build announced.
 
-## Not done in this milestone
+## What this milestone does not cover
 
 - Per-account authorisation on jobs, files, cache and progress is present for the progress hub (a connection
-  can only follow a build its own account started), and the pack half is now written and green as above.
+  can only follow a build its own account started), and the pack half is written and green as above.
 - The old unscoped artifacts quarantine item has no run behind it, and it is a decision rather than a test: the artifact it would
   quarantine is not produced by this build.
 
 ## State
 
-- SP-002: PARTIAL — five controls implemented and unit-tested, HTTP-level and database-level acceptance
-  BLOCKED. No acceptance claimed.
+- SP-002: DONE_OUR_SIDE — the five controls are implemented and unit-tested, and the HTTP-level and database-level
+  acceptance runs in the CI database job, green in run 50345941848: the client-header guard, the rate limit, the
+  store-address refusal, the two-account matrix and the pack half of it. Owner acceptance is not ours to give.

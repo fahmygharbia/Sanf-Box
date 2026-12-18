@@ -1,7 +1,7 @@
 # SP-006 — Source acquisition and lifecycle
 
-Status: IN PROGRESS. This file records what is built so far. Nothing here is claimed as acceptance until a test that
-ran says so.
+Status: DONE_OUR_SIDE. Every clause of the acceptance line is answered by a test that ran, named here clause by clause; the
+run is the Build, format and test job, green in run 50314444996. Owner acceptance is not ours to give.
 
 ## What exists at this point
 
@@ -123,8 +123,9 @@ shops) not declined, because a substring match would turn a real store away.
   named.
 - A Facebook page or group is declined by name instead of failing anonymously (`UnsupportedPlatformTests`).
 - Every channel refusal has its own token at the route: closed, unreachable and non-existent are told apart instead of
-  all arriving as a null reason (`ChannelFailureReasonTests`).
+  all arriving as a null reason (`ChannelFailureReasonTests`). That is the unavailable case this file used to list as the one
+  thing left to do.
 
 ## Next
 
-- Give the unavailable case its own reason at the route, the way the private case already has one.
+Nothing in this milestone is outstanding as work. What the row cannot claim is owner acceptance, which is not ours to give.

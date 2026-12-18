@@ -1,7 +1,7 @@
 # SP-004 — Canonical result and freshness model
 
-Status: PARTIAL. Everything in this file is built and the tests named here ran; what remains is under "Next". Nothing
-here is claimed as acceptance until a test that ran says so.
+Status: DONE_OUR_SIDE. Everything in this file is built and the tests named here ran; what remains is under "Next", and it
+names only what is not ours to give.
 
 ## What exists at this point
 
