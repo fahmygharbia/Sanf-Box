@@ -49,6 +49,17 @@ The admin supplier directory at 768 was eighteen pixels wider than its card, so 
 button at the edge; and its two action buttons were one nowrap row that ran seventy pixels past the cell. The table now fits at that
 width and the buttons wrap inside their cell, which is the same answer the directory table already had.
 
+## A handle printed its at-sign twice
+
+The same admin crop showed the supplier's handle as "@@tarek-wholesale". The screen adds one at-sign for the reader, and the
+row had kept the one it was typed with: `EfSupplierDirectory.AddSourceAsync` wrote `value.Trim()` while the identity key beside
+it was normalised. The value is now written through the same function the key comes from (`SourceIdentity.TryCanonical`), so a
+handle is stored without the at-sign, a shop address as its origin, and a row written before this answers the canonical value on
+the way out. The channel parser decides what a handle is called, so a hyphen typed into one is dropped rather than stored, and the
+key a source is written with is the key a build looks up. Proven in `SupplierDirectoryDatabaseTests`, which asserts the stored
+row and the value read back for a typed "@typed_shop" and for a row holding the typed form, and in `SupplierSourceTests` for the
+canonical form of each kind.
+
 ## What this sweep does not cover
 
 The remaining twenty-one pictures, the `/admin` screens beyond the supplier directory (package, jobs, cache, access, email, settings),

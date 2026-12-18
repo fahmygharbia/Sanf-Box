@@ -2349,24 +2349,14 @@ app.MapPost("/api/suppliers", async (
         return Results.BadRequest(new { error = "اكتب اسم للمورد." });
     }
 
-    var value = (body.Value ?? string.Empty).Trim();
-    if (kind == SanfBox.Application.Suppliers.SupplierKind.TelegramChannel)
+    // The supplier's own value and a directory source's value are canonicalised by the same function, so the two
+    // entry points cannot disagree about what a handle or a shop address is written as.
+    var sourceKind = kind == SanfBox.Application.Suppliers.SupplierKind.TelegramChannel
+        ? SanfBox.Domain.Suppliers.SourceKind.TelegramChannel
+        : SanfBox.Domain.Suppliers.SourceKind.Website;
+    if (!SanfBox.Domain.Suppliers.SourceIdentity.TryCanonical(sourceKind, body.Value, out var value, out var reason))
     {
-        if (!SanfBox.Domain.Channels.ChannelHandle.TryCreate(value, out var handle, out var reason))
-        {
-            return Results.BadRequest(new { error = reason });
-        }
-
-        value = handle.Value;
-    }
-    else
-    {
-        if (!SanfBox.Domain.Sources.StoreAddress.TryCreate(value, out var address, out var reason))
-        {
-            return Results.BadRequest(new { error = reason });
-        }
-
-        value = address.Origin;
+        return Results.BadRequest(new { error = reason });
     }
 
     try

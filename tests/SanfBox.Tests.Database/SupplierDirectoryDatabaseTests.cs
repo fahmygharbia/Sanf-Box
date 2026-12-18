@@ -62,6 +62,33 @@ public abstract class SupplierDirectoryDatabaseTests : LiveDatabaseTests
     }
 
     [Fact]
+    public async Task AHandleTypedWithAnAtSignIsStoredWithoutItAndReadBackTheSameWay()
+    {
+        // The admin directory printed "@@tarek-wholesale" because the row kept the at-sign it was typed with while
+        // the screen adds one back for the reader. The value is now written in its canonical form, and a row that
+        // already holds the typed form answers the canonical one on the way out.
+        var id = await NewSupplierAsync("typed-shop");
+        var directory = Directory();
+
+        var added = await directory.AddSourceAsync(id, SourceKind.TelegramChannel, "@typed_shop", SourceStatus.Qualified, null, "owner@example.com", "found it", TestContext.Current.CancellationToken);
+        Assert.Equal("typed_shop", added!.Value);
+
+        await using (var context = Context())
+        {
+            var stored = await context.SupplierSources.SingleAsync(row => row.SupplierId == id, TestContext.Current.CancellationToken);
+            Assert.Equal("typed_shop", stored.Value);
+
+            stored.Value = "@typed_shop";
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var listed = await directory.ListAsync(visibleOnly: false, TestContext.Current.CancellationToken);
+        var source = listed.Single(entry => entry.SupplierId == id).Sources.Single();
+        Assert.Equal("typed_shop", source.Value);
+        Assert.Equal(added.IdentityKey, source.IdentityKey);
+    }
+
+    [Fact]
     public async Task TheIdentityIndexRefusesASecondRowWithTheSameKey()
     {
         var id = await NewSupplierAsync("indexed-shop");

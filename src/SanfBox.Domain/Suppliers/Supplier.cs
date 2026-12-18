@@ -115,7 +115,12 @@ public static class SourceIdentity
         var text = value.Trim();
         var normalised = kind switch
         {
-            SourceKind.TelegramChannel => Telegram(text),
+            // The channel parser the build uses decides what a channel is called, so the key a source is written with
+            // and the key a build looks up cannot differ. The older text-level normalisation stays as the answer for
+            // input the parser refuses, which still needs a key rather than an empty one.
+            SourceKind.TelegramChannel => Channels.ChannelHandle.TryCreate(text, out var handle, out _)
+                ? handle.Value
+                : Telegram(text),
             SourceKind.Website => Website(text),
             SourceKind.DirectFile => text.ToLowerInvariant(),
             SourceKind.Manual => text.ToLowerInvariant(),
@@ -126,6 +131,63 @@ public static class SourceIdentity
         // different sources, and a key without the kind in it would make one answer for the other.
         return normalised.Length == 0 ? string.Empty : KindPrefix(kind) + normalised;
     }
+
+    /// <summary>
+    /// What a source's value is written as, from whatever way it was typed: a channel handle without the at-sign it was
+    /// typed with, a shop's origin, and a trimmed record. The stored value and the identity key come from this one call,
+    /// so a value typed as "@shop" is stored as "shop" and cannot print as "@@shop" on a screen that adds the at-sign
+    /// back for the reader, nor carry it into a manifest. Answers false when the text is not a source of that kind.
+    /// </summary>
+    public static bool TryCanonical(SourceKind kind, string? value, out string stored, out string? reason)
+    {
+        stored = string.Empty;
+        reason = null;
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            reason = "اكتب قيمة للمصدر.";
+            return false;
+        }
+
+        switch (kind)
+        {
+            case SourceKind.TelegramChannel:
+                if (!Channels.ChannelHandle.TryCreate(value, out var handle, out reason))
+                {
+                    return false;
+                }
+
+                stored = handle.Value;
+                return true;
+
+            case SourceKind.Website:
+                if (!Sources.StoreAddress.TryCreate(value, out var address, out reason))
+                {
+                    return false;
+                }
+
+                stored = address.Origin;
+                return true;
+
+            default:
+                stored = value.Trim();
+                if (stored.Length == 0)
+                {
+                    reason = "اكتب قيمة للمصدر.";
+                    return false;
+                }
+
+                return true;
+        }
+    }
+
+    /// <summary>
+    /// The stored value for a source read back out of the database. A row written before the value was canonicalised
+    /// still holds what was typed; this answers the canonical value for it, and the typed text when it cannot be parsed,
+    /// so a read never invents a value it cannot stand behind.
+    /// </summary>
+    public static string Canonical(SourceKind kind, string? value) =>
+        TryCanonical(kind, value, out var stored, out _) ? stored : (value ?? string.Empty).Trim();
 
     /// <summary>
     /// The identity key of a channel somebody typed, parsed by the same parser the build uses to read that channel.

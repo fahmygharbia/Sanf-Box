@@ -100,7 +100,15 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(supplierId);
 
-        var identity = SourceIdentity.Key(kind, value);
+        // The value is written in the one canonical form for its kind, and the identity key comes from that same
+        // value: a handle typed as "@shop" is stored as "shop", so no screen that adds the at-sign back for the
+        // reader can print it twice, and no manifest carries the doubled form to a buyer.
+        if (!SourceIdentity.TryCanonical(kind, value, out var stored, out _))
+        {
+            return null;
+        }
+
+        var identity = SourceIdentity.Key(kind, stored);
         if (identity.Length == 0)
         {
             return null;
@@ -129,7 +137,7 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
             Id = Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture),
             SupplierId = supplierId,
             Kind = kind,
-            Value = value.Trim(),
+            Value = stored,
             IdentityKey = identity,
             Status = status,
             ProposedBy = proposedBy,
@@ -248,5 +256,7 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
         });
 
     private static SupplierSource ToSource(SupplierSourceRow row) =>
-        new(row.Kind, row.Value, row.Status, row.ProposedBy, row.QualifiedAt);
+        // A row written before the value was canonicalised still holds what was typed, so the read answers the
+        // canonical value through the same function the write uses.
+        new(row.Kind, SourceIdentity.Canonical(row.Kind, row.Value), row.Status, row.ProposedBy, row.QualifiedAt);
 }

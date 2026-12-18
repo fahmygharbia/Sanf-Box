@@ -23,6 +23,32 @@ public sealed class SupplierSourceTests
     }
 
     [Theory]
+    [InlineData(SourceKind.TelegramChannel, "@Tarek_Wholesale", "tarek_wholesale")]
+    [InlineData(SourceKind.TelegramChannel, "https://t.me/s/tarek_wholesale", "tarek_wholesale")]
+    [InlineData(SourceKind.TelegramChannel, "  tarek_wholesale  ", "tarek_wholesale")]
+    [InlineData(SourceKind.TelegramChannel, "@tarek-wholesale", "tarekwholesale")]
+    [InlineData(SourceKind.Website, "https://Shop.Example/path?x=1", "https://shop.example")]
+    [InlineData(SourceKind.Manual, "  record  ", "record")]
+    public void AValueIsWrittenInOneCanonicalFormForItsKind(SourceKind kind, string typed, string stored)
+    {
+        // A screen that adds an at-sign back for the reader must not meet a value that already carries one: the
+        // admin directory printed "@@tarek-wholesale" for exactly that reason.
+        Assert.True(SourceIdentity.TryCanonical(kind, typed, out var canonical, out _));
+        Assert.Equal(stored, canonical);
+
+        // The identity key of the typed form and of the canonical form are the same key, which is what keeps one
+        // source one source however it was written.
+        Assert.Equal(SourceIdentity.Key(kind, typed), SourceIdentity.Key(kind, canonical));
+    }
+
+    [Fact]
+    public void AStoredValueThatCannotBeParsedIsReadBackAsTypedRatherThanInvented()
+    {
+        Assert.Equal("@", SourceIdentity.Canonical(SourceKind.TelegramChannel, "@"));
+        Assert.Equal(string.Empty, SourceIdentity.Canonical(SourceKind.Website, null));
+    }
+
+    [Theory]
     [InlineData("kidsworldstore", "telegram:kidsworldstore")]
     [InlineData("@KidsWorldStore", "telegram:kidsworldstore")]
     [InlineData("https://t.me/kidsworldstore", "telegram:kidsworldstore")]
