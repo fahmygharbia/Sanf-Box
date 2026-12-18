@@ -34,12 +34,14 @@ export const routes: Routes = [
       },
       {
         path: 'results',
+        title: 'Sanf Box · نتايج الاستخراج',
         canActivate: [signedIn],
         data: { shell: 'trader' },
         loadComponent: () => import('./features/results/results-page').then((module) => module.ResultsPage),
       },
       {
         path: 'suppliers',
+        title: 'Sanf Box · الموردين',
         canActivate: [signedIn],
         data: { shell: 'trader' },
         loadComponent: () => import('./features/suppliers/suppliers-page').then((module) => module.SuppliersPage),
@@ -53,16 +55,19 @@ export const routes: Routes = [
     children: [
       {
         path: 'login',
+        title: 'Sanf Box · دخول',
         data: { shell: 'public' },
         loadComponent: () => import('./features/login/login-page').then((module) => module.LoginPage),
       },
       {
         path: 'forgot',
+        title: 'Sanf Box · نسيت كلمة المرور',
         data: { shell: 'public' },
         loadComponent: () => import('./features/reset/forgot-page').then((module) => module.ForgotPage),
       },
       {
         path: 'reset',
+        title: 'Sanf Box · كلمة مرور جديدة',
         data: { shell: 'public' },
         loadComponent: () => import('./features/reset/reset-page').then((module) => module.ResetPage),
       },
@@ -70,12 +75,14 @@ export const routes: Routes = [
         // The link a merchant opens with no account. It sits in the public shell because that is what it is: the first screen of
         // ours somebody sees without signing in.
         path: 'p/:token',
+        title: 'Sanf Box · الباقة',
         data: { shell: 'public' },
         loadComponent: () => import('./features/published/published-page').then((module) => module.PublishedPage),
       },
       {
         // The buyer's own page: what they paid for, the one download, where the money went and who to ask. Also no account.
         path: 'o/:token',
+        title: 'Sanf Box · أوردرك',
         data: { shell: 'public' },
         loadComponent: () => import('./features/order/order-page').then((module) => module.OrderPage),
       },
@@ -96,6 +103,7 @@ export const routes: Routes = [
       },
       {
         path: 'directory',
+        title: 'Sanf Box · الدليل',
         canActivate: [signedIn, adminOnly],
         data: { shell: 'admin' },
         loadComponent: () => import('./features/admin/directory-page').then((module) => module.DirectoryPage),
@@ -108,54 +116,63 @@ export const routes: Routes = [
       },
       {
         path: 'access',
+        title: 'Sanf Box · الصلاحيات',
         canActivate: [signedIn, adminOnly],
         data: { shell: 'admin' },
         loadComponent: () => import('./features/admin/access-page').then((module) => module.AccessPage),
       },
       {
         path: 'email',
+        title: 'Sanf Box · الإيميل',
         canActivate: [signedIn, adminOnly],
         data: { shell: 'admin' },
         loadComponent: () => import('./features/admin/email-page').then((module) => module.EmailPage),
       },
       {
         path: 'email/template',
+        title: 'Sanf Box · قالب الإيميل',
         canActivate: [signedIn, adminOnly],
         data: { shell: 'admin' },
         loadComponent: () => import('./features/admin/template-page').then((module) => module.TemplatePage),
       },
       {
         path: 'jobs',
+        title: 'Sanf Box · المهام',
         canActivate: [signedIn, adminOnly],
         data: { shell: 'admin' },
         loadComponent: () => import('./features/admin/jobs-page').then((module) => module.JobsPage),
       },
       {
         path: 'cache',
+        title: 'Sanf Box · الكاش',
         canActivate: [signedIn, adminOnly],
         data: { shell: 'admin' },
         loadComponent: () => import('./features/admin/cache-page').then((module) => module.CachePage),
       },
       {
         path: 'package',
+        title: 'Sanf Box · الباقة',
         canActivate: [signedIn, adminOnly],
         data: { shell: 'admin' },
         loadComponent: () => import('./features/admin/package-page').then((module) => module.PackagePage),
       },
       {
         path: 'orders',
+        title: 'Sanf Box · الطلبات',
         canActivate: [signedIn, adminOnly],
         data: { shell: 'admin' },
         loadComponent: () => import('./features/admin/orders-page').then((module) => module.OrdersPage),
       },
       {
         path: 'settings',
+        title: 'Sanf Box · الإعدادات',
         canActivate: [signedIn, adminOnly],
         data: { shell: 'admin' },
         loadComponent: () => import('./features/admin/settings-page').then((module) => module.SettingsPage),
       },
       {
         path: 'import',
+        title: 'Sanf Box · استيراد',
         canActivate: [signedIn, adminOnly],
         data: { shell: 'admin' },
         loadComponent: () => import('./features/admin/import-page').then((module) => module.ImportPage),

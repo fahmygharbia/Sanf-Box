@@ -24,10 +24,42 @@ const require = createRequire(import.meta.url);
 const puppeteer = require(process.env.SANF_PUPPETEER ?? 'puppeteer-core');
 const chrome = process.env.SANF_CHROME ?? '/usr/bin/google-chrome';
 
+// A GitHub workflow command, because a job's log is not readable through the API and an annotation is. One line, newlines escaped the way the
+// runner expects, so the next run says what happened instead of "exited with code 1".
+function annotate(message) {
+  const oneLine = String(message).replace(/\r?\n/g, '%0A');
+  process.stdout.write(`::error::${oneLine}\n`);
+}
+
 function fail(step, detail) {
-  console.error(`FAILED at ${step}: ${detail}`);
+  const message = `FAILED at ${step}: ${detail}`;
+  console.error(message);
+  annotate(message);
   process.exit(1);
 }
+
+// What the browser was looking at when something went wrong: the URL, the title and the start of the text. Without this the annotation can only say
+// that the screen was not what the walk expected, which is not a fact anybody can act on.
+let livePage = null;
+
+async function describePage() {
+  if (!livePage) return 'no page was open';
+  try {
+    const [url, title, text] = await Promise.all([
+      Promise.resolve(livePage.url()),
+      livePage.title().catch(() => ''),
+      livePage.evaluate(() => document.body?.innerText ?? '').catch(() => ''),
+    ]);
+    return `page ${url} title "${title}" said: ${text.replace(/\s+/g, ' ').slice(0, 400)}`;
+  } catch (error) {
+    return `the page could not be read: ${error.message}`;
+  }
+}
+
+process.on('unhandledRejection', async (error) => {
+  annotate(`the walk threw: ${error?.message ?? error}. ${await describePage()}`);
+  process.exit(1);
+});
 
 // Sign-in answers with a cookie, and every route after it is authorized by that cookie rather than by a token in the body. The walk keeps it here
 // and sends it on every call; without this the supplier create comes back 401 and the walk never reaches the browser.
@@ -99,6 +131,7 @@ if (!listed.some((entry) => entry.title === supplierTitle || (entry.sources ?? [
 const browser = await puppeteer.launch({ executablePath: chrome, args: ['--no-sandbox'] });
 try {
   const page = await browser.newPage();
+  livePage = page;
   await page.setViewport({ width: 1440, height: 1200, deviceScaleFactor: 1 });
 
   await page.goto(new URL('/login', app).href, { waitUntil: 'networkidle0' });
@@ -115,9 +148,9 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 800));
 
   const text = await page.evaluate(() => document.body.innerText);
-  if (text.includes('ادخل على حسابك')) fail('the directory screen', 'the sign-in screen is still showing: the browser did not sign in');
-  if (!text.includes(supplierTitle)) fail('the directory screen', `the supplier the API holds is not on the screen. The page said: ${text.replace(/\s+/g, ' ').slice(0, 300)}`);
-  if (!text.includes(supplierValue)) fail('the directory screen', `the supplier is listed without its source ${supplierValue}`);
+  if (text.includes('ادخل على حسابك')) fail('the directory screen', `the sign-in screen is still showing, so the browser did not sign in. ${await describePage()}`);
+  if (!text.includes(supplierTitle)) fail('the directory screen', `the supplier the API holds is not on the screen. ${await describePage()}`);
+  if (!text.includes(supplierValue)) fail('the directory screen', `the supplier is listed without its source ${supplierValue}. ${await describePage()}`);
 
   const shot = `${shots}/directory-live.png`;
   await page.screenshot({ path: shot, fullPage: false });

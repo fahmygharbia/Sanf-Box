@@ -536,12 +536,25 @@ jobs:
       - name: Install the browser driver
         run: npm install --no-save --no-package-lock puppeteer-core@24
 
+      # The walk's own output is captured and re-emitted as an annotation: a process exit code is not a message, and a job's log cannot be read
+      # without a credential while an annotation can. The walk emits its own ::error:: lines; this step makes sure something is said even when it
+      # dies before it can - a crash in the driver, a missing binary, a syntax error.
       - name: The directory screen, against the running API
         env:
           SANF_CHROME: /usr/bin/google-chrome
           SANF_PUPPETEER: puppeteer-core
           SANF_SHOTS: ${{ runner.temp }}/shots
-        run: node tools/e2e/directory-walk.mjs
+        run: |
+          set +e
+          node tools/e2e/directory-walk.mjs > walk.log 2>&1
+          status=$?
+          set -e
+          cat walk.log
+          if [ "$status" -ne 0 ]; then
+            reason=$(tail -c 900 walk.log | tr '\n' ' ' | tr -d '\r' | sed 's/%/%%/g')
+            echo "::error::the walk exited ${status}. Its last words: ${reason}"
+          fi
+          exit "$status"
 
       - name: The API log and the pictures
         if: always()
