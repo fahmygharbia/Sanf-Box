@@ -102,6 +102,51 @@ public sealed class RouteShapeTests
     }
 
     [Fact]
+    public void TheResultsAnswerAndItsRowCarryExactlyWhatTheCaptureFixtureServes()
+    {
+        // The row is the shape a compared price arrives in too, because both routes now build it from this one method.
+        var row = new SanfBox.Application.Catalogue.OfferSearchRow(
+            "offer-1",
+            "supplier-1",
+            "product-1",
+            "شاي كشري ٢٥٠ جرام",
+            "مواد غذائية",
+            "TEA-250",
+            null,
+            "كرتونة",
+            576m,
+            "EGP",
+            SanfBox.Domain.Catalogue.StockState.InStock,
+            40,
+            DateTimeOffset.Parse("2026-12-17T18:40:00+02:00", System.Globalization.CultureInfo.InvariantCulture),
+            "tarekwholesale");
+
+        var found = new SanfBox.Application.Catalogue.OfferSearchResult([row], false, 500);
+
+        AssertSameKeys("/api/catalogue/results", SanfBox.Api.RouteShapes.Results(found));
+        AssertSameKeys("/api/catalogue/results#row", SanfBox.Api.RouteShapes.ResultRow(row));
+    }
+
+    [Fact]
+    public void TheRecentPacksAnswerCarriesExactlyWhatTheCaptureFixtureServes()
+    {
+        var pack = new SanfBox.Application.Suppliers.PackCacheSummary(
+            "pack-9c31",
+            SanfBox.Application.Suppliers.SupplierKind.TelegramChannel,
+            "tarekwholesale",
+            DateTimeOffset.Parse("2026-12-17T18:40:00+02:00", System.Globalization.CultureInfo.InvariantCulture),
+            128,
+            0,
+            null,
+            48211,
+            91230,
+            "{}",
+            "account-owner");
+
+        AssertSameKeys("/api/packs/recent", SanfBox.Api.RouteShapes.RecentPacks([pack]));
+    }
+
+    [Fact]
     public void TheContactsAnswerCarriesExactlyWhatTheCaptureFixtureServes()
     {
         AssertSameKeys(

@@ -3438,34 +3438,7 @@ app.MapGet("/api/catalogue/results", async (
 
     var found = await offers.SearchAsync(account, search, cancellationToken).ConfigureAwait(false);
 
-    return Results.Ok(new
-    {
-        cap = found.Cap,
-        more = found.More,
-
-        // How many of the account's offers carry no product: the filters that narrow on the product cannot see them, so the
-        // screen has to be able to say so rather than return fewer rows than the person has.
-        unlinked = found.Unlinked,
-        rows = found.Rows.Select(row => new
-        {
-            offerId = row.OfferId,
-            supplierId = row.SupplierId,
-            productId = row.ProductId,
-            title = row.Title,
-            category = row.Category,
-            sku = row.SourceSku,
-            variant = row.VariantName,
-            unit = row.SaleUnit,
-            price = row.Price,
-            currency = row.Currency,
-            stock = row.Stock.ToString(),
-            stockQuantity = row.StockQuantity,
-
-            // The two facts the row may never lose: where the numbers came from, and when that reading was taken.
-            readAt = row.ReadAt,
-            source = row.SourceReference,
-        }),
-    });
+    return Results.Ok(SanfBox.Api.RouteShapes.Results(found));
 }).RequireAuthorization().WithName("SearchOffers");
 
 // The comparison: the rows a person picked on the results screen, side by side. It answers with the same row shape as the
@@ -3517,23 +3490,10 @@ app.MapGet("/api/catalogue/compare", async (
 
         // Named rather than dropped: a row that was picked and is not here has to be accounted for on the screen.
         missing = selection.Where(id => !found.Contains(id)).ToArray(),
-        rows = compared.Select(row => new
-        {
-            offerId = row.OfferId,
-            supplierId = row.SupplierId,
-            productId = row.ProductId,
-            title = row.Title,
-            category = row.Category,
-            sku = row.SourceSku,
-            variant = row.VariantName,
-            unit = row.SaleUnit,
-            price = row.Price,
-            currency = row.Currency,
-            stock = row.Stock.ToString(),
-            stockQuantity = row.StockQuantity,
-            readAt = row.ReadAt,
-            source = row.SourceReference,
-        }),
+
+        // The same row shape the search answers with, from the same method: two copies of fourteen keys is how a compared price ends
+        // up carrying a different set of facts from a searched one.
+        rows = compared.Select(SanfBox.Api.RouteShapes.ResultRow),
     });
 }).RequireAuthorization().WithName("CompareOffers");
 
@@ -4098,19 +4058,7 @@ app.MapGet("/api/packs/recent", async (
 
     var all = await cache.ListAsync(cancellationToken).ConfigureAwait(false);
     var mine = SanfBox.Application.Suppliers.PackCacheList.ForAccount(all, account);
-    return Results.Ok(new
-    {
-        packs = mine.Select(pack => new
-        {
-            id = pack.Id,
-            kind = pack.Kind.ToString(),
-            value = pack.Value,
-            builtAt = pack.BuiltAt,
-            productCount = pack.ProductCount,
-            docxBytes = pack.DocxBytes,
-            pdfBytes = pack.PdfBytes,
-        }).ToList(),
-    });
+    return Results.Ok(SanfBox.Api.RouteShapes.RecentPacks(mine));
 }).RequireAuthorization("Admin");
 
 // A single file out of a pack is an export like any other, and it is the route a merchant refused the archive would try next: unguarded,

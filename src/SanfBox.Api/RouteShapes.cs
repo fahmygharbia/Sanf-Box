@@ -52,6 +52,54 @@ internal static class RouteShapes
         contacts,
     };
 
+    /// <summary>
+    /// One offer row. The search and the comparison both answer with it, from here, so a compared price cannot arrive carrying a
+    /// different set of facts from a searched one.
+    /// </summary>
+    internal static object ResultRow(SanfBox.Application.Catalogue.OfferSearchRow row) => new
+    {
+        offerId = row.OfferId,
+        supplierId = row.SupplierId,
+        productId = row.ProductId,
+        title = row.Title,
+        category = row.Category,
+        sku = row.SourceSku,
+        variant = row.VariantName,
+        unit = row.SaleUnit,
+        price = row.Price,
+        currency = row.Currency,
+        stock = row.Stock.ToString(),
+        stockQuantity = row.StockQuantity,
+
+        // The two facts the row may never lose: where the numbers came from, and when that reading was taken.
+        readAt = row.ReadAt,
+        source = row.SourceReference,
+    };
+
+    /// <summary>The results page: the cap in force, whether there is more, how many offers carry no product, and the rows.</summary>
+    internal static object Results(SanfBox.Application.Catalogue.OfferSearchResult found) => new
+    {
+        cap = found.Cap,
+        more = found.More,
+        unlinked = found.Unlinked,
+        rows = found.Rows.Select(ResultRow),
+    };
+
+    /// <summary>The builds this account made, as the cache remembers them.</summary>
+    internal static object RecentPacks(IEnumerable<SanfBox.Application.Suppliers.PackCacheSummary> packs) => new
+    {
+        packs = packs.Select(pack => new
+        {
+            id = pack.Id,
+            kind = pack.Kind.ToString(),
+            value = pack.Value,
+            builtAt = pack.BuiltAt,
+            productCount = pack.ProductCount,
+            docxBytes = pack.DocxBytes,
+            pdfBytes = pack.PdfBytes,
+        }).ToList(),
+    };
+
     /// <summary>One package draft: what it will contain, at which version, and the price an operator approved for it.</summary>
     internal static object PackageDraft(SanfBox.Domain.Packaging.PackageDraft draft) => new
     {

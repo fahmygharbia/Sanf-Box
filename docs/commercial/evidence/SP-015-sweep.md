@@ -118,6 +118,25 @@ verified stubs, and `/login` rested on one that sent the wrong keys - corrected 
 pictures in this sweep are marked as taken against a stub that was later found wrong. Every picture taken from now on is against the
 corrected stub.
 
+### The fixture and the routes are locked together by a test
+
+The comparison above is a snapshot; on its own it would have to be remembered. `tests/SanfBox.Tests.Unit/RouteShapeTests.cs` makes it a
+control. Every answer the sweep's screens read is now built by a named method in `src/SanfBox.Api/RouteShapes.cs` (or, for orders, the
+existing `PilotOrderViews`), and the test serialises each one and compares its property names, in order, to
+`docs/commercial/evidence/capture-fixtures.json` - the keys the capture stub serves. Seven checks: the auth answer, the supplier, the
+package draft, the order (with its settlement and refund blocks), the contacts answer, the results page and its row, and the recent packs.
+
+Proven by breaking it rather than by assertion: with `used` removed from the auth fixture the test failed
+("Expected: [allowance, email, remaining, role], Actual: [allowance, email, remaining, role, used]"); with `source` removed from the row
+fixture and a key added to the packs fixture, two more failed. Restored, green.
+
+The row is now built once for both routes that answer with it. The search and the comparison each carried their own copy of the same
+fourteen keys, which is the defect this file keeps naming: two paths deriving one rule.
+
+What this still does not prove: that the stub serves what the running API sends. The fixture is the stub's own keys, and the test locks the
+route to them, so neither can drift alone - but a captured response from the API is what would close the gap, and that needs a database this
+machine does not have.
+
 ## What this sweep does not cover
 
 The remaining twenty-one pictures, the `/admin` screens beyond the supplier directory (package, jobs, cache, access, email, settings),

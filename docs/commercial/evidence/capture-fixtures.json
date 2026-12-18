@@ -1,12 +1,79 @@
 {
   "_comment": "The payloads the capture stub serves, reduced to the keys each route sends. RouteShapeTests compares these to the property names of the answer each route builds, so a stub that drifts from its route fails the unit suite instead of photographing a screen nobody will see. Keep this file and the stub in step: the stub is tools/capture/ordersstub.mjs and reads nothing else.",
   "routes": {
-    "/api/auth/me": ["email", "role", "allowance", "used", "remaining"],
-    "/api/suppliers": ["id", "kind", "value", "title", "tags", "createdAt"],
-    "/api/packages/drafts": ["id", "supplierId", "formats", "rowCap", "version", "createdAt", "approvedPrice", "approvedPriceCurrency", "hasApprovedPrice"],
-    "/api/orders": ["reference", "state", "draftId", "version", "amount", "currency", "placedAt", "confirmedAt", "rejectedAt", "rejectionReason", "downloadExpiresAt", "canDownload", "settlement", "refund"],
-    "/api/suppliers/{id}/contacts": ["supplierId", "state", "readAt", "source", "contacts"],
-    "/api/catalogue/results": ["cap", "more", "unlinked", "rows"],
-    "/api/packs/recent": ["packs"]
+    "/api/auth/me": [
+      "email",
+      "role",
+      "allowance",
+      "used",
+      "remaining"
+    ],
+    "/api/suppliers": [
+      "id",
+      "kind",
+      "value",
+      "title",
+      "tags",
+      "createdAt"
+    ],
+    "/api/packages/drafts": [
+      "id",
+      "supplierId",
+      "formats",
+      "rowCap",
+      "version",
+      "createdAt",
+      "approvedPrice",
+      "approvedPriceCurrency",
+      "hasApprovedPrice"
+    ],
+    "/api/orders": [
+      "reference",
+      "state",
+      "draftId",
+      "version",
+      "amount",
+      "currency",
+      "placedAt",
+      "confirmedAt",
+      "rejectedAt",
+      "rejectionReason",
+      "downloadExpiresAt",
+      "canDownload",
+      "settlement",
+      "refund"
+    ],
+    "/api/suppliers/{id}/contacts": [
+      "supplierId",
+      "state",
+      "readAt",
+      "source",
+      "contacts"
+    ],
+    "/api/catalogue/results": [
+      "cap",
+      "more",
+      "unlinked",
+      "rows"
+    ],
+    "/api/packs/recent": [
+      "packs"
+    ],
+    "/api/catalogue/results#row": [
+      "offerId",
+      "supplierId",
+      "productId",
+      "title",
+      "category",
+      "sku",
+      "variant",
+      "unit",
+      "price",
+      "currency",
+      "stock",
+      "stockQuantity",
+      "readAt",
+      "source"
+    ]
   }
 }
