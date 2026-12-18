@@ -267,6 +267,10 @@ jobs:
       - name: Report failing tests as annotations
         if: always()
         shell: python3 {0}
+        env:
+          # The container's own log is read here as well as at the gate: a mid-run death happens after the gate has passed, and the gate
+          # cannot see it. Any non-zero test exit gets the container's last words into the summary.
+          SANF_SQLSERVER_CONTAINER: ${{ job.services.sqlserver.id }}
         run: |
           import os
           import pathlib
@@ -387,6 +391,23 @@ jobs:
                       for reason in reasons:
                           handle.write("- `" + reason[:400] + "`\n")
                       handle.write("\n")
+
+                  # The engine's own last words, on any failure. A run that dies mid-way answers the gate and then stops answering, which
+                  # is a different fault from a cold container and one no gate can catch.
+                  if status not in ("0", ""):
+                      container = os.environ.get("SANF_SQLSERVER_CONTAINER", "")
+                      if container:
+                          try:
+                              import subprocess
+                              finished = subprocess.run(
+                                  ["docker", "logs", "--tail", "60", container],
+                                  capture_output=True, text=True, timeout=60)
+                              engine_log = (finished.stdout + finished.stderr).strip()
+                          except Exception as failure:  # noqa: BLE001 - the report must never die of its own reporting
+                              engine_log = "could not read the container log: " + str(failure)[:200]
+
+                          handle.write("### The SQL Server container's own log, at the moment the run ended\n\n")
+                          handle.write("```\n" + (engine_log[-LIMIT:] or "(empty)") + "\n```\n\n")
 
                   handle.write("<details><summary>runner output</summary>\n\n```\n" + (tail or "(database.log was not written)") + "\n```\n</details>\n")
 
