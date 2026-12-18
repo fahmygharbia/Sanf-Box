@@ -1472,18 +1472,7 @@ app.MapGet("/api/cache", async (
     }
 
     var entries = await cache.ListAsync(cancellationToken).ConfigureAwait(false);
-    return Results.Ok(entries.Select(entry => new
-    {
-        id = entry.Id,
-        kind = entry.Kind.ToString(),
-        source = entry.Value,
-        builtAt = entry.BuiltAt,
-        products = entry.ProductCount,
-        reader = entry.Reader,
-        docxBytes = entry.DocxBytes,
-        pdfBytes = entry.PdfBytes,
-        bytes = entry.DocxBytes + entry.PdfBytes,
-    }));
+    return Results.Ok(SanfBox.Api.RouteShapes.Cache(entries));
 }).RequireAuthorization("Admin").WithName("ListCache");
 
 app.MapDelete("/api/cache/{id}", async (

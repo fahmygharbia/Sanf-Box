@@ -96,3 +96,31 @@ export const jobKind = (value: string | null | undefined): string => {
       return orDash(value);
   }
 };
+
+/** What a cached pack came from, in the screen's words: the store's kind is an identifier and identifiers do not belong in Arabic copy. */
+export const cacheKind = (value: string | null | undefined): string => {
+  switch (value) {
+    case 'TelegramChannel':
+      return 'تليجرام';
+    case 'Website':
+      return 'موقع';
+    default:
+      return orDash(value);
+  }
+};
+
+/** Which reader built it, in the same words: vision and ocr are the product's own names for two readers, not words a merchant reads. */
+export const cacheReader = (value: string | null | undefined): string => {
+  switch (value) {
+    case 'vision':
+      return 'قراءة صور';
+    case 'ocr':
+      return 'قراءة نص';
+    default:
+      return orDash(value);
+  }
+};
+
+/** A size in megabytes as this product prints one: Arabic-Indic digits, one decimal, and the short unit the column uses. */
+export const megabytes = (bytes: number | null | undefined): string =>
+  bytes === null || bytes === undefined ? '—' : arabicDigits((bytes / 1048576).toFixed(1)) + ' م.ب';

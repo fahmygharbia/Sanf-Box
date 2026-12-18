@@ -42,7 +42,7 @@
       </button>
     </div>
     <p class="hint">
-      سيب الخانة فاضية لو عايز ترجع للافتراضي ({{ current.supplierCacheHoursDefault }} ساعة).
+      سيب الخانة فاضية لو عايز ترجع للافتراضي ({{ arabicDigits(current.supplierCacheHoursDefault) }} ساعة).
     </p>
   }
 
@@ -53,7 +53,7 @@
   } @else if (entries().length === 0) {
     <p class="hint empty">كل بناء بيقرا مصدره من الأول.</p>
   } @else {
-    <p class="hint">{{ entries().length }} ملف محفوظ، إجمالي {{ (totalBytes() / 1048576).toFixed(1) }} ميجابايت.</p>
+    <p class="hint">{{ arabicDigits(entries().length) }} ملف محفوظ، إجمالي {{ megabytes(totalBytes()) }}.</p>
     <app-table-wrap>
       <table>
         <thead>
@@ -70,11 +70,11 @@
           @for (entry of entries(); track entry.id) {
             <tr>
               <td class="mono">{{ entry.source }}</td>
-              <td>{{ entry.kind }}</td>
+              <td>{{ cacheKind(entry.kind) }}</td>
               <td>{{ stamp(entry.builtAt) }}</td>
               <td>{{ entry.products }}</td>
-              <td>{{ entry.reader }}</td>
-              <td>{{ (entry.bytes / 1048576).toFixed(1) }} م.ب</td>
+              <td>{{ cacheReader(entry.reader) }}</td>
+              <td>{{ megabytes(entry.bytes) }}</td>
             </tr>
           }
         </tbody>

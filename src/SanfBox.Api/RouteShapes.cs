@@ -14,6 +14,23 @@ namespace SanfBox.Api;
 internal static class RouteShapes
 {
     /// <summary>
+    /// The cached packs as the cache screen reads them: what each one is, when it was built, by which reader, and how big - the two file
+    /// sizes and their sum, because the screen shows the sum and a person should not have to add it up from a picture.
+    /// </summary>
+    internal static object Cache(IEnumerable<SanfBox.Application.Suppliers.PackCacheSummary> entries) => entries.Select(entry => new
+    {
+        id = entry.Id,
+        kind = entry.Kind.ToString(),
+        source = entry.Value,
+        builtAt = entry.BuiltAt,
+        products = entry.ProductCount,
+        reader = entry.Reader,
+        docxBytes = entry.DocxBytes,
+        pdfBytes = entry.PdfBytes,
+        bytes = entry.DocxBytes + entry.PdfBytes,
+    }).ToList();
+
+    /// <summary>
     /// The settings a screen reads: what is set, what the deployment's default is, and what is in force - three numbers, because "which
     /// one is running" is the question a person actually has - beside the finite limits and the range each accepts.
     /// </summary>

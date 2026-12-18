@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { CacheApi, CacheEntry } from '../../core/cache';
 import { SettingsApi, SettingsView } from '../../core/settings';
 import { ApiError } from '../../core/models';
-import { stamp } from '../../core/format';
+import { stamp, arabicDigits, cacheKind, cacheReader, megabytes } from '../../core/format';
 import { TableWrap } from '../../core/table-wrap';
 
 /**
@@ -25,6 +25,10 @@ export class CachePage implements OnInit {
   private readonly settingsApi = inject(SettingsApi);
 
   protected readonly stamp = stamp;
+  protected readonly cacheKind = cacheKind;
+  protected readonly cacheReader = cacheReader;
+  protected readonly megabytes = megabytes;
+  protected readonly arabicDigits = arabicDigits;
   protected readonly entries = signal<CacheEntry[]>([]);
   protected readonly settings = signal<SettingsView | null>(null);
   protected readonly loading = signal(true);
@@ -49,9 +53,11 @@ export class CachePage implements OnInit {
     }
 
     // One number and one source: the default is already stated under the field, so it is not repeated here.
+    // The number goes through the digits rule like every other number on the product: "24 ساعة" beside "٢٤" elsewhere is two number
+    // systems in one product again.
     return current.supplierCacheHours === null
-      ? `${current.supplierCacheHoursInForce} ساعة، وهو الافتراضي`
-      : `${current.supplierCacheHoursInForce} ساعة، وأنت اللي ظبطتها`;
+      ? `${arabicDigits(current.supplierCacheHoursInForce)} ساعة، وهو الافتراضي`
+      : `${arabicDigits(current.supplierCacheHoursInForce)} ساعة، وأنت اللي ظبطتها`;
   });
 
   protected readonly totalBytes = computed(() =>

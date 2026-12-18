@@ -151,6 +151,15 @@ createServer(async (request, response) => {
     return json(response, { packs });
   }
 
+  if (path === '/api/cache' && request.method === 'GET') {
+    // An array, because the route answers an array. Two entries, because one row cannot show whether a table sorts, and a reader name and a
+    // size that differ between them, because those are the columns a person scans.
+    return json(response, [
+      { id: 'cache-1', kind: 'TelegramChannel', source: 'tarekwholesale', builtAt: '2026-12-18T05:40:00+02:00', products: 41, reader: 'vision', docxBytes: 180000, pdfBytes: 240000, bytes: 420000 },
+      { id: 'cache-2', kind: 'Website', source: 'https://elmasry-market.example', builtAt: '2026-12-17T21:10:00+02:00', products: 12, reader: 'ocr', docxBytes: 62000, pdfBytes: 88000, bytes: 150000 },
+    ]);
+  }
+
   if (path === '/api/settings') {
     // Three cache-hours numbers, not one: what he set (null - nobody chose), the deployment's default, and the one the build obeys. A stub
     // that sent only the last would photograph a screen that cannot show the difference, which is the whole reason the screen exists.

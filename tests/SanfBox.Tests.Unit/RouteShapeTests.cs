@@ -66,6 +66,34 @@ public sealed class RouteShapeTests
     }
 
     [Fact]
+    public void TheCacheAnswerCarriesExactlyWhatTheCaptureFixtureServes()
+    {
+        // The cache screen reads an array, not an object, so the fixture is the entry's own keys. Its save button drew with no label in the
+        // picture taken against a stub that answered none of this; the answer is here now, and the screen can be shot with rows in it.
+        var entry = new SanfBox.Application.Suppliers.PackCacheSummary(
+            "cache-1",
+            SanfBox.Application.Suppliers.SupplierKind.TelegramChannel,
+            "tarekwholesale",
+            DateTimeOffset.Parse("2026-12-18T05:40:00+02:00", System.Globalization.CultureInfo.InvariantCulture),
+            41,
+            12,
+            "vision",
+            180_000,
+            240_000);
+
+        var answer = SanfBox.Api.RouteShapes.Cache([entry]);
+        using var document = JsonDocument.Parse(JsonSerializer.Serialize(answer, Json));
+        var row = document.RootElement[0];
+
+        var fixture = Fixtures()["/api/cache#entry"].Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(fixture, row.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).ToArray());
+
+        // The sum the screen prints is the answer's own arithmetic, not the screen's: a picture that adds two numbers up itself is a picture
+        // that can disagree with the API about how big a pack is.
+        Assert.Equal(420_000, row.GetProperty("bytes").GetInt32());
+    }
+
+    [Fact]
     public void TheSettingsAnswerCarriesExactlyWhatTheCaptureFixtureServes()
     {
         // The settings screen and the cache screen both read this, and neither was photographed with an answer in it: the stub answered

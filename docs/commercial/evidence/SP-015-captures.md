@@ -49,9 +49,9 @@ Eight pictures named `admin-<screen>-1440-light.png`, taken in the same run.
 | Screen | Width | Theme | Captured | Stub answers its routes | Read | What the read found |
 | --- | --- | --- | --- | --- | --- | --- |
 | `/admin/orders` | 1440 | light | yes | yes - `/api/orders`, `/api/packages/drafts`, `/api/packs/recent` | yes | the amount column wraps inside itself ("٤٥٠.٠" then "ج.م"); the date runs to three lines; the currency field prints Latin "EGP"; the lockup sits flush against the right edge |
-| `/admin/cache` | 1440 | light | yes | partly - `/api/settings` answered, `/api/cache` not | yes | the save button draws as a green rectangle with no label, and the DOM agrees its text is empty while the source template has one; unexplained until a rebuild and a re-shoot |
+| `/admin/cache` | 1440 | light | yes | yes - `/api/settings` and `/api/cache` | yes | re-shot after both routes were answered: the unlabelled button was a stale build and reads احفظ المدة now; with rows in it the table printed the store's identifiers (TelegramChannel, Website, vision, ocr) and Latin sizes - fixed to تليجرام/موقع, قراءة صور/قراءة نص and Arabic-Indic sizes, and the in-force hours print ٢٤ rather than 24 |
 | `/admin/jobs` | 1440 | light | yes | yes - `/api/jobs` | yes | badges and counts printed the queue's identifiers with Latin digits - fixed to شغال / خلص / وقف with Arabic-Indic digits; re-shot and read again after the fix |
-| `/admin/settings` | 1440 | light | yes | yes - `/api/settings` | yes | labels, both ranges and the three switches draw; the two number fields are empty because the answer was not there when it was shot |
+| `/admin/settings` | 1440 | light | yes | yes - `/api/settings` | yes | labels, both ranges and the three switches draw; the two number fields were empty because the answer was not there when it was shot - needs a re-shoot now the route answers |
 | `/admin/package` | 1440 | light | yes | partly - `/api/packages/drafts` answered, publish routes not | no | - |
 | `/admin/access` | 1440 | light | yes | not checked | no | - |
 | `/admin/import` | 1440 | light | yes | not checked | no | - |
