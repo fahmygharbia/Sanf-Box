@@ -1,9 +1,7 @@
 <div class="login-shell">
-  <div class="login-brand">
-    <!-- The same drawn lockup the bar uses, not initials standing in for it: the sign-in screen is the first thing a new user
-         reads, and it was the one screen printing "SB" beside the wordmark instead of the wordmark itself. -->
-    <img class="lockup" [src]="lockup()" width="112" height="28" alt="Sanf Box" />
-  </div>
+  <!-- The lockup is in the bar above this card already, so it is not printed again here: the same name twice, a hundred pixels
+       apart, reads as a mistake on the screen where someone is deciding whether to trust the product. Dropping this also puts
+       the form closer to the top. -->
 
   <form class="card login-card" (ngSubmit)="submit()">
     <h1>ادخل على حسابك</h1>
