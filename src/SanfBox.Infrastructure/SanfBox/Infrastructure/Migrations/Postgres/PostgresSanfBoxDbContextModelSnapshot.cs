@@ -1292,6 +1292,12 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                     b.Property<DateTimeOffset>("ReadAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RecordedBy")
+                        .HasColumnType("text");
+
                     b.Property<string>("SourceReference")
                         .HasMaxLength(400)
                         .HasColumnType("character varying(400)");

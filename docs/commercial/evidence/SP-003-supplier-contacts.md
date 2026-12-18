@@ -34,6 +34,16 @@ is for, and every pass measures the page's width before it shoots.
 The capture job now fails a route that overflows, naming the element: `capture.mjs` compares `documentElement.scrollWidth` with the
 viewport after the route's steps and refuses the picture with the offender's tag and classes.
 
+## A contact recorded by hand
+
+The panel now carries a form above the list - kind, value, record - and each row says where it came from: `من الصفحة` for what a reading
+found, `من إيدك` for one somebody recorded. The server validates the value by kind before storing it (`ContactValue.TryNormalise`), so a
+number with letters in it or an address without a domain is refused where it is typed.
+
+The store keeps both in one table with a `RecordedBy` column: a reading is replaced by the next reading, and a typed contact survives it -
+which is the reason the two are told apart by a column rather than by two tables that could drift. `TypedSupplierContactTests` proves that
+on both engines, and that a published contact cannot be removed through the typed route (the next read would put it back).
+
 ## What this does not prove
 
 - The panel shows what a supplier's page published; it does not add a contact by hand. An operator-typed contact is a further slice.

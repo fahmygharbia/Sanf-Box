@@ -1293,6 +1293,12 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                     b.Property<DateTimeOffset>("ReadAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTimeOffset?>("RecordedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("RecordedBy")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("SourceReference")
                         .HasMaxLength(400)
                         .HasColumnType("nvarchar(400)");

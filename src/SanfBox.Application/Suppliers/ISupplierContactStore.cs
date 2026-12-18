@@ -13,6 +13,9 @@ public sealed record SupplierContactReading(
     DateTimeOffset ReadAt,
     string? SourceReference);
 
+/// <summary>A contact somebody recorded by hand, with who did it and when - a fact about the supplier that no reading produced.</summary>
+public sealed record TypedSupplierContact(SupplierContact Contact, string RecordedBy, DateTimeOffset RecordedAt);
+
 public interface ISupplierContactStore
 {
     /// <summary>
@@ -28,4 +31,16 @@ public interface ISupplierContactStore
 
     /// <summary>The newest reading for a supplier, or null when the supplier has never been read.</summary>
     Task<SupplierContactReading?> ReadAsync(string supplierId, CancellationToken cancellationToken);
+
+    /// <summary>The contacts somebody recorded by hand, which a later reading never replaces.</summary>
+    Task<IReadOnlyList<TypedSupplierContact>> TypedAsync(string supplierId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Records one contact by hand. The same kind and value twice is the same contact, so a second recording updates who recorded it rather
+    /// than adding a duplicate row.
+    /// </summary>
+    Task AddTypedAsync(string supplierId, SupplierContact contact, string recordedBy, DateTimeOffset recordedAt, CancellationToken cancellationToken);
+
+    /// <summary>Removes a contact somebody recorded by hand. A reading is not removable this way: the next read would put it back.</summary>
+    Task<bool> RemoveTypedAsync(string supplierId, ContactKind kind, string value, CancellationToken cancellationToken);
 }

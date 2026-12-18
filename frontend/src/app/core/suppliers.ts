@@ -21,6 +21,10 @@ export interface Supplier {
 export interface SupplierContactRow {
   kind: string;
   value: string;
+  /** Where the contact came from: the supplier's own page, or somebody recording it by hand. */
+  origin: string;
+  recordedBy: string | null;
+  recordedAt: string | null;
   link: string;
   compose: string;
 }
@@ -67,6 +71,16 @@ export class SuppliersApi {
 
   update(id: string, body: { title: string; tags: string[] }): Observable<Supplier> {
     return this.http.put<Supplier>(`${API_BASE}/suppliers/${id}`, body);
+  }
+
+  /** Records a contact by hand. The server validates it by kind and answers its refusal as a sentence. */
+  recordContact(id: string, kind: string, value: string): Observable<SupplierContactRow> {
+    return this.http.post<SupplierContactRow>(`${API_BASE}/suppliers/${id}/contacts`, { kind, value });
+  }
+
+  /** Removes a contact somebody recorded by hand. A published one is not removable: the next read would put it back. */
+  removeContact(id: string, kind: string, value: string): Observable<{ removed: boolean }> {
+    return this.http.delete<{ removed: boolean }>(`${API_BASE}/suppliers/${id}/contacts/${kind}/${encodeURIComponent(value)}`);
   }
 
   /** Pulls this supplier's data and hands back the files. Spends one of the account's tries. */

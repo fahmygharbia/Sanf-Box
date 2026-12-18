@@ -37,6 +37,10 @@ export class SuppliersAdminPage implements OnInit {
   protected readonly contactsState = signal('');
   protected readonly contactsReadAt = signal<string | null>(null);
   protected readonly copied = signal('');
+  protected readonly draftContactKind = signal('whatsapp');
+  protected readonly contactValue = signal('');
+  protected readonly savingContact = signal(false);
+  protected readonly contactError = signal('');
 
   protected readonly removeOpen = signal(false);
   protected readonly removing = signal<Supplier | null>(null);
@@ -160,6 +164,35 @@ export class SuppliersAdminPage implements OnInit {
       default:
         return 'تاني';
     }
+  }
+
+  /** Records a contact by hand. The server decides what a valid number or address is; this only carries what was typed. */
+  protected recordContact(): void {
+    const supplier = this.contactsFor();
+    if (!supplier || !this.contactValue().trim()) {
+      this.contactError.set('اكتب جهة الاتصال الأول.');
+      return;
+    }
+
+    this.savingContact.set(true);
+    this.contactError.set('');
+
+    this.api.recordContact(supplier.id, this.draftContactKind(), this.contactValue().trim()).subscribe({
+      next: () => {
+        this.savingContact.set(false);
+        this.contactValue.set('');
+        this.openContacts(supplier);
+      },
+      error: (error: { error?: ApiError }) => {
+        this.savingContact.set(false);
+        this.contactError.set(error?.error?.error ?? 'جهة الاتصال ماتحفظتش.');
+      },
+    });
+  }
+
+  /** Where a contact came from, in the operator's words: a page reading or somebody's own record. */
+  protected originWords(origin: string): string {
+    return origin === 'typed' ? 'من إيدك' : 'من الصفحة';
   }
 
   /** The ready-to-send message, copied rather than opened: nothing is sent from here. */

@@ -2177,33 +2177,126 @@ app.MapGet("/api/suppliers/{id}/contacts", async (
     }
 
     var reading = await contacts.ReadAsync(id, cancellationToken).ConfigureAwait(false);
-    if (reading is null)
+    var typed = await contacts.TypedAsync(id, cancellationToken).ConfigureAwait(false);
+
+    // A contact somebody recorded by hand sits beside what the page published, marked with where it came from: the two are both ways to reach
+    // this supplier, and the operator needs to know which is which when one of them stops working.
+    var published = (reading?.Contacts ?? []).Select(contact => new
     {
-        return Results.Ok(new
-        {
-            supplierId = id,
-            state = "never-read",
-            readAt = (DateTimeOffset?)null,
-            source = (string?)null,
-            contacts = Array.Empty<object>(),
-        });
-    }
+        kind = contact.Kind.ToString(),
+        value = contact.Value,
+        origin = "published",
+        recordedBy = (string?)null,
+        recordedAt = (DateTimeOffset?)null,
+        link = SanfBox.Domain.Channels.ContactLink.For(contact),
+        compose = SanfBox.Domain.Channels.ContactLink.Compose(contact, text),
+    });
+
+    var recorded = typed.Select(contact => new
+    {
+        kind = contact.Contact.Kind.ToString(),
+        value = contact.Contact.Value,
+        origin = "typed",
+        recordedBy = (string?)contact.RecordedBy,
+        recordedAt = (DateTimeOffset?)contact.RecordedAt,
+        link = SanfBox.Domain.Channels.ContactLink.For(contact.Contact),
+        compose = SanfBox.Domain.Channels.ContactLink.Compose(contact.Contact, text),
+    });
+
+    var all = published.Concat(recorded).ToList();
+
+    // "Never read and nothing recorded" is different from "read and it publishes none", and both are different from having contacts.
+    var state = reading is null
+        ? (all.Count == 0 ? "never-read" : "typed-only")
+        : "read";
 
     return Results.Ok(new
     {
         supplierId = id,
-        state = "read",
-        readAt = reading.ReadAt,
-        source = reading.SourceReference,
-        contacts = reading.Contacts.Select(contact => new
-        {
-            kind = contact.Kind.ToString(),
-            value = contact.Value,
-            link = SanfBox.Domain.Channels.ContactLink.For(contact),
-            compose = SanfBox.Domain.Channels.ContactLink.Compose(contact, text),
-        }),
+        state,
+        readAt = reading?.ReadAt,
+        source = reading?.SourceReference,
+        contacts = all,
     });
 }).RequireAuthorization().WithName("SupplierContacts");
+
+// A contact the operator records by hand. Validated by the one rule in the domain, stored with who recorded it and when, and never
+// replacing what a page published - a supplier whose page prints no number may still be reachable through one the operator knows.
+app.MapPost("/api/suppliers/{id}/contacts", async (
+    string id,
+    TypedContactModel body,
+    [FromServices] SanfBox.Application.Suppliers.ISupplierStore? suppliers,
+    [FromServices] SanfBox.Application.Suppliers.ISupplierContactStore? contacts,
+    TimeProvider clock,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (suppliers is null || contacts is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var supplier = await suppliers.FindAsync(id, cancellationToken).ConfigureAwait(false);
+    if (supplier is null)
+    {
+        return Results.NotFound(new { error = "المورد ده مش موجود." });
+    }
+
+    if (!TryParseContactKind(body.Kind, out var kind))
+    {
+        return Results.BadRequest(new { error = "نوع جهة الاتصال لازم يكون phone أو whatsapp أو email أو username أو website أو other." });
+    }
+
+    if (!SanfBox.Domain.Channels.ContactValue.TryNormalise(kind, body.Value, out var value, out var reason))
+    {
+        return Results.BadRequest(new { error = reason });
+    }
+
+    var contact = new SanfBox.Domain.Channels.SupplierContact(kind, value);
+    await contacts.AddTypedAsync(id, contact, account, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+
+    return Results.Ok(new
+    {
+        supplierId = id,
+        kind = kind.ToString(),
+        value,
+        origin = "typed",
+        recordedBy = account,
+        link = SanfBox.Domain.Channels.ContactLink.For(contact),
+        compose = SanfBox.Domain.Channels.ContactLink.Compose(contact, null),
+    });
+}).RequireAuthorization("Admin").WithName("RecordSupplierContact");
+
+// Removing one recorded by hand. A published contact is not removable here: the next read of the page would put it back, and pretending
+// otherwise would let the screen say it was gone while the record still carried it.
+app.MapDelete("/api/suppliers/{id}/contacts/{kind}/{value}", async (
+    string id,
+    string kind,
+    string value,
+    [FromServices] SanfBox.Application.Suppliers.ISupplierContactStore? contacts,
+    CancellationToken cancellationToken) =>
+{
+    if (contacts is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    if (!TryParseContactKind(kind, out var parsed))
+    {
+        return Results.BadRequest(new { error = "نوع جهة الاتصال مش معروف." });
+    }
+
+    var removed = await contacts.RemoveTypedAsync(id, parsed, value, cancellationToken).ConfigureAwait(false);
+    return removed
+        ? Results.Ok(new { supplierId = id, removed = true })
+        : Results.NotFound(new { error = "جهة الاتصال دي مش موجودة، أو إنها جاية من قراءة الصفحة مش من إيدك." });
+}).RequireAuthorization("Admin").WithName("RemoveSupplierContact");
 
 app.MapPost("/api/suppliers", async (
     SupplierModel body,
@@ -4324,6 +4417,20 @@ return 0;
 
 static string? AccountOf(HttpContext http) => http.User.FindFirstValue(ClaimTypes.NameIdentifier);
 
+/// <summary>The contact kind somebody named, or false when it is not one of the kinds this product keeps.</summary>
+static bool TryParseContactKind(string? raw, out SanfBox.Domain.Channels.ContactKind kind)
+{
+    kind = SanfBox.Domain.Channels.ContactKind.Other;
+    if (string.IsNullOrWhiteSpace(raw))
+    {
+        return false;
+    }
+
+    return Enum.TryParse(raw.Trim(), ignoreCase: true, out kind)
+        && Enum.IsDefined(kind)
+        && !int.TryParse(raw.Trim(), out _);
+}
+
 /// <summary>The account's finite limits as configuration sets them, read in one place so two routes cannot disagree about a number.</summary>
 static SanfBox.Application.Settings.AccountQuotas QuotasOf(IConfiguration configuration) => SanfBox.Application.Settings.AccountQuotas.For(
     configuration.GetValue<int?>("Quotas:Sources"),
@@ -4786,6 +4893,9 @@ internal sealed record SettingsModel(int? TableSampleSize, bool? CountEmptySearc
 internal sealed record EmailTemplateModel(string? Subject, string? Body, string? ButtonLabel);
 
 /// <summary>Placing a pilot order: the package, the amount, and the currency it is quoted in.</summary>
+/// <summary>A contact the operator records by hand: a kind and a value, validated by the one rule in the domain.</summary>
+internal sealed record TypedContactModel(string? Kind, string? Value);
+
 internal sealed record PlaceOrderModel(string? DraftId, decimal? Amount, string? Currency, string? PackId = null);
 
 /// <summary>Confirming one: what a person saw on a statement, and who looked.</summary>

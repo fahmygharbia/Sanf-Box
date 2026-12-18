@@ -127,10 +127,32 @@
     <div class="modal card" (click)="$event.stopPropagation()">
       <h2>جهات الاتصال — {{ contactsFor()?.title }}</h2>
 
+      <div class="contact-form">
+        <label>
+          <span>النوع</span>
+          <select [value]="draftContactKind()" (change)="draftContactKind.set($any($event.target).value)">
+            <option value="whatsapp">واتساب</option>
+            <option value="phone">تليفون</option>
+            <option value="email">إيميل</option>
+            <option value="username">حساب</option>
+            <option value="website">موقع</option>
+            <option value="other">تاني</option>
+          </select>
+        </label>
+        <label>
+          <span>جهة الاتصال</span>
+          <input type="text" dir="ltr" [value]="contactValue()" (input)="contactValue.set($any($event.target).value)" placeholder="+201001234567" />
+        </label>
+        <button class="primary" type="button" (click)="recordContact()" [disabled]="savingContact()">سجّل جهة الاتصال</button>
+      </div>
+      @if (contactError()) {
+        <p class="state error" role="alert">{{ contactError() }}</p>
+      }
+
       @if (contactsState() === 'loading') {
         <p class="hint">بنقرا جهات الاتصال…</p>
       } @else if (contactsState() === 'never-read') {
-        <p class="hint empty">المورد ده لسه ماتقراش، فمفيش جهات اتصال مسجلة. أول قراءة لصفحته هي اللي هتسجلها.</p>
+        <p class="hint empty">المورد ده لسه ماتقراش، ومفيش حد سجل جهة اتصال بإيده. أول قراءة لصفحته هتسجل اللي هي بتطبعه.</p>
       } @else if (contacts().length === 0) {
         <p class="hint empty">آخر قراءة لصفحة المورد مالقيتش جهة اتصال. مفيش حاجة مخترعة هنا.</p>
       } @else {
@@ -138,6 +160,7 @@
           @for (contact of contacts(); track contact.kind + contact.value) {
             <li>
               <span class="badge">{{ contactKind(contact.kind) }}</span>
+              <span class="badge">{{ originWords(contact.origin) }}</span>
               <span class="contact-value" dir="ltr">{{ contact.value }}</span>
               <div class="actions">
                 <a class="ghost" [href]="contact.link" target="_blank" rel="noopener">افتح</a>

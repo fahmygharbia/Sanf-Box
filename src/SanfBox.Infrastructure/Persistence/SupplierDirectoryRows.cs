@@ -95,4 +95,14 @@ public sealed class SupplierContactRow
 
     /// <summary>Where the reading happened: the channel or the shop the contact was printed on.</summary>
     public string? SourceReference { get; set; }
+
+    /// <summary>
+    /// Who recorded this contact by hand, or null when it came from a page reading. One table holds both because they are the same fact -
+    /// a way to reach this supplier - and this column is the only thing that tells them apart: a reading is replaced by the next reading,
+    /// and a typed contact survives it.
+    /// </summary>
+    public string? RecordedBy { get; set; }
+
+    /// <summary>When somebody recorded it by hand, or null for a reading.</summary>
+    public DateTimeOffset? RecordedAt { get; set; }
 }
