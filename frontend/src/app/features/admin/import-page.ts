@@ -135,9 +135,13 @@ export class ImportPage implements OnInit {
     });
   }
 
+  /** The chosen file's name, so the form can say which file it is about to read instead of leaving the browser to say "No file chosen". */
+  protected readonly chosenFileName = signal('');
+
   protected chooseFile(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.file.set(input.files && input.files.length > 0 ? input.files[0] : null);
+    this.chosenFileName.set(this.file()?.name ?? '');
     this.outcome.set(null);
     this.notice.set('');
     this.error.set('');

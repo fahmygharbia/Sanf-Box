@@ -1939,20 +1939,7 @@ app.MapGet("/api/email/providers", async (
     }
 
     var rows = await email.ListAsync(cancellationToken).ConfigureAwait(false);
-    return Results.Ok(rows.Select(row => new
-    {
-        id = row.Id,
-        kind = row.Kind == SanfBox.Application.Email.EmailProviderKind.Smtp ? "smtp" : "token",
-        name = row.Name,
-        host = row.Host,
-        port = row.Port,
-        userName = row.UserName,
-        fromAddress = row.FromAddress,
-        hasSecret = row.HasSecret,
-        maskedTail = row.MaskedTail,
-        isActive = row.IsActive,
-        updatedAt = row.UpdatedAt,
-    }));
+    return Results.Ok(RouteShapes.EmailProviders(rows));
 }).RequireAuthorization("Admin");
 
 app.MapGet("/api/email/last-sent", async (
@@ -1965,7 +1952,7 @@ app.MapGet("/api/email/last-sent", async (
     }
 
     var last = await log.LatestAsync(cancellationToken).ConfigureAwait(false);
-    return Results.Ok(last is null ? null : new { recipient = last.Recipient, subject = last.Subject, sentAt = last.SentAt });
+    return Results.Ok(RouteShapes.EmailLastSent(last));
 }).RequireAuthorization("Admin");
 
 app.MapPut("/api/email/providers", async (
@@ -4226,18 +4213,7 @@ app.MapGet("/api/imports", async (
     }
 
     var runs = await imports.ListAsync(accountId, cancellationToken).ConfigureAwait(false);
-    return Results.Ok(runs.Select(run => new
-    {
-        id = run.Id,
-        source = run.Source.ToString(),
-        fileName = run.FileName,
-        state = run.State.ToString(),
-        rows = run.RowCount,
-        faults = run.FaultCount,
-        committed = run.CommittedCount,
-        createdAt = run.CreatedAt,
-        committedAt = run.CommittedAt,
-    }));
+    return Results.Ok(RouteShapes.ImportRuns(runs));
 }).RequireAuthorization();
 
 /// <summary>What the screen gets for a preview or a commit: the record, the mapping, the rows and every fault.</summary>

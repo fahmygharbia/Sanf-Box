@@ -66,6 +66,73 @@ public sealed class RouteShapeTests
     }
 
     [Fact]
+    public void TheImportRunsAnswerCarriesExactlyWhatTheCaptureFixtureServes()
+    {
+        // The import screen reads an array, so the fixture is the run's own keys. Neither the account id nor the stored path is in the answer:
+        // a screen has no use for them, and a picture of a path is a path somebody did not mean to draw.
+        var run = new SanfBox.Domain.Importing.ImportRun(
+            "run-1",
+            "account-owner",
+            "supplier-1",
+            SanfBox.Domain.Importing.ImportSource.Xlsx,
+            "stock-december.xlsx",
+            "digest-1",
+            41_000,
+            "/var/sanfbox/imports/run-1.xlsx",
+            41,
+            2,
+            0,
+            SanfBox.Domain.Importing.ImportRunState.Previewed,
+            DateTimeOffset.Parse("2026-12-18T05:10:00+02:00", System.Globalization.CultureInfo.InvariantCulture),
+            null);
+
+        var answer = SanfBox.Api.RouteShapes.ImportRuns([run]);
+        using var document = JsonDocument.Parse(JsonSerializer.Serialize(answer, Json));
+        var row = document.RootElement[0];
+
+        var fixture = Fixtures()["/api/imports#run"].Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(fixture, row.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).ToArray());
+        Assert.False(row.TryGetProperty("accountId", out _));
+        Assert.False(row.TryGetProperty("storedPath", out _));
+    }
+
+    [Fact]
+    public void TheEmailProvidersAnswerCarriesExactlyWhatTheCaptureFixtureServes()
+    {
+        var provider = new SanfBox.Application.Email.EmailSettings(
+            "provider-1",
+            SanfBox.Application.Email.EmailProviderKind.Smtp,
+            "الجيميل بتاع المحل",
+            "smtp.gmail.com",
+            587,
+            "owner@example.com",
+            "owner@example.com",
+            true,
+            "1a2b",
+            true,
+            DateTimeOffset.Parse("2026-12-17T20:00:00+02:00", System.Globalization.CultureInfo.InvariantCulture));
+
+        var answer = SanfBox.Api.RouteShapes.EmailProviders([provider]);
+        using var document = JsonDocument.Parse(JsonSerializer.Serialize(answer, Json));
+        var row = document.RootElement[0];
+
+        var fixture = Fixtures()["/api/email/providers#row"].Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(fixture, row.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).ToArray());
+    }
+
+    [Fact]
+    public void TheLastSentAnswerCarriesExactlyWhatTheCaptureFixtureServes()
+    {
+        var last = new SanfBox.Application.Email.OutboundEmail(
+            "buyer@example.com",
+            "ملف الشهر",
+            DateTimeOffset.Parse("2026-12-18T04:30:00+02:00", System.Globalization.CultureInfo.InvariantCulture));
+
+        AssertSameKeys("/api/email/last-sent", SanfBox.Api.RouteShapes.EmailLastSent(last)!);
+        Assert.Null(SanfBox.Api.RouteShapes.EmailLastSent(null));
+    }
+
+    [Fact]
     public void TheCacheAnswerCarriesExactlyWhatTheCaptureFixtureServes()
     {
         // The cache screen reads an array, not an object, so the fixture is the entry's own keys. Its save button drew with no label in the

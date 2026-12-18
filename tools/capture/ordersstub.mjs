@@ -169,6 +169,25 @@ createServer(async (request, response) => {
     ]);
   }
 
+  if (path === '/api/imports' && request.method === 'GET') {
+    // The route answers an array. Two runs, one previewed and one committed, because the screen draws the two states differently and one
+    // row cannot show both.
+    return json(response, [
+      { id: 'run-1', source: 'Xlsx', fileName: 'stock-december.xlsx', state: 'Previewed', rows: 41, faults: 2, committed: 0, createdAt: '2026-12-18T05:10:00+02:00', committedAt: null },
+      { id: 'run-2', source: 'Csv', fileName: 'stock-november.csv', state: 'Committed', rows: 38, faults: 0, committed: 38, createdAt: '2026-12-15T10:00:00+02:00', committedAt: '2026-12-15T10:04:00+02:00' },
+    ]);
+  }
+
+  if (path === '/api/email/providers' && request.method === 'GET') {
+    return json(response, [
+      { id: 'provider-1', kind: 'smtp', name: 'الجيميل بتاع المحل', host: 'smtp.gmail.com', port: 587, userName: 'owner@example.com', fromAddress: 'owner@example.com', hasSecret: true, maskedTail: '1a2b', isActive: true, updatedAt: '2026-12-17T20:00:00+02:00' },
+    ]);
+  }
+
+  if (path === '/api/email/last-sent' && request.method === 'GET') {
+    return json(response, { recipient: 'buyer@example.com', subject: 'ملف الشهر', sentAt: '2026-12-18T04:30:00+02:00' });
+  }
+
   if (path === '/api/settings') {
     // Three cache-hours numbers, not one: what he set (null - nobody chose), the deployment's default, and the one the build obeys. A stub
     // that sent only the last would photograph a screen that cannot show the difference, which is the whole reason the screen exists.

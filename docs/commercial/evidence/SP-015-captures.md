@@ -7,6 +7,13 @@ The point is that a picture being read changes one row. The ledger cites the cou
 its own about what has or has not been read; `PILOT-EXECUTION.md` cites this file too. Three times a hand-written sentence in one document
 disagreed with the pictures, and each time the sentence was the thing that was wrong.
 
+Two rules about artefacts, learned the same way twice:
+
+- **Read the artefact before believing the measurement.** A page can be exactly the window's width, with no sideways scroll and every number
+  in place, and still show an address split in two or a control in the wrong language. Measurements prove what they measure and nothing else.
+- **Read the artefact before sending it.** Twice a picture went to the parent unread: one showed a stub that answered none of the screen's
+  routes, the other showed an address broken mid-token. Both were attached with a report that said the screen was fine.
+
 A read is worth what the stub behind it is worth, so the stub column is not decoration: a picture whose screen reads routes the stub does
 not answer is a picture of a loading or empty state, and its read can only ever say something about layout.
 
@@ -52,10 +59,10 @@ Eight pictures named `admin-<screen>-1440-light.png`, taken in the same run.
 | `/admin/cache` | 1440 | light | yes | yes - `/api/settings` and `/api/cache` | yes | re-shot three times: the unlabelled button was a stale build and reads احفظ المدة; the identifiers went to تليجرام/موقع and قراءة صور/قراءة نص, the sizes to Arabic-Indic م.ب, the hours to ٢٤, the range hint to من ١ إلى ٧٢٠ through the same helper the settings screen uses, the header to 14px so the ن of المنتجات survives, the sidebar's headings to their own weight and rule, and a timestamp cell to one line (at 768 the date was breaking into two) |
 | `/admin/jobs` | 1440 | light | yes | yes - `/api/jobs` | yes | badges and counts printed the queue's identifiers with Latin digits - fixed to شغال / خلص / وقف with Arabic-Indic digits; re-shot and read again after the fix |
 | `/admin/settings` | 1440 | light | yes | yes - `/api/settings` | yes | re-shot with the route answered: the fields carry their values, both ranges print through one helper (من ١ إلى ٥٠٠، من ١ إلى ٧٢٠), the default prints ٢٤. What survives: a number field shows its value in Latin digits (20), because a number input cannot print Arabic-Indic ones - a decision rather than a slip |
-| `/admin/package` | 1440 | light | yes | partly - `/api/packages/drafts` answered, publish routes not | no | - |
+| `/admin/package` | 1440 | light | yes | yes - `/api/packages/drafts`, `/api/catalogue/results`, `/api/suppliers` | no | - |
 | `/admin/access` | 1440 | light | yes | yes - `/api/accounts`, `/api/settings`, `/api/cache` | yes | read at 1440, 768 and 390 with its routes answered. Fixed here: the cache table's date cell carries the `.stamp` class its neighbour on the cache screen has, so ١٨ ديسمبر ٢٠٢٦ ٤:٠٥ ص stays on one line at every width; the email column keeps its line instead of splitting an address into owner@example.co and m; the workspace card is 1058 wide and the accounts table 1016 at 1440, so three action buttons sit on one line; at 768 the table's minimum is 720 so it fits the 744 card and the actions are inside it rather than scrolled out. Still wrapping: the allowance cell, which holds an input beside ١٢ من ٤٠ and بلا حد |
-| `/admin/import` | 1440 | light | yes | not checked | no | - |
-| `/admin/email` | 1440 | light | yes | not checked | no | - |
+| `/admin/import` | 1440 | light | yes | yes - `/api/imports`, `/api/suppliers` | yes | the file control said Choose File and No file chosen in English inside an Arabic form - it is a button saying اختار ملف with the chosen name beside it now. Still native English controls in the two picture pickers further down the screen |
+| `/admin/email` | 1440 | light | yes | yes - `/api/email/providers`, `/api/email/last-sent` | no | - |
 
 ## Screens with no capture at all
 

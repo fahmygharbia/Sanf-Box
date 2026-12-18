@@ -140,6 +140,35 @@
       "remaining",
       "role",
       "used"
+    ],
+    "/api/imports#run": [
+      "committed",
+      "committedAt",
+      "createdAt",
+      "faults",
+      "fileName",
+      "id",
+      "rows",
+      "source",
+      "state"
+    ],
+    "/api/email/providers#row": [
+      "fromAddress",
+      "hasSecret",
+      "host",
+      "id",
+      "isActive",
+      "kind",
+      "maskedTail",
+      "name",
+      "port",
+      "updatedAt",
+      "userName"
+    ],
+    "/api/email/last-sent": [
+      "recipient",
+      "sentAt",
+      "subject"
     ]
   }
 }

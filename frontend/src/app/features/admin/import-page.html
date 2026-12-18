@@ -20,9 +20,13 @@
           }
         </select>
       </label>
-      <label>
+      <!-- The browser's own file control says "Choose File" and "No file chosen" in English, in Latin letters, in the middle of an Arabic
+           form. It is hidden and its work is done by a button that says اختار ملف, with the chosen name printed beside it. -->
+      <label class="file-pick">
         <span>الملف</span>
-        <input type="file" accept=".csv,.xlsx,.docx,.pdf" (change)="chooseFile($event)" />
+        <input #fileInput type="file" accept=".csv,.xlsx,.docx,.pdf" (change)="chooseFile($event)" hidden />
+        <button type="button" class="ghost" (click)="fileInput.click()">اختار ملف</button>
+        <span class="muted">{{ chosenFileName() || 'مافيش ملف مختار' }}</span>
       </label>
     </div>
 

@@ -14,6 +14,46 @@ namespace SanfBox.Api;
 internal static class RouteShapes
 {
     /// <summary>
+    /// The imports the import screen reads: which file, where from, what came of it and how many rows and faults it carried. The account id
+    /// and the stored path are not here - a screen has no use for either, and a path is a thing to leak rather than to draw.
+    /// </summary>
+    internal static object ImportRuns(IEnumerable<SanfBox.Domain.Importing.ImportRun> runs) => runs.Select(run => new
+    {
+        id = run.Id,
+        source = run.Source.ToString(),
+        fileName = run.FileName,
+        state = run.State.ToString(),
+        rows = run.RowCount,
+        faults = run.FaultCount,
+        committed = run.CommittedCount,
+        createdAt = run.CreatedAt,
+        committedAt = run.CommittedAt,
+    }).ToList();
+
+    /// <summary>
+    /// The sending providers the email screen reads. The secret is not here: the screen is told whether one is stored and its last four
+    /// characters, which is what a person needs to recognise it, and nothing that could send mail as him.
+    /// </summary>
+    internal static object EmailProviders(IEnumerable<SanfBox.Application.Email.EmailSettings> rows) => rows.Select(row => new
+    {
+        id = row.Id,
+        kind = row.Kind == SanfBox.Application.Email.EmailProviderKind.Smtp ? "smtp" : "token",
+        name = row.Name,
+        host = row.Host,
+        port = row.Port,
+        userName = row.UserName,
+        fromAddress = row.FromAddress,
+        hasSecret = row.HasSecret,
+        maskedTail = row.MaskedTail,
+        isActive = row.IsActive,
+        updatedAt = row.UpdatedAt,
+    }).ToList();
+
+    /// <summary>The last message that left the system, or null when none has. Three fields, because that is the whole sentence the screen prints.</summary>
+    internal static object? EmailLastSent(SanfBox.Application.Email.OutboundEmail? last) =>
+        last is null ? null : new { recipient = last.Recipient, subject = last.Subject, sentAt = last.SentAt };
+
+    /// <summary>
     /// The accounts as the access screen reads them: who, which role, what is left of the allowance, whether they can sign in, and when they
     /// last did. The password hash is not here and never leaves the store - the screen is told whether one exists, which is all it asks.
     /// </summary>
