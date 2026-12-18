@@ -160,15 +160,29 @@ never been opened against a live API: that needs a SQL Server this machine does 
 be mocked, and a mocked screenshot is exactly what Fahmy ruled out. So the visual check is owed and is stated here rather
 than claimed.
 
-## Not done in this milestone
+## Done since this list was written
 
-- The admin screen for sources and visibility. The API and the rules are in place; the surface is not.
-- The pack flow still reads suppliers through the existing `ISupplierStore`. Switching it to the directory -
-  so a hidden supplier or a denied source cannot be built - is the next step, and it is the one that turns
-  these rules into behaviour a merchant can see.
+- **The admin screen for sources and visibility exists.** `/admin/directory` carries the supplier, its sources and the visibility
+  control, it is in the capture sweep with a picture and a read, and it is driven against a running API and a real database by the
+  browser walk: a supplier created through the API, a source added through the admin route, and the screen showing both
+  (`evidence/SP-015-walks.md`, run 50307649319 step 13).
+- **The pack flow reads the directory.** The build route resolves each source key through `directory.FindBySourceAsync` and refuses
+  before any work when the supplier is not visible or the source is not readable (`Program.cs`), proven by
+  `AHiddenSupplierStopsABuildAndADeniedSourceStopsItToo` and `EveryChannelSpellingTheBuildAcceptsIsRefusedWhenTheSupplierIsHidden`,
+  which covers five spellings of the same channel.
+
+## Still open
+
+- **Expired and revoked sources are not modelled.** `SourceStatus` has four values - `Proposed`, `Qualified`, `Denied`, `Paused` -
+  and the acceptance line names four states: allowed, denied, expired, revoked. `Paused` stands in for revoked, and nothing expires:
+  a source qualified today is readable until somebody pauses or denies it. Whether a source should expire, and after what, is a
+  product decision rather than an omission to fix quietly.
+- **Hidden-supplier filtering is proven for the build, not for every read.** A hidden supplier cannot be built from, and the
+  directory query filters visibility. That a hidden supplier is omitted from the catalogue search, from a count, and from an export
+  has no test of its own.
 
 ## State
 
-- SP-003: PARTIAL. Domain rules, storage, migrations, store and admin API implemented, including the two review
-  corrections above; screen surface, the pack flow's switch to the directory, and every runtime check BLOCKED or
-  outstanding. No acceptance claimed.
+- SP-003: PARTIAL. Domain rules, storage, migrations, store, admin API and the admin screen are implemented and the pack flow reads
+  the directory; the runtime checks run in CI. What keeps the row open is the source-state model above and the unproven filtering
+  across search, counts and exports.
