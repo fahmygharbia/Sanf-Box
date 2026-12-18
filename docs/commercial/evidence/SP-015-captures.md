@@ -25,15 +25,15 @@ scroll width against the window's, and the count of images that failed to load -
 | Screen | Width | Theme | Captured | Stub answers its routes | Read | What the read found |
 | --- | --- | --- | --- | --- | --- | --- |
 | `/login` | 390 | light | yes | yes - `/api/auth/me` | yes | the card fills the width with no sideways shift |
-| `/login` | 390 | dark | yes | yes | not recorded | - |
-| `/login` | 768 | light | yes | yes | not recorded | - |
-| `/login` | 768 | dark | yes | yes | not recorded | - |
+| `/login` | 390 | dark | yes | yes | yes | the card centres, the dark palette holds, the theme toggle drops to its own row and nothing is clipped |
+| `/login` | 768 | light | yes | yes | yes | the card centres at 768 with the lockup and toggle on the bar above it |
+| `/login` | 768 | dark | yes | yes | yes | the same layout in the dark palette, legible throughout |
 | `/login` | 1440 | light | yes | yes | not recorded | - |
 | `/login` | 1440 | dark | yes | yes | yes | the card centres itself; the dark theme is the dark palette |
 | `/results` | 390 | light | yes | yes - `/api/catalogue/results`, `/api/suppliers` | yes | the filter block and the closed panels hold at this width |
-| `/results` | 390 | dark | yes | yes | not recorded | - |
+| `/results` | 390 | dark | yes | yes | yes | the compare hint printed 4 and the count printed 0 in Latin digits where every price on the screen prints ٥٧٦ - both through `arabicDigits` now, re-shot and read |
 | `/results` | 768 | light | yes | yes | yes | prices printed "576.00 EGP" beside Arabic dates - fixed to `money()` |
-| `/results` | 768 | dark | yes | yes | not recorded | - |
+| `/results` | 768 | dark | yes | yes | yes | the same two Latin digits as the 390 capture, fixed the same way |
 | `/results` | 1440 | light | yes | yes | not recorded | - |
 | `/results` | 1440 | dark | yes | yes | yes | the table and its panel side by side; no sideways shift |
 | `/suppliers` | 390 | light | yes | yes - `/api/suppliers` | yes | the list reads at this width |

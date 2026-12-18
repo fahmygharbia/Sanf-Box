@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 
 import { ApiError } from '../../core/models';
 import { ResultFilters, ResultPage, ResultRow, ResultsApi, ComparePage } from '../../core/results';
-import { money, stamp } from '../../core/format';
+import { arabicDigits, money, stamp } from '../../core/format';
 import { contactKindWords } from '../../core/contact-words';
 import { SupplierContactRow, SuppliersApi } from '../../core/suppliers';
 import { TableWrap } from '../../core/table-wrap';
@@ -62,6 +62,9 @@ export class ResultsPage implements OnInit {
    * How many rows a comparison takes: two is the fewest that compares, four is where the columns stop being readable. The
    * API enforces the same bound, so this only keeps the screen from offering something the route will refuse.
    */
+  /** The screen's own numbers go through the same helper as every other number on it: the compare hint printed 4 and the count printed 0. */
+  protected readonly arabicDigits = arabicDigits;
+
   protected readonly maxCompare = 4;
 
   protected readonly selected = signal<string[]>([]);

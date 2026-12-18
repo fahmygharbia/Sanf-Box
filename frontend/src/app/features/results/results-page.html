@@ -77,8 +77,8 @@
     <!-- The selection lives over the table because the picking happens in it. Two rows is the fewest that compares and
          four is where the columns stop being readable; the route enforces the same bound. -->
     <div class="compare-bar" role="group" aria-label="المقارنة">
-      <p class="hint">اختار من صفّين لـ {{ maxCompare }} صفوف، وشوفهم جنب بعض بنفس الوحدة والقراءة والمصدر.</p>
-      <span class="count">{{ selected().length }} مختار</span>
+      <p class="hint">اختار من صفّين لـ {{ arabicDigits(maxCompare) }} صفوف، وشوفهم جنب بعض بنفس الوحدة والقراءة والمصدر.</p>
+      <span class="count">{{ arabicDigits(selected().length) }} مختار</span>
       <button class="primary" type="button" (click)="compare()" [disabled]="selected().length < 2 || comparing()">
         {{ comparing() ? 'بنقارن…' : 'قارن المختار' }}
       </button>
