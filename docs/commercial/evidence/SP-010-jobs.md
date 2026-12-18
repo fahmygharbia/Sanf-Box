@@ -512,3 +512,17 @@ build path rather than in the refresh worker, because that is where the previous
 three refusals are the part that matters: a row outside the window the new read covered, a read that stopped at a ceiling or lost
 a page, and a summary written before rows carried their publication date all compare with nothing rather than turning "we did not
 look" into "it is gone".
+
+## Two comparisons, and which one decides a pack
+
+There are two withdrawal comparisons in the product now, and a reader who finds both should not have to work out which one matters.
+
+`WithdrawnPosts.Between` is this milestone's: it compares two stored channel readings, and `RefreshRunner` records the post ids that
+went missing as a cache entry of kind `Withdrawn`, with the count on the pass. It is evidence about a source, kept beside the readings
+it came from, and it is what tells an operator that a supplier took something down.
+
+`WithdrawnRows.Between` is the build's: it compares the summary of the pack it is about to replace with the rows it just read, and its
+answer is what leaves the buyer's files. That one decides a pack, and only that one does. They are not the same pipeline - the refresh
+runs under the refresh identity, the build under the pack cache's key - and they are deliberately not wired together: joining them means
+the build looking up the refresh's entry by an identity it does not otherwise know, which is a coupling that would have to be justified
+by a case the two records disagree. No such case has appeared.
