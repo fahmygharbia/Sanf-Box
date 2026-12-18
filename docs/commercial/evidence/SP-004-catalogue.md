@@ -167,9 +167,9 @@ shows the restoration rather than a rewrite.
 
 ## Next
 
-Both items this file used to list are done: the routes are in "The routes" above, and the pack-ownership half of
-SP-002's isolation matrix is in "Pack ownership" above and runs in the CI database job.
+Nothing in this milestone is outstanding. The routes are in "The routes" above; the pack-ownership half of SP-002's isolation matrix
+is in "Pack ownership" above; the acceptance list's clauses are the tests named under it; and the last item this file carried - the
+directory screen's visual check inherited from SP-003 - is done by the browser walk, which drives that screen against a running API and
+a real database (`evidence/SP-015-walks.md`, run 50307649319 step 13).
 
-What remains is inherited from SP-003 and is not code: the directory screen's visual check, which needs a live API and
-a SQL Server on one machine and has no acceptable substitute (a mocked screenshot is not evidence). It is carried in
-SP-003-suppliers.md and in the ledger row for SP-003.
+What the row still cannot claim is owner acceptance, which is not ours to give.
