@@ -3,8 +3,10 @@
 Status: IN PROGRESS. An earlier version of this header said the two migrations on the branch were waiting for a live engine, and
 that no table would be added until the `Database` job ran them green. Both are now true of the past rather than the present: those
 migrations apply against a real SQL Server in that job on every run, most recently run 50307649319 step 10, and the tables they add are
-in use. What keeps the milestone open is one item: the scheduled worker that would run a pass on its own does not exist yet - the
-route runs a pass on demand, and nothing wakes up and does it. The rest of this file is what is built and how it is proven.
+in use. The scheduled worker exists and is off unless a person switches it on: `RefreshWorker` calls the same `RefreshRun.NowAsync` the
+admin route calls, returns immediately when `Refresh:Enabled` is false, and is held there by three checks in the architecture suite - the
+shipped default is off, no committed configuration turns it on, and no test does. What is left in this milestone is named at the end of
+the file. The rest of it is what is built and how it is proven.
 
 ## When a source is due again
 
