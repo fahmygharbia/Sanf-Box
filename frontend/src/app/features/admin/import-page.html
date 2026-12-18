@@ -171,9 +171,12 @@
         <span>أقل طلب</span>
         <input type="text" dir="ltr" [value]="draft().minimumOrder" (input)="setField('minimumOrder', $any($event.target).value)" placeholder="12" />
       </label>
-      <label class="wide">
+      <!-- The browser's own control says Choose File in English; the pickers on this screen use the same Arabic button as the file field. -->
+      <label class="wide file-pick">
         <span>صورة (اختياري)</span>
-        <input type="file" accept="image/*" (change)="chooseProductImage($event)" />
+        <input #productImage type="file" accept="image/*" (change)="chooseProductImage($event)" hidden />
+        <button type="button" class="ghost" (click)="productImage.click()">اختار صورة</button>
+        <span class="muted">{{ draftImageName() || 'مافيش صورة مختارة' }}</span>
       </label>
     </div>
 
@@ -205,9 +208,11 @@
     }
 
     <div class="form-row">
-      <label>
+      <label class="file-pick">
         <span>الصور</span>
-        <input type="file" accept="image/*" multiple (change)="chooseBatch($event)" />
+        <input #batchImages type="file" accept="image/*" multiple (change)="chooseBatch($event)" hidden />
+        <button type="button" class="ghost" (click)="batchImages.click()">اختار صور</button>
+        <span class="muted">{{ batchNames() }}</span>
       </label>
     </div>
 

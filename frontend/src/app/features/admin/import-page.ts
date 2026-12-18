@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -211,9 +211,13 @@ export class ImportPage implements OnInit {
     this.draft.set({ ...this.draft(), [field]: value });
   }
 
+  /** The chosen picture's name, so the form says which one it will send instead of leaving the browser to say "No file chosen". */
+  protected readonly draftImageName = signal('');
+
   protected chooseProductImage(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.draftImage.set(input.files && input.files.length > 0 ? input.files[0] : null);
+    this.draftImageName.set(this.draftImage()?.name ?? '');
   }
 
   /**
@@ -250,6 +254,12 @@ export class ImportPage implements OnInit {
         },
       });
   }
+
+  /** How many pictures are chosen, because a batch can be twenty and the browser would say "20 files" in English. */
+  protected readonly batchNames = computed(() => {
+    const count = this.batch().length;
+    return count === 0 ? 'مافيش صور مختارة' : `${arabicDigits(count)} صورة مختارة`;
+  });
 
   protected chooseBatch(event: Event): void {
     const input = event.target as HTMLInputElement;
