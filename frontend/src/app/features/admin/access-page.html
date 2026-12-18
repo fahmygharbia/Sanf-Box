@@ -91,7 +91,7 @@
             @for (row of cacheRows(); track row.id) {
               <tr>
                 <td>{{ row.source }}</td>
-                <td>{{ cacheDate(row.builtAt) }}</td>
+                <td class="stamp">{{ cacheDate(row.builtAt) }}</td>
                 <td>{{ cacheReader(row.reader) }}</td>
                 <td>{{ arabicDigits(row.products) }}</td>
                 <td>{{ cacheSize(row.bytes) }}</td>

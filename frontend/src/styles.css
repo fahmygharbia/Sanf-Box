@@ -1122,11 +1122,11 @@ tbody tr.selected {
   width: 44px;
 }
 
+/* The email keeps its line too. Breaking it to fit a narrow column split an address into owner@example.co and m, which is not an address
+   any more; the wrapper already scrolls when the table is wider than its card, and a scrolled address is readable where a split one is not. */
 .access-table th:nth-child(2),
 .access-table td:nth-child(2) {
-  width: 21%;
-  white-space: normal;
-  word-break: break-word;
+  width: 24%;
 }
 
 .access-table th:nth-child(3),
@@ -2705,10 +2705,10 @@ button.ghost.danger-text {
     flex-wrap: wrap;
   }
 
-  /* The accounts table keeps the minimum it chose: its six columns are one line each by design, and narrowing it to 690 does
-     not make it fit - it makes two of the columns overlap. So it scrolls at this width and the wrapper says so. */
+  /* The accounts table keeps a minimum it can be read at. 760 was wider than the 744 card at a tablet in portrait, so the actions column
+     sat outside the card and had to be scrolled to - which reads as clipped. 720 fits the card. */
   .table-wrap table.access-table {
-    min-width: 760px;
+    min-width: 720px;
   }
 }
 
