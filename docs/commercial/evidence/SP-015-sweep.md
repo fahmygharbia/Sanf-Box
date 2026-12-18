@@ -1,0 +1,32 @@
+# SP-015 — the RTL and theme sweep, and the PDF's read date seen on a page
+
+## What was rendered
+
+Twenty-four pictures: four routes (`/login`, `/results`, `/suppliers`, `/admin/suppliers`) at 390, 768 and 1440, in light and dark,
+named `sweep-<route>-<width>-<theme>.png`. Each page was measured before it was shot, and the measurement is the automated half of the
+sweep: `document.documentElement.scrollWidth` against `window.innerWidth` (a page that scrolls sideways at any width), and the count of
+images that failed to load. All twenty-four passed both, so no route pushed the page sideways and no lockup or picture was missing at any
+width or theme.
+
+## What has been read, and what has only been shot
+
+Read and checked by eye so far: `sweep-login-390-light`, `sweep-login-1440-dark`, `sweep-admin-suppliers-390-light`. The other
+twenty-one were shot and measured but not yet read. This file will be updated as they are read; a sweep is not complete because the
+pictures exist.
+
+What the three read pictures showed: the lockup draws at every size, the sign-in card centres itself at 1440 and fills the width at 390
+without a sideways shift, the dark theme is the dark palette rather than a light page with dark text, the admin navigation wraps into a
+readable grid at 390, and the directory table scrolls with its own hint rather than squeezing its columns.
+
+## The PDF's read date, seen rather than argued
+
+A sample pack was written to `/downloads/pack-sample.pdf` with the row read on the tenth of December and the file built on the
+seventeenth. Page one is the cover and prints "آخر تحديث ١٧ ديسمبر ٢٠٢٦، ١١:٣٠ ص" — the build date, correctly labelled. Page two is the
+product card, and its product-data group carries "قُرئ ١٠ ديسمبر ٢٠٢٦، ١١:٠٥ م": the day the row was read, in Arabic-Indic digits, beside
+the code, the category and the availability, and different from the build date on the cover. That closes the one thing the previous
+bundle left proven only by the shared function.
+
+## What this sweep does not cover
+
+The remaining twenty-one pictures, the `/admin` screens beyond the supplier directory (package, jobs, cache, access, email, settings),
+and the accessibility pass. Nothing here is a claim that those are correct.

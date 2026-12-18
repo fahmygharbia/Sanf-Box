@@ -380,6 +380,8 @@ Every row above carries a notes section here, on the milestone it belongs to. Th
 - Decided by looking, after three attempts to widen: the results table gives four columns up between 601 and 900 pixels - the code, the unit, the reading date and the source - so five carry a price comparison (pick, product, supplier, price, stock) and nothing breaks mid-phrase. Each widening before that only moved the break to the next column: the stock first, then the date, then the supplier id. The phone keeps all nine and scrolls sideways with the wrapper's own hint, because a column dropped on a phone is a column nobody can reach. Measured after: 768 table 702 in a 702 wrapper with no overflow; 390 table 760 in a 324 wrapper that scrolls; 1440 all nine.
 - Fixed by looking: at 768 the results table's ten columns were squeezed until each row read a letter per line, because the tablet breakpoint pins every table to 690 pixels. The tenth column arrived with the contact button. The results table keeps 760 at that breakpoint and its wrapper scrolls, which is what the wrapper's own hint promises.
 
+- Started the visual acceptance sweep: twenty-four pictures (four routes at 390, 768 and 1440, light and dark) measured before each shot for a page that scrolls sideways and for images that failed to load - all twenty-four clean on both - and three of them read so far, with the rest named in evidence/SP-015-sweep.md as shot-but-unread. The same pass rendered a real PDF and read its second page: the product card prints "قُرئ" with the day the row was read, in Arabic-Indic digits, distinct from the cover's build date, which closes the gap the previous bundle left open.
+
 ### SP-015 — MVP release candidate, acceptance evidence and continuation
 - Open: nothing recorded yet.
 
