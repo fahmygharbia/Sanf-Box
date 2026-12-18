@@ -1891,7 +1891,7 @@ select {
 
 .suppliers-table th:nth-child(1),
 .suppliers-table td:nth-child(1) {
-  width: 24%;
+  width: 22%;
 }
 
 .suppliers-table th:nth-child(2),
@@ -1906,7 +1906,7 @@ select {
 
 .suppliers-table th:nth-child(4),
 .suppliers-table td:nth-child(4) {
-  width: 14%;
+  width: 16%;
 }
 
 /* The actions column is sized for the three buttons it holds, not for the space the other four leave over. At 18% they were a
