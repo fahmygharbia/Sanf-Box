@@ -82,8 +82,8 @@ Eight pictures named `admin-<screen>-1440-light.png`, taken in the same run.
 
 | Screen | Width | Theme | Captured | Stub answers its routes | Read | What the read found |
 | --- | --- | --- | --- | --- | --- | --- |
-| `/admin/directory` | any | any | no | - | no | - |
-| `/admin/email/template` | any | any | no | - | no | - |
+| `/admin/directory` | 1440 | light | yes | yes - `/api/directory?visible=` | yes | read at 1440: two suppliers, one ظاهر and one مقفول, each with its sources as boxed chips carrying kind and status (قناة تلجرام مقبول, موقع مقترح, موقع مرفوض), the visibility toggle and the log button above the table. The actions column stacks six buttons in three ragged lines - اقفله and وقف قناة تلجرام, then the two source decisions per source - which reads as a cluster rather than a set; recorded, not changed, because which of those six an admin needs beside the row is a product question and the log is the one the row already answers |
+| `/admin/email/template` | 1440 | light | yes | yes - `/api/email/template` | yes | read at 1440: subject, body and button label as three fields with the preview beside them, the four placeholders as chips each spelled out in Arabic (اسم اللي هيوصله الإيميل, لينك إعادة التعيين, مدة صلاحية اللينك, إيميله), and احفظ القالب at the end. The preview shows `{{name}}` and `{{link}}` literally rather than filled with sample values, which is what a template editor does before it has data - recorded, not changed |
 | `/p/{token}` | any | any | no | - | no | - |
 | `/o/{token}` | any | any | no | - | no | - |
 
@@ -94,10 +94,10 @@ output, pasted:
 
 ```
 rows: 37
-read: 33
+read: 35
 unread: 0
 not recorded: 0
-not captured: 4
+not captured: 2
 still to read: 0 (unread + not recorded, a sum and not a state)
 ```
 
@@ -108,7 +108,7 @@ The four states mean:
   the current build and every one of its 24 pictures has been read.
 - **Not recorded** - a picture exists and no record says whether it was read. Not called unread, because nothing establishes that, and not
   called read, because nothing establishes that either.
-- **Not captured** - no picture at any width: `/admin/directory`, `/admin/email/template`, `/p/{token}`, `/o/{token}`.
+- **Not captured** - no picture at any width: `/p/{token}`, `/o/{token}`.
 
 **Still to read** is the sum of unread and not recorded, and it is a sum rather than a state: it means "rows whose content no read has
 established", which is the only thing those two states share.

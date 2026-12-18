@@ -235,6 +235,49 @@ createServer(async (request, response) => {
     });
   }
 
+  if (path === '/api/directory' && request.method === 'GET') {
+    // The directory's own shape, field for field: id, title, visibility, category, geography, tags and every source with its kind, value,
+    // status and identity key. Two suppliers, one hidden, so the screen shows both a visible row and the state the visible-only filter hides.
+    const all = [
+      {
+        id: 'supplier-1',
+        title: 'توريد طارق',
+        visibility: 'Visible',
+        category: 'مواد غذائية',
+        geography: 'القاهرة',
+        tags: ['جملة', 'مخبوزات'],
+        sources: [
+          { kind: 'TelegramChannel', value: 'tarekwholesale', status: 'Qualified', identityKey: 'tg:tarekwholesale' },
+          { kind: 'Website', value: 'https://tarekwholesale.example', status: 'Proposed', identityKey: 'web:tarekwholesale.example' },
+        ],
+      },
+      {
+        id: 'supplier-2',
+        title: 'المصري ماركت',
+        visibility: 'Hidden',
+        category: null,
+        geography: null,
+        tags: [],
+        sources: [
+          { kind: 'Website', value: 'https://elmasry-market.example', status: 'Denied', identityKey: 'web:elmasry-market.example' },
+        ],
+      },
+    ];
+    const onlyVisible = url.searchParams.get('visible') === 'true';
+    return json(response, onlyVisible ? all.filter((entry) => entry.visibility === 'Visible') : all);
+  }
+
+  if (path === '/api/email/template' && request.method === 'GET') {
+    // The reset email as the store holds it, with the placeholders the route publishes - the four the template understands, spelled the way
+    // the API spells them, because the screen prints them verbatim as the words a merchant may use.
+    return json(response, {
+      subject: 'باسورد جديد لـ {{name}}',
+      body: 'أهلاً {{name}}،\n\nعملنا لك باسورد جديد على سانف بوكس. اضغط اللينك ده عشان تدخل: {{link}}\n\nاللينك شغال لحد {{expires}}.',
+      buttonLabel: 'ادخل على حسابك',
+      placeholders: ['{{name}}', '{{email}}', '{{link}}', '{{expires}}'],
+    });
+  }
+
   if (path.startsWith('/api/')) {
     response.writeHead(200, { 'content-type': 'application/json' });
     return response.end('{}');
