@@ -7,6 +7,13 @@ The point is that a picture being read changes one row. The ledger cites the cou
 its own about what has or has not been read; `PILOT-EXECUTION.md` cites this file too. Three times a hand-written sentence in one document
 disagreed with the pictures, and each time the sentence was the thing that was wrong.
 
+A rule about numbers, so a grep has something to test against: **a quantity is Arabic-Indic, an identifier is Latin.** The test is how a person
+reads the number - "how many" goes through `arabicDigits`, "which one" stays as it came. Counts, prices, sizes, attempts and hours are
+quantities. Order references, SKUs, product codes, versions, tokens and account ids are identifiers: they are read off the screen and typed
+back somewhere, and a version printed ٣ where the API says 3 is a version a person mistypes. Applying that rule, the cache screen's product
+count went through `arabicDigits`, and the buyer's page stopped being the one place that printed a version in Arabic-Indic - every other
+version in the app is Latin.
+
 Two rules about artefacts, learned the same way twice:
 
 - **Read the artefact before believing the measurement.** A page can be exactly the window's width, with no sideways scroll and every number
@@ -56,7 +63,7 @@ Eight pictures named `admin-<screen>-1440-light.png`, taken in the same run.
 | Screen | Width | Theme | Captured | Stub answers its routes | Read | What the read found |
 | --- | --- | --- | --- | --- | --- | --- |
 | `/admin/orders` | 1440 | light | yes | yes - `/api/orders`, `/api/packages/drafts`, `/api/packs/recent` | yes | the amount column wraps inside itself ("٤٥٠.٠" then "ج.م"); the date runs to three lines; the currency field prints Latin "EGP"; the lockup sits flush against the right edge |
-| `/admin/cache` | 1440 | light | yes | yes - `/api/settings` and `/api/cache` | yes | re-shot three times: the unlabelled button was a stale build and reads احفظ المدة; the identifiers went to تليجرام/موقع and قراءة صور/قراءة نص, the sizes to Arabic-Indic م.ب, the hours to ٢٤, the range hint to من ١ إلى ٧٢٠ through the same helper the settings screen uses, the header to 14px so the ن of المنتجات survives, the sidebar's headings to their own weight and rule, and a timestamp cell to one line (at 768 the date was breaking into two) |
+| `/admin/cache` | 1440 | light | yes | yes - `/api/settings` and `/api/cache` | yes | re-shot three times: the unlabelled button was a stale build and reads احفظ المدة; the identifiers went to تليجرام/موقع and قراءة صور/قراءة نص, the sizes to Arabic-Indic م.ب, the hours to ٢٤, the range hint to من ١ إلى ٧٢٠ through the same helper the settings screen uses, the header to 14px so the ن of المنتجات survives, the sidebar's headings to their own weight and rule, and a timestamp cell to one line (at 768 the date was breaking into two); and its product count went through `arabicDigits` after the quantity-versus-identifier rule was written down - it printed 41 and 12 where the column beside it printed ٤.٤ م.ب |
 | `/admin/jobs` | 1440 | light | yes | yes - `/api/jobs` | yes | badges and counts printed the queue's identifiers with Latin digits - fixed to شغال / خلص / وقف with Arabic-Indic digits; re-shot and read again after the fix |
 | `/admin/settings` | 1440 | light | yes | yes - `/api/settings` | yes | re-shot with the route answered: the fields carry their values, both ranges print through one helper (من ١ إلى ٥٠٠، من ١ إلى ٧٢٠), the default prints ٢٤. What survives: a number field shows its value in Latin digits (20), because a number input cannot print Arabic-Indic ones - a decision rather than a slip |
 | `/admin/package` | 1440 | light | yes | yes - `/api/packages/drafts`, `/api/catalogue/results`, `/api/suppliers` | yes | prices print in Arabic-Indic with ج.م, two rows, source addresses wrap over two lines and nothing is clipped. The read column prints ١٧ ديسمبر ٦:٤٠ م through `stamp`, which carries no year by design - measured, not assumed, after the year in another picture turned out to be a misread of the clock |
