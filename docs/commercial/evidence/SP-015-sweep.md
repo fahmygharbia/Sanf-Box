@@ -153,5 +153,8 @@ dates on one line and the buttons in two rows inside their cell; at 1024 the tab
 
 ## What this sweep does not cover
 
-The remaining twenty-one pictures, the `/admin` screens beyond the supplier directory (package, jobs, cache, access, email, settings),
-and the accessibility pass. Nothing here is a claim that those are correct.
+All twenty-four pictures have been read, several of them re-shot after a fix and read again. What is left is a list, not a number:
+eight pictures captured at 1440 light and not yet read (`admin-orders`, `admin-cache`, `admin-jobs`, `admin-package`,
+`admin-settings`, `admin-access`, `admin-import`, `admin-email`); four screens with no capture at any width (`/admin/directory`,
+`/admin/email/template`, `/p/{token}`, `/o/{token}`); every `/admin` screen at 390, at 768 and in dark; the accessibility pass; and
+the bounded capacity and cost test. Nothing here is a claim that those are correct.

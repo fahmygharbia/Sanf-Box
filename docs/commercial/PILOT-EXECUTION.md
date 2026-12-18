@@ -408,7 +408,21 @@ Every row above carries a notes section here, on the milestone it belongs to. Th
 | SP-012 | PARTIAL | The one date rule every export goes through is in `evidence/SP-012-export.md`; the XLSX, the per-supplier manifest with a checksum per file (`/api/packs/{id}/manifest`, `PackManifest.For`), the per-supplier and consolidated bundles (`/api/packs/{id}/pack.zip`) and the five per-account ceilings (`AccountQuotas.For`) are built and covered by `PackManifestRouteTests`, `PackArchiveTests`, `PackManifestTests` and `ArchiveLimitRouteTests`. | No one has opened the XLSX or the ZIP and checked the manifest against the rows that were selected, which is what the acceptance line asks for. |
 | SP-013 | PARTIAL | The admin shell and the pilot controls are in place, the storefront routes are guarded, and publishing end to end is covered by `PublicationRouteTests` with `PublicationStoreTests` behind it. | There is no evidence file for this milestone, and the operator-to-sample journey and the mobile/desktop coherence check are unwritten. |
 | SP-014 | PARTIAL | The pilot order screen at `/admin/orders` is photographed against the real payload shapes, and the order routes are covered by `PilotOrderRouteTests` with `PilotOrderStoreTests` behind them in the CI database job. | The screen has not been driven in a browser against a running API - no placed order, no server refusal, no guard - and only the default form state is photographed. |
-| SP-015 | PARTIAL | The visual sweep, the export dates, the digits, the lockup, the health split and the route-shape contract test are in `evidence/SP-015-sweep.md`; the fixture locks the capture stub to the routes. | Twenty-one pictures, the `/admin` screens beyond the supplier directory, and the accessibility pass; the capacity and cost test is not run. |
+| SP-015 | PARTIAL | The visual sweep, the export dates, the digits, the lockup, the health split and the route-shape contract test are in `evidence/SP-015-sweep.md`; the fixture locks the capture stub to the routes. | The named list below, whose length is the count. |
+
+### SP-015 - what is left, by name
+
+The sweep's twenty-four pictures - four routes at 390, 768 and 1440 in light and dark - have all been read, several re-shot after a fix and read again. What remains is this list, and its length is the count.
+
+Captured at 1440 light and **not yet read** - eight pictures, files exist:
+`admin-orders-1440-light`, `admin-cache-1440-light`, `admin-jobs-1440-light`, `admin-package-1440-light`, `admin-settings-1440-light`, `admin-access-1440-light`, `admin-import-1440-light`, `admin-email-1440-light`.
+
+**No capture at all** - screens and widths:
+`/admin/directory`, `/admin/email/template`, `/p/{token}` (public sample), `/o/{token}` (public order) at no width; and every `/admin` screen above at 390, at 768, and in dark.
+
+**Not started**: the accessibility pass (keyboard, focus order, contrast, screen-reader labels) and the bounded capacity and cost test.
+
+An earlier version of this row said "twenty-one pictures", which was a number carried in a person's head rather than read from the files. The list replaces it and wins where the two disagree.
 
 ### Rows I was tempted to close and could not prove
 
