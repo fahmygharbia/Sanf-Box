@@ -13,7 +13,49 @@ namespace SanfBox.Api;
 /// </summary>
 internal static class RouteShapes
 {
-    /// <summary>One supplier as the admin directory lists it: the kind in the screen's own words, and the value as stored.</summary>
+    /// <summary>
+    /// The settings a screen reads: what is set, what the deployment's default is, and what is in force - three numbers, because "which
+    /// one is running" is the question a person actually has - beside the finite limits and the range each accepts.
+    /// </summary>
+    internal static object Settings(
+        SanfBox.Application.Settings.AppSettings current,
+        int supplierCacheHoursDefault,
+        SanfBox.Application.Settings.AccountQuotas quotas,
+        int? exportsUsedThisHour) => new
+        {
+            tableSampleSize = current.TableSampleSize,
+            countEmptySearches = current.CountEmptySearches,
+            localOnly = current.LocalOnly,
+            geminiEnabled = current.GeminiEnabled,
+            cloudflareEnabled = current.CloudflareEnabled,
+            quotas = new
+            {
+                exportsUsedThisHour,
+                sources = quotas.Sources,
+                rows = quotas.Rows,
+                images = quotas.Images,
+                exportsPerHour = quotas.ExportsPerHour,
+                parallelBuilds = quotas.ParallelBuilds,
+                areDefaults = quotas.AreDefaults,
+                ranges = new
+                {
+                    sources = Range(SanfBox.Application.Settings.AccountQuotas.MinSources, SanfBox.Application.Settings.AccountQuotas.MaxSources),
+                    rows = Range(SanfBox.Application.Settings.AccountQuotas.MinRows, SanfBox.Application.Settings.AccountQuotas.MaxRows),
+                    images = Range(SanfBox.Application.Settings.AccountQuotas.MinImages, SanfBox.Application.Settings.AccountQuotas.MaxImages),
+                    exportsPerHour = Range(SanfBox.Application.Settings.AccountQuotas.MinExportsPerHour, SanfBox.Application.Settings.AccountQuotas.MaxExportsPerHour),
+                    parallelBuilds = Range(SanfBox.Application.Settings.AccountQuotas.MinParallelBuilds, SanfBox.Application.Settings.AccountQuotas.MaxParallelBuilds),
+                },
+            },
+            supplierCacheHours = current.SupplierCacheHours,
+            supplierCacheHoursDefault = supplierCacheHoursDefault,
+            supplierCacheHoursInForce = current.CacheHoursInForce(supplierCacheHoursDefault),
+            cacheHoursRange = Range(SanfBox.Application.Settings.AppSettings.MinCacheHours, SanfBox.Application.Settings.AppSettings.MaxCacheHours),
+            sampleSizeRange = Range(SanfBox.Application.Settings.AppSettings.MinSampleSize, SanfBox.Application.Settings.AppSettings.MaxSampleSize),
+        };
+
+    /// <summary>What a limit may be set to. One shape for every range, so no screen has to guess which one carries min and max.</summary>
+    private static object Range(int min, int max) => new { min, max };
+
     /// <summary>
     /// The queue as the jobs screen reads it: how many there are, and every field of each one - including the failure text in full, because
     /// a job that stopped is only useful if the reason is on the screen rather than in a log somebody has to go and find.
@@ -35,6 +77,7 @@ internal static class RouteShapes
         }),
     };
 
+    /// <summary>One supplier as the admin directory lists it: the kind in the screen's own words, and the value as stored.</summary>
     internal static object Supplier(SanfBox.Application.Suppliers.SupplierRecord row) => new
     {
         id = row.Id,

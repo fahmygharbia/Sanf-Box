@@ -734,57 +734,18 @@ app.MapGet("/api/settings", async (
         configuration.GetValue<int?>("Quotas:ExportsPerHour"),
         configuration.GetValue<int?>("Quotas:ParallelBuilds"));
 
-    return Results.Ok(new
-    {
-        tableSampleSize = current.TableSampleSize,
-        countEmptySearches = current.CountEmptySearches,
-        localOnly = current.LocalOnly,
-        geminiEnabled = current.GeminiEnabled,
-        cloudflareEnabled = current.CloudflareEnabled,
-        quotas = new
-        {
-            // How much of the hour's export allowance is gone, so a screen can say what is left instead of a person finding out by being
-            // refused. Read from the same counter the routes spend, through the same window rule.
-            exportsUsedThisHour = AccountOf(http) is null || usage is null
-                ? (int?)null
-                : await usage.CountAsync(
-                    AccountOf(http)!,
-                    SanfBox.Application.Settings.AccountUsageWindow.Hour(
-                        SanfBox.Application.Settings.AccountUsageWindow.ExportPrefix,
-                        clock.GetUtcNow()),
-                    cancellationToken).ConfigureAwait(false),
-            sources = quotas.Sources,
-            rows = quotas.Rows,
-            images = quotas.Images,
-            exportsPerHour = quotas.ExportsPerHour,
-            parallelBuilds = quotas.ParallelBuilds,
-            areDefaults = quotas.AreDefaults,
-            ranges = new
-            {
-                sources = new { min = SanfBox.Application.Settings.AccountQuotas.MinSources, max = SanfBox.Application.Settings.AccountQuotas.MaxSources },
-                rows = new { min = SanfBox.Application.Settings.AccountQuotas.MinRows, max = SanfBox.Application.Settings.AccountQuotas.MaxRows },
-                images = new { min = SanfBox.Application.Settings.AccountQuotas.MinImages, max = SanfBox.Application.Settings.AccountQuotas.MaxImages },
-                exportsPerHour = new { min = SanfBox.Application.Settings.AccountQuotas.MinExportsPerHour, max = SanfBox.Application.Settings.AccountQuotas.MaxExportsPerHour },
-                parallelBuilds = new { min = SanfBox.Application.Settings.AccountQuotas.MinParallelBuilds, max = SanfBox.Application.Settings.AccountQuotas.MaxParallelBuilds },
-            },
-        },
+    // How much of the hour's export allowance is gone, so a screen can say what is left instead of a person finding out by being refused.
+    // Read from the same counter the routes spend, through the same window rule.
+    int? exportsUsed = AccountOf(http) is null || usage is null
+        ? null
+        : await usage.CountAsync(
+            AccountOf(http)!,
+            SanfBox.Application.Settings.AccountUsageWindow.Hour(
+                SanfBox.Application.Settings.AccountUsageWindow.ExportPrefix,
+                clock.GetUtcNow()),
+            cancellationToken).ConfigureAwait(false);
 
-        // Three numbers, because "which one is running" is the question a person actually has: what he set (null if he
-        // never chose), the default this deployment is configured with, and the one the build obeys.
-        supplierCacheHours = current.SupplierCacheHours,
-        supplierCacheHoursDefault = accounts.Value.SupplierCacheHours,
-        supplierCacheHoursInForce = current.CacheHoursInForce(accounts.Value.SupplierCacheHours),
-        cacheHoursRange = new
-        {
-            min = SanfBox.Application.Settings.AppSettings.MinCacheHours,
-            max = SanfBox.Application.Settings.AppSettings.MaxCacheHours,
-        },
-        sampleSizeRange = new
-        {
-            min = SanfBox.Application.Settings.AppSettings.MinSampleSize,
-            max = SanfBox.Application.Settings.AppSettings.MaxSampleSize,
-        },
-    });
+    return Results.Ok(SanfBox.Api.RouteShapes.Settings(current, accounts.Value.SupplierCacheHours, quotas, exportsUsed));
 }).RequireAuthorization();
 
 app.MapPut("/api/settings", async (

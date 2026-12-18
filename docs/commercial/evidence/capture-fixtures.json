@@ -90,6 +90,33 @@
       "progress",
       "source",
       "status"
+    ],
+    "/api/settings": [
+      "cacheHoursRange",
+      "cloudflareEnabled",
+      "countEmptySearches",
+      "geminiEnabled",
+      "localOnly",
+      "quotas",
+      "sampleSizeRange",
+      "supplierCacheHours",
+      "supplierCacheHoursDefault",
+      "supplierCacheHoursInForce",
+      "tableSampleSize"
+    ],
+    "/api/settings#quotas": [
+      "areDefaults",
+      "exportsPerHour",
+      "exportsUsedThisHour",
+      "images",
+      "parallelBuilds",
+      "ranges",
+      "rows",
+      "sources"
+    ],
+    "/api/settings#range": [
+      "max",
+      "min"
     ]
   }
 }

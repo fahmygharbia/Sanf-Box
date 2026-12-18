@@ -151,6 +151,39 @@ createServer(async (request, response) => {
     return json(response, { packs });
   }
 
+  if (path === '/api/settings') {
+    // Three cache-hours numbers, not one: what he set (null - nobody chose), the deployment's default, and the one the build obeys. A stub
+    // that sent only the last would photograph a screen that cannot show the difference, which is the whole reason the screen exists.
+    return json(response, {
+      tableSampleSize: 20,
+      countEmptySearches: true,
+      localOnly: false,
+      geminiEnabled: true,
+      cloudflareEnabled: true,
+      quotas: {
+        exportsUsedThisHour: 3,
+        sources: 50,
+        rows: 2000,
+        images: 200,
+        exportsPerHour: 60,
+        parallelBuilds: 2,
+        areDefaults: true,
+        ranges: {
+          sources: { min: 1, max: 5000 },
+          rows: { min: 1, max: 100000 },
+          images: { min: 1, max: 5000 },
+          exportsPerHour: { min: 1, max: 600 },
+          parallelBuilds: { min: 1, max: 16 },
+        },
+      },
+      supplierCacheHours: null,
+      supplierCacheHoursDefault: 24,
+      supplierCacheHoursInForce: 24,
+      cacheHoursRange: { min: 1, max: 720 },
+      sampleSizeRange: { min: 1, max: 500 },
+    });
+  }
+
   if (path === '/api/jobs' && request.method === 'GET') {
     // The queue's own answer: a count and the jobs, each with every field the route sends. The jobs screen shows the failure text in full,
     // so the failed job here carries a real one rather than null - a picture of a queue with no reason in it is a picture of the one thing

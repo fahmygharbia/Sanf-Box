@@ -66,6 +66,33 @@ public sealed class RouteShapeTests
     }
 
     [Fact]
+    public void TheSettingsAnswerCarriesExactlyWhatTheCaptureFixtureServes()
+    {
+        // The settings screen and the cache screen both read this, and neither was photographed with an answer in it: the stub answered
+        // none of it. The three cache-hours numbers are the point of the answer - what he set, the deployment's default, and the one in
+        // force - so the shape carries all three rather than the one that is easy.
+        var current = new SanfBox.Application.Settings.AppSettings(20, true, LocalOnly: false, GeminiEnabled: true, CloudflareEnabled: true, SupplierCacheHours: null);
+        var quotas = new SanfBox.Application.Settings.AccountQuotas(50, 2000, 200, 60, 2);
+
+        var answer = SanfBox.Api.RouteShapes.Settings(current, 24, quotas, 3);
+        AssertSameKeys("/api/settings", answer);
+
+        using var document = JsonDocument.Parse(JsonSerializer.Serialize(answer, Json));
+        var root = document.RootElement;
+
+        var quotaKeys = Fixtures()["/api/settings#quotas"].Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(quotaKeys, root.GetProperty("quotas").EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).ToArray());
+
+        var rangeKeys = Fixtures()["/api/settings#range"].Order(StringComparer.Ordinal).ToArray();
+        foreach (var range in new[] { "cacheHoursRange", "sampleSizeRange" })
+        {
+            Assert.Equal(rangeKeys, root.GetProperty(range).EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).ToArray());
+        }
+
+        Assert.Equal(24, root.GetProperty("supplierCacheHoursInForce").GetInt32());
+    }
+
+    [Fact]
     public void TheJobsAnswerCarriesExactlyWhatTheCaptureFixtureServes()
     {
         // The jobs picture was taken against a stub that answered none of this route, so the screen sat on its loading line and the queue's
