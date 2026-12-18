@@ -147,8 +147,12 @@ something wrong are listed, a row's key survives a rebuild, a clean row suppress
 is counted, a pack with one malformed row is unreadable rather than half-read, a list at the limit says it is truncated,
 and the stored summary carries every row's facts.
 
-**Still open, and not claimed done:** there is no screen over the queue. The data is in every built pack and the route
-serves it with its completeness stated, but nothing shows it to a person yet.
+**The screen over the queue exists.** `/admin/quality` lists the rows waiting for a decision across every built pack: the
+product's own sentence for what is missing on each, the reasons it was counted by, the decision already recorded (including
+"we do not know" when the history could not be read), and the four decisions the ledger takes - approve, correct, suppress,
+restore - each asking for a reason first, with the button shut until one is written. The route's three facts about a partial
+queue are on the page, so a queue that could not read a pack, or stopped at the limit, says so instead of looking complete. It
+is in the capture list and photographed at four widths in both themes.
 
 ## The acceptance list, clause by clause
 

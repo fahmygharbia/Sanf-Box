@@ -29,13 +29,27 @@ opens with no account at all and dies the moment it is withdrawn; a link whose w
 published answers as not found. `PublicationStoreTests` behind it, and `PackageDraftDatabaseTests` for the drafts the console publishes
 from - versions counted per supplier and per account, another account's draft not found rather than refused.
 
+## The two clauses this row carried, and what closed them
+
+- **A hidden supplier does not block new exposure on the publish path.** It does now, and the earlier version of this file was wrong about
+  it: the build refused a hidden supplier and a denied source, and the publish route read offers through `offers.SearchAsync`, which filtered
+  by account and supplier and by nothing else. The rule is one reading - a recorded visibility that is not visible means withdrawn, and
+  nothing recorded means nobody withdrew it - and it now reaches the results query, both counts beside it and the publish route. A draft that
+  names a hidden supplier is refused `400` with a sentence; a draft that names no supplier is built from the same filtered query, so a hidden
+  supplier's rows are not in it. `AHiddenSupplierIsRefusedAPublishAndItsRowsAreOutOfTheSearchThePackageIsBuiltFrom` drives both over HTTP, and
+  `AHiddenSuppliersOfferIsOutOfTheSearchAndOutOfItsCount` proves the query and the counts on both engines. Green in run 50355485158.
+- **The console has no screen over the quality queue.** `/admin/quality` is that screen: every flagged row across the packs, the product's own
+  sentence for what is missing, the reasons it was counted by, the decision on each row including "we do not know" when the history could not
+  be read, and the four decisions the ledger records - approve, correct, suppress, restore - each asking for a reason first. The three facts
+  that make a queue partial are on the page, so a partial queue cannot read as a complete one. It is a lazy route behind `signedIn` and
+  `adminOnly`, it has a nav item and a capture-list entry, and it is photographed at four widths in both themes.
+
 ## What the row still cannot claim
 
-- **A hidden supplier does not block new exposure on the publish path.** The build refuses a hidden supplier and a denied source -
-  `AHiddenSupplierStopsABuildAndADeniedSourceStopsItToo` and `EveryChannelSpellingTheBuildAcceptsIsRefusedWhenTheSupplierIsHidden` - and an
-  earlier version of this file took that for the whole clause. It is not: the publish route reads offers through `offers.SearchAsync`, which
-  filters by account and supplier and by nothing else, so a hidden supplier's rows can be published into a new link. Hiding is enforced
-  where a pack is built and not where a package is exposed, and the acceptance line asks for both.
-- **The console has no screen over the quality queue.** SP-009 records it: the data is in every built pack and the route exists, and no
-  screen shows a person the rows waiting for a decision. That is a screen, not a console-wide gap, and it is tracked there rather than here.
 - **Owner acceptance**, which is not ours to give.
+
+## State
+
+- SP-013: DONE_OUR_SIDE - the eleven console routes with the capture guard, the operator-to-sample journey, the second account refused on the
+  admin surface, withdrawal blocking new exposure, the sweep in both themes, publishing end to end, the hidden-supplier rule on every read
+  that exposes an offer, and the quality-queue screen. Green in run 50355485158. Owner acceptance is not ours to give.

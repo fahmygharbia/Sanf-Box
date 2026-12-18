@@ -177,9 +177,14 @@ than claimed.
   and the acceptance line names four states: allowed, denied, expired, revoked. `Paused` stands in for revoked, and nothing expires:
   a source qualified today is readable until somebody pauses or denies it. Whether a source should expire, and after what, is a
   product decision rather than an omission to fix quietly.
-- **Hidden-supplier filtering is proven for the build, not for every read.** A hidden supplier cannot be built from, and the
-  directory query filters visibility. That a hidden supplier is omitted from the catalogue search, from a count, and from an export
-  has no test of its own.
+- **Hidden-supplier filtering is proven for the build, the search, the counts and the publish path.** A hidden supplier cannot be
+  built from, the directory query filters visibility, and the one rule that decides it - `SupplierExposure.Withdrawn`, a recorded
+  visibility that is not visible, with nothing recorded meaning nobody withdrew it - now reaches the results query, both counts
+  beside it and the publish route. `AHiddenSuppliersOfferIsOutOfTheSearchAndOutOfItsCount` proves the query and the counts on both
+  engines and `AHiddenSupplierIsRefusedAPublishAndItsRowsAreOutOfTheSearchThePackageIsBuiltFrom` proves the publish path over HTTP,
+  green in run 50355485158. The two reads that stay unfiltered are named where they live: the account's own raw offer list, which the
+  import's duplicate check reads through the same store call, and the comparison of ids a person picked. Neither reaches a buyer or
+  a package.
 
 ## State
 
