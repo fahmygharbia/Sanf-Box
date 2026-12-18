@@ -573,7 +573,37 @@ if (SanfBox.Infrastructure.Configuration.SecretStatusReader.Missing(secretStatus
 // built screen as well, which is what made one process carry two jobs and left a refresh on /login
 // answering 404, because static files have no fallback to index.html.
 
-app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
+// Liveness: the process is up and answering. This says nothing about what it can serve, and a deployment check that treats
+// it as readiness will call a database-less instance healthy.
+app.MapGet("/api/health/live", () => Results.Ok(new { status = "ok" }));
+
+// Readiness: the three things this app cannot serve without. A missing database is not a degraded answer, it is not ready, and
+// the body names every part that is missing so one restart fixes all of them instead of one per attempt.
+app.MapGet("/api/health", async ([FromServices] IServiceProvider services, CancellationToken cancellationToken) =>
+{
+    var databaseAnswers = false;
+    var factory = services.GetService<Microsoft.EntityFrameworkCore.IDbContextFactory<SanfBox.Infrastructure.Persistence.SqlServerSanfBoxDbContext>>();
+    if (factory is not null)
+    {
+        try
+        {
+            await using var db = await factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            databaseAnswers = await db.Database.CanConnectAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // A database that throws is a database that did not answer; the reason is in the log, not in this answer.
+            databaseAnswers = false;
+        }
+    }
+
+    var packs = services.GetRequiredService<SanfBox.Infrastructure.Storage.PackFileStore>().Probe();
+    var answer = SanfBox.Api.Readiness.Of(accountsConfigured, databaseAnswers, packs.Writable);
+
+    return Results.Json(
+        answer,
+        statusCode: answer.Ready ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
+});
 
 // Sign-in. There is no registration: the owner email in settings, or an email an admin allowed.
 app.MapPost("/api/auth/sign-in", async (

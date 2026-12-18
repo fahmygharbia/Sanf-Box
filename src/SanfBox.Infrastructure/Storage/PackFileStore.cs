@@ -38,6 +38,27 @@ public sealed class PackFileStore
         return path;
     }
 
+    /// <summary>
+    /// Whether a pack could be written right now: the folder is created if it is missing, a probe file is written and removed.
+    /// A readiness check that only looked at the folder's existence would pass on a read-only volume, and the first pack a
+    /// person built would then fail in front of them instead of here.
+    /// </summary>
+    public (bool Writable, string? Reason) Probe()
+    {
+        try
+        {
+            Directory.CreateDirectory(_root);
+            var probe = Path.Combine(_root, ".readiness");
+            File.WriteAllText(probe, "ok");
+            File.Delete(probe);
+            return (true, null);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            return (false, error.Message);
+        }
+    }
+
     public byte[]? Read(string? path)
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
