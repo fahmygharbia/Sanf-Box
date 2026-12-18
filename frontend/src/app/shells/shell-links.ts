@@ -3,7 +3,7 @@ export interface NavLink {
   path: string;
   label: string;
   /** The glyph the frames put before the label. */
-  glyph: 'extract' | 'results' | 'suppliers' | 'keys' | 'access' | 'email' | 'jobs' | 'cache';
+  glyph: 'extract' | 'results' | 'suppliers' | 'keys' | 'access' | 'email' | 'jobs' | 'cache' | 'quality';
   /** Every route this item stands for, so a sub-screen never leaves the bar with nothing active. */
   matches: string[];
 }
@@ -52,6 +52,7 @@ export function adminGroups(): NavGroup[] {
       label: 'المهام والكاش',
       links: [
         { path: '/admin/jobs', label: 'المهام', glyph: 'jobs', matches: ['/admin/jobs'] },
+        { path: '/admin/quality', label: 'طابور المراجعة', glyph: 'quality', matches: ['/admin/quality'] },
         { path: '/admin/cache', label: 'الكاش', glyph: 'cache', matches: ['/admin/cache'] },
       ],
     },

@@ -55,6 +55,7 @@ const routes = [
   { name: 'admin-access', path: '/admin/access' },
   { name: 'admin-jobs', path: '/admin/jobs' },
   { name: 'admin-cache', path: '/admin/cache' },
+  { name: 'admin-quality', path: '/admin/quality' },
   { name: 'admin-settings', path: '/admin/settings' },
 
   // The pilot order screen: a new screen is a new picture, and the architecture suite fails the build when the router has a leaf route the

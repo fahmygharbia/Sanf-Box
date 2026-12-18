@@ -1,0 +1,146 @@
+<section class="card">
+  <h1>طابور المراجعة</h1>
+  <p class="hint">
+    الصفوف اللي الباقات المبنية علّمت عليها، من كل الباقات في مكان واحد، وكل صف جنبه اللي ناقصه في كلام المنتج نفسه.
+    القرار اللي بيتسجل هنا بيمشي على الباقة الجاية، ومحدش بيقدر يغيّر صف من غير سبب مكتوب.
+  </p>
+
+  <div class="actions">
+    <button class="ghost" type="button" (click)="load()" [disabled]="loading()">حدّث</button>
+  </div>
+
+  @if (error()) {
+    <div class="state warn" role="alert">
+      <p class="hint">{{ error() }}</p>
+      <button class="ghost" type="button" (click)="load()">حاول تاني</button>
+    </div>
+  }
+
+  @if (notice()) {
+    <p class="state ok" role="status">{{ notice() }}</p>
+  }
+
+  @if (loading()) {
+    <p class="hint">بنقرا الطابور…</p>
+  } @else if (queue(); as current) {
+    <!-- The three facts that make a queue partial. Without them a queue that could not see a pack, or stopped at the limit,
+         reads exactly like a queue with nothing left in it, which is the wrong thing to act on. -->
+    @if (!current.historyKnown) {
+      <p class="state warn" role="alert">
+        مقدرناش نقرا سجل القرارات، فحالة كل صف مش معروفة. الصفوف كلها معروضة بدل ما نخبي منها حاجة.
+      </p>
+    }
+    @if (current.unreadablePacks > 0) {
+      <p class="state warn" role="alert">
+        {{ arabicDigits(current.unreadablePacks) }} باقة محفوظة مقدرناش نقرا صفوفها، فهي مش في الطابور ده.
+      </p>
+    }
+    @if (current.truncated) {
+      <p class="state warn" role="alert">
+        الطابور أطول من اللي الصفحة بتعرضه، فده أول {{ arabicDigits(current.count) }} صف بس.
+      </p>
+    }
+
+    @if (current.rows.length === 0) {
+      <p class="hint empty">مفيش صفوف محتاجة قرار دلوقتي.</p>
+    } @else {
+      <p class="hint">{{ arabicDigits(current.count) }} صف في الطابور.</p>
+      <app-table-wrap>
+        <table>
+          <thead>
+            <tr>
+              <th>الصف</th>
+              <th>الباقة</th>
+              <th>الحالة</th>
+              <th>اللي ناقصه</th>
+              <th>القرار</th>
+              <th>إجراءات</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of current.rows; track row.rowKey) {
+              <tr>
+                <td>
+                  <div class="supplier-name">{{ row.name ?? 'من غير اسم' }}</div>
+                  <span class="muted">#{{ arabicDigits(row.position) }}</span>
+                </td>
+                <td>
+                  <div class="mono" dir="ltr">{{ row.source ?? row.packId }}</div>
+                  <span class="muted stamp">{{ stamp(row.builtAt) }}</span>
+                </td>
+                <td><span class="state">{{ statusOf(row) }}</span></td>
+                <td>
+                  <p class="hint">{{ row.sentence }}</p>
+                  @if (row.reasons.length > 0) {
+                    <ul class="tags">
+                      @for (problem of row.reasons; track problem) {
+                        <li [title]="problem">{{ problemLabel(problem) }}</li>
+                      }
+                    </ul>
+                  }
+                </td>
+                <td>
+                  <span class="muted">{{ decisionOf(row) }}</span>
+                  @if (correctionsOf(row); as corrections) {
+                    <div class="muted">{{ corrections }}</div>
+                  }
+                </td>
+                <td>
+                  <div class="actions">
+                    <button class="ghost" type="button" (click)="ask(row, 'Approve')">اعتمده</button>
+                    <button class="ghost" type="button" (click)="ask(row, 'Correct')">صحّح</button>
+                    @if (row.suppressed === true) {
+                      <button class="ghost" type="button" (click)="ask(row, 'Restore')">رجّعه</button>
+                    } @else {
+                      <button class="ghost" type="button" (click)="ask(row, 'Suppress')">استبعده</button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </app-table-wrap>
+    }
+  }
+
+  @if (asking(); as row) {
+    <div class="state warn" role="dialog" aria-label="تسجيل قرار">
+      <p>
+        قرار على «{{ row.name ?? 'صف من غير اسم' }}»:
+        @switch (decision()) {
+          @case ('Approve') { اعتماد زي ما هو }
+          @case ('Suppress') { استبعاد من الباقات }
+          @case ('Restore') { رجوع للباقات }
+          @case ('Correct') { تصحيح قيمة }
+        }
+      </p>
+
+      @if (correcting()) {
+        <div class="row">
+          <label>
+            <span>الحقل</span>
+            <input type="text" [ngModel]="field()" (ngModelChange)="field.set($event)" placeholder="name أو price" dir="ltr" />
+          </label>
+          <label>
+            <span>القيمة الجديدة</span>
+            <input type="text" [ngModel]="newValue()" (ngModelChange)="newValue.set($event)" />
+          </label>
+        </div>
+      }
+
+      <label>
+        <span>السبب (مطلوب)</span>
+        <input type="text" [ngModel]="reason()" (ngModelChange)="reason.set($event)" />
+      </label>
+      <p class="hint">السبب هو اللي بيخلي القرار قابل للمراجعة بعدين، فمن غيره القرار مش هيتسجل.</p>
+
+      <div class="actions">
+        <button class="primary" type="button" (click)="confirm()" [disabled]="saving()">
+          {{ saving() ? 'بنسجل…' : 'سجّل القرار' }}
+        </button>
+        <button class="ghost" type="button" (click)="close()" [disabled]="saving()">لأ، سيبه</button>
+      </div>
+    </div>
+  }
+</section>

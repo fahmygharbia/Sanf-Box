@@ -58,6 +58,10 @@ import { NavGroup, NavLink, activePath } from './shell-links';
                   <path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7" />
                   <path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
                 }
+                @case ('quality') {
+                  <path d="M4 6h10l6 6v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z" />
+                  <path d="M8.5 12.5l2.2 2.2 4.3-4.6" />
+                }
                 @case ('email') {
                   <rect x="3" y="6" width="18" height="12" rx="2" />
                   <path d="M3.5 7.5l8.5 6 8.5-6" />

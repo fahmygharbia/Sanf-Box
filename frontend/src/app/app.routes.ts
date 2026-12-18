@@ -153,6 +153,14 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/cache-page').then((module) => module.CachePage),
       },
       {
+        // The exception queue: the rows the built packs flagged, with the four decisions a person can record about one.
+        path: 'quality',
+        title: 'Sanf Box · طابور المراجعة',
+        canActivate: [signedIn, adminOnly],
+        data: { shell: 'admin' },
+        loadComponent: () => import('./features/admin/quality-page').then((module) => module.QualityPage),
+      },
+      {
         path: 'package',
         title: 'Sanf Box · الباقة',
         canActivate: [signedIn, adminOnly],
