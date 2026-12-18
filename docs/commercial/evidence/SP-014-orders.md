@@ -72,3 +72,9 @@ placed, confirmed, delivered and spent (`evidence/SP-015-walks.md`).
 version, because the drafts route answers a supplier id and no supplier name. It is honest and it is plumbing on an Arabic screen;
 the fix is for the drafts route to carry the supplier's title, which is an API change rather than a screen change and is not made
 here.
+
+## What this row is waiting on
+
+One answer, and it is the owner's: which of the amounts the pilot order records are fees and which are costs, and whether a refund is a
+negative receipt or a separate line. The acceptance line names gross receipts separate from fees, costs and refunds, and nothing computes
+that split today. Nothing else in this row is open.

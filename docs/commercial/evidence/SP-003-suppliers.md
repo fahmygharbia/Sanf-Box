@@ -186,6 +186,11 @@ than claimed.
   import's duplicate check reads through the same store call, and the comparison of ids a person picked. Neither reaches a buyer or
   a package.
 
+## What this row is waiting on
+
+One answer, and it is the owner's: should a qualified source expire, and after what - or is a person pausing or denying it the
+only way a source stops being read? Nothing else in this row is open.
+
 ## State
 
 - SP-003: PARTIAL. Domain rules, storage, migrations, store, admin API and the admin screen are implemented and the pack flow reads

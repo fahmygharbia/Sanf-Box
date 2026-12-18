@@ -119,3 +119,9 @@ three of its findings are now fixed on the branch, not described:
 - The customer's extract screen carried a paragraph about Tesseract and the UB Mannheim installer, plus a settings key. That
   is implementation text on a customer screen; it now says in one plain sentence that the local reader is unavailable on
   this machine and points to the cloud reader or an admin.
+
+## What this row is waiting on
+
+One answer, and it is the owner's: are the three shells, AR/EN with per-locale direction, and the shared primitives part of the
+pilot or deliberately after it? The shells already exist, so the decision is about the other two and about the phone-width table layout
+that follows from them. Nothing else in this row is open.

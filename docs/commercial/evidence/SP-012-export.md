@@ -40,3 +40,9 @@ per-account quotas were not built. They are built now - `/api/packs/{id}/manifes
 file, `/api/packs/{id}/pack.zip`, and the five ceilings through `AccountQuotas.For` - and a row's read date travels through the same
 rule as every other date. What is still not claimed: no one has opened the XLSX or the ZIP and checked the manifest against the rows
 that were selected. That check is a person's, not a test's, and it is the one the acceptance line asks for.
+
+## What this row is waiting on
+
+One thing, and it is ten minutes rather than a decision: a person opening the trial's workbook and archive and saying they are right.
+The trial already opens both with real readers and holds them against the manifest, checksum by checksum. Nothing else in this row is
+open.

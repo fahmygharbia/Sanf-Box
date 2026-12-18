@@ -59,3 +59,8 @@ Both walks emit a GitHub workflow command (`::error::`) on every failure path, b
 annotation is. The CI step captures each walk's output and re-emits its tail as an annotation too, so a crash before the walk can speak — a
 missing browser binary, a syntax error — still says something. A failure names the step, what the API answered, and the page's URL, title and
 first few hundred characters, so the next run answers the question instead of repeating it.
+
+## What this row is waiting on
+
+One thing, and it is the owner's: a host the backup and restore steps may run against - or an explicit "not before the pilot" - plus
+his acceptance of the MVP. The runbook exists and has been corrected against the code; no step of it has run against a real host.

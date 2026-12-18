@@ -6,8 +6,10 @@ counts the same thing the documentation guard counts, and the totals are the las
 
 ## The revision
 
-Every number here was measured on `2050295` on `execution/commercial-launch`, the tip whose CI run
-[50307649319](https://github.com/fahmygharbia/Sanf-Box/actions/runs/50307649319) is green in every job. The totals are from a full local run of the commit that carries this file, whose tests are the same as that tip's; the two browser walks are from the CI run, because they need a database and a browser this machine does not have.
+Every number here was measured on `f7b5f7e` on `execution/commercial-launch`, the tip whose CI run
+[50373123522](https://github.com/fahmygharbia/Sanf-Box/actions/runs/50373123522) is green in every job. The totals are from a full local
+run of that commit; the database cases skip here because this machine has no engine, and CI is where they run, which is why the skip
+count in the table below is large and the one in CI is zero.
 
 ## The suite, as it runs
 
@@ -21,10 +23,11 @@ Every number here was measured on `2050295` on `execution/commercial-launch`, th
 | Images | nothing | Build, format and test |
 | Database | a SQL Server engine | Database |
 
-The Database project runs against SQL Server and, where a case is written for both, against SQLite as well. It is the one suite that
-cannot run without an engine: locally those cases skip, and CI runs them with `SANF_REQUIRE_LIVE_DB=1` plus a check that the skip
-count is zero and that at least seventy-six database cases ran. A local run therefore reports a large skip count that CI does not, and
-the two numbers mean different things.
+The Database project runs against SQL Server and, for every case written as an abstract class with two subclasses, against PostgreSQL
+as well - an earlier version of this file said SQLite, which the suite has never used. It is the one suite that cannot run without an
+engine: locally those cases skip, and CI runs them with `SANF_REQUIRE_LIVE_DB=1` plus a check that the skip count is zero and that at
+least seventy-six database cases ran (`.github/workflows/ci.yml`). A local run therefore reports a large skip count that CI does not,
+and the two numbers mean different things.
 
 The two browser walks are steps in the `Browser walk` job rather than test cases, because they drive Chrome against a running API.
 `evidence/SP-015-walks.md` says what each asserts.
@@ -33,10 +36,10 @@ The two browser walks are steps in the `Browser walk` job rather than test cases
 
 | Measure | Value |
 |---|---|
-| Test cases | 1193 |
-| Passed | 925 |
+| Test cases | 1212 |
+| Passed | 937 |
 | Failed | 0 |
-| Skipped | 268 |
+| Skipped | 275 |
 
 The skips are the database and integration cases that need an engine this machine does not have, plus the cases written for both
 engines that only CI runs. CI is where that number becomes zero, and the `Database` job is green on the run above.
