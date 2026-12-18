@@ -2381,8 +2381,11 @@ button.ghost.danger-text {
   min-width: 200px;
 }
 
+/* One step smaller than the label above it, which is enough for محفوظ to read as مدفوع at arm's length - the word was right and the size was
+   wrong, the third time that has happened here. It matches its neighbours now. */
 .secret-state {
   display: block;
+  font-size: 15px;
 }
 
 .form-foot {
