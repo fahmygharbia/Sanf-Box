@@ -107,8 +107,11 @@ shops) not declined, because a substring match would turn a real store away.
 
 ## Open items
 
-- Nothing in this milestone's acceptance list is outstanding. What remains is confirmation, not work: the database job
-  has not run the last three slices yet.
+- Nothing in this milestone's acceptance list is outstanding, and the confirmation this file was waiting for exists. One correction to the
+  sentence that used to sit here: the slices it named do not run in the database job at all. `TelegramReadNoticeTests` and
+  `StorePaginationTests` are in the sources project and `PartialChannelReadTests`, `UnsupportedPlatformTests` and `ChannelFailureReasonTests`
+  are in the unit project, so they run in the Build, format and test job - which has been green on every run of this branch, most recently
+  run 50314444996.
 
 ## Closed since this file was first written
 
