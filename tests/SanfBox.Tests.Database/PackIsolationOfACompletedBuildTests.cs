@@ -132,6 +132,13 @@ public sealed class PackIsolationOfACompletedBuildTests : IAsyncLifetime
         {
             await Task.Delay(100, CancellationToken.None);
         }
+
+        // A wait that gives up silently is worse than no wait: the database is dropped a moment later and the build that never stopped
+        // fails whichever test runs next, as a login error that names nothing. Failing here names the build.
+        var stubborn = registry.Unfinished();
+        Assert.True(
+            stubborn.Count == 0,
+            $"a build was still running after the fixture cancelled it and waited 30 seconds: {string.Join(", ", stubborn)}");
     }
 
     [Fact]

@@ -101,6 +101,58 @@ public sealed class PublicationRouteTests : IAsyncLifetime
         return request;
     }
 
+    /// <summary>
+    /// The acceptance line's "supplier with direct XLSX only": a supplier that has no channel and no store address, whose whole catalogue
+    /// arrives as a file the operator handed over, published as a package. The file here is a CSV rather than a workbook - the XLSX reader
+    /// has its own test in the documents project, and this is about the path from an imported file to a published package, which is the
+    /// same path either way.
+    /// </summary>
+    [Fact]
+    public async Task APackageForASupplierWhoseOnlyInputIsAFileCarriesTheRowsThatFileImported()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var created = await _owner.PostAsJsonAsync(
+            "/api/suppliers",
+            new { kind = "website", value = "https://file-only.example", title = "مورد ملف فقط", tags = Array.Empty<string>() },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        var supplierId = (await created.Content.ReadFromJsonAsync<SupplierRow>(cancellationToken))!.Id;
+
+        using var form = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes("اسم المنتج,السعر\nشامبو الملف,40\n")), "file", "prices.csv" },
+            { new StringContent(supplierId), "supplierId" },
+        };
+        var preview = await _owner.PostAsync("/api/imports", form, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        var run = await preview.Content.ReadFromJsonAsync<ImportRunAnswer>(cancellationToken);
+        Assert.False(string.IsNullOrWhiteSpace(run?.Id));
+
+        var committed = await _owner.PostAsync($"/api/imports/{run!.Id}/commit", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, committed.StatusCode);
+
+        // A draft scoped to that supplier, priced the way the operator prices one, then published.
+        var draft = await _owner.PostAsJsonAsync("/api/packages/drafts", new { formats = new[] { "pdf" }, supplierId }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
+        var draftId = (await draft.Content.ReadFromJsonAsync<DraftView>(cancellationToken))!.Id;
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await _owner.PostAsJsonAsync($"/api/packages/drafts/{draftId}/price", new { amount = 1500m, currency = "EGP" }, cancellationToken)).StatusCode);
+
+        var published = await _owner.PostAsync($"/api/packages/drafts/{draftId}/publish", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+        var answer = await published.Content.ReadFromJsonAsync<PublishedAnswer>(cancellationToken);
+        Assert.False(string.IsNullOrWhiteSpace(answer!.Token));
+
+        // The package the merchant opens carries the row the file brought in, read from the public route rather than from the store.
+        using var page = await _owner.SendAsync(WithCode($"/api/published/{answer.Token}", answer.Code), cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        var body = await page.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("شامبو الملف", body, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task ALinkAloneOpensNothingAndTheCodeFromTheOtherMessageDoes()
     {
@@ -224,6 +276,12 @@ public sealed class PublicationRouteTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, answer.StatusCode);
     }
 }
+
+/// <summary>A supplier's answer, as far as this file needs it: its id.</summary>
+internal sealed record SupplierRow(string Id);
+
+/// <summary>The import preview's answer, as far as this file needs it: the run's id.</summary>
+internal sealed record ImportRunAnswer(string? Id);
 
 /// <summary>The publish route's answer: the link, its version and when it closes.</summary>
 internal sealed record PublishedAnswer(string Token, int Version, DateTimeOffset PublishedAt, DateTimeOffset ExpiresAt, string Url, string Code);
