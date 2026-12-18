@@ -10,7 +10,7 @@ Two things, and they must be backed up together or a restored system looks healt
 
 | What | Where | Why it matters |
 | --- | --- | --- |
-| The database | `ConnectionStrings:SanfBox`, or `SANF_DB_CONNECTION` in the environment, which wins when both are set | Accounts, suppliers, the pack cache rows, provider credentials, email templates and reset tokens |
+| The database | `ConnectionStrings:SanfBox`, or `SANF_DB_CONNECTION` in the environment, which wins when both are set | Everything the migrations create, which is most of what the product knows: accounts, suppliers and their sources and contacts, offers and their revisions, the catalogue, jobs, the content cache, provider usage and credentials, drafts, publications, orders and the files buyers were delivered |
 | The pack files | the `packs` folder beside the application (`PackFileStore.BesideApp`, `src/SanfBox.Infrastructure/Storage/PackFileStore.cs`) | The built Word, PDF and workbook files the downloads hand over |
 
 The tables the app creates are the migrations, not a list copied into this file: thirty of them in
@@ -38,7 +38,7 @@ secrets, not with the dump.
 
 | Setting | Read from | Default when unset | What it changes |
 | --- | --- | --- | --- |
-| Database | `SANF_DB_CONNECTION`, else `ConnectionStrings:SanfBox` | none: every `/api` route except `/api/health` answers 503 and says which two places to set it (`src/SanfBox.Api/Program.cs`) | Everything that reads or writes |
+| Database | `SANF_DB_CONNECTION`, else `ConnectionStrings:SanfBox` | none: without the three required settings every `/api` route except the health ones answers 503 with a sentence naming all three (`src/SanfBox.Api/Program.cs`), and `/api/health` answers 503 as not ready - only `/api/health/live` still answers | Everything that reads or writes |
 | Export time zone | `SANF_EXPORT_TIMEZONE` | `Africa/Cairo` | The zone every exported date is printed in, through `ExportDates` |
 | Master key | `Security:MasterKey` | none: readiness fails without it | Encrypts provider credentials at rest. It is not in the database, so a restore without it leaves the stored keys unreadable and they have to be entered again |
 | Owner account | `Accounts:OwnerEmail` | none: readiness fails without it | The one address that signs in as the owner. There is no first-come owner, and the owner cannot be demoted, stopped or deleted |
@@ -52,7 +52,7 @@ secrets, not with the dump.
 | Buyer page settings | `Pilot:MoneyDestination`, `Pilot:SupportAddress` | none | A buyer's link is not issued while either is unset: the route refuses with a conflict naming the missing setting rather than showing a placeholder a buyer might act on. Set both before the first link |
 | Fixture seeding | `Pilot:FixtureSeeding` | off | Opens a route that can backdate an order's payment, for the capture environment only. It must stay unset on any host a buyer can reach, and the route answers 404 - not 403 - when it is off, so it does not announce itself |
 
-`Two health routes, and they answer different questions (`src/SanfBox.Api/Program.cs`, `src/SanfBox.Api/Readiness.cs`):
+Two health routes, and they answer different questions (`src/SanfBox.Api/Program.cs`, `src/SanfBox.Api/Readiness.cs`):
 
 - `/api/health/live` answers `{"status":"ok"}` whenever the process is up. It checks nothing else, so it is the route for a
   supervisor deciding whether to restart, and it is useless as a deployment check.
