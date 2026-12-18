@@ -250,7 +250,10 @@ jobs:
 
           failures = []
           for index, line in enumerate(lines):
-              match = failure_line.match(line)
+              # search, not match: this step is Python, where re.match only tries position 0 - so a line with any prefix in
+              # front of the word could never match, whatever the pattern allowed. The pattern is the same either way; the
+              # call was the anchor.
+              match = failure_line.search(line)
               if not match:
                   continue
 
@@ -278,16 +281,6 @@ jobs:
           # eighty lines once the app's own logging is in between, and a summary nobody can scroll is a summary that hides it.
           tail = "\n".join(kept[-400:])[-LIMIT:] if status not in ("0", "") else "\n".join(kept[-80:])[-LIMIT:]
 
-          summary = os.environ.get("GITHUB_STEP_SUMMARY")
-          if summary:
-              with open(summary, "a", encoding="utf-8") as handle:
-                  handle.write("### Database job: test exit status " + status + ", " + str(len(failures)) + " failure line(s) found\n\n")
-                  for name, block in failures[:10]:
-                      handle.write("**" + name + "**\n\n```\n" + "\n".join(block[:6]) + "\n```\n\n")
-                  handle.write("<details><summary>runner output</summary>\n\n```\n" + (tail or "(database.log was not written)") + "\n```\n</details>\n")
-
-          # A green run says nothing here: this fallback is for a red run whose failure lines the pattern
-          # did not recognise, not an announcement that a passing run had nothing to report.
           # Nothing named: the next best thing is the reason without the test's name - an assertion, an exception, a refusal -
           # printed as its own annotation so the public page carries the words rather than only the tail.
           reasons = [
@@ -295,6 +288,22 @@ jobs:
               if re.search(r"Assert\.|Exception|error|Error|refus|\bexpected\b|\bExpected\b", line)
           ][:8] if not failures and status not in ("0", "") else []
 
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as handle:
+                  handle.write("### Database job: test exit status " + status + ", " + str(len(failures)) + " failure line(s) found\n\n")
+                  for name, block in failures[:10]:
+                      handle.write("**" + name + "**\n\n```\n" + "\n".join(block[:6]) + "\n```\n\n")
+                  if reasons:
+                      handle.write("### What the runner said when it did not name a test\n\n")
+                      for reason in reasons:
+                          handle.write("- `" + reason[:400] + "`\n")
+                      handle.write("\n")
+
+                  handle.write("<details><summary>runner output</summary>\n\n```\n" + (tail or "(database.log was not written)") + "\n```\n</details>\n")
+
+          # A green run says nothing here: this fallback is for a red run whose failure lines the pattern
+          # did not recognise, not an announcement that a passing run had nothing to report.
           for reason in reasons:
               print("::error title=Database job: a failing test did not name itself::" + escape(reason[:900]))
 
