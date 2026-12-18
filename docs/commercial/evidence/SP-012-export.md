@@ -35,7 +35,8 @@ Both run on the implementation machine. The database suite is not involved in th
 
 ## What this slice does not claim
 
-XLSX, the per-supplier manifest and its checksum, the consolidated and individual bundles, and the per-account quotas are not
-built. The document does not yet carry a per-row observation date, so the rule dates the export's generation and its window only;
-when the pack document carries when each row's source was read, that date goes through the same rule and the cover must say which
-date is which.
+This paragraph used to say that XLSX, the per-supplier manifest and its checksum, the consolidated and individual bundles and the
+per-account quotas were not built. They are built now - `/api/packs/{id}/manifest` through `PackManifest.For` with a checksum per
+file, `/api/packs/{id}/pack.zip`, and the five ceilings through `AccountQuotas.For` - and a row's read date travels through the same
+rule as every other date. What is still not claimed: no one has opened the XLSX or the ZIP and checked the manifest against the rows
+that were selected. That check is a person's, not a test's, and it is the one the acceptance line asks for.
