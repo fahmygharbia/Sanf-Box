@@ -17,6 +17,9 @@ on:
       - "src/SanfBox.Api/**"
       - "src/SanfBox.Domain/**"
       - "src/SanfBox.Application/**"
+      # The pack writer, the workbook and the archive live here, and what they produce is what a buyer downloads: a change to a
+      # column width or a sheet's direction changes a screen's output with nothing under frontend or the API touched.
+      - "src/SanfBox.Infrastructure/**"
       - ".github/workflows/screens.yml"
 
 permissions:

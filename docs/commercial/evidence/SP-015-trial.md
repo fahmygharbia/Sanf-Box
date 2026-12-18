@@ -49,9 +49,27 @@ other because neither had a width. Both are fixed in `XlsxPackWriter`:
 
 After the fix the workbook prints on one page wide with all ten columns, and the cover sheet reads as two columns of facts.
 
-One limit, stated rather than hidden: the cover's "الأيام المغطاة" line ("من ٢٨ نوفمبر ٢٠٢٦ إلى ١٨ ديسمبر ٢٠٢٦") is correct in the cell
-but the headless converter draws its overflow as one overlapped line. The cell text is asserted by reading the file; how that line
-falls on a printed page in Excel is the one thing here that a person's eye still has to confirm.
+### The workbook runs right to left
+
+Neither worksheet said which way it reads, so a merchant's Excel would have opened an Arabic price list left to right with the product
+column at the wrong edge. Both sheets now carry `rightToLeft="1"` on their sheet view, and the frozen pane is the products sheet's
+alone - the cover has no header row to hold still. The render confirms it: `المنتج` is the rightmost column and the columns run right
+to left across the page.
+
+### The cover's window line, still open
+
+The cover's "الأيام المغطاة" value ("من ٢٨ نوفمبر ٢٠٢٦ إلى ١٨ ديسمبر ٢٠٢٦") draws garbled in the headless converter's PDF: the glyphs
+land on top of one another and a few come out as empty boxes. What is settled and what is not:
+
+- Settled: the file carries the right string. The cell's text read out of the workbook XML is exactly that sentence, character by
+  character, with no control characters in it (checked by dumping the code points). Nothing is wrong with the words.
+- Settled: the products sheet prints the same characters - the Arabic comma and ص among them - cleanly on the same render, so this is
+  not a missing glyph in the font.
+- Not settled: whether the overlap is the converter's bidi layout or something in the cell. One second render was attempted and did not
+  answer it: the converter's HTML export carries the first sheet only, so it says nothing about the cover.
+
+So this line is recorded as unresolved rather than blamed on either side, and the next step is a second render of the cover itself.
+Anyone opening the workbook in Excel should look at that one cell first.
 
 ## The artefacts
 

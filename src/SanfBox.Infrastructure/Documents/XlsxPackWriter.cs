@@ -47,10 +47,10 @@ public sealed class XlsxPackWriter
 
             var products = AddSheet(workbookPart, sheets, "المنتجات", 1);
             WriteProducts(products, document);
-            PrintLayout(products.Worksheet!, "المنتجات", 1);
+            PrintLayout(products.Worksheet!, freezeHeaderRow: true);
             var cover = AddSheet(workbookPart, sheets, "الغلاف", 2);
             WriteCover(cover, document);
-            PrintLayout(cover.Worksheet!, "الغلاف", 2);
+            PrintLayout(cover.Worksheet!, freezeHeaderRow: false);
 
             // The header repeats on every printed page, which is the difference between a second page and a page of anonymous numbers.
             workbookPart.Workbook.AppendChild(new DefinedNames(
@@ -67,7 +67,7 @@ public sealed class XlsxPackWriter
     /// wrong without this: the header row scrolls away, and ten columns fall across four portrait pages with three on each. Landscape,
     /// fitted to one page wide, with the header repeated on every page and held still on screen.
     /// </summary>
-    private static void PrintLayout(Worksheet sheet, string sheetName, uint sheetIndex)
+    private static void PrintLayout(Worksheet sheet, bool freezeHeaderRow)
     {
         sheet.InsertAt(new SheetProperties { PageSetupProperties = new PageSetupProperties { FitToPage = true } }, 0);
         sheet.Append(new PageMargins { Left = 0.4D, Right = 0.4D, Top = 0.6D, Bottom = 0.6D, Header = 0.3D, Footer = 0.3D });
@@ -79,15 +79,21 @@ public sealed class XlsxPackWriter
             FitToHeight = 0,
         });
 
-        var views = new SheetViews(new SheetView { WorkbookViewId = 0 });
+        // The sheet is Arabic, so the sheet itself says so: without this a merchant's Excel opens it left to right and the first
+        // column - the product - lands on the wrong edge of an Arabic price list.
+        var views = new SheetViews(new SheetView { WorkbookViewId = 0, RightToLeft = true });
         var view = views.GetFirstChild<SheetView>()!;
-        view.Append(new Pane
+        if (freezeHeaderRow)
         {
-            VerticalSplit = 1,
-            TopLeftCell = "A2",
-            ActivePane = PaneValues.BottomLeft,
-            State = PaneStateValues.Frozen,
-        });
+            view.Append(new Pane
+            {
+                VerticalSplit = 1,
+                TopLeftCell = "A2",
+                ActivePane = PaneValues.BottomLeft,
+                State = PaneStateValues.Frozen,
+            });
+        }
+
         sheet.InsertAfter(views, sheet.GetFirstChild<SheetProperties>());
     }
 
