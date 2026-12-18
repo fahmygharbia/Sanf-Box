@@ -146,6 +146,13 @@ public sealed class PackIsolationOfACompletedBuildTests : IAsyncLifetime
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
+        // The API's own readiness before anything else, so a failure below can say whether the host could reach its database at all.
+        var ready = await _owner.GetAsync("/api/health", cancellationToken);
+        var readyBody = await ready.Content.ReadAsStringAsync(cancellationToken);
+        Assert.True(
+            ready.StatusCode == HttpStatusCode.OK,
+            $"the host is not ready before the build starts: {ready.StatusCode} {readyBody}");
+
         var started = await _owner.PostAsJsonAsync("/api/packs", new { channel = Channel }, cancellationToken);
         Assert.Equal(HttpStatusCode.Accepted, started.StatusCode);
 
@@ -217,7 +224,23 @@ public sealed class PackIsolationOfACompletedBuildTests : IAsyncLifetime
         ProgressAnswer? last = null;
         for (var attempt = 0; attempt < 120; attempt++)
         {
-            var answer = await _owner.GetAsync($"/api/packs/progress/{buildId}", cancellationToken);
+            HttpResponseMessage answer;
+            try
+            {
+                answer = await _owner.GetAsync($"/api/packs/progress/{buildId}", cancellationToken);
+            }
+            catch (Exception failure) when (failure is not OperationCanceledException)
+            {
+                // The test server rethrows an unhandled exception from the request, so this is the server's own fault surfacing here.
+                // Report it beside the host's readiness: "the database went away" and "the build never finished" are different faults,
+                // and the first red run of this test could not tell them apart.
+                var health = await _owner.GetAsync("/api/health", cancellationToken);
+                Assert.Fail(
+                    $"reading the build's progress threw {failure.GetType().Name}: {failure.Message}. "
+                    + $"The host answers /api/health with {health.StatusCode} {await health.Content.ReadAsStringAsync(cancellationToken)}");
+                return null!;
+            }
+
             if (answer.StatusCode == HttpStatusCode.OK)
             {
                 last = await answer.Content.ReadFromJsonAsync<ProgressAnswer>(cancellationToken);

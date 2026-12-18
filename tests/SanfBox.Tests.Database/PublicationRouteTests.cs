@@ -150,7 +150,16 @@ public sealed class PublicationRouteTests : IAsyncLifetime
         using var page = await _owner.SendAsync(WithCode($"/api/published/{answer.Token}", answer.Code), cancellationToken);
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
         var body = await page.Content.ReadAsStringAsync(cancellationToken);
-        Assert.Contains("شامبو الملف", body, StringComparison.Ordinal);
+
+        // Both sides in the failure, the way the walks do it: the rows the draft was published from, and what the page actually carries.
+        // A bare "substring not found" cannot say whether the import landed where the draft reads or the page renders it differently.
+        var offers = await _owner.GetStringAsync($"/api/catalogue/offers?supplierId={Uri.EscapeDataString(supplierId)}", cancellationToken);
+        Assert.True(
+            body.Contains("شامبو الملف", StringComparison.Ordinal),
+            "the published page does not carry the row the file imported. The offers the draft reads from: "
+            + offers[..Math.Min(offers.Length, 1200)]
+            + " | the page said: "
+            + body[..Math.Min(body.Length, 1200)]);
     }
 
     [Fact]
