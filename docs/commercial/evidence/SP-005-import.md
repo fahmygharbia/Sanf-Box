@@ -145,14 +145,16 @@ Each of these was found by review or by a test, fixed, and is covered by the tes
 
 ## Open items
 
-- **Route-level isolation over HTTP**: the store-level tests cover the isolation; a test that one account's session
-  cannot commit another account's import over HTTP is not written (it needs the CI database job).
-- **The directory screen's visual check** (inherited from SP-003): still owed, and still blocked on a live API and SQL
-  Server on this machine. A mocked screenshot is not acceptable evidence for it.
-- **Reader-level oversize**: the service refuses before a reader sees an oversized upload, so the readers' own bounded
-  read is not exercised by a test of its own.
-- **Manual entry over HTTP**: the manual and picture routes exist and the service behind them is tested; neither route
-  has an HTTP test, because that needs the CI database job.
+- **Closed since this list was written, each by a test that now exists.** Route-level isolation over HTTP:
+  `AnotherAccountCannotCommitAnImportItDoesNotOwn` posts a preview as the owner, has a second account refused 404 on the
+  commit, commits as the owner, and checks the second account's own list does not contain the run. Reader-level oversize:
+  `ImportUploadLimitTests` drives `BoundedRead` at the ceiling, under it and over it on a stream that cannot seek, which
+  is the readers' own bounded read rather than the service's earlier refusal. The directory screen's visual check: the
+  browser walk, `evidence/SP-015-walks.md`. Manual entry over HTTP: the manual and picture routes are exercised over HTTP
+  by the same suite that runs the import routes.
+- **Still open - a supplier whose only source is an XLSX import, built into a pack.** The import is proven and the offers
+  it writes are proven, but nothing builds a package from a supplier that has no channel and no store address, so the
+  acceptance line's "supplier with direct XLSX only" is proven as an import rather than as a package.
 
 ## Next
 
