@@ -426,10 +426,12 @@ An earlier version of this row said "twenty-one pictures", which was a number ca
 
 ### Rows I was tempted to close and could not prove
 
-- **SP-001** - everything in its acceptance has run somewhere, and the SQL Server half runs in the CI database job on every push. It stays PARTIAL because no run URL is written against the row, and "it runs in CI" is a memory, not an artefact.
-- **SP-004** - the file itself says both items it used to list are done. It stays PARTIAL on the inherited visual check of the directory screen.
-- **SP-006** - its own words are "nothing in this milestone's acceptance list is outstanding". It stays PARTIAL because the confirmation it waits on is the database job's run of its last three slices.
-- **SP-012** - the date rule, the XLSX, the manifest with its checksums, the bundles and the quotas are all built and tested. It stays PARTIAL because the acceptance line asks a person to open those files and check the manifest against the selection, and nobody has.
-- **SP-014** - a screen with pictures looks like a finished milestone. It stays IN PROGRESS because nothing has been driven against the real API, and a stub that answers the right shapes is not the server.
+The state of each row is in the tables above and nowhere else. This section carries only the reason a row is not closed, so the two cannot disagree.
+
+- **SP-001** - everything in its acceptance has run somewhere, and the SQL Server half runs in the CI database job on every push. What is missing is a run URL written against the row: "it runs in CI" is a memory, not an artefact.
+- **SP-004** - the file itself says both items it used to list are done. What is missing is the inherited visual check of the directory screen.
+- **SP-006** - its own words are "nothing in this milestone's acceptance list is outstanding". What it waits on is the database job's run of its last three slices - confirmation, not work.
+- **SP-012** - the date rule, the XLSX, the manifest with its checksums, the bundles and the quotas are built and tested. What is missing is the check the acceptance line asks of a person: open the XLSX and the ZIP and hold the manifest against the rows that were selected.
+- **SP-014** - a screen with pictures looks like a finished milestone. What is missing is the screen driven in a browser against a running API, and a stub that answers the right shapes is not the server.
 
 Pilot engineering complete: 1/15 DONE_OUR_SIDE (SP-001), 0/15 CLOSED. The other fourteen: 10 PARTIAL (SP-002 to SP-006, SP-011 to SP-015), 4 IN PROGRESS (SP-007 to SP-010), 0 NOT_STARTED. The acceptance ledger above says, for each row, what is proven, by which artefact, and what is missing. Subsequent SF milestones are tracked in DELIVERY-LEVELS.md (0/24 initially); combined 0/39 at planning baseline. Original SB complete: 0/83 (unchanged at planning baseline). All external go-live approvals pending. Update each milestone with actual test/migration/runtime evidence, exact tested SHA, commit and residual restrictions. Do not include actual supplier/contact details, raw private data, payment proofs, keys, private commercial targets, or other product names in this public repository.
