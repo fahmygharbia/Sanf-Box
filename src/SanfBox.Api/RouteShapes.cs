@@ -24,6 +24,34 @@ internal static class RouteShapes
         createdAt = row.CreatedAt,
     };
 
+    /// <summary>Who is signed in, and what is left of the account's allowance. The screen shows the numbers, not an id or a name.</summary>
+    internal static object AuthMe(string? email, string? role, int? allowance, int? used, int? remaining) => new
+    {
+        email,
+        role,
+        allowance,
+        used,
+        remaining,
+    };
+
+    /// <summary>
+    /// A supplier's business contacts, with the state that separates "never read" from "read and it publishes none" from
+    /// "has contacts", and the sentence a person can send without writing it themselves.
+    /// </summary>
+    internal static object Contacts(
+        string supplierId,
+        string state,
+        DateTimeOffset? readAt,
+        string? source,
+        IReadOnlyList<object> contacts) => new
+    {
+        supplierId,
+        state,
+        readAt,
+        source,
+        contacts,
+    };
+
     /// <summary>One package draft: what it will contain, at which version, and the price an operator approved for it.</summary>
     internal static object PackageDraft(SanfBox.Domain.Packaging.PackageDraft draft) => new
     {

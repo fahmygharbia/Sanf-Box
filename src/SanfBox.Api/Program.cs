@@ -700,14 +700,12 @@ app.MapGet("/api/auth/me", async (
 {
     var id = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
     var account = accounts is null || id is null ? null : await accounts.FindByIdAsync(id, cancellationToken).ConfigureAwait(false);
-    return Results.Ok(new
-    {
-        email = http.User.FindFirstValue(ClaimTypes.Email),
-        role = http.User.FindFirstValue(ClaimTypes.Role),
-        allowance = account?.Allowance,
-        used = account?.Used,
-        remaining = account?.Remaining,
-    });
+    return Results.Ok(SanfBox.Api.RouteShapes.AuthMe(
+        http.User.FindFirstValue(ClaimTypes.Email),
+        http.User.FindFirstValue(ClaimTypes.Role),
+        account?.Allowance,
+        account?.Used,
+        account?.Remaining));
 }).RequireAuthorization();
 
 // The settings an admin owns: how much of the table is a sample, and whether an empty search spends a try.
@@ -2240,14 +2238,7 @@ app.MapGet("/api/suppliers/{id}/contacts", async (
         ? (all.Count == 0 ? "never-read" : "typed-only")
         : "read";
 
-    return Results.Ok(new
-    {
-        supplierId = id,
-        state,
-        readAt = reading?.ReadAt,
-        source = reading?.SourceReference,
-        contacts = all,
-    });
+    return Results.Ok(SanfBox.Api.RouteShapes.Contacts(id, state, reading?.ReadAt, reading?.SourceReference, all));
 }).RequireAuthorization().WithName("SupplierContacts");
 
 // A contact the operator records by hand. Validated by the one rule in the domain, stored with who recorded it and when, and never
