@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using SanfBox.Application.Catalogue;
 using SanfBox.Domain.Catalogue;
+using SanfBox.Domain.Suppliers;
 
 namespace SanfBox.Infrastructure.Persistence;
 
@@ -379,6 +380,18 @@ public sealed class EfOfferStore : IOfferStore
         // The account is the first condition, not a filter someone can forget: nothing here can reach another account's rows.
         var offers = context.Offers.AsNoTracking().Where(offer => offer.AccountId == accountId);
 
+        // Hiding is a control somebody applied, and it reaches every read that exposes an offer: a supplier the directory
+        // records as anything but visible is out of the answer and out of both counts beside it, so the results page, the
+        // counts it prints and the package the publish route builds from this same query all leave the same rows out. This
+        // is `SupplierExposure.Withdrawn`, written here as the comparison it makes because a query cannot call it. A supplier
+        // with no profile row has never been hidden, so a catalogue imported before the directory existed keeps working.
+        var withdrawn = context.SupplierProfiles
+            .AsNoTracking()
+            .Where(profile => profile.Visibility != SupplierVisibility.Visible)
+            .Select(profile => profile.SupplierId);
+
+        offers = offers.Where(offer => !withdrawn.Contains(offer.SupplierId));
+
         if (!string.IsNullOrWhiteSpace(search.SupplierId))
         {
             var supplier = search.SupplierId.Trim();
@@ -450,7 +463,8 @@ public sealed class EfOfferStore : IOfferStore
         {
             var orphans = await context.Offers
                 .AsNoTracking()
-                .CountAsync(offer => offer.AccountId == accountId && offer.ProductId == null, cancellationToken)
+                .Where(offer => offer.AccountId == accountId && !withdrawn.Contains(offer.SupplierId))
+                .CountAsync(offer => offer.ProductId == null, cancellationToken)
                 .ConfigureAwait(false);
 
             return new OfferSearchResult([], false, cap, orphans);
@@ -459,10 +473,12 @@ public sealed class EfOfferStore : IOfferStore
         var rows = await RowsForAsync(context, page, cancellationToken).ConfigureAwait(false);
 
         // Counted over the whole account, not over the page: the point is what the filters cannot see, and that is a fact
-        // about the catalogue rather than about the rows that happened to come back.
+        // about the catalogue rather than about the rows that happened to come back. A row whose supplier somebody hid is
+        // not one of the rows the filters could not see; it is out of the catalogue, the same way it is out of the answer.
         var unlinked = await context.Offers
             .AsNoTracking()
-            .CountAsync(offer => offer.AccountId == accountId && offer.ProductId == null, cancellationToken)
+            .Where(offer => offer.AccountId == accountId && !withdrawn.Contains(offer.SupplierId))
+            .CountAsync(offer => offer.ProductId == null, cancellationToken)
             .ConfigureAwait(false);
 
         return new OfferSearchResult(rows, more, cap, unlinked);

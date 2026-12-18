@@ -47,6 +47,12 @@ public sealed class KeepProductPicturesTests
         public Task<DirectoryEntry?> FindAsync(string id, CancellationToken cancellationToken) =>
             Task.FromResult<DirectoryEntry?>(null);
 
+        /// <summary>
+        /// Nothing here is hidden: the picture keeper asks whether a supplier may be read, which the entry's visibility
+        /// answers, and this question is the catalogue's.
+        /// </summary>
+        public Task<bool> IsHiddenAsync(string id, CancellationToken cancellationToken) => Task.FromResult(false);
+
         public Task<DirectoryEntry?> FindBySourceAsync(string identityKey, CancellationToken cancellationToken) =>
             Task.FromResult(supplierId is null
                 ? null

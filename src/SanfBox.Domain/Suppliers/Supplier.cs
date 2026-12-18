@@ -99,6 +99,24 @@ public sealed record Supplier(
 }
 
 /// <summary>
+/// The one reading of "somebody withdrew this supplier", for every surface that exposes its rows: a recorded visibility
+/// that is not <see cref="SupplierVisibility.Visible"/> means the supplier is hidden, and nothing recorded at all means
+/// nobody has hidden it.
+/// </summary>
+/// <remarks>
+/// The last clause is what keeps this rule apart from <see cref="Supplier.InDirectory"/>, and the difference is deliberate.
+/// The public directory lists only what an operator made visible, so a supplier the directory has never filed is absent
+/// from it; the account's own catalogue drops only what somebody withdrew, so a supplier imported before the directory
+/// existed stays in it. Two questions with two answers, and this is the one the catalogue search, its counts and the
+/// publish route ask.
+/// </remarks>
+public static class SupplierExposure
+{
+    public static bool Withdrawn(SupplierVisibility? recorded) =>
+        recorded is { } visibility && visibility != SupplierVisibility.Visible;
+}
+
+/// <summary>
 /// What makes two suppliers the same supplier. A handle typed with an @, as a t.me link or in capitals is one
 /// handle; a website typed with or without a scheme, www or a trailing slash is one website.
 /// </summary>

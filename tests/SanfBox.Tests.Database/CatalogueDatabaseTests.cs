@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using SanfBox.Application.Catalogue;
 using SanfBox.Application.Refresh;
+using SanfBox.Application.Suppliers;
 using SanfBox.Domain.Catalogue;
+using SanfBox.Domain.Suppliers;
 using SanfBox.Infrastructure.Persistence;
 
 namespace SanfBox.Tests.Database;
@@ -296,6 +298,90 @@ public abstract class CatalogueDatabaseTests : LiveDatabaseTests
         Assert.Equal("١٢ جنيه للقطعة", evidence.Excerpt);
         Assert.True(evidence.MayPublish);
         Assert.Empty(theirs);
+    }
+
+    [Fact]
+    public async Task AHiddenSuppliersOfferIsOutOfTheSearchAndOutOfItsCount()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var store = Store();
+
+        // Two suppliers, one offer each, neither linked to a product: that unlinked row is the one the count beside the results
+        // is about, so hiding one of them has to move both the answer and the count.
+        await store.SaveOfferAsync(At("offer-open", "supplier-open"), cancellationToken);
+        await store.SaveOfferAsync(At("offer-hidden", "supplier-hidden"), cancellationToken);
+
+        var exposed = await store.SearchAsync(Account, new OfferSearch { Cap = 50 }, cancellationToken);
+        Assert.Equal(2, exposed.Rows.Count);
+        Assert.Equal(2, exposed.Unlinked);
+
+        await HideAsync("supplier-hidden", SupplierVisibility.Hidden, cancellationToken);
+
+        var whileHidden = await store.SearchAsync(Account, new OfferSearch { Cap = 50 }, cancellationToken);
+        Assert.Equal("supplier-open", Assert.Single(whileHidden.Rows).SupplierId);
+        Assert.Equal(1, whileHidden.Unlinked);
+
+        // Naming the hidden supplier does not get around it, which is the way a filter gets forgotten.
+        var named = await store.SearchAsync(Account, new OfferSearch { Cap = 50, SupplierId = "supplier-hidden" }, cancellationToken);
+        Assert.Empty(named.Rows);
+        Assert.Equal(1, named.Unlinked);
+
+        // Shown again, it is back: the rule is the visibility somebody recorded, not the supplier the directory happens to know.
+        await HideAsync("supplier-hidden", SupplierVisibility.Visible, cancellationToken);
+
+        var shown = await store.SearchAsync(Account, new OfferSearch { Cap = 50 }, cancellationToken);
+        Assert.Equal(2, shown.Rows.Count);
+        Assert.Equal(2, shown.Unlinked);
+    }
+
+    /// <summary>One offer of one supplier, stamped the way every offer in this file is.</summary>
+    private static SupplierOffer At(string offerId, string supplierId) =>
+        new(
+            offerId,
+            Account,
+            supplierId,
+            "SKU-" + offerId,
+            null,
+            "piece",
+            null,
+            1,
+            StockState.Unknown,
+            null,
+            [],
+            Now.AddDays(-1),
+            FieldSource.Text);
+
+    /// <summary>The recorded visibility of a supplier, written the way the directory writes it.</summary>
+    private async Task HideAsync(string supplierId, SupplierVisibility visibility, CancellationToken cancellationToken)
+    {
+        await using var context = Context();
+
+        var supplier = await context.Suppliers.FirstOrDefaultAsync(row => row.Id == supplierId, cancellationToken);
+        if (supplier is null)
+        {
+            context.Suppliers.Add(new SanfBox.Infrastructure.Persistence.Supplier
+            {
+                Id = supplierId,
+                Kind = SupplierKind.Website,
+                Value = supplierId + ".example",
+                Title = "مورد",
+                CreatedAt = Now,
+                CreatedBy = "owner@example.com",
+            });
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        var profile = await context.SupplierProfiles.FirstOrDefaultAsync(row => row.SupplierId == supplierId, cancellationToken);
+        if (profile is null)
+        {
+            context.SupplierProfiles.Add(new SupplierProfile { SupplierId = supplierId, Visibility = visibility, UpdatedAt = Now });
+        }
+        else
+        {
+            profile.Visibility = visibility;
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
     }
 
     [Fact]

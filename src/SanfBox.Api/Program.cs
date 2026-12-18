@@ -2616,6 +2616,18 @@ app.MapPost("/api/packages/drafts/{id}/publish", async (
         });
     }
 
+    // Hiding is a rule about exposure, and publishing is exposure. A draft that names a supplier somebody hid is refused with a
+    // sentence rather than published with the hidden rows quietly dropped: an operator who named that supplier meant to sell it,
+    // and a package that silently lost rows is worse than one that did not go out.
+    if (draft.SupplierId is { Length: > 0 } scopedTo && directory is not null
+        && await directory.IsHiddenAsync(scopedTo, cancellationToken).ConfigureAwait(false))
+    {
+        return Results.BadRequest(new
+        {
+            error = "المورد ده مقفول في الدليل، فمش هينفع تنشر منه. رجّع ظهوره الأول، وبعدها انشر الباقة.",
+        });
+    }
+
     // The console's own rows, through the same query the preview reads: what a published package shows is what the console shows.
     var result = await offers.SearchAsync(
         account,

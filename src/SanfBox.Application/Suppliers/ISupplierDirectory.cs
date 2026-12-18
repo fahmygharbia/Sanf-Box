@@ -31,6 +31,13 @@ public interface ISupplierDirectory
     Task<DirectoryEntry?> FindAsync(string supplierId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// True when somebody recorded this supplier as hidden - the question every read that exposes its offers asks. A
+    /// supplier with no profile has never been hidden and answers false here, even though the public directory leaves it
+    /// out: that list shows only what was made visible, and the account's own catalogue drops only what was withdrawn.
+    /// </summary>
+    Task<bool> IsHiddenAsync(string supplierId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// The supplier that owns a source with this identity key, or null when the directory does not know that source.
     /// A build asks this before it reads anything: a hidden supplier or a denied source stops it there.
     /// </summary>

@@ -97,6 +97,24 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
             profile?.Geography);
     }
 
+    public async Task<bool> IsHiddenAsync(string supplierId, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(supplierId))
+        {
+            return false;
+        }
+
+        await using var context = _contexts();
+        var recorded = await context.SupplierProfiles
+            .AsNoTracking()
+            .Where(profile => profile.SupplierId == supplierId)
+            .Select(profile => (SupplierVisibility?)profile.Visibility)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return SupplierExposure.Withdrawn(recorded);
+    }
+
     public async Task<SupplierSource?> AddSourceAsync(
         string supplierId,
         SourceKind kind,

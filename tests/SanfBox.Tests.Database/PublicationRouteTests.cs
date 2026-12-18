@@ -162,6 +162,103 @@ public sealed class PublicationRouteTests : IAsyncLifetime
         Assert.Contains(payload.Rows, row => string.Equals(row.Name, "شامبو الملف", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// The clause SP-013 could not claim: a hidden supplier does not block new exposure. Hiding is enforced where a pack is built,
+    /// and this is the other half - where a package is exposed. A draft that names a hidden supplier is refused with a sentence; a
+    /// draft that names no supplier is built from the same query the console reads, so the hidden supplier's rows are not in it. The
+    /// supplier is shown and hidden again inside the test, so neither answer can come from an empty catalogue.
+    /// </summary>
+    [Fact]
+    public async Task AHiddenSupplierIsRefusedAPublishAndItsRowsAreOutOfTheSearchThePackageIsBuiltFrom()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var created = await _owner.PostAsJsonAsync(
+            "/api/suppliers",
+            new { kind = "website", value = "https://hidden-shop.example", title = "مورد مقفول", tags = Array.Empty<string>() },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        var supplierId = (await created.Content.ReadFromJsonAsync<SupplierRow>(cancellationToken))!.Id;
+
+        // A row of its own, arrived the way the operator's do: a file the supplier handed over.
+        using var form = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes("اسم المنتج,السعر\nصابون مقفول,25\n")), "file", "prices.csv" },
+            { new StringContent(supplierId), "supplierId" },
+        };
+        var preview = await _owner.PostAsync("/api/imports", form, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        var run = await preview.Content.ReadFromJsonAsync<ImportRunAnswer>(cancellationToken);
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await _owner.PostAsync($"/api/imports/{run!.Id}/commit", content: null, cancellationToken)).StatusCode);
+
+        // Nothing is hidden yet, so the row is in the search: what the refusals below prove is the hiding, not an empty catalogue.
+        Assert.Single((await SearchAsync(supplierId, cancellationToken)).Rows);
+
+        await HideAsync(supplierId, "Hidden", cancellationToken);
+
+        var whileHidden = await SearchAsync(supplierId, cancellationToken);
+        Assert.Empty(whileHidden.Rows);
+
+        // A draft that names the supplier is refused with a sentence rather than published short.
+        var named = await _owner.PostAsJsonAsync("/api/packages/drafts", new { formats = new[] { "pdf" }, supplierId }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, named.StatusCode);
+        var namedId = (await named.Content.ReadFromJsonAsync<DraftView>(cancellationToken))!.Id;
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await _owner.PostAsJsonAsync($"/api/packages/drafts/{namedId}/price", new { amount = 1500m, currency = "EGP" }, cancellationToken)).StatusCode);
+
+        var refused = await _owner.PostAsync($"/api/packages/drafts/{namedId}/publish", content: null, cancellationToken);
+        var refusedBody = await refused.Content.ReadAsStringAsync(cancellationToken);
+        Diagnostics.Line($"publish of a hidden supplier: {(int)refused.StatusCode} {refusedBody}");
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+
+        // A draft that names no supplier is built from the same query, so that row is not in the package either.
+        var everything = await DraftAsync();
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await _owner.PostAsJsonAsync($"/api/packages/drafts/{everything}/price", new { amount = 4200m, currency = "EGP" }, cancellationToken)).StatusCode);
+        var published = await _owner.PostAsync($"/api/packages/drafts/{everything}/publish", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+        var answer = await published.Content.ReadFromJsonAsync<PublishedAnswer>(cancellationToken);
+
+        using (var page = await _owner.SendAsync(WithCode($"/api/published/{answer!.Token}", answer.Code), cancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+            var payload = await page.Content.ReadFromJsonAsync<PublishedPageAnswer>(cancellationToken);
+            Diagnostics.Line($"package rows while hidden: {string.Join(" | ", payload!.Rows.Select(row => row.Name))}");
+            Assert.DoesNotContain(payload.Rows, row => string.Equals(row.Name, "صابون مقفول", StringComparison.Ordinal));
+        }
+
+        // Shown again, the same supplier is back in the search and a package for it carries its row: the refusal was the hiding.
+        await HideAsync(supplierId, "Visible", cancellationToken);
+        Assert.Single((await SearchAsync(supplierId, cancellationToken)).Rows);
+
+        var again = await _owner.PostAsJsonAsync("/api/packages/drafts", new { formats = new[] { "pdf" }, supplierId }, cancellationToken);
+        var againId = (await again.Content.ReadFromJsonAsync<DraftView>(cancellationToken))!.Id;
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await _owner.PostAsJsonAsync($"/api/packages/drafts/{againId}/price", new { amount = 1500m, currency = "EGP" }, cancellationToken)).StatusCode);
+        var shown = await _owner.PostAsync($"/api/packages/drafts/{againId}/publish", content: null, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, shown.StatusCode);
+    }
+
+    /// <summary>The results the console reads for one supplier, as far as this file needs them: the rows and the count beside them.</summary>
+    private async Task<OfferSearchAnswer> SearchAsync(string supplierId, CancellationToken cancellationToken)
+    {
+        var body = await _owner.GetStringAsync($"/api/catalogue/offers?supplierId={Uri.EscapeDataString(supplierId)}", cancellationToken);
+        Diagnostics.Line($"search for {supplierId}: {body}");
+        return System.Text.Json.JsonSerializer.Deserialize<OfferSearchAnswer>(body, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
+    }
+
+    /// <summary>Shows or hides a supplier through the admin route, which is the only way the product records a visibility.</summary>
+    private async Task HideAsync(string supplierId, string visibility, CancellationToken cancellationToken)
+    {
+        var changed = await _owner.PostAsJsonAsync($"/api/directory/{supplierId}/visibility", new { visibility, reason = "test" }, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+    }
+
     [Fact]
     public async Task ALinkAloneOpensNothingAndTheCodeFromTheOtherMessageDoes()
     {
@@ -297,6 +394,12 @@ internal sealed record PublishedRowAnswer(string Name);
 
 /// <summary>The import preview's answer, as far as this file needs it: the run's id.</summary>
 internal sealed record ImportRunAnswer(string? Id);
+
+/// <summary>The results page's answer, as far as this file needs it: the rows and the count of unlinked rows beside them.</summary>
+internal sealed record OfferSearchAnswer(List<OfferSearchRowAnswer> Rows, int Unlinked);
+
+/// <summary>One result row, as far as this file needs it: which supplier it belongs to.</summary>
+internal sealed record OfferSearchRowAnswer(string SupplierId);
 
 /// <summary>The publish route's answer: the link, its version and when it closes.</summary>
 internal sealed record PublishedAnswer(string Token, int Version, DateTimeOffset PublishedAt, DateTimeOffset ExpiresAt, string Url, string Code);
