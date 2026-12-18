@@ -23,9 +23,9 @@ public sealed class XlsxPackWriter
         ("المنتج", 42),
         ("الكود", 16),
         ("التصنيف", 18),
-        ("سعر الوحدة", 14),
-        ("سعر الكرتونة", 14),
-        ("الوحدات في الكرتونة", 12),
+        ("سعر الوحدة", 15),
+        ("سعر الكرتونة", 17),
+        ("الوحدات في الكرتونة", 20),
         ("المتاح", 14),
         ("المصدر", 34),
         ("نُشر في", 22),
@@ -47,13 +47,48 @@ public sealed class XlsxPackWriter
 
             var products = AddSheet(workbookPart, sheets, "المنتجات", 1);
             WriteProducts(products, document);
+            PrintLayout(products.Worksheet!, "المنتجات", 1);
             var cover = AddSheet(workbookPart, sheets, "الغلاف", 2);
             WriteCover(cover, document);
+            PrintLayout(cover.Worksheet!, "الغلاف", 2);
+
+            // The header repeats on every printed page, which is the difference between a second page and a page of anonymous numbers.
+            workbookPart.Workbook.AppendChild(new DefinedNames(
+                new DefinedName("_xlnm.Print_Titles") { LocalSheetId = 0U, Text = "'المنتجات'!$1:$1" }));
 
             workbookPart.Workbook.Save();
         }
 
         return stream.ToArray();
+    }
+
+    /// <summary>
+    /// How the sheet prints and scrolls. A merchant's first act with a price list is either to scroll it or to print it, and both go
+    /// wrong without this: the header row scrolls away, and ten columns fall across four portrait pages with three on each. Landscape,
+    /// fitted to one page wide, with the header repeated on every page and held still on screen.
+    /// </summary>
+    private static void PrintLayout(Worksheet sheet, string sheetName, uint sheetIndex)
+    {
+        sheet.InsertAt(new SheetProperties { PageSetupProperties = new PageSetupProperties { FitToPage = true } }, 0);
+        sheet.Append(new PageMargins { Left = 0.4D, Right = 0.4D, Top = 0.6D, Bottom = 0.6D, Header = 0.3D, Footer = 0.3D });
+        sheet.Append(new PageSetup
+        {
+            PaperSize = 9,
+            Orientation = OrientationValues.Landscape,
+            FitToWidth = 1,
+            FitToHeight = 0,
+        });
+
+        var views = new SheetViews(new SheetView { WorkbookViewId = 0 });
+        var view = views.GetFirstChild<SheetView>()!;
+        view.Append(new Pane
+        {
+            VerticalSplit = 1,
+            TopLeftCell = "A2",
+            ActivePane = PaneValues.BottomLeft,
+            State = PaneStateValues.Frozen,
+        });
+        sheet.InsertAfter(views, sheet.GetFirstChild<SheetProperties>());
     }
 
     private static WorksheetPart AddSheet(WorkbookPart workbookPart, Sheets sheets, string name, uint id)
@@ -127,6 +162,13 @@ public sealed class XlsxPackWriter
         var data = part.Worksheet!.GetFirstChild<SheetData>()!;
         var zone = ExportDates.Zone;
 
+        // Two columns of facts, each wide enough for its own words: at the default width the label overflows into the value and the
+        // two print on top of each other, which is how a cover sheet stops being readable at all.
+        var columns = new Columns(
+            new Column { Min = 1U, Max = 1U, Width = 22D, CustomWidth = true },
+            new Column { Min = 2U, Max = 2U, Width = 52D, CustomWidth = true });
+        part.Worksheet!.InsertBefore(columns, data);
+
         var facts = new (string Label, string Value)[]
         {
             ("المورد", document.Supplier.Title),
@@ -140,6 +182,13 @@ public sealed class XlsxPackWriter
         uint rowIndex = 0;
         foreach (var (label, value) in facts)
         {
+            // A label with nothing after it is a question the cover asks and does not answer, so a fact the document does not carry
+            // is left out rather than printed as a blank row.
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                continue;
+            }
+
             rowIndex++;
             var row = new Row { RowIndex = rowIndex };
             row.Append(TextCell(Reference(0, rowIndex), label));
