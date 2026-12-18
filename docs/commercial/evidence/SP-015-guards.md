@@ -8,6 +8,11 @@ changed for the sake of a change.
 
 Case counts are each file's own `[Fact]` count, printed by `tools/test-inventory.sh`, not counted by eye.
 
+All six guards in the suite were read. Every one of them was missing something it claimed to check, and the two worst
+findings were in the repository rather than in a test: a third of each engine's migrations sat in a folder the parity
+check never opened, and the ledger carried a case count for a file it did not describe. Both are fixed, and the sections
+below say what each guard reads now and which mutation proves it fails.
+
 ## ShellCoverageTests, seven cases
 
 ### What it claims
@@ -286,3 +291,43 @@ The unit of a count here is the file's `[Fact]` count, which is what `tools/test
 evidence files quote. Theory rows are not counted, deliberately: they are not a number the files quote, and a rule that
 mixed the two units would make one of them wrong. That is why the ledger's "24 cases" was a claim about executed cases
 in a file where every other count is about facts - two units for one word, which is how it stayed wrong.
+
+## LedgerCountTests, one case
+
+### What it claims
+
+The ledger's summary line counts the acceptance rows, and its id lists name the same milestones the rows do.
+
+### What it read before this pass
+
+1. It resolved a milestone's state as the last row for that id in the whole file, which is right only while the
+   acceptance ledger is the last table. A row written below the summary would have been the state the guard believed
+   while a reader stopped at the summary - the same split the file was fixed for, in the other direction, and nothing
+   checked it.
+2. A second row for one milestone inside the same table was invisible. The rule takes the last one, the id count stays
+   at fifteen, and the table says two things about one milestone while every assertion passes.
+
+### What it reads now
+
+Both, as assertions on the record rather than on a sentence. Every table in the ledger states each milestone at most
+once, and no milestone row appears below the summary paragraph.
+
+### The mutations that prove it
+
+| Mutation | Check | What it said |
+|---|---|---|
+| The SP-010 acceptance row duplicated in the same table | `TheSummaryLineCountsTheAcceptanceRows` | a table states the same milestone more than once: SP-010 |
+| An existing milestone stated again below the summary | `TheSummaryLineCountsTheAcceptanceRows` | milestone rows below the summary line: SP-010 |
+| The summary's DONE_OUR_SIDE count moved from 7 to 8 | `TheSummaryLineCountsTheAcceptanceRows` | the summary says 8 rows are DONE_OUR_SIDE; the acceptance rows say 7 |
+| The SP-014 acceptance row moved from PARTIAL to DONE_OUR_SIDE | `TheSummaryLineCountsTheAcceptanceRows` | the summary says 7 rows are DONE_OUR_SIDE; the acceptance rows say 8 |
+
+A fifth edit was tried and passed, which is the guard working rather than failing: the same change made to SP-014's row
+in the earlier table changed nothing, because that table is history and the last row for an id is the state. The rule
+that makes the historical table harmless is the rule that needed the two assertions above to keep it safe.
+
+### Sound and left alone
+
+The count-and-id comparison for all five states, read from the summary paragraph by position, and the fifteen-row
+assertion that makes a missing or renamed milestone fail rather than pass quietly. The summary paragraph is found by the
+phrase that introduces it, which is the one string this file depends on; changing that phrase fails the check loudly
+rather than silently.

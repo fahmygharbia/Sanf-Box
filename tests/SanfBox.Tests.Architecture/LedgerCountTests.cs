@@ -49,6 +49,26 @@ public sealed class LedgerCountTests
         Assert.True(paragraph.Success, "the ledger's summary paragraph could not be found, so this check proved nothing");
         var summary = paragraph.Value;
 
+        // Each table states each milestone once. A second row for one id inside one table is resolved by the rule below -
+        // the last row wins - so the count still comes out right while the table says two things about one milestone,
+        // which is the defect this file exists for wearing a different coat.
+        var tables = Tables(ledger);
+        Assert.True(tables.Count >= 2, "the ledger's tables could not be found, so this check proved nothing");
+        foreach (var table in tables)
+        {
+            var repeated = table.GroupBy(id => id, StringComparer.Ordinal).Where(group => group.Count() > 1).Select(group => group.Key).ToList();
+            Assert.True(
+                repeated.Count == 0,
+                "a table states the same milestone more than once: " + string.Join(", ", repeated));
+        }
+
+        // And the summary is the last word. A milestone row written below it would be the state the rule above believes,
+        // while a reader stops at the summary - the same split the file was fixed for, in the other direction.
+        var below = Row.Matches(ledger[paragraph.Index..]).Select(match => match.Groups["id"].Value).ToList();
+        Assert.True(
+            below.Count == 0,
+            "milestone rows below the summary line, where the rule that the last row wins would read them: " + string.Join(", ", below));
+
         var done = Ids(states, "DONE_OUR_SIDE");
         var partial = Ids(states, "PARTIAL");
         var inProgress = Ids(states, "IN PROGRESS");
@@ -96,6 +116,23 @@ public sealed class LedgerCountTests
             named.SequenceEqual(expected),
             $"the summary names a different set of {state} rows than the acceptance rows: "
                 + string.Join(", ", named) + " against " + string.Join(", ", expected));
+    }
+
+    /// <summary>Each table in the ledger, as the milestone ids it states.</summary>
+    private static List<List<string>> Tables(string ledger)
+    {
+        var tables = new List<List<string>>();
+
+        foreach (Match table in Regex.Matches(ledger, @"(?m)(?:^\|[^\n]*\n?)+"))
+        {
+            var ids = Row.Matches(table.Value).Select(match => match.Groups["id"].Value).ToList();
+            if (ids.Count > 0)
+            {
+                tables.Add(ids);
+            }
+        }
+
+        return tables;
     }
 
     private static int Count(string summary, Regex pattern, string what)
