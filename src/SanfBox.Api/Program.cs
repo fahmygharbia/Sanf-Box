@@ -1095,19 +1095,7 @@ app.MapGet("/api/accounts", async (
     }
 
     var rows = await accounts.ListAsync(cancellationToken).ConfigureAwait(false);
-    return Results.Ok(rows.Select(row => new
-    {
-        id = row.Id,
-        email = row.Email,
-        role = row.Role.ToString(),
-        allowance = row.Allowance,
-        used = row.Used,
-        remaining = row.Remaining,
-        hasPassword = !string.IsNullOrEmpty(row.PasswordHash),
-        isActive = row.IsActive,
-        lastSignInAt = row.LastSignInAt,
-        createdAt = row.CreatedAt,
-    }));
+    return Results.Ok(SanfBox.Api.RouteShapes.Accounts(rows));
 }).RequireAuthorization("Admin");
 
 app.MapPost("/api/accounts", async (

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { arabicDigits } from '../../core/format';
+import { arabicDigits, rangeText } from '../../core/format';
 import { ApiError } from '../../core/models';
 import { SettingsApi, SettingsBody, SettingsView } from '../../core/settings';
 
@@ -23,6 +23,7 @@ export class SettingsPage implements OnInit {
 
   protected readonly arabicDigits = arabicDigits;
   protected readonly view = signal<SettingsView | null>(null);
+  protected readonly rangeText = rangeText;
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
   protected readonly error = signal('');

@@ -35,7 +35,7 @@
           [max]="current.cacheHoursRange.max"
           [ngModel]="draft()"
           (ngModelChange)="draft.set($event)"
-          placeholder="من {{ current.cacheHoursRange.min }} لـ {{ current.cacheHoursRange.max }}" />
+          [placeholder]="rangeText(current.cacheHoursRange.min, current.cacheHoursRange.max)" />
       </label>
       <button class="primary" type="button" (click)="save()" [disabled]="saving()">
         {{ saving() ? 'بنحفظ…' : 'احفظ المدة' }}

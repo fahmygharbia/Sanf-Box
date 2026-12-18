@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { CacheApi, CacheEntry } from '../../core/cache';
 import { SettingsApi, SettingsView } from '../../core/settings';
 import { ApiError } from '../../core/models';
-import { stamp, arabicDigits, cacheKind, cacheReader, megabytes } from '../../core/format';
+import { stamp, arabicDigits, cacheKind, cacheReader, megabytes, rangeText } from '../../core/format';
 import { TableWrap } from '../../core/table-wrap';
 
 /**
@@ -40,6 +40,8 @@ export class CachePage implements OnInit {
   protected readonly draft = signal<number | null>(null);
 
   /** What the page says about the number in force: the value, and whose it is. */
+  protected readonly rangeText = rangeText;
+
   protected readonly inForce = computed(() => {
     const current = this.settings();
     if (current === null) {

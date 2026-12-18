@@ -46,7 +46,9 @@
           [value]="sampleSize() ?? ''"
           (input)="sampleSize.set($any($event.target).value === '' ? null : +$any($event.target).value)"
         />
-        <span class="hint">من ١ إلى ٥٠٠.</span>
+        @if (view(); as view) {
+          <span class="hint">{{ rangeText(view.sampleSizeRange.min, view.sampleSizeRange.max) }}.</span>
+        }
       </label>
       <label>
         <span>مدة الكاش بالساعات</span>
@@ -59,7 +61,8 @@
         />
         @if (view(); as view) {
           <span class="hint">
-            من ١ إلى ٧٢٠. فاضي يعني الافتراضي: {{ arabicDigits(view.supplierCacheHoursDefault) }} ساعة.
+            {{ rangeText(view.cacheHoursRange.min, view.cacheHoursRange.max) }}. فاضي يعني الافتراضي:
+            {{ arabicDigits(view.supplierCacheHoursDefault) }} ساعة.
           </span>
         }
       </label>

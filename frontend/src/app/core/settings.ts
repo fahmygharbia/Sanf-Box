@@ -19,6 +19,7 @@ export interface SettingsView {
   supplierCacheHoursDefault: number;
   supplierCacheHoursInForce: number;
   cacheHoursRange: { min: number; max: number };
+  sampleSizeRange: { min: number; max: number };
 }
 
 /** The whole settings row, which is what the save route takes: it replaces the row, so every field goes back. */

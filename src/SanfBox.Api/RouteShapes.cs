@@ -14,6 +14,24 @@ namespace SanfBox.Api;
 internal static class RouteShapes
 {
     /// <summary>
+    /// The accounts as the access screen reads them: who, which role, what is left of the allowance, whether they can sign in, and when they
+    /// last did. The password hash is not here and never leaves the store - the screen is told whether one exists, which is all it asks.
+    /// </summary>
+    internal static object Accounts(IEnumerable<SanfBox.Application.Accounts.AccountRecord> rows) => rows.Select(row => new
+    {
+        id = row.Id,
+        email = row.Email,
+        role = row.Role.ToString(),
+        allowance = row.Allowance,
+        used = row.Used,
+        remaining = row.Remaining,
+        hasPassword = !string.IsNullOrEmpty(row.PasswordHash),
+        isActive = row.IsActive,
+        lastSignInAt = row.LastSignInAt,
+        createdAt = row.CreatedAt,
+    }).ToList();
+
+    /// <summary>
     /// The cached packs as the cache screen reads them: what each one is, when it was built, by which reader, and how big - the two file
     /// sizes and their sum, because the screen shows the sum and a person should not have to add it up from a picture.
     /// </summary>
