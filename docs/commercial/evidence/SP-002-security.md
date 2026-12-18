@@ -88,11 +88,32 @@ Still not covered, and why - stated rather than dropped:
   another account's pack, and it is the first thing to add when the pack flow moves onto the directory in SP-004.
 - **Oversized uploads**: there is no upload route at this SHA. Upload safety is SP-005 scope.
 
+## The pack half of the matrix, and the two defects it found
+
+`PackIsolationOfACompletedBuildTests` builds a pack through `POST /api/packs` - no window named, the queue and the worker real, only the
+channel reader a stand-in for a channel a test cannot reach - waits for the build to finish, and then asks a second account, signed in
+with the console's own role, for that pack. Every way to the bytes answers 404 for the second account: docx, pdf, xlsx, the manifest and
+the single-pack archive. The pack is absent from the second account's list and present in the owner's, and the consolidated archive
+either refuses the second account outright or does not contain it. Green in run 50345941848 step 10.
+
+It found two defects before it passed, and neither could have been found by reading:
+
+- **A build with no stated window was accepted and then died in the worker.** The route normalised the missing window and accepted the
+  request; the queue carried the request as it arrived; the worker read the missing window as zero and normalised again, and zero is
+  refused with the one-to-365 sentence. A merchant who started a build without naming a duration would have seen a build that never
+  finishes. The in-process path was never affected, because it hands over the already-normalised window - so only the queued path, the one
+  a deployment runs, was wrong. Fixed by passing the window through as it arrived, so both sides call the same `TryNormalise`.
+- **The recent-packs list handed out an id the download routes do not accept.** A build announces a pack id and the cache row keeps it in
+  its `PackId` column, and the download routes resolve a cached pack by that id. The list printed the cache row's own key, a different
+  string, so a screen that took an id from the list and asked for that pack's file was answered 404 as soon as the in-memory copy was gone
+  - after every restart. Fixed in the store's projection: one pack, one id, and it is the one the build announced.
+
 ## Not done in this milestone
 
 - Per-account authorisation on jobs, files, cache and progress is present for the progress hub (a connection
-  can only follow a build its own account started) but the full matrix is BLOCKED as above.
-- The old unscoped artifacts quarantine item needs the database.
+  can only follow a build its own account started), and the pack half is now written and green as above.
+- The old unscoped artifacts quarantine item has no run behind it, and it is a decision rather than a test: the artifact it would
+  quarantine is not produced by this build.
 
 ## State
 

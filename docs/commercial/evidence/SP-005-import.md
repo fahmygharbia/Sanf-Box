@@ -152,9 +152,12 @@ Each of these was found by review or by a test, fixed, and is covered by the tes
   is the readers' own bounded read rather than the service's earlier refusal. The directory screen's visual check: the
   browser walk, `evidence/SP-015-walks.md`. Manual entry over HTTP: the manual and picture routes are exercised over HTTP
   by the same suite that runs the import routes.
-- **Still open - a supplier whose only source is an XLSX import, built into a pack.** The import is proven and the offers
-  it writes are proven, but nothing builds a package from a supplier that has no channel and no store address, so the
-  acceptance line's "supplier with direct XLSX only" is proven as an import rather than as a package.
+- **Closed since this list was written - a supplier whose only input is a file, published as a package.**
+  `APackageForASupplierWhoseOnlyInputIsAFileCarriesTheRowsThatFileImported` creates a supplier with no channel and no store address,
+  imports a file for it, commits the import, drafts for that supplier alone, prices it, publishes it, and reads the row off the published
+  payload. Green in run 50345941848 step 10. One honest limit, stated in the test itself: the file is a CSV rather than a workbook. The
+  XLSX reader has its own test in the documents project, and the path from an imported file to a published package is the same either
+  way - but the acceptance line says XLSX, and a reader should know which file was actually read.
 
 ## Next
 
