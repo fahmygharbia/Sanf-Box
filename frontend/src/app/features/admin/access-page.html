@@ -109,7 +109,6 @@
     }
   </div>
 
-  <button class="primary" type="button" (click)="openModal()">ضيف إيميل</button>
 
   @if (selected().size > 0) {
     <div class="selection-bar">
@@ -127,6 +126,11 @@
       <button class="primary" type="button" (click)="askBulk('allowance')">طبّق</button>
     </div>
   }
+
+  <h2>الإيميلات المسموحة</h2>
+  <div class="actions">
+    <button class="primary" type="button" (click)="openModal()">ضيف إيميل</button>
+  </div>
 
   @if (rows().length === 0) {
     <p class="hint empty">مفيش إيميلات مسموحة لسه. أول إيميل تضيفه هو اللي هيدخل.</p>
@@ -162,7 +166,7 @@
                 @if (!row.hasPassword) {
                   <span class="chip">لسه ماعملش باسورد</span>
                 } @else if (row.lastSignInAt) {
-                  <span class="muted">آخر دخول {{ stamp(row.lastSignInAt) }}</span>
+                  <span class="muted stamp">آخر دخول {{ stamp(row.lastSignInAt) }}</span>
                 }
               </td>
               <td>
@@ -186,7 +190,7 @@
               </td>
               <td class="muted">{{ row.createdAt ? 'اتضاف ' + dateOnly(row.createdAt) : '—' }}</td>
               <td>
-                <div class="actions">
+                <div class="actions cell-actions">
                 @if (row.role === 'Owner') {
                   <span class="ghost-static">مالك الحساب</span>
                 } @else {

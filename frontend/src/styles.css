@@ -728,6 +728,13 @@ td {
   white-space: nowrap;
 }
 
+/* Three actions in one table cell, in a row that does not wrap, ran past the cell and were clipped at the card's edge - احذف was cut in
+   half. They wrap inside the cell now, so the column is as wide as its widest button and nothing is lost. */
+.cell-actions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 th {
   color: var(--muted);
   font-weight: 600;

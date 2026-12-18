@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { arabicDigits, rangeText } from '../../core/format';
+import { arabicDigits, rangeText, latinDigits } from '../../core/format';
 import { ApiError } from '../../core/models';
 import { SettingsApi, SettingsBody, SettingsView } from '../../core/settings';
 
@@ -23,6 +23,21 @@ export class SettingsPage implements OnInit {
 
   protected readonly arabicDigits = arabicDigits;
   protected readonly view = signal<SettingsView | null>(null);
+
+  /**
+   * A number typed on this screen is read the way the access screen reads one: the field shows Arabic-Indic digits, the value behind it is
+   * a number, and an empty field is null. Two screens showing the same control printed the same number two ways - ٢٠ on one and 20 on the
+   * other - which is the same two-paths defect as the dates and the sizes, in a form field.
+   */
+  protected setSampleSize(typed: string): void {
+    const latin = latinDigits(typed).replace(/[^0-9]/g, '');
+    this.sampleSize.set(latin === '' ? null : Number(latin));
+  }
+
+  protected setCacheHours(typed: string): void {
+    const latin = latinDigits(typed).replace(/[^0-9]/g, '');
+    this.cacheHours.set(latin === '' ? null : Number(latin));
+  }
   protected readonly rangeText = rangeText;
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);

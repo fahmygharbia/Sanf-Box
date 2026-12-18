@@ -41,10 +41,10 @@
       <label>
         <span>عدد المنتجات في الجدول</span>
         <input
-          type="number"
-          dir="ltr"
-          [value]="sampleSize() ?? ''"
-          (input)="sampleSize.set($any($event.target).value === '' ? null : +$any($event.target).value)"
+          type="text"
+          inputmode="numeric"
+          [value]="sampleSize() === null ? '' : arabicDigits(sampleSize()!)"
+          (input)="setSampleSize($any($event.target).value)"
         />
         @if (view(); as view) {
           <span class="hint">{{ rangeText(view.sampleSizeRange.min, view.sampleSizeRange.max) }}.</span>
@@ -53,10 +53,10 @@
       <label>
         <span>مدة الكاش بالساعات</span>
         <input
-          type="number"
-          dir="ltr"
-          [value]="cacheHours() ?? ''"
-          (input)="cacheHours.set($any($event.target).value === '' ? null : +$any($event.target).value)"
+          type="text"
+          inputmode="numeric"
+          [value]="cacheHours() === null ? '' : arabicDigits(cacheHours()!)"
+          (input)="setCacheHours($any($event.target).value)"
           placeholder="سيبه فاضي للافتراضي"
         />
         @if (view(); as view) {

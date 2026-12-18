@@ -160,6 +160,15 @@ createServer(async (request, response) => {
     ]);
   }
 
+  if (path === '/api/accounts' && request.method === 'GET') {
+    // The route answers an array, so this answers an array. Two accounts, one with an allowance left and one spent, because the numbers the
+    // screen prints - used, remaining, attempts - are the reason the screen exists and one row cannot show the difference.
+    return json(response, [
+      { id: 'account-owner', email: 'owner@example.com', role: 'Owner', allowance: 40, used: 12, remaining: 28, hasPassword: true, isActive: true, lastSignInAt: '2026-12-18T06:02:00+02:00', createdAt: '2026-12-01T09:00:00+02:00' },
+      { id: 'account-2', email: 'buyer@example.com', role: 'User', allowance: 10, used: 10, remaining: 0, hasPassword: true, isActive: true, lastSignInAt: null, createdAt: '2026-12-10T11:30:00+02:00' },
+    ]);
+  }
+
   if (path === '/api/settings') {
     // Three cache-hours numbers, not one: what he set (null - nobody chose), the deployment's default, and the one the build obeys. A stub
     // that sent only the last would photograph a screen that cannot show the difference, which is the whole reason the screen exists.
