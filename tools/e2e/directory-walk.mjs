@@ -10,6 +10,7 @@
 // every step says which one it was.
 
 import { mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 
 const app = process.env.SANF_APP ?? 'http://127.0.0.1:4200';
 const api = process.env.SANF_API ?? 'http://127.0.0.1:5080';
@@ -17,7 +18,10 @@ const email = process.env.SANF_OWNER_EMAIL ?? 'owner@example.com';
 const password = process.env.SANF_OWNER_PASSWORD ?? 'owner-password-1';
 const shots = process.env.SANF_SHOTS ?? '/tmp/sanfbox-e2e';
 
-const puppeteer = (await import(process.env.SANF_PUPPETEER ?? 'puppeteer-core')).default;
+// require rather than import: a package name resolves either way, but a path to an installed copy is a directory, and an ESM import of a directory
+// fails. This walk is pointed at an installed copy often enough that the difference matters.
+const require = createRequire(import.meta.url);
+const puppeteer = require(process.env.SANF_PUPPETEER ?? 'puppeteer-core');
 const chrome = process.env.SANF_CHROME ?? '/usr/bin/google-chrome';
 
 function fail(step, detail) {
@@ -25,11 +29,31 @@ function fail(step, detail) {
   process.exit(1);
 }
 
+// Sign-in answers with a cookie, and every route after it is authorized by that cookie rather than by a token in the body. The walk keeps it here
+// and sends it on every call; without this the supplier create comes back 401 and the walk never reaches the browser.
+let cookie = '';
+
 async function apiFetch(path, init = {}) {
   const response = await fetch(new URL(path, api), {
     ...init,
-    headers: { 'content-type': 'application/json', 'X-Sanf-Client': 'web', ...(init.headers ?? {}) },
+    headers: {
+      'content-type': 'application/json',
+      'X-Sanf-Client': 'web',
+      ...(cookie ? { cookie } : {}),
+      ...(init.headers ?? {}),
+    },
   });
+
+  // Keep the session cookie, and keep it current: a later response may rotate it.
+  const set = response.headers.getSetCookie?.() ?? [];
+  for (const line of set) {
+    const pair = line.split(';')[0];
+    if (!pair) continue;
+    const [name] = pair.split('=');
+    const others = cookie.split('; ').filter((entry) => entry && !entry.startsWith(`${name}=`));
+    cookie = [...others, pair].join('; ');
+  }
+
   const text = await response.text();
   let body = null;
   try { body = text ? JSON.parse(text) : null; } catch { body = text; }
