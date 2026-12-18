@@ -1,6 +1,6 @@
 # SP-010 — Durable jobs, structured cache and freshness
 
-Status: IN PROGRESS. An earlier version of this header said the two migrations on the branch were waiting for a live engine, and
+Status: DONE_OUR_SIDE. An earlier version of this header said the two migrations on the branch were waiting for a live engine, and
 that no table would be added until the `Database` job ran them green. Both are now true of the past rather than the present: those
 migrations apply against a real SQL Server in that job on every run, most recently run 50307649319 step 10, and the tables they add are
 in use. The scheduled worker exists and is off unless a person switches it on: `RefreshWorker` calls the same `RefreshRun.NowAsync` the
@@ -504,8 +504,8 @@ a reading, and the runner itself: two real passes through `RefreshRunner`, the s
 missing one recorded. Weakening the completeness rule to "always complete" fails the capped and partial cases (checked: the
 mutation compiled and both tests failed).
 
-What this does not do yet: no build path supplies the `withdrawn` input that `OfferValidation` already accepts, so a
-withdrawn post is recorded and not yet used to reject its rows.
+What this record does not do, by design: it does not remove a row from a pack. The build does that through `WithdrawnRows.Between`,
+which reads the pack summary rather than this entry - see "Two comparisons, and which one decides a pack" at the end of this file.
 
 ## The withdrawal signal, which this milestone was waiting on
 
@@ -529,3 +529,14 @@ answer is what leaves the buyer's files. That one decides a pack, and only that 
 runs under the refresh identity, the build under the pack cache's key - and they are deliberately not wired together: joining them means
 the build looking up the refresh's entry by an identity it does not otherwise know, which is a coupling that would have to be justified
 by a case the two records disagree. No such case has appeared.
+
+## The two picture clauses, which this file had not named
+
+The acceptance line asks that an unchanged picture is reused and a changed one is reprocessed, and the tests for both live outside this
+file's sections, so they are named here rather than left to be found:
+`PictureReuseTests.ASecondBuildOfTheSameAddressMakesNoPictureRequestAtAll` and
+`PictureReuseTests.AChangedAddressCostsExactlyOneRequestAndReplacesTheStoredPicture`, both in the CI database job on both engines. With
+them, every clause of the acceptance line has a test that ran: concurrent passes over one source, the lease that outlives a worker, the
+warm cache that makes no request, a changed price beside an unchanged picture, revisions that keep an old currency and tier, an expired
+reading and a failed source, a changed picture reprocessed, cross-account and hidden-supplier denial, the timings and the hit ratio on a
+pass, and a schedule an admin owns with paused sources never fetched.
