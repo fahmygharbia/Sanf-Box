@@ -123,6 +123,7 @@
                 <span class="product-cell">
                   <span>{{ row.title || 'بدون اسم' }}</span>
                   <button class="ghost picture-button" type="button" (click)="openPicture(row)">صورة</button>
+                  <button class="ghost" type="button" (click)="openContact(row)">كلّم المورد</button>
                 </span>
               </td>
               <td class="mono">{{ row.supplierId }}</td>
@@ -269,6 +270,50 @@
           <a class="ghost" [href]="picture(row, true)" download>نزّل الصورة</a>
         }
         <button class="primary" type="button" (click)="closePicture()">اقفل</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (contacting(); as row) {
+  <div class="modal-backdrop" (click)="closeContact()">
+    <div class="modal card" (click)="$event.stopPropagation()" role="dialog" aria-label="مراسلة المورد">
+      <h2>مراسلة المورد — {{ row.title || row.sku || row.offerId }}</h2>
+
+      <label>
+        <span>الرسالة</span>
+        <textarea rows="4" [value]="contactMessage()" (input)="contactMessage.set($any($event.target).value)"></textarea>
+      </label>
+
+      <div class="actions">
+        <button class="ghost" type="button" (click)="loadContacts()">حدّث الروابط</button>
+        <button class="ghost" type="button" (click)="copyMessage()">{{ contactCopied() ? 'اتنسخت' : 'انسخ الرسالة' }}</button>
+      </div>
+
+      @if (contactState() === 'loading') {
+        <p class="hint">بنجهّز الروابط…</p>
+      } @else if (contactState() === 'failed') {
+        <p class="hint empty">مقدرتش أقرأ جهات الاتصال. جرّب تاني.</p>
+      } @else if (contactRows().length === 0) {
+        <p class="hint empty">المورد ده مالوش جهة اتصال مسجلة. سجّلها من صفحة الموردين الأول.</p>
+      } @else {
+        <ul class="contact-list">
+          @for (contact of contactRows(); track contact.kind + contact.value) {
+            <li>
+              <span class="badge">{{ contactKind(contact.kind) }}</span>
+              <span class="contact-value" dir="ltr">{{ contact.value }}</span>
+              <div class="actions">
+                <a class="ghost" [href]="contact.compose || contact.link" target="_blank" rel="noopener">افتح بالقناة</a>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+
+      <p class="hint">الرسالة جاهزة، والمنتج بيتبعت بالمصدر بتاعه. مفيش حاجة بتتبعت من هنا: القناة بتفتح والرسالة جوّاها، وإنت اللي بتبعت.</p>
+
+      <div class="actions">
+        <button class="primary" type="button" (click)="closeContact()">اقفل</button>
       </div>
     </div>
   </div>

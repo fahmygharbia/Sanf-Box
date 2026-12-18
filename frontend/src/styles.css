@@ -2578,9 +2578,15 @@ button.ghost.danger-text {
      bought a scrollbar and a sentence for a strip nobody can read, so it fits instead. 690 is the widest table the narrowest
      tablet in portrait leaves room for, and the widest content in these tables still fits inside it - the price column keeps
      its nowrap. */
-  .table-wrap table,
-  .table-wrap table.results {
+  .table-wrap table {
     min-width: 690px;
+  }
+
+  /* The results table is the one that does not fit: it gained a tenth column when the supplier contact panel arrived, and at
+     690 the ten columns were squeezed to a letter or two each and every row read one character per line. It keeps the width
+     it had at this breakpoint before that column existed, and its wrapper scrolls. */
+  .table-wrap table.results {
+    min-width: 760px;
   }
 
   /* The package preview needs a few pixels more than 690 once a unit keeps its count on one line: at 690 the code and the

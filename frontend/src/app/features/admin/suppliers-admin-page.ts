@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
+import { contactKindWords } from '../../core/contact-words';
 import { dateOnly } from '../../core/format';
 import { ApiError } from '../../core/models';
 import { Supplier, SupplierContactRow, SupplierKind, SuppliersApi } from '../../core/suppliers';
@@ -148,22 +149,9 @@ export class SuppliersAdminPage implements OnInit {
     this.contactsFor.set(null);
   }
 
-  /** The kind in the operator's words. The value and the link are the server's. */
+  /** The kind in the operator's words, from the one mapping both screens read. */
   protected contactKind(kind: string): string {
-    switch (kind) {
-      case 'Phone':
-        return 'تليفون';
-      case 'WhatsApp':
-        return 'واتساب';
-      case 'Email':
-        return 'إيميل';
-      case 'Username':
-        return 'حساب';
-      case 'Website':
-        return 'موقع';
-      default:
-        return 'تاني';
-    }
+    return contactKindWords(kind);
   }
 
   /** Records a contact by hand. The server decides what a valid number or address is; this only carries what was typed. */

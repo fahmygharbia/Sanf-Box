@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { ApiError } from '../../core/models';
 import { ResultFilters, ResultPage, ResultRow, ResultsApi, ComparePage } from '../../core/results';
 import { stamp } from '../../core/format';
+import { contactKindWords } from '../../core/contact-words';
+import { SupplierContactRow, SuppliersApi } from '../../core/suppliers';
 import { TableWrap } from '../../core/table-wrap';
 
 /**
@@ -31,6 +33,15 @@ export class ResultsPage implements OnInit {
 
   /** The row whose picture is open, whether it loaded, and whether it is enlarged. */
   protected readonly viewing = signal<ResultRow | null>(null);
+
+  private readonly suppliers = inject(SuppliersApi);
+
+  /** The row the operator is writing to a supplier about, the contacts that supplier published or that somebody recorded, and the message. */
+  protected readonly contacting = signal<ResultRow | null>(null);
+  protected readonly contactRows = signal<SupplierContactRow[]>([]);
+  protected readonly contactState = signal('');
+  protected readonly contactMessage = signal('');
+  protected readonly contactCopied = signal(false);
   protected readonly pictureFailed = signal(false);
   protected readonly zoomed = signal(false);
 
@@ -123,6 +134,55 @@ export class ResultsPage implements OnInit {
     this.pictureFailed.set(false);
     this.zoomed.set(false);
     this.viewing.set(row);
+  }
+
+  /**
+   * Opens the contact panel for a row. The suggested words name the product and carry its source link, and the operator can change them -
+   * nothing is sent from here: the panel opens a channel with the words already in it, which is the most this product may do.
+   */
+  protected openContact(row: ResultRow): void {
+    this.contacting.set(row);
+    this.contactRows.set([]);
+    this.contactState.set('loading');
+    this.contactCopied.set(false);
+    // The source is a link when the row came from a website and a handle when it came from a channel, so only an address goes in the words.
+    const link = row.source && /^https?:/i.test(row.source) ? `\n${row.source}` : '';
+    this.contactMessage.set(`مساء الخير، بخصوص ${row.title || row.sku || 'المنتج'}: متاح عندكم الكمية دي؟${link}`);
+    this.loadContacts();
+  }
+
+  /** Asks the server for the contacts with the current words, because the link with the message in it is the server's to build. */
+  protected loadContacts(): void {
+    const row = this.contacting();
+    if (!row) {
+      return;
+    }
+
+    this.contactState.set('loading');
+    this.suppliers.contacts(row.supplierId, this.contactMessage()).subscribe({
+      next: (answer) => {
+        this.contactRows.set(answer.contacts);
+        this.contactState.set(answer.state);
+      },
+      error: (error: { error?: ApiError }) => {
+        this.contactState.set('failed');
+        this.error.set(error?.error?.error ?? 'مقدرتش أقرأ جهات الاتصال.');
+      },
+    });
+  }
+
+  protected closeContact(): void {
+    this.contacting.set(null);
+    this.contactRows.set([]);
+  }
+
+  /** The kind in the operator's words, from the one mapping both screens read. */
+  protected contactKind(kind: string): string {
+    return contactKindWords(kind);
+  }
+
+  protected copyMessage(): void {
+    navigator.clipboard?.writeText(this.contactMessage()).then(() => this.contactCopied.set(true), () => this.contactCopied.set(false));
   }
 
   protected closePicture(): void {
