@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 
 import { ApiError } from '../../core/models';
 import { ResultFilters, ResultPage, ResultRow, ResultsApi, ComparePage } from '../../core/results';
-import { stamp } from '../../core/format';
+import { money, stamp } from '../../core/format';
 import { contactKindWords } from '../../core/contact-words';
 import { SupplierContactRow, SuppliersApi } from '../../core/suppliers';
 import { TableWrap } from '../../core/table-wrap';
@@ -196,14 +196,17 @@ export class ResultsPage implements OnInit {
     this.pictureFailed.set(true);
   }
 
-  /** A price as it should read, or the honest word for one the source did not state. */
+  /**
+   * A price as it should read, or the honest word for one the source did not state. Through `money`, not through `toFixed`: this
+   * table printed "576.00 EGP" in Latin digits beside a date in Arabic-Indic, which is the same two-number-systems defect the
+   * exports had, and it came from the same cause - a second formatting rule beside the shared one.
+   */
   protected price(row: ResultRow): string {
     if (row.price === null || row.price === undefined) {
       return 'مش معروف';
     }
 
-    const amount = row.price.toFixed(2);
-    return row.currency ? `${amount} ${row.currency}` : amount;
+    return money(row.price, row.currency);
   }
 
   /** When the reading this row was taken from happened, or that there is none on record. */
