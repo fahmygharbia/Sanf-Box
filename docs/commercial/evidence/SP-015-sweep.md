@@ -10,8 +10,9 @@ width or theme.
 
 ## What has been read, and what has only been shot
 
-Read and checked by eye so far: `sweep-login-390-light`, `sweep-login-1440-dark`, `sweep-admin-suppliers-390-light`. The other
-twenty-one were shot and measured but not yet read. This file will be updated as they are read; a sweep is not complete because the
+Read and checked by eye so far: `sweep-login-390-light`, `sweep-login-1440-dark`, `sweep-admin-suppliers-390-light`,
+`sweep-results-768-light`, `sweep-results-390-light`, and the sign-in screen again after its lockup was removed from the card. The
+other nineteen were shot and measured but not yet read. This file will be updated as they are read; a sweep is not complete because the
 pictures exist.
 
 What the three read pictures showed: the lockup draws at every size, the sign-in card centres itself at 1440 and fills the width at 390
@@ -35,7 +36,8 @@ Latin form written into them; they now assert the rule rather than the previous 
 learn that a row's position is "١" and not "1".
 
 The sign-in screen was printing the initials "SB" beside the wordmark instead of the drawn lockup - the one screen in the product
-that did. It uses the same theme-aware lockup the bar uses now.
+that did. It uses the drawn lockup now, and then stopped drawing it twice: with the lockup in the bar above it, the card's own copy
+was the same name printed a hundred pixels lower, so the card's was dropped and the form sits closer to the top.
 
 ## What this sweep does not cover
 
