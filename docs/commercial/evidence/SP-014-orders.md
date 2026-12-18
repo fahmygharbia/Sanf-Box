@@ -1,5 +1,7 @@
 # SP-014 — the pilot order screen
 
+Status: PARTIAL. This file is the evidence for the row; what it waits on is at the end of it.
+
 ## What was photographed
 
 The screen at `/admin/orders`, rendered from the built app against a stub that answers the four payloads the screen reads, with the

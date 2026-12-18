@@ -1,5 +1,7 @@
 # SP-012 — export dates
 
+Status: PARTIAL. This file is the evidence for the row; what it waits on is at the end of it.
+
 What this file is evidence for: the first slice of SP-012, the one rule every date on an export goes through. Nothing else in
 the milestone is claimed here.
 

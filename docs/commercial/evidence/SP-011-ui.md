@@ -1,5 +1,7 @@
 # SP-011 — the frontend inventory, before any change
 
+Status: PARTIAL. This file is the evidence for the row; what it waits on is at the end of it.
+
 The gate in `docs/commercial/UX-EXPERIENCE.md` ("Implementation and review gates") asks for the existing routes and
 layout components to be inventoried and preserved before any SP-011 UI change. This file is that inventory, measured from
 the branch, plus the gap against the binding documents. The documents themselves - `START-HERE.md`,

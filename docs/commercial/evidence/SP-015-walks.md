@@ -1,5 +1,7 @@
 # SP-015 — the two walks: the directory screen and the buyer's journey, against a running API
 
+Status: PARTIAL. This file is the evidence for the row; what it waits on is at the end of it.
+
 The visual sweep photographed every screen against a stub. A stub answers the shape a route is believed to return, so a sweep can prove a
 layout and cannot prove that the screen and the server agree. These two walks are the part a picture cannot do: a real API, a real database,
 the built screen served in front of them, and a browser driven through the journey a person takes.
