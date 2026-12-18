@@ -92,8 +92,10 @@ The four states mean:
 **Still to read** is the sum of unread and not recorded, and it is a sum rather than a state: it means "rows whose content no read has
 established", which is the only thing those two states share.
 
-The script exits non-zero if a row's read column is none of those three words, or if the states do not add up to the rows, so a table that
-drifts from its own counts fails instead of printing a tidy number.
+The script fails rather than printing a tidy number, in four ways: a row whose read column is none of those three words, states that do
+not add up to the rows, a table holding fewer rows than it should, and a screen that has to be in it by name and is not. The last two are
+the fail-open a counter of nothing would otherwise pass: run against a header-only copy it used to print four zeroes and exit 0, which is
+the one answer a check must never give.
 
 ## The rule for every count here, and in the documents that cite this file
 
