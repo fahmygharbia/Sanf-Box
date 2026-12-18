@@ -47,6 +47,24 @@ jobs screen uses, so it is not this screen's defect to change.
 
 - The screen has not been driven against the real API. The stub answers the real shapes, but nothing here shows a placed order arriving
   from `POST /api/orders`, a refusal sentence from the server, or the guard refusing a non-admin.
-- Only the default state of the form is photographed: nothing is chosen, nothing is typed, and the `سجّل الطلب` button has not been pressed
-  in a picture.
-- Focus, hover and error states are unphotographed.
+- Focus and hover states are unphotographed. The filled and error states are photographed now, below.
+
+## The form's filled and error states
+
+The two states this file listed as unphotographed are photographed against the stub at 1440, and read before they were kept.
+
+**Filled.** A package version chosen, the build it carries chosen, an amount typed. The three fields keep what was typed, the two
+selects print the version, the approved price and the build's source, row count and date, and `سجّل الطلب` is enabled. One thing
+in the picture is deliberate and belongs to a decision that is not this screen's: the amount field prints Latin digits while every
+number around it - the approved price, the row count, the stamp - prints Arabic-Indic. A native number field prints Latin digits in
+every browser, and whether that should change is the open question about digits in number fields, not a defect to fix here.
+
+**Error.** The amount cleared to zero and the order submitted: the server's own sentence arrives in the warning panel above the
+form, with its retry button, and the form keeps the values it was given so the person corrects one field instead of starting again.
+Nothing is claimed about an order that was actually placed - that needs the database job, and the browser walk already drives
+placed, confirmed, delivered and spent (`evidence/SP-015-walks.md`).
+
+**A reading that is a finding, not a defect.** The draft selector prints the first eight characters of the draft's id beside its
+version, because the drafts route answers a supplier id and no supplier name. It is honest and it is plumbing on an Arabic screen;
+the fix is for the drafts route to carry the supplier's title, which is an API change rather than a screen change and is not made
+here.
