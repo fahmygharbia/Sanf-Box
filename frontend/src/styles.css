@@ -476,8 +476,22 @@ button[disabled] {
 .product-cell {
   display: flex;
   align-items: center;
-  gap: 8px;
-  justify-content: space-between;
+  gap: 6px 8px;
+  flex-wrap: wrap;
+}
+
+/* The name takes the whole first line and the row's buttons sit under it. Without this the cell held a name and two buttons on
+   one line in 145 pixels; every one of the three was allowed to shrink, and because the table's cells break anywhere, their
+   smallest possible width is a single glyph - so the name and both buttons rendered one letter per line at 768. Nothing about
+   the table's width would have shown that: the cell measured 145 pixels while its contents collapsed inside it. */
+.product-cell > span:first-child {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.product-cell button {
+  flex: none;
+  white-space: nowrap;
 }
 
 .picture-button {
