@@ -11,7 +11,11 @@ public sealed record RefreshSourceReport(
     string? Reason,
     DateTimeOffset? RetryAt,
     bool Stored,
-    TimeSpan Duration = default)
+    TimeSpan Duration = default,
+
+    // What the channel lost since the previous reading. Evidence about the source, not an instruction to a pack: the build
+    // decides what a pack leaves out, through WithdrawnRows.
+    int Withdrawn = 0)
 {
     public bool Refreshed => Stored;
 
@@ -174,8 +178,8 @@ public sealed class RefreshPass
             .ConfigureAwait(false);
 
         var reports = plan.Zip(fetched, (item, result) => result.Failure is { Length: > 0 }
-                ? new RefreshSourceReport(item.Source, item.Decision, "فشلت القراءة: " + result.Failure, item.RetryAt, Stored: false, result.Duration)
-                : new RefreshSourceReport(item.Source, item.Decision, Say(item.Decision), item.RetryAt, result.Fetched, result.Duration))
+                ? new RefreshSourceReport(item.Source, item.Decision, "فشلت القراءة: " + result.Failure, item.RetryAt, Stored: false, result.Duration, result.Withdrawn)
+                : new RefreshSourceReport(item.Source, item.Decision, Say(item.Decision), item.RetryAt, result.Fetched, result.Duration, result.Withdrawn))
             .ToList();
 
         // Cleanup rides along with the pass rather than being a separate chore somebody has to remember.

@@ -3,7 +3,8 @@
 Status: IN PROGRESS. An earlier version of this header said the two migrations on the branch were waiting for a live engine, and
 that no table would be added until the `Database` job ran them green. Both are now true of the past rather than the present: those
 migrations apply against a real SQL Server in that job on every run, most recently run 50307649319 step 10, and the tables they add are
-in use. What keeps the milestone open is named at the end of this file.
+in use. What keeps the milestone open is one item: the scheduled worker that would run a pass on its own does not exist yet - the
+route runs a pass on demand, and nothing wakes up and does it. The rest of this file is what is built and how it is proven.
 
 ## When a source is due again
 

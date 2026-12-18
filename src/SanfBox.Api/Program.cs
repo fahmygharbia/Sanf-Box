@@ -1017,6 +1017,10 @@ app.MapPost("/api/refresh", async (
             source = source.Source,
             decision = source.Decision.ToString(),
             refreshed = source.Refreshed,
+
+            // What the channel lost since the previous reading. It is evidence about the source and the count this pass recorded;
+            // what leaves a pack is decided by the build, through WithdrawnRows - see evidence/SP-010-jobs.md.
+            withdrawn = source.Withdrawn,
             durationMs = (long)source.Duration.TotalMilliseconds,
             reason = source.Reason,
             retryAt = source.RetryAt,
