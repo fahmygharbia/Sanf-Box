@@ -490,6 +490,8 @@ jobs:
           Security__MasterKey="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" \
           Accounts__OwnerEmail="$SANF_OWNER_EMAIL" \
           Database__AutoMigrate="true" \
+          Pilot__MoneyDestination="بنك مصر — حساب 1234" \
+          Pilot__SupportAddress="support@example.com" \
           ASPNETCORE_URLS="$SANF_API" \
           ASPNETCORE_ENVIRONMENT="Production" \
             dotnet run --project src/SanfBox.Api --no-build --configuration Release --no-launch-profile --urls "$SANF_API" > api.log 2>&1 &
@@ -556,6 +558,26 @@ jobs:
           fi
           exit "$status"
 
+      # The same treatment for the buyer's journey: publish, open the link with its code, place and confirm an order, deliver the file, and
+      # spend the one download. A walk that fails here has to say which step and what the page held, which is why its output is captured and
+      # re-emitted as an annotation rather than left in a log nobody can read.
+      - name: The order journey, against the running API
+        env:
+          SANF_CHROME: /usr/bin/google-chrome
+          SANF_PUPPETEER: puppeteer-core
+          SANF_SHOTS: ${{ runner.temp }}/shots
+        run: |
+          set +e
+          node tools/e2e/order-walk.mjs > order-walk.log 2>&1
+          status=$?
+          set -e
+          cat order-walk.log
+          if [ "$status" -ne 0 ]; then
+            reason=$(tail -c 900 order-walk.log | tr '\n' ' ' | tr -d '\r' | sed 's/%/%%/g')
+            echo "::error::the order walk exited ${status}. Its last words: ${reason}"
+          fi
+          exit "$status"
+
       - name: The API log and the pictures
         if: always()
         uses: actions/upload-artifact@v7
@@ -564,6 +586,7 @@ jobs:
           path: |
             api.log
             serve.log
+            order-walk.log
             ${{ runner.temp }}/shots
           if-no-files-found: warn
 
