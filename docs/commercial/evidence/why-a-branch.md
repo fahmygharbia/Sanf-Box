@@ -1,36 +1,39 @@
-# What this branch does that an agent in a chat cannot
+# What this branch offers that a chat with an agent does not
 
-Written on request, on 18 December, while the product's reason to exist was being questioned. The question is narrow on purpose: not "is this
-useful" and not "would a merchant pay", but what here is *impossible* from inside a chat with an agent that has tools.
+Written on 18 December while the product's reason to exist was being questioned, then rewritten after a review that found three overclaims in
+the first version. The question it answers is not "what can an agent never do" - a tool-enabled agent with a deployed host can serve a page,
+schedule work and enforce a rule. The question is what a merchant gets from a service that a conversation with an agent does not give them,
+and whether that is worth a product.
 
-The honest headline: very little of it is impossible, and the part that is impossible is not where most of the work went.
+## Three operational advantages, each stated as an advantage and not as an impossibility
 
-## The three things that are genuinely out of reach in a chat
+**1. A buyer-facing surface the merchant owns and the agent's absence does not interrupt.** The buyer's page and the order page are addresses a
+customer opens with a token. An agent with a host can serve exactly that. What a conversation does not give the merchant is a surface that
+belongs to them: it keeps its address when the agent changes model, loses a session, is reconfigured or is switched off, and no customer ever
+needs to be in a conversation with anyone to use it. The advantage is ownership and continuity, not capability.
 
-**1. A page that someone who has no chat with anyone can open.** The buyer's page and the order page are addresses a stranger opens with a
-token. There is no conversation to put them in, no account, no assistant on the other end. An agent in a chat cannot hand a merchant's customer
-a link that works when the agent is not running.
+**2. Unattended operation that the merchant can inspect.** Agents can schedule themselves now. The difference is where the work lives and who
+can look at it: a queue with leases, retries and a record of what ran is part of the merchant's system, runs the same whether or not an agent
+is configured that week, and shows its failures to the person who owns it. Scheduled agent work is still the agent's run, in the agent's
+account, visible in the agent's transcript. That is a real difference in ownership and auditability, and it is a small one in engineering
+terms - every backend has had a job queue for twenty years.
 
-**2. Work that happens while nobody is talking.** The job queue, the leases, the retries: a file is imported at 03:00 because a merchant
-uploaded it before bed. A chat agent exists only while someone is in the conversation. This is real, and it is also the least differentiated
-part of the product - a cron job and a worker is a thing every backend has had for twenty years.
+**3. Limits that do not depend on who is talking.** An account's attempt allowance, who may read which import, what an admin route requires:
+these are checked in code, so they hold whatever a message says and whoever appears to be asking. The qualification matters: code resists
+text, it does not guarantee correctness. A misconfigured check is misconfigured whether an agent or a person wrote it. The claim is only that
+the check does not depend on the diligence or the persuadability of whoever is in the conversation.
 
-**3. Limits that hold when nobody can be persuaded.** An account's attempt allowance, who may read which run, what an admin route requires.
-An agent can be argued out of a limit, talked past it, or simply believe a claim of authority. Code cannot. This is the strongest of the
-three, and it is a property of a server, not of this branch's ideas.
+## What is not an advantage, said plainly
 
-## What is not a moat, said plainly
+- **The Arabic document output.** Making an XLSX print right-to-left with the right column widths took more iterations than anything else in
+  this program, and an agent with a library does it too, paying the same cost each time. Cost is not a moat.
+- **The record.** A merchant can keep their own records. The argument that they would rather not is a convenience argument.
+- **Every table over the database.** An agent with the same database answers the same questions, more slowly and without a layout.
 
-- **The Arabic document output.** Making an XLSX print right-to-left with the right column widths took more iterations than any other single
-  thing in this program, and an agent with a library can do it too - it will just pay the same cost every time it does. Cost is not a moat.
-- **The record.** Keeping a merchant's own records is not a reason for this to exist; a merchant can keep their own records, and the argument
-  that they would rather not is a convenience argument, not a capability one.
-- **The catalogue, the suppliers, the orders screens.** Every one of them is a table over a database. An agent in a chat with the same
-  database could answer the same questions, more slowly and without a layout.
+## The honest conclusion
 
-## What the branch actually has, if the question is "why this and not a chat"
-
-Three things that are cheap to state and expensive to be wrong about: a place where work runs without the owner present, surfaces that people
-who are not the owner open, and limits the system enforces rather than the agent honouring. None of those is an idea this branch invented.
-All of them are what a server is for. If Sanf Box has a reason to exist, it is that it is a server with a merchant's workflow in it, and the
-case for it has to be made on the workflow - not on the doing, which is no longer scarce.
+All three advantages are things a normal server has always given, and a merchant could get them by paying for a server or by having an agent
+build one. So the case for Sanf Box cannot be "the doing", which is no longer scarce, and it cannot be "an agent cannot do this", which is
+false. It has to be that this particular workflow - a merchant's suppliers, stock, orders and buyer-facing pages, with limits and a record the
+merchant owns - is worth operating as a service rather than assembling each time. If that workflow is thin, the product is a thin layer over
+what an agent plus a host already provides, and it should stop. That is a judgement about the workflow, and nothing in this file settles it.
