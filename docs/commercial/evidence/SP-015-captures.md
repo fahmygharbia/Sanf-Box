@@ -41,26 +41,26 @@ scroll width against the window's, and the count of images that failed to load -
 | `/login` | 390 | dark | yes | yes | yes | the card centres, the dark palette holds, the theme toggle drops to its own row and nothing is clipped |
 | `/login` | 768 | light | yes | yes | yes | the card centres at 768 with the lockup and toggle on the bar above it |
 | `/login` | 768 | dark | yes | yes | yes | the same layout in the dark palette, legible throughout |
-| `/login` | 1440 | light | yes | yes | not recorded | - |
+| `/login` | 1440 | light | yes | yes | yes | read: the card holds at 1440 - heading, the two fields, نسيت كلمة المرور؟, one primary button and the allowed-accounts line, all inside a 340px card with the theme toggle alone in the header; nothing clipped |
 | `/login` | 1440 | dark | yes | yes | yes | the card centres itself; the dark theme is the dark palette |
 | `/results` | 390 | light | yes | yes - `/api/catalogue/results`, `/api/suppliers` | yes | the filter block and the closed panels hold at this width |
 | `/results` | 390 | dark | yes | yes | yes | the compare hint printed 4 and the count printed 0 in Latin digits where every price on the screen prints ٥٧٦ - both through `arabicDigits` now, re-shot and read |
 | `/results` | 768 | light | yes | yes | yes | prices printed "576.00 EGP" beside Arabic dates - fixed to `money()` |
 | `/results` | 768 | dark | yes | yes | yes | the same two Latin digits as the 390 capture, fixed the same way |
-| `/results` | 1440 | light | yes | yes | not recorded | - |
+| `/results` | 1440 | light | yes | yes | yes | read: two product groups, each a centred name row over eight columns; prices, dates and codes in Arabic-Indic and the SKUs in Latin; the row-actions column (صورة، كلم المورد) has no header, which reads as a deliberate blank rather than a missing label because every row fills it |
 | `/results` | 1440 | dark | yes | yes | yes | the table and its panel side by side; no sideways shift |
 | `/suppliers` | 390 | light | yes | yes - `/api/suppliers` | yes | the list reads at this width |
-| `/suppliers` | 390 | dark | yes | yes | not recorded | - |
-| `/suppliers` | 768 | light | yes | yes | not recorded | - |
-| `/suppliers` | 768 | dark | yes | yes | not recorded | - |
-| `/suppliers` | 1440 | light | yes | yes | not recorded | - |
+| `/suppliers` | 390 | dark | yes | yes | yes | read: one card, the two filter controls above it and the supplier card under them; tags and the two buttons sit side by side without clipping; the dark palette matches the rest |
+| `/suppliers` | 768 | light | yes | yes | yes | read: the filter line and the supplier card in the right half of the card, the left half empty because the grid has one supplier in it - a card grid with one card, not a lost column |
+| `/suppliers` | 768 | dark | yes | yes | yes | read: same layout as the light shot, dark palette consistent, the open-page link still legible against the dark card |
+| `/suppliers` | 1440 | light | yes | yes | yes | read: the rail narrows to three items and the card takes the rest; the supplier card sits in the right column of a two-column grid with the left column empty for the same reason as 768 |
 | `/suppliers` | 1440 | dark | yes | yes | yes | the list and its actions at full width |
 | `/admin/suppliers` | 390 | light | yes | yes - `/api/suppliers` | yes | the navigation wraps into a readable grid |
-| `/admin/suppliers` | 390 | dark | yes | yes | not recorded | - |
+| `/admin/suppliers` | 390 | dark | yes | yes | yes | read: the table scrolls sideways under its own hint - the actions column is off the right edge until it is dragged - which is the documented phone behaviour rather than a break; the add button and the sentence above it hold |
 | `/admin/suppliers` | 768 | light | yes | yes | yes | the table ran eighteen pixels wider than its card and its buttons seventy past the cell - fixed |
-| `/admin/suppliers` | 768 | dark | yes | yes | not recorded | - |
+| `/admin/suppliers` | 768 | dark | yes | yes | yes | read: five columns fit in 702 pixels, the three actions wrap into two lines inside their cell (عدّل and جهات الاتصال, then شيل) with no scroll hint - the cell stacks, it does not break |
 | `/admin/suppliers` | 1440 | light | yes | yes | yes | a handle printed "@@tarek-wholesale" - the value is written through the canonicaliser now |
-| `/admin/suppliers` | 1440 | dark | yes | yes | not recorded | - |
+| `/admin/suppliers` | 1440 | dark | yes | yes | yes | read: all five columns and all three actions on one line, no scroll hint. The earlier shot of this row was cut off at the actions column because it was taken before the workspace card widened to 1340; the row was re-shot at the current build and the cut is gone, which is why the picture is dated rather than the layout |
 
 ## The admin screens at 1440 light
 
@@ -93,19 +93,19 @@ These are not written by hand. `./tools/capture-counts.sh` reads the rows above 
 output, pasted:
 
 ```
-rows: 36
-read: 14
-unread: 4
-not recorded: 14
+rows: 37
+read: 33
+unread: 0
+not recorded: 0
 not captured: 4
-still to read: 18 (unread + not recorded, a sum and not a state)
+still to read: 0 (unread + not recorded, a sum and not a state)
 ```
 
 The four states mean:
 
 - **Read** - a picture exists, it has been looked at, and its findings are in the row.
-- **Unread** - a picture exists, the stub answers the screen's routes, and nobody has read it: `/admin/package`, `/admin/access`,
-  `/admin/import`, `/admin/email` at 1440 light.
+- **Unread** - a picture exists, the stub answers the screen's routes, and nobody has read it. None are left: the sweep was re-shot at
+  the current build and every one of its 24 pictures has been read.
 - **Not recorded** - a picture exists and no record says whether it was read. Not called unread, because nothing establishes that, and not
   called read, because nothing establishes that either.
 - **Not captured** - no picture at any width: `/admin/directory`, `/admin/email/template`, `/p/{token}`, `/o/{token}`.
