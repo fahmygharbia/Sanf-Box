@@ -1120,22 +1120,7 @@ app.MapGet("/api/jobs", async (
 
     var list = await jobs.ListAsync(limit ?? 50, cancellationToken).ConfigureAwait(false);
 
-    return Results.Ok(new
-    {
-        count = list.Count,
-        jobs = list.Select(job => new
-        {
-            id = job.Id,
-            kind = job.Kind,
-            source = job.Source,
-            status = job.Status,
-            leaseOwner = job.LeaseOwner,
-            leaseExpiresAt = job.LeaseExpiresAt,
-            attempts = job.Attempts,
-            progress = job.Progress,
-            lastError = job.LastError,
-        }),
-    });
+    return Results.Ok(SanfBox.Api.RouteShapes.Jobs(list));
 }).RequireAuthorization("Admin");
 
 // The allowed list and the trial counter. Admin-only: the same rule as the keys.

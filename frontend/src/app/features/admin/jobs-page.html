@@ -11,7 +11,7 @@
   @if (counts().length > 0) {
     <ul class="state-strip">
       @for (pair of counts(); track pair[0]) {
-        <li><span class="badge">{{ pair[0] }}</span> {{ pair[1] }}</li>
+        <li><span class="badge">{{ jobState(pair[0]) }}</span> {{ arabicDigits(pair[1]) }}</li>
       }
     </ul>
   }
@@ -41,11 +41,11 @@
         <tbody>
           @for (job of jobs(); track job.id) {
             <tr (click)="open(job)" [class.selected]="selected()?.id === job.id" tabindex="0" (keydown.enter)="open(job)">
-              <td>{{ job.kind }}</td>
+              <td>{{ jobKind(job.kind) }}</td>
               <td class="mono">{{ job.source }}</td>
-              <td><span class="badge">{{ job.status }}</span></td>
-              <td>{{ job.attempts }}</td>
-              <td>{{ job.progress || '—' }}</td>
+              <td><span class="badge">{{ jobState(job.status) }}</span></td>
+              <td>{{ arabicDigits(job.attempts) }}</td>
+              <td>{{ job.progress ? arabicDigits(job.progress) : '—' }}</td>
               <td class="mono">{{ job.lastError ? (job.lastError.length > 60 ? (job.lastError.slice(0, 60) + '…') : job.lastError) : '—' }}</td>
             </tr>
           }
@@ -57,15 +57,15 @@
   @if (selected(); as job) {
     <div class="detail-card" role="region" aria-label="تفاصيل المهمة">
       <div class="detail-head">
-        <h2>{{ job.kind }}</h2>
+        <h2>{{ jobKind(job.kind) }}</h2>
         <button class="ghost" type="button" (click)="close()">اقفل</button>
       </div>
       <dl>
         <dt>المهمة</dt><dd class="mono">{{ job.id }}</dd>
         <dt>المصدر</dt><dd class="mono">{{ job.source }}</dd>
-        <dt>الحالة</dt><dd>{{ job.status }}</dd>
-        <dt>المحاولات</dt><dd>{{ job.attempts }}</dd>
-        <dt>التقدم</dt><dd>{{ job.progress || '—' }}</dd>
+        <dt>الحالة</dt><dd>{{ jobState(job.status) }}</dd>
+        <dt>المحاولات</dt><dd>{{ arabicDigits(job.attempts) }}</dd>
+        <dt>التقدم</dt><dd>{{ job.progress ? arabicDigits(job.progress) : '—' }}</dd>
         <dt>مين شغال عليها</dt><dd class="mono">{{ job.leaseOwner || '—' }}</dd>
         <dt>الحيازة بتنتهي</dt><dd>{{ job.leaseExpiresAt ? stamp(job.leaseExpiresAt) : '—' }}</dd>
       </dl>

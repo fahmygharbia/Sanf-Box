@@ -151,6 +151,20 @@ createServer(async (request, response) => {
     return json(response, { packs });
   }
 
+  if (path === '/api/jobs' && request.method === 'GET') {
+    // The queue's own answer: a count and the jobs, each with every field the route sends. The jobs screen shows the failure text in full,
+    // so the failed job here carries a real one rather than null - a picture of a queue with no reason in it is a picture of the one thing
+    // this screen exists to show. The states are the queue's own words: Queued, Running, Done, Failed, Cancelled.
+    return json(response, {
+      count: 3,
+      jobs: [
+        { id: 'job-8f21', kind: 'build', source: 'tarekwholesale', status: 'Running', leaseOwner: 'worker-1', leaseExpiresAt: '2026-12-18T06:55:00+02:00', attempts: 1, progress: 40, lastError: null },
+        { id: 'job-8f20', kind: 'build', source: 'kidsworldstore', status: 'Done', leaseOwner: null, leaseExpiresAt: null, attempts: 1, progress: 100, lastError: null },
+        { id: 'job-8f19', kind: 'build', source: 'elmasry-market', status: 'Failed', leaseOwner: null, leaseExpiresAt: null, attempts: 3, progress: 70, lastError: 'الصفحة مردتش بعد ٣ محاولات' },
+      ],
+    });
+  }
+
   if (path.startsWith('/api/')) {
     response.writeHead(200, { 'content-type': 'application/json' });
     return response.end('{}');

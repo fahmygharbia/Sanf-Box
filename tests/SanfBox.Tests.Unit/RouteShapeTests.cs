@@ -66,6 +66,32 @@ public sealed class RouteShapeTests
     }
 
     [Fact]
+    public void TheJobsAnswerCarriesExactlyWhatTheCaptureFixtureServes()
+    {
+        // The jobs picture was taken against a stub that answered none of this route, so the screen sat on its loading line and the queue's
+        // table was never photographed. The stub answers it now, and the answer it serves is this one field for field.
+        var job = new SanfBox.Application.Jobs.JobRecord(
+            "job-8f21",
+            "build",
+            "tarekwholesale",
+            "account-owner",
+            "{}",
+            "Running",
+            "worker-1",
+            DateTimeOffset.Parse("2026-12-18T06:10:00+02:00", System.Globalization.CultureInfo.InvariantCulture),
+            1,
+            40,
+            null);
+
+        AssertSameKeys("/api/jobs", SanfBox.Api.RouteShapes.Jobs([job]));
+
+        using var document = JsonDocument.Parse(JsonSerializer.Serialize(SanfBox.Api.RouteShapes.Jobs([job]), Json));
+        var row = document.RootElement.GetProperty("jobs")[0];
+        var fixture = Fixtures()["/api/jobs#job"].Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(fixture, row.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).ToArray());
+    }
+
+    [Fact]
     public void TheDraftAnswerCarriesExactlyWhatTheCaptureFixtureServes()
     {
         var draft = new SanfBox.Domain.Packaging.PackageDraft(

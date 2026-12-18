@@ -172,3 +172,22 @@ One of the eight, read on 18 December. What the picture shows, and what is not y
 - **The brand lockup sits flush against the right edge** of the viewport with its mark touching it, where every other screen has a margin.
 
 None of these is closed here. The other seven pictures are still unread.
+
+### The stub now answers the queue, and the queue's picture was worth taking
+
+`/api/jobs` is the first of the six routes to be given a fixture. Its answer moved out of the route body into `RouteShapes.Jobs`, the
+fixture records its keys (`count`, `jobs`, and the job's own fields), `RouteShapeTests` compares the route's serialised answer to the
+fixture, and the capture stub serves exactly that - three jobs, the states the queue really uses (`Queued`, `Running`, `Done`, `Failed`,
+`Cancelled`), and a failed job carrying a real reason rather than null.
+
+Re-shot at 1440 light with that in place, the picture found two things the empty state had hidden:
+
+- **The screen printed the queue's identifiers.** The badges read "Running", "Done", "Failed" and the strip above the table read
+  "1 Running 1 Done 1 Failed" - English identifiers and Latin digits inside an Arabic screen. The words now come from one map in
+  `core/format.ts` (`jobState`, `jobKind`), so the badge, the strip and the detail panel cannot disagree: شغال، خلص، وقف، في الطابور،
+  اتلغى، and بناء for the queue's `build` kind.
+- **The numbers were Latin.** Attempts and progress printed 1, 40, 100; they print ١, ٤٠, ١٠٠ now, through the same `arabicDigits` the
+  rest of the product uses.
+
+What the picture shows after both: three rows, the states and the counts in Arabic with Arabic-Indic digits, the failure text on the
+failed row in full, no sideways scroll at 1440.

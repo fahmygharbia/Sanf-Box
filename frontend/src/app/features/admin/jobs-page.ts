@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 
 import { JobsApi } from '../../core/jobs';
 import { ApiError, JobRow } from '../../core/models';
-import { stamp } from '../../core/format';
+import { arabicDigits, jobKind, jobState, stamp } from '../../core/format';
 import { TableWrap } from '../../core/table-wrap';
 
 /**
@@ -20,6 +20,9 @@ export class JobsPage implements OnInit {
   private readonly api = inject(JobsApi);
 
   protected readonly stamp = stamp;
+  protected readonly jobState = jobState;
+  protected readonly jobKind = jobKind;
+  protected readonly arabicDigits = arabicDigits;
   protected readonly jobs = signal<JobRow[]>([]);
   protected readonly loading = signal(true);
   protected readonly error = signal('');

@@ -242,7 +242,10 @@ jobs:
 
           # Any line that announces a failure, in any of the shapes a runner uses: "failed <name>", "Failed <name>",
           # with a duration in brackets or not. The whole file is searched, not a tail.
-          failure_line = re.compile(r"^\s*(?:failed|Failed|FAILED|✗|×)\s+(.+?)\s*$")
+          # A failure line can carry a prefix the anchored form rejects - a timestamp, a runner's own tag, a bullet - so the
+          # word is looked for anywhere on the line. Twice now a red run said "no failing test could be named" while the name
+          # was in the log under a shape this pattern did not have.
+          failure_line = re.compile(r"(?:^|\s)(?:failed|Failed|FAILED|✗|×)\s+(\S.*?)\s*$")
           name_like = re.compile(r"([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+)")
 
           failures = []
@@ -271,7 +274,9 @@ jobs:
               print("::error title=" + escape(name) + "::" + escape(" / ".join(block) or "no message in the log"))
 
           kept = [line for line in lines if not noise.match(line)]
-          tail = "\n".join(kept[-80:])[-LIMIT:]
+          # A red run's summary carries the whole of what the runner said, not a tail: the failing block is often further up than
+          # eighty lines once the app's own logging is in between, and a summary nobody can scroll is a summary that hides it.
+          tail = "\n".join(kept[-400:])[-LIMIT:] if status not in ("0", "") else "\n".join(kept[-80:])[-LIMIT:]
 
           summary = os.environ.get("GITHUB_STEP_SUMMARY")
           if summary:
@@ -283,6 +288,16 @@ jobs:
 
           # A green run says nothing here: this fallback is for a red run whose failure lines the pattern
           # did not recognise, not an announcement that a passing run had nothing to report.
+          # Nothing named: the next best thing is the reason without the test's name - an assertion, an exception, a refusal -
+          # printed as its own annotation so the public page carries the words rather than only the tail.
+          reasons = [
+              line.strip() for line in kept
+              if re.search(r"Assert\.|Exception|error|Error|refus|\bexpected\b|\bExpected\b", line)
+          ][:8] if not failures and status not in ("0", "") else []
+
+          for reason in reasons:
+              print("::error title=Database job: a failing test did not name itself::" + escape(reason[:900]))
+
           if not failures and status not in ("0", ""):
               print("::error title=Database job: no failing test could be named (exit " + escape(status) + ")::" + escape(tail or "database.log was not written"))
 

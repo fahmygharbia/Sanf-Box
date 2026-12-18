@@ -67,3 +67,32 @@ export const stamp = (value: string | null | undefined): string => {
   const day = dateOnly(value);
   return day ? `${day} ${timeOnly(value)}` : '';
 };
+
+/** A job's state as the queue words it, said the way the screen says it. The queue's own words are identifiers, and an identifier
+ *  inside Arabic copy is a defect the sweep found on this very screen: "Running 1 Done 1 Failed 1" above a table of Arabic. */
+export const jobState = (value: string | null | undefined): string => {
+  switch (value) {
+    case 'Queued':
+      return 'في الطابور';
+    case 'Running':
+      return 'شغال';
+    case 'Done':
+      return 'خلص';
+    case 'Failed':
+      return 'وقف';
+    case 'Cancelled':
+      return 'اتلغى';
+    default:
+      return orDash(value);
+  }
+};
+
+/** What a job is doing, in the same words: the queue's kind is an identifier too. */
+export const jobKind = (value: string | null | undefined): string => {
+  switch (value) {
+    case 'build':
+      return 'بناء';
+    default:
+      return orDash(value);
+  }
+};

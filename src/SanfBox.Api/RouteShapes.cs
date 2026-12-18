@@ -14,6 +14,27 @@ namespace SanfBox.Api;
 internal static class RouteShapes
 {
     /// <summary>One supplier as the admin directory lists it: the kind in the screen's own words, and the value as stored.</summary>
+    /// <summary>
+    /// The queue as the jobs screen reads it: how many there are, and every field of each one - including the failure text in full, because
+    /// a job that stopped is only useful if the reason is on the screen rather than in a log somebody has to go and find.
+    /// </summary>
+    internal static object Jobs(IReadOnlyList<SanfBox.Application.Jobs.JobRecord> jobs) => new
+    {
+        count = jobs.Count,
+        jobs = jobs.Select(job => new
+        {
+            id = job.Id,
+            kind = job.Kind,
+            source = job.Source,
+            status = job.Status,
+            leaseOwner = job.LeaseOwner,
+            leaseExpiresAt = job.LeaseExpiresAt,
+            attempts = job.Attempts,
+            progress = job.Progress,
+            lastError = job.LastError,
+        }),
+    };
+
     internal static object Supplier(SanfBox.Application.Suppliers.SupplierRecord row) => new
     {
         id = row.Id,

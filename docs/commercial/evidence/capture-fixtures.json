@@ -75,6 +75,21 @@
       "stockQuantity",
       "readAt",
       "source"
+    ],
+    "/api/jobs": [
+      "count",
+      "jobs"
+    ],
+    "/api/jobs#job": [
+      "attempts",
+      "id",
+      "kind",
+      "lastError",
+      "leaseExpiresAt",
+      "leaseOwner",
+      "progress",
+      "source",
+      "status"
     ]
   }
 }
