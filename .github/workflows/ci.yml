@@ -169,35 +169,57 @@ jobs:
       # GATE. Both engines have to answer before any test runs: a container that never came up would otherwise be
       # discovered as a wall of failing tests, or worse, as a job that looks like it tested something.
       # GATE, and the one that makes every later red readable. The service health check says the container is up; it does
-      # not say a client can log in. CI #227 died with SqlClient login failures and process exit 1 before any test ran, and
-      # the report said only that no test could be named - which is true and useless. So the engine has to answer over the
-      # same road the tests use, from the runner rather than from inside the container, with a bounded wait and a failure
-      # that names which engine never answered.
+      # not say a client can log in. Two runs in a row died here with SqlClient login and connection-pool stacks before any
+      # test ran, and the report said only that no test could be named - true and useless. So the engine has to answer over
+      # the road the tests use, from the runner rather than from inside the container, with a generous bounded wait: a cold
+      # runner takes minutes, not the two this used to allow.
+      #
+      # When the wait runs out, the container's own log goes into the summary before the step fails. "It did not answer" and
+      # "it never started" and "it started and was killed" are three different faults, and the next red should say which.
       - name: Confirm both engines answer
         env:
           SANF_TEST_SQLSERVER: "Server=127.0.0.1,1433;Database=sanf_ci;User Id=sa;Password=${{ env.MSSQL_SA_PASSWORD }};TrustServerCertificate=True;Encrypt=False"
         run: |
           set -o pipefail
+
+          dump() {
+            container="$1"
+            title="$2"
+            echo "### ${title}: the container's own log" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            docker logs --tail 100 "${container}" >> "$GITHUB_STEP_SUMMARY" 2>&1 || echo "docker logs ${container} failed" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            docker logs --tail 40 "${container}" 2>&1 || true
+          }
+
           echo "waiting for postgres"
-          for attempt in $(seq 1 30); do
+          for attempt in $(seq 1 45); do
             if docker exec ${{ job.services.postgres.id }} pg_isready -U postgres -d sanf_ci; then
               echo "postgres answered on attempt ${attempt}"
               break
             fi
-            [ "${attempt}" -eq 30 ] && { echo "::error::postgres never answered after 30 attempts"; exit 1; }
+            if [ "${attempt}" -eq 45 ]; then
+              dump "${{ job.services.postgres.id }}" "postgres never answered after 45 attempts"
+              echo "::error::postgres never answered after 45 attempts"
+              exit 1
+            fi
             sleep 4
           done
 
           echo "waiting for sql server, over the road the tests use"
-          for attempt in $(seq 1 30); do
+          for attempt in $(seq 1 60); do
             if docker exec ${{ job.services.sqlserver.id }} /opt/mssql-tools18/bin/sqlcmd \
                  -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -Q "SELECT 1" >/dev/null 2>&1 \
                && (exec 3<>/dev/tcp/127.0.0.1/1433) 2>/dev/null; then
               echo "sql server answered on attempt ${attempt}"
               break
             fi
-            [ "${attempt}" -eq 30 ] && { echo "::error::sql server never accepted a connection on 127.0.0.1:1433 after 30 attempts"; exit 1; }
-            sleep 4
+            if [ "${attempt}" -eq 60 ]; then
+              dump "${{ job.services.sqlserver.id }}" "sql server never accepted a connection on 127.0.0.1:1433 after 60 attempts"
+              echo "::error::sql server never accepted a connection on 127.0.0.1:1433 after 60 attempts"
+              exit 1
+            fi
+            sleep 5
           done
 
           echo "both engines answered; the tests are next"

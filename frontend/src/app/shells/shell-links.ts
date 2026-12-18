@@ -62,7 +62,9 @@ export function adminGroups(): NavGroup[] {
       ],
     },
     {
-      label: 'الإعدادات',
+      // Not "الإعدادات": the group holds a screen of that name, and two identical words in one column read as a duplicate entry rather
+      // than as a heading and the thing under it. The group is the console's system side - keys, the mail it sends, and its settings.
+      label: 'النظام',
       links: [
         { path: '/admin', label: 'المفاتيح', glyph: 'keys', matches: ['/admin'] },
         { path: '/admin/email', label: 'الإيميل', glyph: 'email', matches: ['/admin/email', '/admin/email/template'] },

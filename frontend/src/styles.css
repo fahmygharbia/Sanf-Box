@@ -237,11 +237,23 @@ body {
   padding: 12px;
 }
 
+/* A group heading and the items under it used to be drawn in the same weight and colour, so "المهام والكاش" read as another
+   destination above المهام and الكاش. The heading is now bolder, smaller, spaced, and ruled off from what came before it: a
+   heading labels the list under it, it is not an item in it. */
 .aside h3 {
-  margin: 8px 12px 4px;
-  font-size: 13px;
-  font-weight: 400;
+  margin: 12px 12px 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
   color: var(--muted);
+}
+
+.aside h3:first-of-type {
+  margin-top: 8px;
+  padding-top: 0;
+  border-top: none;
 }
 
 .aside a {
@@ -707,10 +719,12 @@ td {
   border-bottom: 1px solid var(--line);
 }
 
+/* 14px, not 13: at 13 the ن of المنتجات closed up against the ت beside it and the header read as المتجات in a capture, while the
+   DOM held every letter. A header that has to be measured to be read is a legibility defect whatever the text says. */
 th {
   color: var(--muted);
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
   white-space: normal;
 }
 
