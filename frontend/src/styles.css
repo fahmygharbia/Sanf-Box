@@ -721,6 +721,13 @@ td {
 
 /* 14px, not 13: at 13 the ن of المنتجات closed up against the ت beside it and the header read as المتجات in a capture, while the
    DOM held every letter. A header that has to be measured to be read is a legibility defect whatever the text says. */
+/* A timestamp is one fact and reads as one: "١٨ ديسمبر" over "٥:٥٤ ص" is a date and a time pretending to be two rows. Every table
+   that prints a stamp puts this class on the cell, so the answer is one rule rather than a width per screen. The table's wrapper
+   scrolls when the row no longer fits, which is what it is for. */
+.stamp {
+  white-space: nowrap;
+}
+
 th {
   color: var(--muted);
   font-weight: 600;
