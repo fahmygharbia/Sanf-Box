@@ -240,3 +240,49 @@ sound as written.
 `SanfBoxDbContextModelSnapshot` whose `[DbContext]` names the abstract base class. EF picks a snapshot by context type,
 so the generic one is inert - it belongs to no context that can be scaffolded. It is left where it is; deleting it is a
 separate question from whether the layering holds, and nothing reads it.
+
+## EvidenceCountTests, three cases
+
+### What it claims
+
+No test total is quoted anywhere it cannot be checked; every per-file case count quoted in a document matches the file it
+names; and every quoted cache-key part count matches the code.
+
+### What it read before this pass
+
+1. The per-file count check read `docs/commercial/evidence/*.md` only. The ledger quotes counts too, and one of them was
+   wrong: the SP-003 record gave `ContactValueTests` a count of twenty-four cases across the five kinds and the empty
+   value. The file has one `[Fact]` and eight `[Theory]` methods carrying twenty-two rows, so twenty-three executed cases,
+   and the number in the ledger matched neither unit. Nothing looked at it for days, because the one file the rule did not
+   read was the file it was wrong in.
+2. The file lookup took the first match by name. Two test files sharing a name would have had every claim about that
+   name checked against whichever came first, so a count could pass by being right about the wrong file.
+
+### What it reads now
+
+Every document a claim can live in - the evidence files and the ledger - through the same helper the cache-key rule
+already used. A name that matches more than one test file fails as ambiguous rather than being resolved silently, and a
+name that matches none still fails as naming something nobody can run. The ledger's "24 cases" is gone; the sentence
+points at the evidence file, which is where counts are quoted in the unit this rule counts.
+
+### The mutations that prove it
+
+| Mutation | Check | What it said |
+|---|---|---|
+| `LayeringTests` quoted as seven cases in the ledger | `EveryQuotedTestCountMatchesTheFileItNames` | PILOT-EXECUTION.md: LayeringTests says seven (7), the file has 8 |
+| A copy of `LayeringTests.cs` placed in the unit project, with the same claim | `EveryQuotedTestCountMatchesTheFileItNames` | LayeringTests is quoted and 2 test files are called that |
+| "1,212 tests in the suite" added to the ledger | `TheLedgerQuotesNoTestTotalsItCannotCheck` | the ledger quotes test totals nothing checks |
+
+### Sound and left alone
+
+The totals rule, which reads the ledger for every shape a total takes and has caught four of them before. Its message
+prints the match, and a comma-grouped total is caught as its trailing digits - "1,212 tests" comes back as "212 tests" -
+which is a message worth improving and not a hole: the build fails either way. The cache-key rule reads the one array in
+`CacheKey.cs` and every "N parts" sentence in both kinds of document.
+
+### Recorded, not changed
+
+The unit of a count here is the file's `[Fact]` count, which is what `tools/test-inventory.sh` prints and what the
+evidence files quote. Theory rows are not counted, deliberately: they are not a number the files quote, and a rule that
+mixed the two units would make one of them wrong. That is why the ledger's "24 cases" was a claim about executed cases
+in a file where every other count is about facts - two units for one word, which is how it stayed wrong.

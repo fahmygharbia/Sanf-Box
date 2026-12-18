@@ -61,11 +61,12 @@ public sealed class EvidenceCountTests
     public void EveryQuotedTestCountMatchesTheFileItNames()
     {
         var root = RepositoryRoot();
-        var evidence = Path.Combine(root, "docs", "commercial", "evidence");
         var claims = 0;
         var wrong = new List<string>();
 
-        foreach (var document in Directory.EnumerateFiles(evidence, "*.md"))
+        // The ledger and the evidence files both quote counts, and a count in the ledger was wrong by one for days because
+        // this loop read only the evidence folder. One rule, one place it is applied: every document a claim can live in.
+        foreach (var document in Documents(root))
         {
             foreach (Match match in Claim.Matches(File.ReadAllText(document)))
             {
@@ -80,16 +81,25 @@ public sealed class EvidenceCountTests
                     continue;
                 }
 
-                var file = TestFile(root, name);
-                if (file is null)
+                var files = TestFiles(root, name);
+                if (files.Count == 0)
                 {
                     // A claim about a file that does not exist is worth failing on too: it names something nobody can run.
                     wrong.Add($"{Path.GetFileName(document)}: {name} is quoted but no such test file exists");
                     continue;
                 }
 
+                // Two files with one name means the claim could be checked against the wrong one and pass, so the name has
+                // to identify one file before its count means anything.
+                if (files.Count > 1)
+                {
+                    wrong.Add($"{Path.GetFileName(document)}: {name} is quoted and {files.Count} test files are called that: "
+                        + string.Join(", ", files.Select(file => Path.GetRelativePath(root, file))));
+                    continue;
+                }
+
                 claims++;
-                var actual = Regex.Matches(File.ReadAllText(file), @"\[Fact\]").Count;
+                var actual = Regex.Matches(File.ReadAllText(files[0]), @"\[Fact\]").Count;
 
                 if (actual != expected)
                 {
@@ -170,15 +180,15 @@ public sealed class EvidenceCountTests
     }
 
     /// <summary>
-    /// The test file with that name, found by walking the test projects rather than by a path written here, so a file that
+    /// The test files with that name, found by walking the test projects rather than by a path written here, so a file that
     /// moves or is renamed is found rather than silently skipped.
     /// </summary>
-    private static string? TestFile(string root, string name)
+    private static List<string> TestFiles(string root, string name)
     {
         var tests = Path.Combine(root, "tests");
         return Directory.Exists(tests)
-            ? Directory.EnumerateFiles(tests, name + ".cs", SearchOption.AllDirectories).FirstOrDefault()
-            : null;
+            ? Directory.EnumerateFiles(tests, name + ".cs", SearchOption.AllDirectories).ToList()
+            : new List<string>();
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
