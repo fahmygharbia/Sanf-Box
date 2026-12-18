@@ -82,6 +82,19 @@ repaired key) and `SourceCeilingRouteTests` (two cache rows holding the typed fo
 source still refused). Those are database tests: they need a live SQL Server, so they run in CI and skip here. The rule the fallback rests on
 is covered locally in `SupplierSourceTests`, which asserts the key derived from a typed value is the canonical key.
 
+### Two of the pictures were showing a stub's answers, not the product's
+
+The admin directory captures showed every supplier twice and the handle as "@@tarek-wholesale". Both were the demo stub's doing, not
+the product's. The screen asks the route twice, once per kind, and the route filters on `kind`; the stub ignored the filter and
+answered both calls with every supplier, so four rows were photographed where the product shows two. And the supplier list's value
+came from a payload written with the at-sign, which the route stopped storing when the value began going through the parser. With the
+stub corrected to filter on the kind and to send the value the route sends, the same screen at 768 shows two rows, one "@tarekwholesale"
+each, dates in Arabic-Indic digits, no cue sentence (the table fits, so it asks for no scroll) and no sideways shift.
+
+The lesson is the one this file already carries in another form: a stub that answers a shape the route does not send photographs a
+screen nobody will see. It is worth saying plainly that the doubled at-sign the product did have lived in the directory-source write
+path, which is a different list, and is fixed and tested there.
+
 ## What this sweep does not cover
 
 The remaining twenty-one pictures, the `/admin` screens beyond the supplier directory (package, jobs, cache, access, email, settings),
