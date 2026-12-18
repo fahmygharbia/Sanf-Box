@@ -92,7 +92,7 @@
               <tr>
                 <td>{{ row.source }}</td>
                 <td>{{ cacheDate(row.builtAt) }}</td>
-                <td>{{ row.reader ?? '—' }}</td>
+                <td>{{ cacheReader(row.reader) }}</td>
                 <td>{{ arabicDigits(row.products) }}</td>
                 <td>{{ cacheSize(row.bytes) }}</td>
                 <td>

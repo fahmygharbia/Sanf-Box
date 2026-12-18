@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 
 import { ALLOWANCE_RANGE, API_BASE } from '../../core/config';
-import { arabicDigits, dateOnly, latinDigits, stamp } from '../../core/format';
+import { arabicDigits, dateOnly, latinDigits, stamp, megabytes, cacheReader } from '../../core/format';
 
 type BulkAction = 'revoke' | 'delete' | 'allowance';
 import { AccountRow, ApiError } from '../../core/models';
@@ -104,15 +104,12 @@ export class AccessPage implements OnInit {
     });
   }
 
-  protected cacheSize(bytes: number): string {
-    return bytes >= 1048576
-      ? arabicDigits((bytes / 1048576).toFixed(1)) + ' ميجا'
-      : arabicDigits(Math.max(1, Math.round(bytes / 1024))) + ' كيلو';
-  }
-
-  protected cacheDate(stamp: string): string {
-    return new Date(stamp).toLocaleString('ar-EG');
-  }
+  // Both of these had their own answer: a size in ميجا/كيلو where the cache screen prints م.ب, and a date through the browser's
+  // ar-EG locale, which prints ٢٠٢٦/١٢/١٨ where every other screen prints ١٨ ديسمبر ٢٠٢٦. Two paths to one rule again - they call the
+  // shared helpers now, so the two screens cannot disagree about how a date or a size is written.
+  protected readonly cacheSize = megabytes;
+  protected readonly cacheDate = stamp;
+  protected readonly cacheReader = cacheReader;
 
   private loadSettings(): void {
     this.http

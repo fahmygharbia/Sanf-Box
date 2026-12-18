@@ -53,7 +53,7 @@ Eight pictures named `admin-<screen>-1440-light.png`, taken in the same run.
 | `/admin/jobs` | 1440 | light | yes | yes - `/api/jobs` | yes | badges and counts printed the queue's identifiers with Latin digits - fixed to شغال / خلص / وقف with Arabic-Indic digits; re-shot and read again after the fix |
 | `/admin/settings` | 1440 | light | yes | yes - `/api/settings` | yes | re-shot with the route answered: the fields carry their values, both ranges print through one helper (من ١ إلى ٥٠٠، من ١ إلى ٧٢٠), the default prints ٢٤. What survives: a number field shows its value in Latin digits (20), because a number input cannot print Arabic-Indic ones - a decision rather than a slip |
 | `/admin/package` | 1440 | light | yes | partly - `/api/packages/drafts` answered, publish routes not | no | - |
-| `/admin/access` | 1440 | light | yes | not checked | no | - |
+| `/admin/access` | 1440 | light | yes | yes - `/api/accounts`, `/api/settings`, `/api/cache` | yes | re-shot with its routes answered. Its cache table had its own date and size answers (a browser `ar-EG` date printing ٢٠٢٦/١٢/١٨, sizes in ميجا/كيلو) and printed the reader identifiers raw; it uses the shared `stamp`, `megabytes` and `cacheReader` now, so it reads like the cache screen. Still open and not mine to decide: this screen carries the same settings controls as `/admin/settings` (sample size, the three switches), so two screens write one row; and the accounts table sits below the first viewport, so this capture does not show a single account row |
 | `/admin/import` | 1440 | light | yes | not checked | no | - |
 | `/admin/email` | 1440 | light | yes | not checked | no | - |
 
