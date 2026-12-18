@@ -126,7 +126,7 @@
                   <button class="ghost" type="button" (click)="openContact(row)">كلّم المورد</button>
                 </span>
               </td>
-              <td [attr.title]="row.supplier ? null : row.supplierId">{{ row.supplier ?? 'مورد مش معروف' }}</td>
+              <td [attr.title]="row.supplier ? null : row.supplierId">{{ row.supplier ?? 'مش معروف' }}</td>
               <td class="mono">{{ row.sku || '—' }}</td>
               <td>{{ row.unit || '—' }}</td>
               <td>{{ price(row) }}</td>
@@ -178,7 +178,7 @@
                       <span class="col-title">{{ row.title || row.sku || row.offerId }}</span>
                       <!-- The product is usually the same in both columns, so the column names its own supplier: a header
                            that reads the same twice cannot be told apart, read aloud or looked at. -->
-                      <span class="col-owner mono" [attr.title]="row.supplier ? null : row.supplierId">{{ row.supplier ?? 'مورد مش معروف' }}</span>
+                      <span class="col-owner mono" [attr.title]="row.supplier ? null : row.supplierId">{{ row.supplier ?? 'مش معروف' }}</span>
                     </th>
                   }
                 </tr>
@@ -187,7 +187,7 @@
                 <tr>
                   <th scope="row">المورد</th>
                   @for (row of compared(); track row.offerId) {
-                    <td [attr.title]="row.supplier ? null : row.supplierId">{{ row.supplier ?? 'مورد مش معروف' }}</td>
+                    <td [attr.title]="row.supplier ? null : row.supplierId">{{ row.supplier ?? 'مش معروف' }}</td>
                   }
                 </tr>
                 <tr>
