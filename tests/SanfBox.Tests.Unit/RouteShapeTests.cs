@@ -1,0 +1,111 @@
+using System.Text.Json;
+
+namespace SanfBox.Tests.Unit;
+
+/// <summary>
+/// The capture stub against the routes it answers.
+///
+/// A picture of a screen is worth what the stub behind it is worth, and twice now a stub drifted from its route and a picture showed a
+/// defect the product did not have. Remembering to compare them is not a control. This is: every route whose answer is a named method in
+/// <see cref="SanfBox.Api.RouteShapes"/> (or <see cref="global::PilotOrderViews"/>) is serialised here, and its property names are
+/// compared to the fixture the stub serves. A field added to a route without the fixture, or a fixture that invents a field, fails here.
+/// </summary>
+public sealed class RouteShapeTests
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private static Dictionary<string, string[]> Fixtures()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "SanfBox.slnx")))
+        {
+            directory = directory.Parent;
+        }
+
+        Assert.NotNull(directory);
+        var path = Path.Combine(directory!.FullName, "docs", "commercial", "evidence", "capture-fixtures.json");
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        return document.RootElement.GetProperty("routes").EnumerateObject()
+            .ToDictionary(route => route.Name, route => route.Value.EnumerateArray().Select(key => key.GetString()!).ToArray());
+    }
+
+    /// <summary>The property names a route's answer carries, read from the serialised answer itself rather than from the source.</summary>
+    private static string[] KeysOf(object answer)
+    {
+        using var document = JsonDocument.Parse(JsonSerializer.Serialize(answer, Json));
+        return document.RootElement.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal).ToArray();
+    }
+
+    private static void AssertSameKeys(string route, object answer)
+    {
+        var fixture = Fixtures()[route];
+        Assert.Equal(fixture.Order(StringComparer.Ordinal).ToArray(), KeysOf(answer));
+    }
+
+    [Fact]
+    public void TheAuthAnswerCarriesExactlyWhatTheCaptureFixtureServes()
+    {
+        // The stub sent an id and a name the route never sends, and left out the three allowance numbers: a login picture that showed
+        // an allowance would have photographed a blank the product does not have.
+        AssertSameKeys("/api/auth/me", SanfBox.Api.RouteShapes.AuthMe("owner@example.com", "Owner", 40, 12, 28));
+    }
+
+    [Fact]
+    public void TheSupplierAnswerCarriesExactlyWhatTheCaptureFixtureServes()
+    {
+        var row = new SanfBox.Application.Suppliers.SupplierRecord(
+            "supplier-1",
+            SanfBox.Application.Suppliers.SupplierKind.TelegramChannel,
+            "tarekwholesale",
+            "توريد طارق",
+            ["مواد غذائية"],
+            DateTimeOffset.Parse("2026-12-10T09:00:00+02:00", System.Globalization.CultureInfo.InvariantCulture),
+            "owner@example.com");
+
+        AssertSameKeys("/api/suppliers", SanfBox.Api.RouteShapes.Supplier(row));
+    }
+
+    [Fact]
+    public void TheDraftAnswerCarriesExactlyWhatTheCaptureFixtureServes()
+    {
+        var draft = new SanfBox.Domain.Packaging.PackageDraft(
+            "draft-4f2a",
+            "account-owner",
+            "supplier-1",
+            ["pdf", "docx"],
+            2000,
+            3,
+            DateTimeOffset.Parse("2026-12-17T19:00:00+02:00", System.Globalization.CultureInfo.InvariantCulture),
+            4500m,
+            "EGP");
+
+        AssertSameKeys("/api/packages/drafts", SanfBox.Api.RouteShapes.PackageDraft(draft));
+    }
+
+    [Fact]
+    public void TheOrderAnswerCarriesExactlyWhatTheCaptureFixtureServes()
+    {
+        // The settlement and refund blocks are the two the stub was missing: a refunded order photographed without its refund reads as an
+        // order that took the money and gave nothing back.
+        var order = new SanfBox.Domain.Publishing.PilotOrder(
+            "ORD-2026-0007",
+            "account-owner",
+            "draft-4f2a",
+            3,
+            4500m,
+            "EGP",
+            DateTimeOffset.Parse("2026-12-17T20:15:00+02:00", System.Globalization.CultureInfo.InvariantCulture));
+
+        AssertSameKeys(
+            "/api/orders",
+            global::PilotOrderViews.Of(order, DateTimeOffset.Parse("2026-12-18T05:00:00+02:00", System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
+    [Fact]
+    public void TheContactsAnswerCarriesExactlyWhatTheCaptureFixtureServes()
+    {
+        AssertSameKeys(
+            "/api/suppliers/{id}/contacts",
+            SanfBox.Api.RouteShapes.Contacts("supplier-1", "read", DateTimeOffset.Parse("2026-12-17T18:40:00+02:00", System.Globalization.CultureInfo.InvariantCulture), "tarekwholesale", []));
+    }
+}
