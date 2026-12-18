@@ -234,13 +234,20 @@ ceiling is not the same fact as a channel that ended, and a payload that hid the
 complete. Nothing yet hands it to `RefreshRunner`, and no store reader has an equivalent; that wiring is the next slice.
 Tests: `ChannelReadingTests`, four cases.
 
-## What is not built yet
+## What this section used to say was not built, and where each part is now
 
-Everything durable: the job record with lease, cancel, progress and resume; the structured observation and media cache
-separate from artifacts; the admin TTL and schedule configuration; the source probe scheduling that uses the policy above;
-per-field freshness on stored offers; and the cleanup of stale entries. None of it exists, and nothing calls either object
-here yet - they are the rules the scheduler will use, written and tested first because they decide how often money is
-spent on reads.
+This section once read that everything durable was missing. It was true when it was written and it is not true now, and leaving it as it
+was would have made this file contradict the sections below it - so here is each part, and the section that describes it:
+
+- **The job record, with lease, cancel, progress and resume** - "The job record, with a lease that outlives the worker".
+- **The structured observation and media cache, separate from artifacts** - "The structured cache, separate from artifacts".
+- **The admin TTL and schedule configuration** - "The settings an admin owns, and how long a broken source waits", and "How the settings
+  reach the host".
+- **The source probe scheduling that uses the policy** - "When a source is due again" and "Which sources one pass actually reads".
+- **Per-field freshness on stored offers** - "Per-field freshness: a side table, not columns on the offer".
+- **Cleanup of stale entries** - "How old a reading may be", and the expiry the cache entries carry.
+
+What is still genuinely open is named at the end of this file rather than here, because it is one thing rather than everything.
 
 ## A joined failure writes nothing either
 
