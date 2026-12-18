@@ -2166,7 +2166,7 @@ app.MapGet("/api/suppliers", async (
     }
 
     var rows = await suppliers.ListAsync(wanted, tag, q, cancellationToken).ConfigureAwait(false);
-    return Results.Ok(rows.Select(SupplierView));
+    return Results.Ok(rows.Select(SanfBox.Api.RouteShapes.Supplier));
 }).RequireAuthorization();
 
 app.MapGet("/api/suppliers/{id}", async (
@@ -2180,7 +2180,7 @@ app.MapGet("/api/suppliers/{id}", async (
     }
 
     var row = await suppliers.FindAsync(id, cancellationToken).ConfigureAwait(false);
-    return row is null ? Results.NotFound(new { error = "المورد ده مش موجود." }) : Results.Ok(SupplierView(row));
+    return row is null ? Results.NotFound(new { error = "المورد ده مش موجود." }) : Results.Ok(SanfBox.Api.RouteShapes.Supplier(row));
 }).RequireAuthorization();
 
 // The contacts a supplier's page published, as the newest reading found them. Two empty answers, not one: a supplier that
@@ -2364,7 +2364,7 @@ app.MapPost("/api/suppliers", async (
         var created = await suppliers
             .CreateAsync(kind, value, body.Title.Trim(), body.Tags ?? [], http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty, cancellationToken)
             .ConfigureAwait(false);
-        return Results.Ok(SupplierView(created));
+        return Results.Ok(SanfBox.Api.RouteShapes.Supplier(created));
     }
     catch (Microsoft.EntityFrameworkCore.DbUpdateException)
     {
@@ -2389,7 +2389,7 @@ app.MapPut("/api/suppliers/{id}", async (
     }
 
     var updated = await suppliers.UpdateAsync(id, body.Title.Trim(), body.Tags ?? [], cancellationToken).ConfigureAwait(false);
-    return updated is null ? Results.NotFound(new { error = "المورد ده مش موجود." }) : Results.Ok(SupplierView(updated));
+    return updated is null ? Results.NotFound(new { error = "المورد ده مش موجود." }) : Results.Ok(SanfBox.Api.RouteShapes.Supplier(updated));
 }).RequireAuthorization("Admin");
 
 app.MapDelete("/api/suppliers/{id}", async (
@@ -2591,7 +2591,7 @@ app.MapPost("/api/packages/drafts", async (
         .CreateAsync(account, string.IsNullOrWhiteSpace(body.SupplierId) ? null : body.SupplierId, formats, body.RowCap, cancellationToken)
         .ConfigureAwait(false);
 
-    return Results.Ok(PackageDraftView(draft));
+    return Results.Ok(SanfBox.Api.RouteShapes.PackageDraft(draft));
 }).RequireAuthorization("Admin");
 
 app.MapGet("/api/packages/drafts", async (
@@ -2611,7 +2611,7 @@ app.MapGet("/api/packages/drafts", async (
     }
 
     var all = await drafts.ListAsync(account, cancellationToken).ConfigureAwait(false);
-    return Results.Ok(all.Select(PackageDraftView));
+    return Results.Ok(all.Select(SanfBox.Api.RouteShapes.PackageDraft));
 }).RequireAuthorization("Admin");
 
 app.MapGet("/api/packages/drafts/{id}", async (
@@ -2635,7 +2635,7 @@ app.MapGet("/api/packages/drafts/{id}", async (
     var draft = await drafts.FindAsync(account, id, cancellationToken).ConfigureAwait(false);
     return draft is null
         ? Results.NotFound(new { error = "الباقة دي مش موجودة." })
-        : Results.Ok(PackageDraftView(draft));
+        : Results.Ok(SanfBox.Api.RouteShapes.PackageDraft(draft));
 }).RequireAuthorization("Admin");
 
 // Publishing a draft: the console's own rows, made readable by a link. The payload is written once and stored, so what a
@@ -2681,7 +2681,7 @@ app.MapPost("/api/packages/drafts/{id}/price", async (
     }
 
     var draft = await drafts.FindAsync(account, id, cancellationToken).ConfigureAwait(false);
-    return draft is null ? Results.NotFound(new { error = "المسودة دي مش موجودة." }) : Results.Ok(PackageDraftView(draft));
+    return draft is null ? Results.NotFound(new { error = "المسودة دي مش موجودة." }) : Results.Ok(SanfBox.Api.RouteShapes.PackageDraft(draft));
 }).RequireAuthorization("Admin");
 
 app.MapPost("/api/packages/drafts/{id}/publish", async (
@@ -4379,18 +4379,6 @@ app.MapGet("/api/imports", async (
 }).RequireAuthorization();
 
 /// <summary>What the screen gets for a preview or a commit: the record, the mapping, the rows and every fault.</summary>
-static object PackageDraftView(SanfBox.Domain.Packaging.PackageDraft draft) => new
-{
-    id = draft.Id,
-    supplierId = draft.SupplierId,
-    formats = draft.Formats,
-    rowCap = draft.RowCap,
-    version = draft.Version,
-    createdAt = draft.CreatedAt,
-    approvedPrice = draft.ApprovedPrice,
-    approvedPriceCurrency = draft.ApprovedPriceCurrency,
-    hasApprovedPrice = draft.HasApprovedPrice,
-};
 
 static object ImportView(SanfBox.Application.Importing.ImportOutcome outcome) => new
 {
@@ -4811,15 +4799,6 @@ static object DirectoryView(SanfBox.Application.Suppliers.DirectoryEntry entry) 
     }),
 };
 
-static object SupplierView(SanfBox.Application.Suppliers.SupplierRecord row) => new
-{
-    id = row.Id,
-    kind = row.Kind == SanfBox.Application.Suppliers.SupplierKind.TelegramChannel ? "telegram" : "website",
-    value = row.Value,
-    title = row.Title,
-    tags = row.Tags,
-    createdAt = row.CreatedAt,
-};
 
 static bool TryParseKind(string? kind, out SanfBox.Application.Suppliers.SupplierKind parsed)
 {
