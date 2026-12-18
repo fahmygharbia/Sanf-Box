@@ -122,6 +122,10 @@ public sealed class RefreshRunner
                         cancellationToken: cancellationToken)
                     .ConfigureAwait(false);
 
+                // What this records is evidence about the channel - which posts went missing, kept beside the readings it
+                // came from - and the count on the pass. It is not what removes a row from a pack: the build decides that,
+                // through `WithdrawnRows.Between`, against the pack it is about to replace. Two comparisons, one authority,
+                // and this one only reports.
                 if (withdrawn.Count > 0)
                 {
                     await _cache
