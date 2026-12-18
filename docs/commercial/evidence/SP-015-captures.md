@@ -7,6 +7,12 @@ The point is that a picture being read changes one row. The ledger cites the cou
 its own about what has or has not been read; `PILOT-EXECUTION.md` cites this file too. Three times a hand-written sentence in one document
 disagreed with the pictures, and each time the sentence was the thing that was wrong.
 
+And a third, because the failure was not the picture's: on 18 December the parent read the cache screen's bold line as ٤٢ where it says ٢٤, and
+the field's placeholder "من ١ إلى ٧٢٠" as a value of ٧٢, and reported three conflicting retention figures. There were two figures and a range, and
+none of them wrong. The cause was a low-resolution read of the picture by a person, not a defect in the screen - though it did surface a real
+one, that an empty field carrying a range as its placeholder reads as a value. **A figure that looks wrong gets read at full size, or measured
+in the DOM, before it is written down as a defect.** Two of the defects reported this way did not exist; one of the two was a range bound.
+
 A rule about numbers, so a grep has something to test against: **a quantity is Arabic-Indic, an identifier is Latin.** The test is how a person
 reads the number - "how many" goes through `arabicDigits`, "which one" stays as it came. Counts, prices, sizes, attempts and hours are
 quantities. Order references, SKUs, product codes, versions, tokens and account ids are identifiers: they are read off the screen and typed
