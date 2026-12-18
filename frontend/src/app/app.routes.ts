@@ -28,6 +28,7 @@ export const routes: Routes = [
       {
         path: '',
         pathMatch: 'full',
+        title: 'Sanf Box · الباقة',
         canActivate: [signedIn],
         data: { shell: 'trader' },
         loadComponent: () => import('./features/pack/pack-page').then((module) => module.PackPage),
@@ -97,6 +98,7 @@ export const routes: Routes = [
       {
         path: '',
         pathMatch: 'full',
+        title: 'Sanf Box · الإدارة',
         canActivate: [signedIn, adminOnly],
         data: { shell: 'admin' },
         loadComponent: () => import('./features/admin/admin-page').then((module) => module.AdminPage),
@@ -110,6 +112,7 @@ export const routes: Routes = [
       },
       {
         path: 'suppliers',
+        title: 'Sanf Box · موردين الإدارة',
         canActivate: [signedIn, adminOnly],
         data: { shell: 'admin' },
         loadComponent: () => import('./features/admin/suppliers-admin-page').then((module) => module.SuppliersAdminPage),
