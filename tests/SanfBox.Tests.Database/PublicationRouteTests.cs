@@ -149,17 +149,17 @@ public sealed class PublicationRouteTests : IAsyncLifetime
         // The package the merchant opens carries the row the file brought in, read from the public route rather than from the store.
         using var page = await _owner.SendAsync(WithCode($"/api/published/{answer.Token}", answer.Code), cancellationToken);
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
-        var body = await page.Content.ReadAsStringAsync(cancellationToken);
 
-        // Both sides in the failure, the way the walks do it: the rows the draft was published from, and what the page actually carries.
-        // A bare "substring not found" cannot say whether the import landed where the draft reads or the page renders it differently.
+        // Read as a value, not as text: the serializer escapes non-ASCII into \uXXXX, which is correct JSON and decodes fine for the
+        // merchant, so a substring search for Arabic in the raw body finds nothing however right the payload is. The consolidated
+        // archive's isolation test was fixed for this same reason.
+        var payload = await page.Content.ReadFromJsonAsync<PublishedPageAnswer>(cancellationToken);
+        Assert.NotNull(payload);
+
         var offers = await _owner.GetStringAsync($"/api/catalogue/offers?supplierId={Uri.EscapeDataString(supplierId)}", cancellationToken);
+        Diagnostics.Line($"publish rows: {string.Join(" | ", payload!.Rows.Select(row => row.Name))}");
         Diagnostics.Line($"publish offers: {offers}");
-        Diagnostics.Line($"publish page: {body}");
-        Assert.True(
-            body.Contains("شامبو الملف", StringComparison.Ordinal),
-            "the published page does not carry the row the file imported. The two SANF-DIAG lines above carry the offers the draft "
-            + "reads from and the text the page returned.");
+        Assert.Contains(payload.Rows, row => string.Equals(row.Name, "شامبو الملف", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -288,6 +288,12 @@ public sealed class PublicationRouteTests : IAsyncLifetime
 
 /// <summary>A supplier's answer, as far as this file needs it: its id.</summary>
 internal sealed record SupplierRow(string Id);
+
+/// <summary>The published page's payload, as far as this file needs it: the rows a merchant sees.</summary>
+internal sealed record PublishedPageAnswer(List<PublishedRowAnswer> Rows);
+
+/// <summary>One published row. The name is the product the file carried.</summary>
+internal sealed record PublishedRowAnswer(string Name);
 
 /// <summary>The import preview's answer, as far as this file needs it: the run's id.</summary>
 internal sealed record ImportRunAnswer(string? Id);

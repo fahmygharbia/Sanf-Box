@@ -85,7 +85,8 @@ but it is not observed by a test and this file does not claim it is.
 
 ## The routes
 
-Four routes, all requiring a session, each answering for the signed-in account and nothing else:
+Five endpoints across four paths - the list and the single offer are two of them - all requiring a session, each answering for the
+signed-in account and nothing else:
 
 - `GET /api/catalogue/offers` and `GET /api/catalogue/offers/{id}`, with the revisions and tiers included;
 - `POST /api/catalogue/offers`, which takes the supplier, the source's SKU, the variant, the sale unit, the carton

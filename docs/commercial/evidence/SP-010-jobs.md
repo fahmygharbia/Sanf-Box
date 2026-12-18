@@ -1,7 +1,9 @@
 # SP-010 — Durable jobs, structured cache and freshness
 
-Status: IN PROGRESS. The non-schema half is started while the two migrations already on the branch wait for a live engine;
-no table and no migration is added until the `Database` job has run them green.
+Status: IN PROGRESS. An earlier version of this header said the two migrations on the branch were waiting for a live engine, and
+that no table would be added until the `Database` job ran them green. Both are now true of the past rather than the present: those
+migrations apply against a real SQL Server in that job on every run, most recently run 50307649319 step 10, and the tables they add are
+in use. What keeps the milestone open is named at the end of this file.
 
 ## When a source is due again
 
