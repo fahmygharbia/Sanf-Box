@@ -19,6 +19,7 @@ export interface QualityRow {
   sentence: string;
   reasons: string[];
   /** null means nobody has decided; the queue distinguishes "not decided" from "decided no". */
+
   suppressed: boolean | null;
   approved: boolean | null;
   corrections: Record<string, string> | null;
