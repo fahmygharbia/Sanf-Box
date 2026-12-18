@@ -2646,6 +2646,19 @@ button.ghost.danger-text {
     min-width: 704px;
   }
 
+  /* The supplier directory's own floor is 720, which is eighteen pixels wider than the card at 768: the table scrolled by that
+     much and the last column's button was cut at the edge. At this width it comes down to the same 690 every other table uses,
+     and its five columns share that width without the button wrapping. */
+  .table-wrap table.suppliers-table {
+    min-width: 690px;
+  }
+
+  /* The same answer as the directory's actions column: the two buttons in the last cell are one nowrap row, and at this width
+     they ran seventy pixels past the cell and past the card. They wrap inside the cell instead of the table growing. */
+  .suppliers-table .actions {
+    flex-wrap: wrap;
+  }
+
   /* The accounts table keeps the minimum it chose: its six columns are one line each by design, and narrowing it to 690 does
      not make it fit - it makes two of the columns overlap. So it scrolls at this width and the wrapper says so. */
   .table-wrap table.access-table {

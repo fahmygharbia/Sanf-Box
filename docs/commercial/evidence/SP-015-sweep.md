@@ -11,8 +11,9 @@ width or theme.
 ## What has been read, and what has only been shot
 
 Read and checked by eye so far: `sweep-login-390-light`, `sweep-login-1440-dark`, `sweep-admin-suppliers-390-light`,
-`sweep-results-768-light`, `sweep-results-390-light`, and the sign-in screen again after its lockup was removed from the card. The
-other nineteen were shot and measured but not yet read. This file will be updated as they are read; a sweep is not complete because the
+`sweep-admin-suppliers-768-light`, `sweep-results-768-light`, `sweep-results-390-light`, `sweep-results-1440-dark`,
+`sweep-suppliers-390-light`, `sweep-suppliers-1440-dark`, and the sign-in screen again after its lockup was removed from the card. The
+other fourteen were shot and measured but not yet read. This file will be updated as they are read; a sweep is not complete because the
 pictures exist.
 
 What the three read pictures showed: the lockup draws at every size, the sign-in card centres itself at 1440 and fills the width at 390
@@ -38,6 +39,15 @@ learn that a row's position is "١" and not "1".
 The sign-in screen was printing the initials "SB" beside the wordmark instead of the drawn lockup - the one screen in the product
 that did. It uses the drawn lockup now, and then stopped drawing it twice: with the lockup in the bar above it, the card's own copy
 was the same name printed a hundred pixels lower, so the card's was dropped and the form sits closer to the top.
+
+## Two more defects the pictures found
+
+The results table printed its prices in Latin digits beside dates in Arabic-Indic - "576.00 EGP" next to "١٧ ديسمبر ٢٠٢٦" - because the
+page had its own price function beside the shared `money()` helper. It calls `money()` now, and prints "٥٧٦ ج.م".
+
+The admin supplier directory at 768 was eighteen pixels wider than its card, so it scrolled by that much and cut the last column's
+button at the edge; and its two action buttons were one nowrap row that ran seventy pixels past the cell. The table now fits at that
+width and the buttons wrap inside their cell, which is the same answer the directory table already had.
 
 ## What this sweep does not cover
 
