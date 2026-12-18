@@ -7,8 +7,8 @@ The point is that a picture being read changes one row. The ledger cites the cou
 its own about what has or has not been read; `PILOT-EXECUTION.md` cites this file too. Three times a hand-written sentence in one document
 disagreed with the pictures, and each time the sentence was the thing that was wrong.
 
-And a third, because the failure was not the picture's: on 18 December the parent read the cache screen's bold line as ٤٢ where it says ٢٤, and
-the field's placeholder "من ١ إلى ٧٢٠" as a value of ٧٢, and reported three conflicting retention figures. There were two figures and a range, and
+And a third, because the failure was not the picture's: the cache screen's bold line was once read as ٤٢ where it says ٢٤, and
+the field's placeholder "من ١ إلى ٧٢٠" as a value of ٧٢, which made three conflicting retention figures out of two figures and a range. There were two figures and a range, and
 none of them wrong. The cause was a low-resolution read of the picture by a person, not a defect in the screen - though it did surface a real
 one, that an empty field carrying a range as its placeholder reads as a value. **A figure that looks wrong gets read at full size, or measured
 in the DOM, before it is written down as a defect.** The same applies to anyone reading a picture. It happened twice in one hour on this work: ٢٤ was read as ٤٢ on the cache screen, and ٦٫٧٥ and ٤٠٢ were read as ١٧٥ and ٤٢ on the buyer's page, which produced a request to change a stub that was already correct. Arabic-Indic numerals at 15px are small enough that a digit's position within the glyph is guesswork; the reading is a reading, and the measurement is the payload or the DOM. Before a number in a picture changes anything, print the value the stub or the route actually sends beside the digits the picture shows.
@@ -26,8 +26,8 @@ Two rules about artefacts, learned the same way twice:
 
 - **Read the artefact before believing the measurement.** A page can be exactly the window's width, with no sideways scroll and every number
   in place, and still show an address split in two or a control in the wrong language. Measurements prove what they measure and nothing else.
-- **Read the artefact before sending it.** Twice a picture went to the parent unread: one showed a stub that answered none of the screen's
-  routes, the other showed an address broken mid-token. Both were attached with a report that said the screen was fine.
+- **Read the artefact before believing it is fine.** Twice a picture was passed on unread: one showed a stub that answered none of the screen's
+  routes, the other showed an address broken mid-token. Both went out with a sentence saying the screen was fine.
 
 A read is worth what the stub behind it is worth, so the stub column is not decoration: a picture whose screen reads routes the stub does
 not answer is a picture of a loading or empty state, and its read can only ever say something about layout.

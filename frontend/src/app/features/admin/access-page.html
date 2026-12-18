@@ -90,7 +90,9 @@
           <tbody>
             @for (row of cacheRows(); track row.id) {
               <tr>
-                <td>{{ row.source }}</td>
+                <!-- A handle or a URL is Latin text in a right-to-left table: without its own direction the bidi algorithm moves the
+                     punctuation to the wrong end of the run, so a URL can read as if it ended somewhere it does not. -->
+                <td dir="ltr" class="source-cell">{{ row.source }}</td>
                 <td class="stamp">{{ cacheDate(row.builtAt) }}</td>
                 <td>{{ cacheReader(row.reader) }}</td>
                 <td>{{ arabicDigits(row.products) }}</td>

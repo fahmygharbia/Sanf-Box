@@ -93,7 +93,7 @@
           @for (order of orders(); track order.reference) {
             <tr>
               <td>
-                {{ order.reference }}
+                <span dir="ltr">{{ order.reference }}</span>
                 <span class="order-amount">{{ money(order.amount, order.currency) }}</span>
                 <span class="hint stamp">{{ stamp(order.placedAt) }}</span>
               </td>
