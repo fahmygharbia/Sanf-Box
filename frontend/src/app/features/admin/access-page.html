@@ -174,9 +174,12 @@
               </td>
               <td>
                 <div class="attempts">
-                <span class="muted">من {{ arabicDigits(row.used) }}</span>
+                <!-- The count comes first and "من" after it, so the cell reads "١٢ من ٤٠" and not "من ١٢ ٤٠": the preposition belongs between
+                     the number used and the limit, and with it in front the phrase says "from twelve forty". The owner's row says the same
+                     sentence in words rather than a chip whose two words sat against each other. -->
+                <span class="muted">{{ arabicDigits(row.used) }} من</span>
                 @if (row.role === 'Owner') {
-                  <span class="ghost-static">بلا حد</span>
+                  <span class="muted">غير حد</span>
                 } @else {
                   <input
                     type="text"

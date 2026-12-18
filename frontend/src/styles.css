@@ -1251,6 +1251,12 @@ tbody tr.selected {
   color: var(--muted);
 }
 
+/* The clear-cache button ends the cache block, and the next section's heading began immediately beneath it, so a destructive
+   button looked like it opened the section below rather than closing the one above. The block gets its own bottom space. */
+.cache-block {
+  margin-bottom: 24px;
+}
+
 .attempts {
   display: flex;
   align-items: center;
