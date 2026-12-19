@@ -6,8 +6,8 @@ counts the same thing the documentation guard counts, and the totals are the las
 
 ## The revision
 
-Every number here was measured on `f7b5f7e` on `execution/commercial-launch`, the tip whose CI run
-[50373123522](https://github.com/fahmygharbia/Sanf-Box/actions/runs/50373123522) is green in every job. The totals are from a full local
+Every number here was measured on `dedf0b0` on `execution/commercial-launch`, the tip whose CI run
+[50416350360](https://github.com/fahmygharbia/Sanf-Box/actions/runs/50416350360) is green in every job. The totals are from a full local
 run of that commit; the database cases skip here because this machine has no engine, and CI is where they run, which is why the skip
 count in the table below is large and the one in CI is zero.
 
@@ -36,10 +36,14 @@ The two browser walks are steps in the `Browser walk` job rather than test cases
 
 | Measure | Value |
 |---|---|
-| Test cases | 1212 |
-| Passed | 937 |
+| Test cases | 1218 |
+| Passed | 943 |
 | Failed | 0 |
 | Skipped | 275 |
+
+These totals are what the runner executed, so a `[Theory]` method counts once for every row it carries and the number is larger
+than the per-file column further down. That column counts `[Fact]` cases, because that is what `tools/test-inventory.sh` prints and what
+the evidence files quote, and the two are not expected to add up.
 
 The skips are the database and integration cases that need an engine this machine does not have, plus the cases written for both
 engines that only CI runs. CI is where that number becomes zero, and the `Database` job is green on the run above.
@@ -55,23 +59,24 @@ and the ledger row names it. A file that proves two milestones appears under bot
 |---|---|---|
 | `AuthenticatedRouteTests` | Database | 39 |
 | `CompositionTests` | Database | 1 |
-| `LiveDatabaseCollectionTests` | Database | 1 |
 | `DatabaseMigrationTests` | Integration | 7 |
+| `LiveDatabaseCollectionTests` | Database | 1 |
 | `ReadinessTests` | Unit | 3 |
 
 ### SP-002 - Pilot security and controls
 
 | Test file | Project | Cases |
 |---|---|---|
-| `CredentialCipherTests` | Integration | 6 |
-| `ProviderCredentialStoreTests` | Integration | 4 |
-| `AgentDirectedContentTests` | Sources | 9 |
 | `AccountTests` | Unit | 13 |
+| `AgentDirectedContentTests` | Sources | 9 |
+| `CredentialCipherTests` | Integration | 6 |
 | `EgressGuardTests` | Unit | 1 |
 | `GuardedConnectionTests` | Unit | 6 |
 | `OutboundEmailLogTests` | Unit | 3 |
+| `PackIsolationOfACompletedBuildTests` | Database | 1 |
 | `PasswordResetTests` | Unit | 6 |
 | `PrivateChannelTests` | Unit | 2 |
+| `ProviderCredentialStoreTests` | Integration | 4 |
 | `RefusalBodyTests` | Unit | 2 |
 | `SecuritySwitchTests` | Unit | 5 |
 
@@ -79,63 +84,63 @@ and the ledger row names it. A file that proves two milestones appears under bot
 
 | Test file | Project | Cases |
 |---|---|---|
+| `ContactLinkTests` | Unit | 5 |
+| `ContactValueTests` | Unit | 1 |
 | `SupplierContactStoreInMemoryTests` | Database | 4 |
 | `SupplierContactStoreTests` | Database | 4 |
 | `SupplierDirectoryDatabaseTests` | Database | 11 |
-| `TypedSupplierContactTests` | Database | 2 |
-| `ContactLinkTests` | Unit | 5 |
-| `ContactValueTests` | Unit | 1 |
 | `SupplierSourceTests` | Unit | 10 |
+| `TypedSupplierContactTests` | Database | 2 |
 
 ### SP-004 - Canonical result and freshness model
 
 | Test file | Project | Cases |
 |---|---|---|
-| `CatalogueCompositionTests` | Database | 2 |
-| `CatalogueDatabaseTests` | Database | 12 |
-| `OfferFieldFreshnessDatabaseTests` | Database | 6 |
-| `OfferSearchDatabaseTests` | Database | 4 |
-| `OfferSearchOnTheRealModelTests` | Database | 3 |
-| `StoreFieldRuleTests` | Sources | 5 |
 | `BuildOwnershipTests` | Unit | 4 |
+| `CatalogueCompositionTests` | Database | 2 |
+| `CatalogueDatabaseTests` | Database | 14 |
 | `CatalogueModelTests` | Unit | 16 |
 | `OfferComparisonTests` | Unit | 3 |
+| `OfferFieldFreshnessDatabaseTests` | Database | 6 |
 | `OfferFieldReadingsTests` | Unit | 5 |
+| `OfferSearchDatabaseTests` | Database | 4 |
+| `OfferSearchOnTheRealModelTests` | Database | 3 |
 | `ProductIdentityTests` | Unit | 3 |
+| `StoreFieldRuleTests` | Sources | 5 |
 
 ### SP-005 - Direct input and file import
 
 | Test file | Project | Cases |
 |---|---|---|
-| `PdfWorkerBoundaryTests` | Architecture | 3 |
 | `ImportDatabaseTests` | Database | 5 |
-| `ImportReaderTests` | Documents | 13 |
-| `PdfWorkerTests` | Documents | 4 |
-| `ScannedPdfTests` | Documents | 1 |
 | `ImportFileKindTests` | Unit | 7 |
 | `ImportMappingTests` | Unit | 6 |
+| `ImportReaderTests` | Documents | 13 |
 | `ImportServiceTests` | Unit | 21 |
 | `ImportUploadLimitTests` | Unit | 7 |
 | `ImportValidatorTests` | Unit | 13 |
+| `PdfWorkerBoundaryTests` | Architecture | 3 |
+| `PdfWorkerTests` | Documents | 4 |
+| `ScannedPdfTests` | Documents | 1 |
 
 ### SP-006 - Source acquisition and lifecycle
 
 | Test file | Project | Cases |
 |---|---|---|
+| `ChannelFailureReasonTests` | Unit | 2 |
+| `ChannelHandleTests` | Unit | 2 |
 | `ChannelReadingTests` | Sources | 4 |
 | `ChannelRefreshTests` | Sources | 3 |
 | `CustomStoreJsonLdTests` | Sources | 8 |
+| `PartialChannelReadTests` | Unit | 2 |
 | `PlatformDetectionTests` | Sources | 3 |
+| `PostKindTests` | Unit | 1 |
+| `PostRunGrouperTests` | Unit | 6 |
+| `PostTextParserTests` | Unit | 12 |
 | `StoreAdapterPageWalks` | Sources | 3 |
 | `StorePaginationTests` | Sources | 16 |
 | `TelegramPreviewParserTests` | Sources | 3 |
 | `TelegramReadNoticeTests` | Sources | 3 |
-| `ChannelFailureReasonTests` | Unit | 2 |
-| `ChannelHandleTests` | Unit | 2 |
-| `PartialChannelReadTests` | Unit | 2 |
-| `PostKindTests` | Unit | 1 |
-| `PostRunGrouperTests` | Unit | 6 |
-| `PostTextParserTests` | Unit | 12 |
 | `UnsupportedPlatformTests` | Unit | 1 |
 | `WithdrawnPostsTests` | Unit | 6 |
 
@@ -143,15 +148,7 @@ and the ledger row names it. A file that proves two milestones appears under bot
 
 | Test file | Project | Cases |
 |---|---|---|
-| `PictureReuseTests` | Database | 2 |
-| `ProductPictureReaderTests` | Database | 4 |
 | `FallbackPackCoverageTests` | Sources | 2 |
-| `VisionAcceptanceFixtures` | Sources | 6 |
-| `VisionFieldConfidenceTests` | Sources | 8 |
-| `VisionGroupingFixtures` | Sources | 4 |
-| `VisionPackBuilderTests` | Sources | 8 |
-| `VisionReaderChainTests` | Sources | 9 |
-| `VisionReaderTests` | Sources | 9 |
 | `KeepProductPicturesTests` | Unit | 5 |
 | `OcrBenchmarkTests` | Unit | 9 |
 | `OcrProbeTests` | Unit | 2 |
@@ -159,54 +156,64 @@ and the ledger row names it. A file that proves two milestones appears under bot
 | `PictureChangeTests` | Unit | 6 |
 | `PictureFetchTests` | Unit | 5 |
 | `PicturePriceTests` | Unit | 7 |
+| `PictureReuseTests` | Database | 2 |
+| `ProductPictureReaderTests` | Database | 4 |
+| `VisionAcceptanceFixtures` | Sources | 6 |
+| `VisionFieldConfidenceTests` | Sources | 8 |
+| `VisionGroupingFixtures` | Sources | 4 |
+| `VisionPackBuilderTests` | Sources | 8 |
+| `VisionReaderChainTests` | Sources | 9 |
+| `VisionReaderTests` | Sources | 9 |
 
 ### SP-008 - Configurable providers and budget
 
 | Test file | Project | Cases |
 |---|---|---|
-| `ProviderUsageDatabaseTests` | Database | 2 |
 | `ModelConfirmationTests` | Sources | 6 |
-| `ProviderKeyRotationTests` | Sources | 2 |
-| `ProviderModelCatalogueTests` | Sources | 6 |
 | `ProviderBudgetRestartTests` | Unit | 5 |
 | `ProviderBudgetTests` | Unit | 7 |
+| `ProviderKeyRotationTests` | Sources | 2 |
+| `ProviderModelCatalogueTests` | Sources | 6 |
+| `ProviderUsageDatabaseTests` | Database | 2 |
 | `VisionOptionsBindingTests` | Unit | 3 |
 
 ### SP-009 - Automated quality, dedup and exception workflow
 
 | Test file | Project | Cases |
 |---|---|---|
-| `OperatorLedgerDatabaseTests` | Database | 2 |
-| `EmptyIdentityBuildTests` | Sources | 1 |
-| `PackQualityBenchmarkTests` | Sources | 3 |
 | `DuplicateClustererTests` | Unit | 7 |
+| `EmptyIdentityBuildTests` | Sources | 1 |
+| `OperatorLedgerDatabaseTests` | Database | 2 |
 | `OperatorWorkflowTests` | Unit | 8 |
+| `PackQualityBenchmarkTests` | Sources | 3 |
 | `PackQualityReportTests` | Unit | 5 |
 | `QualityQueueTests` | Unit | 8 |
+| `WithdrawnRowsTests` | Unit | 7 |
 
 ### SP-010 - Durable jobs, structured cache and freshness
 
 | Test file | Project | Cases |
 |---|---|---|
-| `BuildProgressAcrossARestartTests` | Database | 4 |
-| `ContentCacheDatabaseTests` | Database | 8 |
-| `JobQueueDatabaseTests` | Database | 10 |
-| `PersistedStateDatabaseTests` | Database | 3 |
-| `RefreshPassTests` | Sources | 17 |
-| `RefreshTargetListTests` | Sources | 7 |
 | `BuildJobStateTests` | Unit | 4 |
 | `BuildJobsTests` | Unit | 2 |
+| `BuildProgressAcrossARestartTests` | Database | 4 |
 | `BuildProgressTests` | Unit | 4 |
 | `BuildWorkerTests` | Unit | 6 |
 | `CacheKeyTests` | Unit | 6 |
+| `ContentCacheDatabaseTests` | Database | 8 |
 | `FreshnessTests` | Unit | 5 |
+| `JobQueueDatabaseTests` | Database | 10 |
+| `PersistedStateDatabaseTests` | Database | 3 |
 | `ReadingCacheTests` | Unit | 5 |
 | `RefreshOptionsBindingTests` | Unit | 3 |
+| `RefreshPassTests` | Sources | 17 |
 | `RefreshPlanTests` | Unit | 6 |
 | `RefreshPolicyTests` | Unit | 8 |
 | `RefreshRunnerTests` | Unit | 4 |
 | `RefreshSettingsTests` | Unit | 6 |
+| `RefreshTargetListTests` | Sources | 7 |
 | `RefreshWorkTests` | Unit | 8 |
+| `RefreshWorkerGateTests` | Architecture | 3 |
 | `SingleFlightTests` | Unit | 4 |
 | `SourceRefreshTests` | Unit | 7 |
 | `SupplierCacheHoursTests` | Unit | 4 |
@@ -215,41 +222,41 @@ and the ledger row names it. A file that proves two milestones appears under bot
 
 | Test file | Project | Cases |
 |---|---|---|
-| `ShellCoverageTests` | Architecture | 5 |
-| `RtlLayoutTests` | Documents | 5 |
 | `FontSafeTests` | Unit | 5 |
 | `RequestEnumTests` | Unit | 4 |
+| `RtlLayoutTests` | Documents | 5 |
+| `ShellCoverageTests` | Architecture | 7 |
 
 ### SP-012 - Export, bundles, absolute dates and anti-bulk limits
 
 | Test file | Project | Cases |
 |---|---|---|
+| `AccountQuotasTests` | Unit | 4 |
 | `AccountUsageStoreTests` | Database | 4 |
 | `ArchiveLimitRouteTests` | Database | 5 |
-| `PackFileFactsTests` | Database | 2 |
-| `PackManifestRouteTests` | Database | 4 |
-| `SourceCeilingRouteTests` | Database | 3 |
-| `PackWriterTests` | Documents | 14 |
-| `PublishedPackageTests` | Documents | 11 |
-| `XlsxPackWriterTests` | Documents | 6 |
-| `AccountQuotasTests` | Unit | 4 |
 | `ExportDatesTests` | Unit | 9 |
 | `PackArchiveTests` | Unit | 2 |
 | `PackCacheListTests` | Unit | 2 |
+| `PackFileFactsTests` | Database | 2 |
 | `PackFileNameTests` | Unit | 2 |
 | `PackLimitsTests` | Unit | 2 |
+| `PackManifestRouteTests` | Database | 4 |
 | `PackManifestTests` | Unit | 5 |
 | `PackPlanProviderTests` | Unit | 3 |
+| `PackWriterTests` | Documents | 14 |
+| `PublishedPackageTests` | Documents | 11 |
+| `SourceCeilingRouteTests` | Database | 3 |
 | `StorePackCoverageTests` | Unit | 1 |
+| `XlsxPackWriterTests` | Documents | 7 |
 
 ### SP-013 - Minimal operator console and sale presentation
 
 | Test file | Project | Cases |
 |---|---|---|
 | `PackageDraftDatabaseTests` | Database | 9 |
-| `PublicationRouteTests` | Database | 6 |
-| `PublicationStoreTests` | Database | 4 |
 | `PackageFormatTests` | Unit | 13 |
+| `PublicationRouteTests` | Database | 8 |
+| `PublicationStoreTests` | Database | 4 |
 | `PublicationTests` | Unit | 4 |
 | `RouteShapeTests` | Unit | 16 |
 
@@ -268,10 +275,12 @@ and the ledger row names it. A file that proves two milestones appears under bot
 | Test file | Project | Cases |
 |---|---|---|
 | `EvidenceCountTests` | Architecture | 3 |
+| `EvidenceStateTests` | Architecture | 1 |
 | `LayeringTests` | Architecture | 8 |
-| `MigrationParityTests` | Architecture | 2 |
-| `PilotTrialTests` | Database | 3 |
+| `LedgerCountTests` | Architecture | 1 |
+| `MigrationParityTests` | Architecture | 5 |
 | `PilotTrialArtefactsTests` | Documents | 1 |
+| `PilotTrialTests` | Database | 3 |
 
 ### SP-017 - Capacity and cost
 
