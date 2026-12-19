@@ -86,4 +86,18 @@ awk -F'|' '
 
     exit failed
   }
-' "$file"
+' "$file" || exit $?
+
+# The pass photographs the screens its own list names, and this table is the only record of what was photographed. Holding the two
+# against each other is how five screens - the pack screen, the admin dashboard, the quality queue, and the two password screens - were
+# found photographed with no row at all, while the table claimed every picture had a read behind it. The pass names a route with its
+# query string and the table names the screen, so the query is dropped before comparing; the token routes are skipped because their path
+# is a placeholder and the table names them by the route a person opens.
+missing=0
+for path in $(grep -o "path: '[^']*'" frontend/e2e/capture.mjs | sed "s/path: '//; s/'$//; s/?.*//" | grep -v ':token' | sort -u); do
+  if ! grep -Fq "\`$path\`" "$file"; then
+    echo "FAIL: the capture pass photographs $path and this table has no row for it"
+    missing=1
+  fi
+done
+[ "$missing" -eq 0 ] || exit 1
