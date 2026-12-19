@@ -55,13 +55,19 @@ engines are supported" without that distinction, which reads as a promise the ho
 | Owner account | `Accounts:OwnerEmail` | none: readiness fails without it | The one address that signs in as the owner. There is no first-come owner, and the owner cannot be demoted, stopped or deleted |
 | Migrations at startup | `Database:AutoMigrate` | on in Development, off everywhere else | Set `true` to apply pending migrations when the API starts, or `false` and run `dotnet ef database update` yourself. Production stays explicit because two instances migrating together is a real race |
 | Password-reset link | `Accounts:ResetLinkBase` | `http://localhost:4200/reset` | The address the reset email links to. It is the screen's address, not the API's, because the API has no reset page |
-| Imported files | `Importing:Files:Root` | the app's own working folder | Where an uploaded file is kept while it is being read |
+| Imported files | `Importing:Files:Root` | an `imports` folder beside the program | Where an uploaded file is kept between preview and commit |
+| PDF reader | `Importing:PdfWorker:AssemblyPath` | the API's own assembly beside the running program (`SanfBox.Api.dll`) | Which program reads a PDF's text, in a child process rather than in the API. If the setting names a file that is not there, or neither candidate sits beside the program, a PDF import is refused with `pdf-worker-missing` and asks for XLSX or CSV - it does not fall back to reading the PDF in-process |
 | Upload ceiling | `Importing:MaxUploadBytes` | the configured default | The largest file an import accepts |
 | Per-account ceilings | `Quotas:Sources`, `Quotas:Rows`, `Quotas:Images`, `Quotas:ExportsPerHour`, `Quotas:ParallelBuilds` | finite defaults, never unlimited | Each is clamped to a range rather than accepted as given, so an absent value means the default and an absurd one means the nearest end |
 | Provider keys | the `ProviderCredentials` table | none: the vision path is off until a key is stored | Which reader a pack build uses |
 | Vision limits | `vision.MaxCallsPerDay`, `vision.MaxConcurrentCalls` in configuration | 200 calls a day, 2 at once | The provider budget a build may spend |
 | Buyer page settings | `Pilot:MoneyDestination`, `Pilot:SupportAddress` | none | A buyer's link is not issued while either is unset: the route refuses with a conflict naming the missing setting rather than showing a placeholder a buyer might act on. Set both before the first link |
 | Fixture seeding | `Pilot:FixtureSeeding` | off | Opens a route that can backdate an order's payment, for the capture environment only. It must stay unset on any host a buyer can reach, and the route answers 404 - not 403 - when it is off, so it does not announce itself |
+
+Both import keys are optional and neither has to be set on a normal host: an unset `Importing:Files:Root` keeps uploads in
+`imports` beside the program, and an unset `Importing:PdfWorker:AssemblyPath` looks for the API's own assembly in that same
+folder. Set them when the working folder has to live on another volume, or when the PDF reader is a separately built
+assembly; leave them out and the defaults above apply.
 
 Two health routes, and they answer different questions (`src/SanfBox.Api/Program.cs`, `src/SanfBox.Api/Readiness.cs`):
 
