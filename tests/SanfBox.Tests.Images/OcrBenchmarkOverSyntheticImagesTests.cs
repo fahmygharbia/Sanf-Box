@@ -55,23 +55,25 @@ public sealed class OcrBenchmarkOverSyntheticImagesTests
     [Fact]
     public async Task TheBenchmarkScoresTheLocalEngineOnTheSameThreeImages()
     {
+        // The reader answers a missing engine by returning ReaderAvailable = false rather than throwing, so a run with no
+        // engine scores every field zero and reads exactly like an engine that found nothing. The probe is the one
+        // authority for whether an engine is usable here, the same check the scanned-PDF case asks, and it is asked
+        // before the pictures are drawn so a machine without an engine skips this case instead of failing it.
+        var options = new ImageReaderOptions { TessdataPrefix = Path.Combine(RepositoryRoot(), "traineddata") };
+        var readiness = await new OcrProbe(options).CheckAsync(TestContext.Current.CancellationToken);
+        Assert.SkipWhen(
+            !readiness.Ready,
+            "no usable tesseract here, so the benchmark cannot be run against one: "
+            + (readiness.Detail ?? string.Join(", ", readiness.MissingLanguages)));
+
         var directory = Set();
         try
         {
-            var options = new ImageReaderOptions { TessdataPrefix = Path.Combine(RepositoryRoot(), "traineddata") };
             var reader = new TesseractProductImageReader(new TesseractOcr(options), new CornerStampDetector(options), options);
             var output = new StringWriter();
 
-            try
-            {
-                var exit = await OcrBenchCommand.RunAsync(directory, reader, output, TestContext.Current.CancellationToken);
-                Assert.Equal(0, exit);
-            }
-            catch (OcrUnavailableException error)
-            {
-                Assert.Skip("no local OCR engine on this machine, so the benchmark cannot be run against one: " + error.Message);
-                return;
-            }
+            var exit = await OcrBenchCommand.RunAsync(directory, reader, output, TestContext.Current.CancellationToken);
+            Assert.Equal(0, exit);
 
             var text = output.ToString();
 

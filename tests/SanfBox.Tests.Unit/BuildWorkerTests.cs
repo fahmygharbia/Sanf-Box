@@ -159,12 +159,16 @@ public sealed class BuildWorkerTests
         registry.Start(job.Id, "account-a");
         var buildToken = registry.Token(job.Id);
 
+        // The build says when it has started rather than the test guessing: a fixed sleep is long enough on an idle machine
+        // and too short on a loaded one, which makes a failure that names the machine instead of the code.
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var worker = new BuildWorker(
             queue,
             async (leased, _) =>
             {
                 try
                 {
+                    started.TrySetResult();
                     await Task.Delay(Timeout.InfiniteTimeSpan, buildToken);
                     return null;
                 }
@@ -178,8 +182,7 @@ public sealed class BuildWorkerTests
 
         var running = worker.RunAsync(job, TestContext.Current.CancellationToken);
 
-        // Give the runner a moment to be inside the build, then cancel the way the route does.
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.True(registry.Cancel(job.Id));
 
         await running;
@@ -198,7 +201,15 @@ public sealed class BuildWorkerTests
         var worker = new BuildWorker(queue, (_, _) => Task.FromResult<string?>(null), new Clock(), NullLogger<BuildWorker>.Instance);
 
         await worker.StartAsync(TestContext.Current.CancellationToken);
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+
+        // The worker's loop is the thing being observed, so the test waits for the claim it makes rather than for a
+        // number of milliseconds that happens to be enough on this machine.
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (queue.Kinds.Count == 0 && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
         await worker.StopAsync(TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(queue.Kinds);

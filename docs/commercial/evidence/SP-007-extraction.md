@@ -197,6 +197,13 @@ the code inside it. That is a true measurement of the heuristic, and it is exact
 somebody can re-run rather than an impression. It also says where a real supplier's label differs - a photographed
 package has a dense name line of its own - which is the question the real set answers and this one cannot.
 
+The real-engine case asks the local probe before it draws anything. The reader answers a missing engine by returning
+`ReaderAvailable = false` rather than throwing, so on a machine with no engine the case used to score every field zero and
+read exactly like an engine that found nothing - a failure on any runner that installs no engine, and a pass here. The
+probe is the same check the scanned-PDF case asks, and it now decides whether the case runs: with a `tesseract` whose
+`--list-langs` exits non-zero the case skips and says why, and with the real engine it runs and reads the numbers above.
+Both halves were driven: a shim that refuses makes the case skip, and the real engine makes it pass.
+
 The shape test asserts the command's output rather than the engine's accuracy: the three-image line, the table's header,
 one row per engine, and the two fields the reader extracts by rule. The table of the last real run is written beside it to
 `/tmp/sanfbox-bench-last.txt`, with one line per picture saying what the engine read, because a number without the reading
