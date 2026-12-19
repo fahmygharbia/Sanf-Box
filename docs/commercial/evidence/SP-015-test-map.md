@@ -6,10 +6,10 @@ counts the same thing the documentation guard counts, and the totals are the las
 
 ## The revision
 
-Every number here was measured on `e609d8f` on `execution/commercial-launch`, the tip. The nearest CI run on that branch is
-[50481361955](https://github.com/fahmygharbia/Sanf-Box/actions/runs/50481361955), green in every job, on `ca94725`; the three commits
-since then change a capture script, its workflow and documentation, and none of them touches a test, which is why the totals below are
-still the ones that run describes. They are from a full local run of `e609d8f`; the database cases skip here because this machine has no
+Every number here was measured on `5759035` on `execution/commercial-launch`, the tip. The nearest CI run on that branch is
+[50481361955](https://github.com/fahmygharbia/Sanf-Box/actions/runs/50481361955), green in every job, on `ca94725`; the commits since
+then add the receipts route with its two unit cases and its one database case, the order screen's totals block, a capture entry pair and
+documentation - the last four of which are why the totals below are larger than the run's. They are from a full local run of `e609d8f`; the database cases skip here because this machine has no
 engine, and CI is where they run, which is why the skip count in the table below is large and the one in CI is zero.
 
 ## The suite, as it runs
@@ -37,10 +37,10 @@ The two browser walks are steps in the `Browser walk` job rather than test cases
 
 | Measure | Value |
 |---|---|
-| Test cases | 1228 |
-| Passed | 953 |
+| Test cases | 1232 |
+| Passed | 956 |
 | Failed | 0 |
-| Skipped | 275 |
+| Skipped | 276 |
 
 These totals are what the runner executed, so a `[Theory]` method counts once for every row it carries and the number is larger
 than the per-file column further down. That column counts `[Fact]` cases, because that is what `tools/test-inventory.sh` prints and what
