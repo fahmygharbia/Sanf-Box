@@ -80,6 +80,7 @@ and the ledger row names it. A file that proves two milestones appears under bot
 | `ProviderCredentialStoreTests` | Integration | 4 |
 | `RefusalBodyTests` | Unit | 2 |
 | `SecuritySwitchTests` | Unit | 5 |
+| `StoreHttpCredentialTests` | Unit | 2 |
 
 ### SP-003 - Supplier and source management
 
@@ -151,6 +152,7 @@ and the ledger row names it. A file that proves two milestones appears under bot
 |---|---|---|
 | `FallbackPackCoverageTests` | Sources | 2 |
 | `KeepProductPicturesTests` | Unit | 5 |
+| `OcrBenchmarkOverSyntheticImagesTests` | Images | 2 |
 | `OcrBenchmarkTests` | Unit | 9 |
 | `OcrProbeTests` | Unit | 2 |
 | `PackCoverageTextTests` | Unit | 3 |
@@ -158,6 +160,8 @@ and the ledger row names it. A file that proves two milestones appears under bot
 | `PictureFetchTests` | Unit | 5 |
 | `PicturePriceTests` | Unit | 7 |
 | `PictureReuseTests` | Database | 2 |
+| `ProductNameGuardTests` | Unit | 0 |
+| `ProductNamePlausibilityTests` | Images | 0 |
 | `ProductPictureReaderTests` | Database | 4 |
 | `VisionAcceptanceFixtures` | Sources | 6 |
 | `VisionFieldConfidenceTests` | Sources | 8 |
@@ -176,6 +180,7 @@ and the ledger row names it. A file that proves two milestones appears under bot
 | `ProviderKeyRotationTests` | Sources | 2 |
 | `ProviderModelCatalogueTests` | Sources | 6 |
 | `ProviderUsageDatabaseTests` | Database | 2 |
+| `VisionCheckTests` | Unit | 5 |
 | `VisionOptionsBindingTests` | Unit | 3 |
 
 ### SP-009 - Automated quality, dedup and exception workflow
@@ -184,6 +189,7 @@ and the ledger row names it. A file that proves two milestones appears under bot
 |---|---|---|
 | `DuplicateClustererTests` | Unit | 7 |
 | `EmptyIdentityBuildTests` | Sources | 1 |
+| `HeldOutCommandTests` | Unit | 3 |
 | `OperatorLedgerDatabaseTests` | Database | 2 |
 | `OperatorWorkflowTests` | Unit | 8 |
 | `PackQualityBenchmarkTests` | Sources | 3 |
@@ -224,6 +230,7 @@ and the ledger row names it. A file that proves two milestones appears under bot
 | Test file | Project | Cases |
 |---|---|---|
 | `FontSafeTests` | Unit | 5 |
+| `MerchantMessageTests` | Unit | 0 |
 | `RequestEnumTests` | Unit | 4 |
 | `RtlLayoutTests` | Documents | 5 |
 | `ShellCoverageTests` | Architecture | 7 |
@@ -254,6 +261,7 @@ and the ledger row names it. A file that proves two milestones appears under bot
 
 | Test file | Project | Cases |
 |---|---|---|
+| `OfferPictureRouteTests` | Database | 1 |
 | `PackageDraftDatabaseTests` | Database | 9 |
 | `PackageFormatTests` | Unit | 13 |
 | `PublicationRouteTests` | Database | 8 |
@@ -283,6 +291,7 @@ and the ledger row names it. A file that proves two milestones appears under bot
 | `MigrationParityTests` | Architecture | 5 |
 | `PilotTrialArtefactsTests` | Documents | 1 |
 | `PilotTrialTests` | Database | 3 |
+| `TrialCounterTests` | Unit | 4 |
 
 ### SP-017 - Capacity and cost
 
