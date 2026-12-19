@@ -66,6 +66,32 @@ const routes = [
   // capture job never opens - which is how this one was caught before it shipped unphotographed.
   { name: 'admin-orders', path: '/admin/orders' },
   {
+    // The form with a draft, an amount and a currency in it: the state an operator is in one click before placing an
+    // order, and the one no picture had shown. The build select stays on its own default - "no pack, decided later" -
+    // because a pack exists only after a build, and a capture environment builds none.
+    name: 'admin-orders-filled',
+    path: '/admin/orders',
+    act: async (page) => {
+      // By position, not by label: the labels are Arabic prose that may be reworded, while the order of the form's
+      // controls is the form. The first option is the empty one, so index 1 is the seed's draft.
+      await page.waitForSelector('.form select', { timeout: 20000 });
+      await page.selectOption('.form select >> nth=0', { index: 1 });
+      await page.fill('.form input[type=number]', '4200');
+      await page.fill('.form input[type=text]', 'EGP');
+      await page.waitForTimeout(150);
+    },
+  },
+  {
+    // The refusal: no amount, so the form says what it needs. Nothing is placed, so this photograph costs no row.
+    name: 'admin-orders-refused',
+    path: '/admin/orders',
+    act: async (page) => {
+      await page.waitForSelector('.form select', { timeout: 20000 });
+      await page.getByRole('button', { name: 'سجّل الطلب' }).click();
+      await page.waitForSelector('.state.warn', { timeout: 20000 });
+    },
+  },
+  {
     // The typed product, saved: the write and its sentence, not the empty form.
     name: 'admin-import-product',
     path: '/admin/import?panel=product',

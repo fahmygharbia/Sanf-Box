@@ -106,3 +106,21 @@ dot, so four of them at screen size read as a dash beside the one - a mask that 
 one thing a line about where the money goes must not do. The value is now `حساب ****0001`, which reads as a mask. The
 page was never wrong and the fix is in the fixture, not the screen: a real owner's value is his own configuration and
 the screen prints whatever he sets.
+
+
+## The order form's two states, captured
+
+The acceptance line asks for the form's filled and error states, and the sweep had only ever photographed the empty form.
+Two capture entries now drive them: `admin-orders-filled` picks the seed's draft, types an amount and a currency, and
+photographs the form one click before placing; `admin-orders-refused` places with no amount, waits for the refusal and
+photographs that. Neither writes a row, so the pair costs the capture database nothing.
+
+Both were performed against the real page before being written into the pass, and both behave: the filled form shows the
+chosen draft with its approved price, `4200` and `EGP`; the refused one shows the warning band with
+`الطلب محتاج باقة وسعر وعملة.` and the form still empty. The build select stays on `من غير باك (يتحدد بعدين)` in both,
+because a pack exists only after a build and the capture environment builds none - a limitation of the fixture, not of
+the form, which accepts an order without a pack and takes the pack later.
+
+Two things the pictures show that are not fixed here. The amount field takes Latin digits while the draft's price beside
+it prints Arabic-Indic ones, which is the parked question about number fields and not a decision this file can make. And
+the currency field keeps the code the operator typed until it loses focus, where it prints the mark again.
