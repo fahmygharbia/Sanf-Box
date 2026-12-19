@@ -3244,6 +3244,41 @@ app.MapGet("/api/orders", async (
     return Results.Ok(new { orders = mine.Select(order => PilotOrderViews.Of(order, now)).ToList() });
 }).RequireAuthorization("Admin");
 
+// What the orders took in, what was given back and what was kept, per currency. The acceptance line asks for gross receipts kept
+// separate from refunds, and separate is a shape rather than a sentence: three numbers that a reader can subtract themselves,
+// scoped to the account that asks so one operator's takings are not another's.
+app.MapGet("/api/orders/receipts", async (
+    [FromServices] SanfBox.Application.Publishing.IPilotOrderStore? orders,
+    HttpContext http,
+    CancellationToken cancellationToken) =>
+{
+    if (orders is null)
+    {
+        return Results.Json(new { error = "مفيش قاعدة بيانات متظبطة." }, statusCode: 503);
+    }
+
+    var account = AccountOf(http);
+    if (account is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var mine = await orders.ListAsync(account, cancellationToken).ConfigureAwait(false);
+    var receipts = SanfBox.Domain.Publishing.OrderReceipts.From(mine)
+        .Select(row => new
+        {
+            currency = row.Currency,
+            orders = row.Orders,
+            confirmed = row.Confirmed,
+            gross = row.Gross,
+            refunded = row.Refunded,
+            kept = row.Kept,
+        })
+        .ToList();
+
+    return Results.Ok(new { receipts });
+}).RequireAuthorization("Admin");
+
 // Withdrawing a link. Scoped to the account that published it, and the moment is kept: a package somebody took down is a fact
 // about the sale.
 app.MapPost("/api/publications/{token}/unpublish", async (

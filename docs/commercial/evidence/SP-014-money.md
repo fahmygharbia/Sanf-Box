@@ -86,6 +86,12 @@ own. Each is a column somebody has to decide to keep, and none of them is invent
 
 ## Status
 
-The query above is written against the columns the model snapshot defines and has not been executed, because there is
-no database in the environment that wrote this file. The column list is checkable without one: it is
+The first query now runs in the product: `GET /api/orders/receipts` answers one row per currency with `orders`,
+`confirmed`, `gross`, `refunded` and `kept`, computed by `SanfBox.Domain.Publishing.OrderReceipts` from the account's own
+orders. Gross is what a settlement verified - an order that never settled took nothing - and `kept` is the difference, so a
+refund is never written over the sale it belongs to. `OrderReceiptsTests` proves the three numbers and the per-currency
+split; `PilotOrderRouteTests` proves the route over HTTP in the database job.
+
+The SQL above is still what a person would run against the table itself, and it has not been executed here: there is no
+database in the environment that wrote this file. The column list is checkable without one - it is
 `PostgresSanfBoxDbContextModelSnapshot.cs` for `PilotOrderRow`, which is also what the migration created.

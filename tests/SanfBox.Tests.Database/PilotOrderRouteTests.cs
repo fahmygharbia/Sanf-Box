@@ -397,6 +397,47 @@ public sealed class PilotOrderRouteTests : IAsyncLifetime
             cancellationToken);
         Assert.True(confirm.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden);
     }
+
+    [Fact]
+    public async Task TheReceiptsShowGrossRefundedAndKeptAsThreeSeparateNumbers()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        var kept = await PlaceAsync();
+        var keptPaid = await _owner.PostAsJsonAsync(
+            $"/api/orders/{kept}/confirm",
+            new { settlementReference = "bank-7781", amount = 4200m, verifiedBy = "operator@sanfbox" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, keptPaid.StatusCode);
+
+        var refunded = await PlaceAsync();
+        var refundedPaid = await _owner.PostAsJsonAsync(
+            $"/api/orders/{refunded}/confirm",
+            new { settlementReference = "bank-7782", amount = 4200m, verifiedBy = "operator@sanfbox" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, refundedPaid.StatusCode);
+        var givenBack = await _owner.PostAsJsonAsync(
+            $"/api/orders/{refunded}/refund",
+            new { amount = 1000m, reason = "one carton arrived damaged", by = "operator@sanfbox" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, givenBack.StatusCode);
+
+        // Priced and never settled: it took nothing, so it must not reach the gross.
+        _ = await PlaceAsync();
+
+        var answer = await _owner.GetAsync("/api/orders/receipts", cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        var receipts = await answer.Content.ReadFromJsonAsync<ReceiptsAnswer>(cancellationToken);
+
+        var egp = Assert.Single(receipts!.Receipts);
+        Assert.Equal("EGP", egp.Currency);
+        Assert.Equal(3, egp.Orders);
+        Assert.Equal(1, egp.Confirmed);
+        Assert.Equal(8400m, egp.Gross);
+        Assert.Equal(1000m, egp.Refunded);
+        Assert.Equal(7400m, egp.Kept);
+    }
+
 }
 
 /// <summary>The draft route's answer, of which the order only needs the id.</summary>
@@ -416,6 +457,11 @@ internal sealed record OrderAnswer(
     RefundAnswer? Refund);
 
 internal sealed record OrderListAnswer(List<OrderAnswer> Orders);
+
+/// <summary>The receipts route's answer: one row per currency, with what came in, what went back and what was kept.</summary>
+internal sealed record ReceiptsAnswer(List<ReceiptAnswer> Receipts);
+
+internal sealed record ReceiptAnswer(string Currency, int Orders, int Confirmed, decimal Gross, decimal Refunded, decimal Kept);
 
 /// <summary>The grant route's answer: the buyer's link and when it closes.</summary>
 internal sealed record GrantAnswer(string Reference, string DownloadUrl, DateTimeOffset? IssuedAt, DateTimeOffset? ExpiresAt);
