@@ -72,6 +72,42 @@
 </section>
 
 <section class="card">
+  <h2>الإجماليات</h2>
+  <p class="hint">المحصّل هو اللي اتأكد استلامه، والمردود اللي رجع، والصافي الفرق بينهم. اللي لسه ما اتدفعش مش داخل في المحصّل.</p>
+
+  @if (receipts().length === 0) {
+    <p class="hint empty">مفيش إجماليات لسه. بتبان أول ما أول طلب يتأكد.</p>
+  } @else {
+    <app-table-wrap>
+      <table>
+        <thead>
+          <tr>
+            <th>العملة</th>
+            <th>طلبات</th>
+            <th>مؤكد</th>
+            <th>المحصّل</th>
+            <th>المردود</th>
+            <th>الصافي</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of receipts(); track row.currency) {
+            <tr>
+              <td>{{ currencyMark(row.currency) }}</td>
+              <td>{{ arabicDigits(row.orders) }}</td>
+              <td>{{ arabicDigits(row.confirmed) }}</td>
+              <td>{{ money(row.gross, row.currency) }}</td>
+              <td>{{ money(row.refunded, row.currency) }}</td>
+              <td>{{ money(row.kept, row.currency) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </app-table-wrap>
+  }
+</section>
+
+<section class="card">
   <h2>الطلبات</h2>
 
   @if (loading()) {

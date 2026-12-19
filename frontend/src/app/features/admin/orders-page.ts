@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { FormsModule } from '@angular/forms';
 
 import { ApiError } from '../../core/models';
-import { OrderBuild, OrderDraft, OrderRow, OrdersApi } from '../../core/orders';
-import { money, stamp, currencyMark, currencyCode } from '../../core/format';
+import { OrderBuild, OrderDraft, OrderReceiptRow, OrderRow, OrdersApi } from '../../core/orders';
+import { arabicDigits, money, stamp, currencyMark, currencyCode } from '../../core/format';
 import { TableWrap } from '../../core/table-wrap';
 
 /**
@@ -27,6 +27,7 @@ export class OrdersPage implements OnInit {
   /** A price as this product prints one: Arabic-Indic digits and the currency beside them, the same rule every other screen uses. */
   protected readonly money = money;
   protected readonly orders = signal<OrderRow[]>([]);
+  protected readonly receipts = signal<OrderReceiptRow[]>([]);
   protected readonly drafts = signal<OrderDraft[]>([]);
   protected readonly builds = signal<OrderBuild[]>([]);
   protected readonly loading = signal(true);
@@ -35,6 +36,7 @@ export class OrdersPage implements OnInit {
   protected readonly placing = signal(false);
 
   protected readonly currencyMark = currencyMark;
+  protected readonly arabicDigits = arabicDigits;
   protected readonly currencyCode = currencyCode;
 
   protected readonly chosen = signal<{ draftId: string; packId: string; amount: number | null; currency: string }>({
@@ -56,6 +58,11 @@ export class OrdersPage implements OnInit {
       next: (answer) => {
         this.orders.set(answer.orders);
         this.loading.set(false);
+        // The totals are the server's answer too: this screen never adds money up, it prints what the route returned.
+        this.api.receipts().subscribe({
+          next: (receipts) => this.receipts.set(receipts.receipts),
+          error: () => this.receipts.set([]),
+        });
       },
       // The API answers its refusals as { error }: the screen shows that sentence when there is one.
       error: (failure: { error?: ApiError }) => {

@@ -50,6 +50,16 @@ export interface PlaceOrder {
   packId?: string | null;
 }
 
+/** One currency's takings: what settled, what was given back and the difference. Kept apart so a refund never reads as a discount. */
+export interface OrderReceiptRow {
+  currency: string;
+  orders: number;
+  confirmed: number;
+  gross: number;
+  refunded: number;
+  kept: number;
+}
+
 /**
  * The pilot order routes as the operator's screen sees them. Every rule about an order - what state it is in, whether its download is
  * open, what it costs - is the server's answer; this only asks and shows.
@@ -68,6 +78,11 @@ export class OrdersApi {
 
   drafts(): Observable<OrderDraft[]> {
     return this.http.get<OrderDraft[]>(`${API_BASE}/packages/drafts`);
+  }
+
+  /** The account's takings, one row per currency, answered by the server so the screen never adds money up itself. */
+  receipts(): Observable<{ receipts: OrderReceiptRow[] }> {
+    return this.http.get<{ receipts: OrderReceiptRow[] }>(`${API_BASE}/orders/receipts`);
   }
 
   /** The builds this account may sell from. Account-scoped on the server; a build that is not this account's is never returned. */
