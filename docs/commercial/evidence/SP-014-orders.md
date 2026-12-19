@@ -80,3 +80,15 @@ here.
 One answer, and it is the owner's: which of the amounts the pilot order records are fees and which are costs, and whether a refund is a
 negative receipt or a separate line. The acceptance line names gross receipts separate from fees, costs and refunds, and nothing computes
 that split today. Nothing else in this row is open.
+
+
+## What the buyer's page can show, field by field
+
+The page is drawn from one answer, `GET /api/orders/page/{token}`, and `RouteShapes.OrderPage` decides what is in it: the
+order's reference, its state, the amount and currency, the delivered file's name, whether the file is ready, whether the
+download is open, when it was spent, when it closes, and the two configured values - where the money goes and who to ask.
+
+Nothing else travels. There is no supplier name, no cost, no draft or pack identifier, no account, and no internal id of
+any kind, so the question "does the buyer see something they should not" is answered by the shape rather than by reading
+a picture and hoping the angle was right. A field added to that record is a field a stranger sees, which is why it is one
+function and not an anonymous object built at the route.
