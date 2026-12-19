@@ -311,9 +311,10 @@ with cases of their own:
 
 ## Scripts a document invokes directly
 
-A command written in a document has to work when a reader copies it. Three scripts are invoked directly rather than through an
-interpreter, and each is executable in git rather than only in somebody's working tree: `tools/test-inventory.sh` and
-`tools/capture-counts.sh` at 100755, `tools/check-evidence-counts.sh` already at 100755. The check is `git ls-tree -r HEAD tools`, which
+A command written in a document has to work when a reader copies it. Four scripts are invoked directly rather than through an
+interpreter, and each is executable in git rather than only in somebody's working tree: `tools/test-inventory.sh`,
+`tools/capture-counts.sh` and `tools/check-evidence-counts.sh` at 100755, and `tools/held-out.sh`, which this file's own check caught
+carrying the mode of a plain file while the evidence named it as a script a person runs. The check is `git ls-tree -r HEAD tools`, which
 reports the mode the commit carries - a `chmod +x` in a working tree does not travel with the commit, and a document that tells a reader
 to run a script that answers "permission denied" is worse than one that says nothing. The scripts under `tools/a11y/`, `tools/e2e/` and
 `tools/capture/` stay 100644 on purpose: every document invokes those through `node`, so their mode is not part of the instruction.
