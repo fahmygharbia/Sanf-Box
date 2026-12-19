@@ -390,6 +390,11 @@ input::placeholder {
   width: 22px;
   height: 22px;
 }
+/* A native checkbox keeps its keyboard behaviour and everything a screen reader needs, and takes the palette rather than the
+   browser's own blue: on a page of the product's controls it was the one element that looked like it came from somewhere else. */
+input[type='checkbox'] {
+  accent-color: var(--brand);
+}
 
 button,
 .primary {
