@@ -6,7 +6,7 @@ counts the same thing the documentation guard counts, and the totals are the las
 
 ## The revision
 
-Every number here was measured on `5759035` on `execution/commercial-launch`, the tip. The nearest CI run on that branch is
+Every number here was measured on `22c227b` on `execution/commercial-launch`, the tip. The nearest CI run on that branch is
 [50481361955](https://github.com/fahmygharbia/Sanf-Box/actions/runs/50481361955), green in every job, on `ca94725`; the commits since
 then add the receipts route with its two unit cases and its one database case, the order screen's totals block, a capture entry pair and
 documentation - the last four of which are why the totals below are larger than the run's. They are from a full local run of `e609d8f`; the database cases skip here because this machine has no
@@ -37,8 +37,8 @@ The two browser walks are steps in the `Browser walk` job rather than test cases
 
 | Measure | Value |
 |---|---|
-| Test cases | 1232 |
-| Passed | 956 |
+| Test cases | 1233 |
+| Passed | 957 |
 | Failed | 0 |
 | Skipped | 276 |
 
