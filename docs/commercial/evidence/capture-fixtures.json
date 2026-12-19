@@ -197,6 +197,14 @@
       "downloadExpiresAt",
       "moneyDestination",
       "supportAddress"
+    ],
+    "/api/orders/receipts": [
+      "currency",
+      "orders",
+      "confirmed",
+      "gross",
+      "refunded",
+      "kept"
     ]
   }
 }

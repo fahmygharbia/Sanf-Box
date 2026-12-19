@@ -3264,17 +3264,7 @@ app.MapGet("/api/orders/receipts", async (
     }
 
     var mine = await orders.ListAsync(account, cancellationToken).ConfigureAwait(false);
-    var receipts = SanfBox.Domain.Publishing.OrderReceipts.From(mine)
-        .Select(row => new
-        {
-            currency = row.Currency,
-            orders = row.Orders,
-            confirmed = row.Confirmed,
-            gross = row.Gross,
-            refunded = row.Refunded,
-            kept = row.Kept,
-        })
-        .ToList();
+    var receipts = PilotOrderViews.Receipts(SanfBox.Domain.Publishing.OrderReceipts.From(mine));
 
     return Results.Ok(new { receipts });
 }).RequireAuthorization("Admin");
@@ -4774,6 +4764,21 @@ internal sealed record RefundOrderModel(decimal? Amount, string? Reason, string?
 /// </summary>
 internal static class PilotOrderViews
 {
+    /// <summary>
+    /// One receipts row as the route answers it: what came in, what went back and the difference, per currency. A screen prints
+    /// these rather than adding money up itself, so the figures on it cannot disagree with the orders listed beside them.
+    /// </summary>
+    internal static IReadOnlyList<object> Receipts(IEnumerable<SanfBox.Domain.Publishing.CurrencyReceipts> rows) =>
+        rows.Select(row => (object)new
+        {
+            currency = row.Currency,
+            orders = row.Orders,
+            confirmed = row.Confirmed,
+            gross = row.Gross,
+            refunded = row.Refunded,
+            kept = row.Kept,
+        }).ToList();
+
     internal static object Of(SanfBox.Domain.Publishing.PilotOrder order, DateTimeOffset now) => new
     {
         reference = order.Reference,

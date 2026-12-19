@@ -357,6 +357,16 @@ public sealed class RouteShapeTests
     }
 
     [Fact]
+    public void TheReceiptsRowCarriesExactlyWhatTheCaptureFixtureServes()
+    {
+        // What the order screen prints above its table: what came in, what went back and the difference. A field added to this
+        // record is a figure an operator reads, so the shape is pinned here beside the route that answers it.
+        var row = new SanfBox.Domain.Publishing.CurrencyReceipts("EGP", 3, 1, 8400m, 1000m);
+
+        AssertSameKeys("/api/orders/receipts", global::PilotOrderViews.Receipts([row])[0]);
+    }
+
+    [Fact]
     public void TheContactsAnswerCarriesExactlyWhatTheCaptureFixtureServes()
     {
         AssertSameKeys(
