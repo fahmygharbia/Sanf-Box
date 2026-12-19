@@ -132,7 +132,7 @@
               <td>{{ price(row) }}</td>
               <td>
                 @if (row.stock === 'Known' && row.stockQuantity !== null) {
-                  {{ row.stockQuantity }}
+                  {{ arabicDigits(row.stockQuantity) }}
                 } @else if (row.stock === 'Known') {
                   متاح
                 } @else {
@@ -213,7 +213,7 @@
                   @for (row of compared(); track row.offerId) {
                     <td>
                       @if (row.stock === 'Known' && row.stockQuantity !== null) {
-                        {{ row.stockQuantity }}
+                        {{ arabicDigits(row.stockQuantity) }}
                       } @else if (row.stock === 'Known') {
                         متاح
                       } @else {

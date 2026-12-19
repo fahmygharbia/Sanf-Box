@@ -45,7 +45,7 @@
         <select [value]="chosen().packId" (change)="chooseBuild($any($event.target).value)">
           <option value="">من غير باك (يتحدد بعدين)</option>
           @for (build of builds(); track build.id) {
-            <option [value]="build.id">{{ build.value }} — {{ stamp(build.builtAt) }} — {{ build.productCount }} صف</option>
+            <option [value]="build.id">{{ build.value }} — {{ stamp(build.builtAt) }} — {{ arabicDigits(build.productCount) }} صف</option>
           }
         </select>
       </label>
