@@ -164,7 +164,7 @@
         <h2>المقارنة</h2>
         @if (missing().length > 0) {
           <p class="hint warn" role="status">
-            {{ missing().length }} من الصفوف اللي اخترتها مش موجودة في حسابك، فمش في المقارنة.
+            {{ arabicDigits(missing().length) }} من الصفوف اللي اخترتها مش موجودة في حسابك، فمش في المقارنة.
           </p>
         }
         @if (compared().length > 0) {
