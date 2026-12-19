@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { PackApi } from '../../core/api';
 import { dateOnly } from '../../core/format';
 import { ApiError, ProviderCredential, ProviderModel } from '../../core/models';
+import { DialogComponent } from '../../shared/dialog';
 
 interface ProviderRow {
   provider: string;
@@ -21,7 +22,7 @@ interface ProviderRow {
  */
 @Component({
   selector: 'app-admin-page',
-  imports: [FormsModule],
+  imports: [DialogComponent, FormsModule],
   templateUrl: './admin-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

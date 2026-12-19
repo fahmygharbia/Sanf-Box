@@ -89,8 +89,7 @@
 </section>
 
 @if (replaceOpen()) {
-  <div class="modal-backdrop" (click)="cancelReplace()">
-    <div class="modal card" (click)="$event.stopPropagation()">
+  <sb-dialog (dismiss)="cancelReplace()">
       <span class="modal-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24">
           <circle cx="8.5" cy="12" r="3.6" />
@@ -123,6 +122,5 @@
         <button class="danger" type="button" (click)="confirmReplace()">استبدل المفتاح</button>
         <button class="ghost" type="button" (click)="cancelReplace()">سيبها</button>
       </div>
-    </div>
-  </div>
+  </sb-dialog>
 }

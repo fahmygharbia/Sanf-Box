@@ -7,6 +7,7 @@ import { arabicDigits, money, stamp } from '../../core/format';
 import { contactKindWords } from '../../core/contact-words';
 import { SupplierContactRow, SuppliersApi } from '../../core/suppliers';
 import { TableWrap } from '../../core/table-wrap';
+import { DialogComponent } from '../../shared/dialog';
 
 /**
  * The results screen: the account's own offers, narrowed by the filters above the table.
@@ -18,7 +19,7 @@ import { TableWrap } from '../../core/table-wrap';
  */
 @Component({
   selector: 'app-results-page',
-  imports: [FormsModule, TableWrap],
+  imports: [DialogComponent, FormsModule, TableWrap],
   templateUrl: './results-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

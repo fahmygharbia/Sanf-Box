@@ -56,8 +56,7 @@
 </section>
 
 @if (formOpen()) {
-  <div class="modal-backdrop" (click)="closeForm()">
-    <div class="modal card" (click)="$event.stopPropagation()">
+  <sb-dialog (dismiss)="closeForm()">
       <span class="modal-icon" aria-hidden="true">✈</span>
       <h2>{{ editing() ? 'عدّل المورد' : 'ضيف مورد جديد' }}</h2>
 
@@ -101,13 +100,11 @@
         <button class="primary" type="button" (click)="save()">{{ editing() ? 'احفظ' : 'ضيف المورد' }}</button>
         <button class="ghost" type="button" (click)="closeForm()">سيبها</button>
       </div>
-    </div>
-  </div>
+  </sb-dialog>
 }
 
 @if (removeOpen()) {
-  <div class="modal-backdrop" (click)="cancelRemove()">
-    <div class="modal card" (click)="$event.stopPropagation()">
+  <sb-dialog (dismiss)="cancelRemove()">
       <span class="modal-icon danger" aria-hidden="true">⚠</span>
       <h2>تشيل مورد {{ removing()?.title }}؟</h2>
       <p class="hint">
@@ -118,13 +115,11 @@
         <button class="danger" type="button" (click)="confirmRemove()">شيل المورد</button>
         <button class="ghost" type="button" (click)="cancelRemove()">سيبها</button>
       </div>
-    </div>
-  </div>
+  </sb-dialog>
 }
 
 @if (contactsOpen()) {
-  <div class="modal-backdrop" (click)="closeContacts()">
-    <div class="modal card" (click)="$event.stopPropagation()">
+  <sb-dialog (dismiss)="closeContacts()">
       <h2>جهات الاتصال — {{ contactsFor()?.title }}</h2>
 
       <div class="contact-form">
@@ -177,6 +172,5 @@
       <div class="actions">
         <button class="ghost" type="button" (click)="closeContacts()">اقفل</button>
       </div>
-    </div>
-  </div>
+  </sb-dialog>
 }

@@ -6,6 +6,7 @@ import { dateOnly } from '../../core/format';
 import { ApiError } from '../../core/models';
 import { Supplier, SupplierContactRow, SupplierKind, SuppliersApi } from '../../core/suppliers';
 import { TableWrap } from '../../core/table-wrap';
+import { DialogComponent } from '../../shared/dialog';
 
 /**
  * The admin suppliers screen: a button, a full table, and a modal for adding or editing. A form never
@@ -13,7 +14,7 @@ import { TableWrap } from '../../core/table-wrap';
  */
 @Component({
   selector: 'app-suppliers-admin-page',
-  imports: [FormsModule, TableWrap],
+  imports: [DialogComponent, FormsModule, TableWrap],
   templateUrl: './suppliers-admin-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

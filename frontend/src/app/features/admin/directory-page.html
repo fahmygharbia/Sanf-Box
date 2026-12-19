@@ -99,8 +99,7 @@
 </section>
 
 @if (asking(); as row) {
-  <div class="modal-backdrop" (click)="close()">
-    <div class="modal card" (click)="$event.stopPropagation()">
+  <sb-dialog (dismiss)="close()">
       <h2>
         @if (askingSource(); as source) {
           تغيير حالة {{ kindLabel(source.kind) }}
@@ -119,13 +118,11 @@
         <button class="primary" type="button" (click)="confirm()">أكد</button>
         <button class="ghost" type="button" (click)="close()">إلغاء</button>
       </div>
-    </div>
-  </div>
+  </sb-dialog>
 }
 
 @if (trailFor(); as row) {
-  <div class="modal-backdrop" (click)="closeTrail()">
-    <div class="modal card" (click)="$event.stopPropagation()">
+  <sb-dialog (dismiss)="closeTrail()">
       <h2>سجل التغييرات — {{ row.title }}</h2>
       @if (trail().length === 0) {
         <p class="hint empty">مفيش تغييرات مسجلة.</p>
@@ -142,6 +139,5 @@
         </ul>
       }
       <button class="ghost" type="button" (click)="closeTrail()">اقفل</button>
-    </div>
-  </div>
+  </sb-dialog>
 }

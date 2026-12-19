@@ -7,6 +7,7 @@ import { ContactsApi, SupplierContactsView } from '../../core/contacts';
 import { arabicDigits } from '../../core/format';
 import { ApiError, PackSummary } from '../../core/models';
 import { Supplier, SupplierKind, SuppliersApi } from '../../core/suppliers';
+import { DialogComponent } from '../../shared/dialog';
 
 /**
  * The suppliers screen: two tabs, a search, and a card per supplier. Reading is open to any allowed
@@ -14,7 +15,7 @@ import { Supplier, SupplierKind, SuppliersApi } from '../../core/suppliers';
  */
 @Component({
   selector: 'app-suppliers-page',
-  imports: [FormsModule],
+  imports: [DialogComponent, FormsModule],
   templateUrl: './suppliers-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

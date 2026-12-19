@@ -8,6 +8,7 @@ import { arabicDigits, dateOnly, latinDigits, stamp, megabytes, cacheReader } fr
 type BulkAction = 'revoke' | 'delete' | 'allowance';
 import { AccountRow, ApiError } from '../../core/models';
 import { TableWrap } from '../../core/table-wrap';
+import { DialogComponent } from '../../shared/dialog';
 
 /**
  * The access screen: who may sign in, what they may do, and how many tries they have left. A form is
@@ -15,7 +16,7 @@ import { TableWrap } from '../../core/table-wrap';
  */
 @Component({
   selector: 'app-access-page',
-  imports: [FormsModule, TableWrap],
+  imports: [DialogComponent, FormsModule, TableWrap],
   templateUrl: './access-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

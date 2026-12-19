@@ -250,8 +250,7 @@
 </section>
 
 @if (viewing(); as row) {
-  <div class="modal-backdrop" (click)="closePicture()">
-    <div class="modal card viewer" (click)="$event.stopPropagation()" role="dialog" aria-label="صورة المنتج">
+  <sb-dialog (dismiss)="closePicture()" cardClass="viewer" role="dialog" ariaLabel="صورة المنتج">
       <h2>{{ row.title || row.sku || row.offerId }}</h2>
 
       @if (pictureFailed()) {
@@ -271,13 +270,11 @@
         }
         <button class="primary" type="button" (click)="closePicture()">اقفل</button>
       </div>
-    </div>
-  </div>
+  </sb-dialog>
 }
 
 @if (contacting(); as row) {
-  <div class="modal-backdrop" (click)="closeContact()">
-    <div class="modal card" (click)="$event.stopPropagation()" role="dialog" aria-label="مراسلة المورد">
+  <sb-dialog (dismiss)="closeContact()" role="dialog" ariaLabel="مراسلة المورد">
       <h2>مراسلة المورد — {{ row.title || row.sku || row.offerId }}</h2>
 
       <label>
@@ -315,6 +312,5 @@
       <div class="actions">
         <button class="primary" type="button" (click)="closeContact()">اقفل</button>
       </div>
-    </div>
-  </div>
+  </sb-dialog>
 }

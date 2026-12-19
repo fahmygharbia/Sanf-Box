@@ -135,8 +135,7 @@
 </section>
 
 @if (downloadOpen()) {
-  <div class="modal-backdrop" (click)="cancelDownload()">
-    <div class="modal card" (click)="$event.stopPropagation()">
+  <sb-dialog (dismiss)="cancelDownload()">
       <span class="modal-icon" aria-hidden="true">⬇</span>
       <h2>تنزيل بيانات {{ downloading()?.title }}؟</h2>
       <p class="hint">
@@ -151,6 +150,5 @@
         <button class="primary" type="button" (click)="confirmDownload()">نزّل</button>
         <button class="ghost" type="button" (click)="cancelDownload()">سيبها</button>
       </div>
-    </div>
-  </div>
+  </sb-dialog>
 }

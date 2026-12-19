@@ -225,8 +225,7 @@
 </section>
 
 @if (bulk(); as pending) {
-  <div class="modal-backdrop" (click)="cancelBulk()">
-    <div class="modal card" (click)="$event.stopPropagation()">
+  <sb-dialog (dismiss)="cancelBulk()">
       <span class="modal-icon" [class.danger]="pending.action === 'delete'" aria-hidden="true">
         @if (pending.action === 'delete') {
           ⚠
@@ -289,13 +288,11 @@
         </button>
         <button class="ghost" type="button" (click)="cancelBulk()">سيبها</button>
       </div>
-    </div>
-  </div>
+  </sb-dialog>
 }
 
 @if (rowConfirm(); as pending) {
-  <div class="modal-backdrop" (click)="cancelRow()">
-    <div class="modal card" (click)="$event.stopPropagation()">
+  <sb-dialog (dismiss)="cancelRow()">
       <span class="modal-icon" aria-hidden="true">
         @if (pending.action === 'reset') {
           <svg viewBox="0 0 24 24">
@@ -339,13 +336,11 @@
         }
         <button class="ghost" type="button" (click)="cancelRow()">سيبها</button>
       </div>
-    </div>
-  </div>
+  </sb-dialog>
 }
 
 @if (modalOpen()) {
-  <div class="modal-backdrop" (click)="closeModal()">
-    <div class="modal card" (click)="$event.stopPropagation()">
+  <sb-dialog (dismiss)="closeModal()">
       <span class="modal-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24">
           <circle cx="12" cy="8" r="3.4" />
@@ -382,6 +377,5 @@
         <button class="primary" type="button" (click)="add()">ضيف الإيميل</button>
         <button class="ghost" type="button" (click)="closeModal()">سيبها</button>
       </div>
-    </div>
-  </div>
+  </sb-dialog>
 }
