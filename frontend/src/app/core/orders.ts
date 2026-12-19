@@ -80,6 +80,21 @@ export class OrdersApi {
     return this.http.get<OrderDraft[]>(`${API_BASE}/packages/drafts`);
   }
 
+  /** Recording the payment somebody verified by hand. The route refuses an amount that is not the price. */
+  confirm(reference: string, settlement: { settlementReference: string; amount: number; verifiedBy: string }): Observable<OrderRow> {
+    return this.http.post<OrderRow>(`${API_BASE}/orders/${encodeURIComponent(reference)}/confirm`, settlement);
+  }
+
+  /** Ending an order that will not be paid. Terminal: a rejected order can never be confirmed. */
+  reject(reference: string, reason: string): Observable<OrderRow> {
+    return this.http.post<OrderRow>(`${API_BASE}/orders/${encodeURIComponent(reference)}/reject`, { reason });
+  }
+
+  /** Giving the money back. Terminal: it closes the download and cannot be undone. */
+  refund(reference: string, refund: { amount: number; reason: string; by: string }): Observable<OrderRow> {
+    return this.http.post<OrderRow>(`${API_BASE}/orders/${encodeURIComponent(reference)}/refund`, refund);
+  }
+
   /** The account's takings, one row per currency, answered by the server so the screen never adds money up itself. */
   receipts(): Observable<{ receipts: OrderReceiptRow[] }> {
     return this.http.get<{ receipts: OrderReceiptRow[] }>(`${API_BASE}/orders/receipts`);

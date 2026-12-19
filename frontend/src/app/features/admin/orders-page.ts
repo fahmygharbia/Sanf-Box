@@ -5,6 +5,7 @@ import { ApiError } from '../../core/models';
 import { OrderBuild, OrderDraft, OrderReceiptRow, OrderRow, OrdersApi } from '../../core/orders';
 import { arabicDigits, money, stamp, currencyMark, currencyCode } from '../../core/format';
 import { TableWrap } from '../../core/table-wrap';
+import { DialogComponent } from '../../shared/dialog';
 
 /**
  * The pilot order screen: pick the package version being sold, pick the build it carries, type the amount, and place the order.
@@ -16,7 +17,7 @@ import { TableWrap } from '../../core/table-wrap';
 @Component({
   selector: 'app-orders-page',
   templateUrl: './orders-page.html',
-  imports: [FormsModule, TableWrap],
+  imports: [FormsModule, TableWrap, DialogComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OrdersPage implements OnInit {
@@ -38,6 +39,14 @@ export class OrdersPage implements OnInit {
   protected readonly currencyMark = currencyMark;
   protected readonly arabicDigits = arabicDigits;
   protected readonly currencyCode = currencyCode;
+
+  /** The order whose ending is being confirmed, and what the operator has typed so far. */
+  protected readonly pending = signal<{ kind: 'confirm' | 'reject' | 'refund'; order: OrderRow } | null>(null);
+  protected readonly acting = signal(false);
+  protected readonly settlement = signal('');
+  protected readonly verifiedBy = signal('');
+  protected readonly reason = signal('');
+  protected readonly amount = signal<number | null>(null);
 
   protected readonly chosen = signal<{ draftId: string; packId: string; amount: number | null; currency: string }>({
     draftId: '',
@@ -152,4 +161,77 @@ export class OrdersPage implements OnInit {
         return 'مستني التأكيد';
     }
   }
+
+  /** Confirming, refusing or refunding: the screen asks first, because none of the three can be undone. */
+  protected ask(kind: 'confirm' | 'reject' | 'refund', order: OrderRow): void {
+    this.error.set('');
+    this.notice.set('');
+    this.settlement.set('');
+    this.verifiedBy.set('');
+    this.reason.set('');
+    this.amount.set(order.amount);
+    this.pending.set({ kind, order });
+  }
+
+  protected closeDialog(): void {
+    this.pending.set(null);
+  }
+
+  protected act(): void {
+    const pending = this.pending();
+    if (!pending || this.acting()) {
+      return;
+    }
+
+    const reference = pending.order.reference;
+    this.acting.set(true);
+    this.error.set('');
+
+    const done = {
+      next: (order: OrderRow) => {
+        this.acting.set(false);
+        this.pending.set(null);
+        this.notice.set(this.doneWords(pending.kind, order));
+        this.load();
+      },
+      error: (failure: { error?: ApiError }) => {
+        this.acting.set(false);
+        this.error.set(failure?.error?.error ?? 'الحاجة دي مأسجلتش. جرّب تاني.');
+      },
+    };
+
+    if (pending.kind === 'confirm') {
+      this.api
+        .confirm(reference, {
+          settlementReference: this.settlement().trim(),
+          amount: this.amount() ?? 0,
+          verifiedBy: this.verifiedBy().trim(),
+        })
+        .subscribe(done);
+      return;
+    }
+
+    if (pending.kind === 'reject') {
+      this.api.reject(reference, this.reason().trim()).subscribe(done);
+      return;
+    }
+
+    this.api
+      .refund(reference, { amount: this.amount() ?? 0, reason: this.reason().trim(), by: this.verifiedBy().trim() })
+      .subscribe(done);
+  }
+
+  /** What the screen says once the server has answered, in the buyer's and the operator's terms rather than the state's name. */
+  private doneWords(kind: 'confirm' | 'reject' | 'refund', order: OrderRow): string {
+    if (kind === 'confirm') {
+      return `الطلب ${order.reference} اتأكد، والتنزيل اتفتح للمشتري.`;
+    }
+
+    if (kind === 'reject') {
+      return `الطلب ${order.reference} اترفض، ومش هيتأكد تاني.`;
+    }
+
+    return `الطلب ${order.reference} اترد، والتنزيل اتقفل.`;
+  }
+
 }

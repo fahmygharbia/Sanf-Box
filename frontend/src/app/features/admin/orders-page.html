@@ -123,6 +123,7 @@
             <th>الحالة</th>
             <th>النسخة</th>
             <th>التحميل</th>
+            <th>الإجراء</th>
           </tr>
         </thead>
         <tbody>
@@ -136,10 +137,78 @@
               <td>{{ stateWords(order.state) }}</td>
               <td>{{ order.version }}</td>
               <td>{{ order.canDownload ? 'مفتوح' : 'مقفول' }}</td>
+              <td class="row-actions">
+                @if (order.state === 'Pending') {
+                  <button class="ghost" type="button" (click)="ask('confirm', order)" [disabled]="acting()">أكّد الدفع</button>
+                  <button class="ghost" type="button" (click)="ask('reject', order)" [disabled]="acting()">ارفض</button>
+                } @else if (order.state === 'Confirmed') {
+                  <button class="ghost" type="button" (click)="ask('refund', order)" [disabled]="acting()">رد المبلغ</button>
+                }
+              </td>
             </tr>
           }
         </tbody>
       </table>
     </app-table-wrap>
   }
+
+@if (pending(); as action) {
+  <sb-dialog (dismiss)="closeDialog()">
+    @if (action.kind === 'confirm') {
+      <h2>تأكيد دفع {{ action.order.reference }}؟</h2>
+      <p class="hint">
+        التأكيد بيفتح التنزيل للمشتري وبيبدأ نافذة التلاتين يوم. مش هينفع ترجّع الطلب لـ«مستني التأكيد» بعد كده، والحاجة الوحيدة اللي
+        تفضل قدامك هي رد المبلغ.
+      </p>
+    } @else if (action.kind === 'reject') {
+      <h2>رفض {{ action.order.reference }}؟</h2>
+      <p class="hint warn-text">الرفض نهائي: الطلب المرفوض مش هينفع يتأكد بعد كده. اكتب السبب، لأنه بيفضل على الطلب.</p>
+    } @else {
+      <h2>رد مبلغ {{ action.order.reference }}؟</h2>
+      <p class="hint warn-text">
+        الرد نهائي ومش هينفع يترجع، وبيقفل تنزيل المشتري على طول - حتى لو لسه فيه وقت باقي في النافذة.
+      </p>
+    }
+
+    @if (action.kind !== 'reject') {
+      <label>
+        <span>المبلغ</span>
+        <input type="number" min="0" step="0.01" [value]="amount() ?? ''" (input)="amount.set($any($event.target).value === '' ? null : +$any($event.target).value)" />
+      </label>
+    }
+
+    @if (action.kind === 'confirm') {
+      <label>
+        <span>مرجع التحويل</span>
+        <input type="text" [value]="settlement()" (input)="settlement.set($any($event.target).value)" />
+      </label>
+    }
+
+    @if (action.kind === 'reject' || action.kind === 'refund') {
+      <label>
+        <span>السبب</span>
+        <input type="text" [value]="reason()" (input)="reason.set($any($event.target).value)" />
+      </label>
+    }
+
+    @if (action.kind === 'confirm') {
+      <label>
+        <span>اللي أكّد</span>
+        <input type="text" [value]="verifiedBy()" (input)="verifiedBy.set($any($event.target).value)" />
+      </label>
+    } @else if (action.kind === 'refund') {
+      <label>
+        <span>اللي رد</span>
+        <input type="text" [value]="verifiedBy()" (input)="verifiedBy.set($any($event.target).value)" />
+      </label>
+    }
+
+    <div class="actions">
+      <button class="primary" type="button" (click)="act()" [disabled]="acting()">
+        @if (action.kind === 'confirm') { أكّد الدفع } @else if (action.kind === 'reject') { ارفض الطلب } @else { رد المبلغ }
+      </button>
+      <button class="ghost" type="button" (click)="closeDialog()" [disabled]="acting()">سيبها</button>
+    </div>
+  </sb-dialog>
+}
 </section>
