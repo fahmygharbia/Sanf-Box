@@ -92,3 +92,17 @@ Nothing else travels. There is no supplier name, no cost, no draft or pack ident
 any kind, so the question "does the buyer see something they should not" is answered by the shape rather than by reading
 a picture and hoping the angle was right. A field added to that record is a field a stranger sees, which is why it is one
 function and not an anonymous object built at the route.
+
+
+## The money line, read rather than guessed at
+
+The buyer's page prints `moneyDestination` exactly as the owner configured it, and the hop is short enough to check
+end to end: `PilotSettings.FromConfiguration` reads `Pilot:MoneyDestination`, `RouteShapes.OrderPage` puts it in the
+answer unchanged, and the screen prints it with `{{ order.moneyDestination }}`. No formatter, no digit conversion, no
+template that could drop part of it.
+
+What looked like a lost account was the capture environment's own value: `حساب ٠٠٠١`. Zero in Arabic-Indic numerals is a
+dot, so four of them at screen size read as a dash beside the one - a mask that looks like a broken number, which is the
+one thing a line about where the money goes must not do. The value is now `حساب ****0001`, which reads as a mask. The
+page was never wrong and the fix is in the fixture, not the screen: a real owner's value is his own configuration and
+the screen prints whatever he sets.

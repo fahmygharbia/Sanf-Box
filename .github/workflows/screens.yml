@@ -104,7 +104,9 @@ jobs:
           # The buyer's page prints where the money goes and who to contact, and issuing a link refuses while either is unset. These
           # are the capture environment's invented values - the owner's real ones are configuration in his deployment, never in the
           # repository - so the screen can be photographed without anybody shipping a placeholder as if it were real.
-          export Pilot__MoneyDestination="بنك تجريبي — حساب ٠٠٠١ (بيانات عرض)"
+          # Latin digits with a mask, not Arabic-Indic: zero in Arabic-Indic numerals is a dot, so "٠٠٠١" reads at screen
+          # size like a number that lost its digits. A mask has to look like a mask.
+          export Pilot__MoneyDestination="بنك تجريبي — حساب ****0001 (بيانات عرض)"
           export Pilot__SupportAddress="support@sample-supplier.example"
           # The capture environment seeds one order whose payment was verified in the past, so the closed window is photographed
           # rather than described. Absent everywhere else, which is what makes the route answer 404 there.
