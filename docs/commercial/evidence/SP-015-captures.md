@@ -17,6 +17,8 @@ Arabic-Indic numerals at 15px are small enough that a digit's position within th
 measurement is the payload or the DOM. Before a number in a picture changes anything, print the value the stub or the route actually sends beside
 the digits the picture shows. Two of the defects reported this way did not exist; one of the two was a range bound.
 
+**What a read is here, so the counts are not read as a sweep.** The owner reads the widths and themes where a defect actually shows - the 1440 light set, and a phone-width page where the layout is the risk - and not all of them. A row says read when somebody looked at that picture; a row that is unread is not an accusation and a row that is read is not a claim that the rest are fine. The counts below say how many are left, and they are the honest size of what nobody has looked at.
+
 A rule about numbers, so a grep has something to test against: **a quantity is Arabic-Indic, an identifier is Latin.** The test is how a person
 reads the number - "how many" goes through `arabicDigits`, "which one" stays as it came. Counts, prices, sizes, attempts and hours are
 quantities. Order references, SKUs, product codes, versions, tokens and account ids are identifiers: they are read off the screen and typed
@@ -133,6 +135,7 @@ Eight pictures named `admin-<screen>-1440-light.png`, taken in the same run.
 | `/admin/email/template` | 1440 | light | yes | yes - `/api/email/template` | yes | read at 1440: subject, body and button label as three fields with the preview beside them, the four placeholders as chips each spelled out in Arabic (اسم اللي هيوصله الإيميل, لينك إعادة التعيين, مدة صلاحية اللينك, إيميله), and احفظ القالب at the end. The preview shows `{{name}}` and `{{link}}` literally rather than filled with sample values, which is what a template editor does before it has data - recorded, not changed |
 | `/p/{token}` | 1440 | light | yes | yes - `/api/published/{token}` | yes | read at 1440: the code gate first (an input and افتح الباقة), then the package - النسخة 7 in Latin digits, the publish date, the expiry and the approved price in one bar, then the rows with the code in `dir="ltr"` and prices in Arabic-Indic. The facts bar used to stretch the card with its four pairs packed at one end, which read as an empty field; it hugs its content now |
 | `/o/{token}` | 1440 | light | yes | yes - `/api/orders/page/{token}` | yes | read at 1440: the reference, the amount in Latin with the currency, مدفوع ومتأكد, the download window, the file name, نزّل الباقة, then where the money goes and who to ask. The stub first sent a state called Paid that the page does not know, so the page said مستني التأكيد for a paid order - the stub was wrong, not the page, and it sends Confirmed now |
+| `/o/{token}` | 390 | light | yes | yes - `/api/orders/page/{token}` | yes | read by the owner at 390 light from the run on 15acadd: the receipt holds at phone width - the reference, ٤٬٢٠٠ ج.م, the download button and the sentence under it, and the destination row reading بنك تجريبي — حساب ****0001 (بيانات عرض) with the support address. Nothing clipped, nothing overlapping |
 
 ## The counts, read from the table
 
