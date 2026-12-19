@@ -182,3 +182,22 @@ Everything else the plan's acceptance list names: the evidence-based image price
 that asks for both, variants, the caption before and after the pictures, the collage, the unfetchable picture, the refused
 group beside an answered one, the repeated picture counted once and downloaded once, and the OCR benchmark with its paid
 comparison behind a flag that was not run.
+
+## The benchmark's shape, proved on three synthetic labels
+
+The harness was built but never driven end to end by anything that runs on every machine, so its shape was a claim rather
+than a fact. Two tests now drive it. `OcrBenchmarkOverSyntheticImagesTests` draws three labels - a name, a code and a price
+in the corner - writes the manifest that says what a person reads in each, and runs the command twice: once with a stub
+reader, so the plumbing is proved with no engine installed, and once with the real local engine.
+
+What the real engine read on those three labels: the code 3 of 3 and the corner price 3 of 3, and the name 0 of 3. The
+name is not a defect in the harness. The reader takes the longest line as the product name, and the local engine's
+segmentation reads a sparse synthetic label as one line - "40 SHAMPOO COCONUT SKU-1040" - so the name it returns carries
+the code inside it. That is a true measurement of the heuristic, and it is exactly what the benchmark is for: a number
+somebody can re-run rather than an impression. It also says where a real supplier's label differs - a photographed
+package has a dense name line of its own - which is the question the real set answers and this one cannot.
+
+The shape test asserts the command's output rather than the engine's accuracy: the three-image line, the table's header,
+one row per engine, and the two fields the reader extracts by rule. The table of the last real run is written beside it to
+`/tmp/sanfbox-bench-last.txt`, with one line per picture saying what the engine read, because a number without the reading
+behind it is not something a person can act on.

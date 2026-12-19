@@ -230,3 +230,21 @@ committed: no supplier name, handle, price or image. The capture job keeps using
 Real data comes from storefronts, not from Telegram channels: Telegram's terms forbid using its content to evaluate models,
 and a website the tool actually reads is the better test of the tool. A supplier who gives written permission for their own
 channel is a separate and acceptable route.
+
+## The run that is ready the moment a key exists
+
+The row's outstanding item is a real paid call, which this program must not make. What can be done without one is to make
+the first paid call a single command with nothing else to prepare, and to prove that everything except the key already
+works. `sanfbox --vision-check` is that command's dry half: it reads the same configuration a build reads, builds the same
+chain from it, and prints, per provider, whether its key is present, the model it would call and whether the operator
+switched it off, then the chain's order and the budget. It sends nothing, and the output never contains a key - only
+whether one is there.
+
+Run today it says the truth about this machine: gemini and cloudflare both missing their keys, the chain ready to fail
+over to local reading, and nothing spent. `--vision-check --vision-live <image>` sends exactly one picture through that
+chain and prints what came back - the model, the products with their prices and confidences, or the refusal and its
+reason - with the spending notice on the first line. One picture, one request, one number to read.
+
+`VisionCheckTests` proves both halves with a stub chain, because a test that spends is not a test: the dry run reports the
+missing keys and calls nothing, a key present makes that provider the ready one, a provider switched off is named as
+switched off even with its key, and the live run sends one picture and prints the product it got back.

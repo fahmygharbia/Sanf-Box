@@ -177,3 +177,23 @@ or that it is open.
 **The repository is public.** Nothing from a real supplier - posts, product images, prices, exports, or a pack built from
 them - may be committed to it. A held-out set lives outside the repository, and any evidence file quotes counts, hosts and
 field names rather than supplier content.
+
+## The held-out runner, so the set can be scored the day it arrives
+
+The held-out set is the one item of this row that cannot live in a public repository. What can be built without it is the
+runner: `sanfbox --held-out <dir>` reads a folder holding `posts.json` (the posts a channel published, with any pictures
+as files beside them) and `expected.json` (the products a person says the channel holds), runs the real extraction handler
+over them with no network and no key, and prints precision and recall counted by `BenchmarkScore` - the same arithmetic
+the suite's benchmark uses, so the number from a real set is comparable with the one from the synthetic set.
+
+`tools/held-out.sh` is the off-repo half: it reads the folder from `SANF_HELDOUT_DIR` rather than from an argument, so the
+set stays outside the repository and nothing that gets copied around points at a supplier's data by accident. Unset, it
+says which variable to set and exits 2 rather than scoring an empty folder.
+
+`HeldOutCommandTests` proves the arithmetic and the honest edges on two invented sets: a set of three posts with two
+products scores precision and recall at 100% and prints the rows it read; a set that expects a product the read misses
+names it under `missed` and drops recall to 50%; and a folder without its manifest is refused with the reason instead of
+scoring nothing.
+
+What it does not do: it does not decide what a real set should contain, and it makes no claim about real supplier data.
+The first real number arrives the day a set of authorised groups is pointed at it.

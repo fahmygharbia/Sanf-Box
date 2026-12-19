@@ -94,3 +94,25 @@ checked against the code and two of them changed:
   (`\u200f`), and `ExportDatesTests` states the property. The workbook's landscape printing, its fitted width, its frozen
   header row and its right-to-left sheet views are in `XlsxPackWriter`, and the three codes the workbook step names are the
   three the fixture builds.
+
+## What to open, and what to check in each
+
+The trial writes its files to `/tmp/sanfbox-trial/` and the folder is re-created by the test, so running
+`dotnet test tests/SanfBox.Tests.Documents --filter PilotTrialArtefactsTests` gives a fresh set. Five files, and what each
+one is for:
+
+| File | What to check |
+|---|---|
+| `pack.xlsx` | Open it in Excel. The sheet reads right to left with the product column on the right; one row per product with its name, code, unit price, carton price and units per carton; the cover sheet carries the supplier and the days covered; scrolling down keeps the header row on screen. |
+| `pack.docx` | Open it in Word. The same rows as a document rather than a sheet, the supplier and the coverage sentence at the top, and no column running off the page. |
+| `pack.pdf` | Open it in a reader. The same content as the Word file, every page complete, and the Arabic joined correctly rather than as separate letters. |
+| `pack.zip` | Open the archive. It holds the three files above plus `manifest.json` inside it, and the names inside are the names in the folder. |
+| `manifest.json` | The list of files with a size and a checksum each. Compare the names and sizes with what the folder shows; a size that does not match is the defect this file exists to catch. |
+
+The other half of the trial - the same journey over the real routes against a real database - runs in the CI database job
+and leaves nothing behind: it reads each file over HTTP and holds the bytes against the manifest's checksum in memory. The
+folder above is the artefacts test's, and it is the one to open.
+
+Sizes on the run this was written from: `pack.docx` 3,291 bytes, `pack.pdf` 67,102, `pack.xlsx` 3,254, `pack.zip` 65,478,
+`manifest.json` 802. They are not fixed numbers - the fixture and the writer decide them - so a mismatch with a later run
+is not by itself a defect; a mismatch between a file and its entry in the manifest is.
