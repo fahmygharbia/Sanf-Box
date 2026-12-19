@@ -114,6 +114,22 @@ public sealed class PilotOrderTests
         Assert.False(givenBack.CanDownloadAt(Placed.AddDays(2)));
         // The sale is still on the record: giving money back does not erase what happened.
         Assert.Equal("bank-7781", givenBack.Settled!.Reference);
+        // And the gross is still the gross: a refund is a second number beside it, never a correction of it. Gross receipts
+        // are reported separately from refunds, so an implementation that refunded by rewriting the amount would leave
+        // every report agreeing with itself and wrong.
+        Assert.Equal(4200m, givenBack.Amount);
+    }
+
+    [Fact]
+    public void A_part_refund_records_what_was_given_back_and_leaves_the_gross_alone()
+    {
+        var order = Place().Confirm(new Settlement("bank-7781", 4200m, "operator", Placed), Placed);
+
+        var part = order.GiveBack(1000m, "one carton arrived damaged", "operator@sanfbox", Placed.AddDays(1));
+
+        Assert.Equal(4200m, part.Amount);
+        Assert.Equal(1000m, part.GivenBack!.Amount);
+        Assert.Equal(PilotOrderState.Refunded, part.State);
     }
 
     [Fact]
