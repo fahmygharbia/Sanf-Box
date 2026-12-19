@@ -107,7 +107,7 @@ the wait gives up. Both fail loudly in the job's log.
 
 ## What the first capture run proved, and what it changed
 
-The Screens job's first run produced 42 captures - seven routes at 390, 768 and 1440 px in light and dark, Arabic only - and
+The Screens job's first run produced 42 captures - seven routes at 390, 768 and 1440 px in light and dark, Arabic only; the pass has grown since and photographs thirty entries, one hundred and eighty pictures - and
 three of its findings are now fixed on the branch, not described:
 
 - The light and dark halves were pixel-identical. `ThemeService` reads `localStorage['sanfbox-theme']` and defaults to dark,
