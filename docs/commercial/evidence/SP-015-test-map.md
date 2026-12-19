@@ -6,10 +6,11 @@ counts the same thing the documentation guard counts, and the totals are the las
 
 ## The revision
 
-Every number here was measured on `dedf0b0` on `execution/commercial-launch`, the tip whose CI run
-[50416350360](https://github.com/fahmygharbia/Sanf-Box/actions/runs/50416350360) is green in every job. The totals are from a full local
-run of that commit; the database cases skip here because this machine has no engine, and CI is where they run, which is why the skip
-count in the table below is large and the one in CI is zero.
+Every number here was measured on `e609d8f` on `execution/commercial-launch`, the tip. The nearest CI run on that branch is
+[50481361955](https://github.com/fahmygharbia/Sanf-Box/actions/runs/50481361955), green in every job, on `ca94725`; the three commits
+since then change a capture script, its workflow and documentation, and none of them touches a test, which is why the totals below are
+still the ones that run describes. They are from a full local run of `e609d8f`; the database cases skip here because this machine has no
+engine, and CI is where they run, which is why the skip count in the table below is large and the one in CI is zero.
 
 ## The suite, as it runs
 
@@ -36,8 +37,8 @@ The two browser walks are steps in the `Browser walk` job rather than test cases
 
 | Measure | Value |
 |---|---|
-| Test cases | 1218 |
-| Passed | 943 |
+| Test cases | 1228 |
+| Passed | 953 |
 | Failed | 0 |
 | Skipped | 275 |
 
