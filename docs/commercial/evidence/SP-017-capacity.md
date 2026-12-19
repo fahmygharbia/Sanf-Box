@@ -8,9 +8,10 @@ no warm-up rounds, no percentiles, no repeats. What that costs the claim is writ
 
 ## The machine
 
-One vCPU (Xeon Platinum 8375C at 2.9 GHz) and 1 GiB of RAM, which is the environment this work runs in. A deployment machine will be faster, and
-the memory ceiling here is far lower than a server's, so the timings should be read as an upper bound and the memory as a lower bound on what a
-build needs.
+One vCPU (Xeon Platinum 8375C at 2.9 GHz) and under 2 GiB of RAM - the box reports 1,992 MiB, and it is the environment this work runs in. A
+deployment machine will be faster, and the memory here is far lower than a server's, so the timings should be read as an upper bound and the
+memory as a lower bound on what a build needs. The memory figure was written as 1 GiB until it was checked against the box; the peak working set
+below was measured, the RAM around it was assumed, and the assumption was half the machine.
 
 ## The input
 
@@ -61,12 +62,13 @@ workbook. A pack of that size is a download somebody waits on.
 
 **Memory, not time, is the constraint.** Writing 5,000 rows churned 482 MiB through the collector on the DOCX path alone, and the process's peak
 working set was 636 MiB. The settings screen allows up to 16 parallel builds; sixteen of these at that size would need several gigabytes of resident
-memory, and one of them already takes most of this box.
+memory, and one of them already takes a third of this box.
 
 ## Where it stops being acceptable
 
-- **One build of 5,000 rows on a 1 GiB machine** peaked at 636 MiB of working set: it fits, and nothing else of that size runs beside it. Two
-  concurrent builds at that size are not measured, and on this box there is no room for them.
+- **One build of 5,000 rows** peaked at 636 MiB of working set on this box: it fits, and leaves about a gigabyte free. Two concurrent builds at
+  that size are not measured - at 636 MiB each they would need about 1.3 GiB, which leaves very little beside the runtime on a box of this size,
+  and nothing here says they fit.
 - **The lever is the row quota, not the format.** A merchant who needs 5,000 rows gets a 16.4 MiB PDF and about eleven seconds of work; a merchant
   who needs 1,000 gets 3.3 MiB and 2.4 seconds. The quota per account is what decides which of those two a build is.
 - **`parallelBuilds` needs to be read against the machine, not the queue.** The setting allows 16. The number that matters is concurrent builds
@@ -91,3 +93,20 @@ SANF_CAPACITY=1 dotnet test tests/SanfBox.Tests.Documents --filter "FullyQualifi
 
 Without `SANF_CAPACITY=1` the test skips and says why, the way the database tests do without a connection string. The table is written to
 `/tmp/sanfbox-capacity/report.tsv` as well as the console, because a test runner swallows console output.
+
+## Read against the code and the box
+
+Every claim above was checked against what produces it. `PilotCapacityTests` is the test the command names, it skips
+without `SANF_CAPACITY=1` and says so, it writes `report.tsv` under `/tmp/sanfbox-capacity` as well as printing the table,
+the allocation figures come from `GC.GetTotalAllocatedBytes(precise: true)` around one write of one format, and the peak
+working set from `Process.GetCurrentProcess().PeakWorkingSet64`. The ceiling of sixteen parallel builds is
+`AccountQuotas.MaxParallelBuilds`, and the row quota the lever paragraph names is `AccountQuotas.MaxRows`, 20,000 - which
+is why a 5,000-row pack is a size a merchant can actually ask for.
+
+Two sentences did not survive that reading and are corrected above: the RAM was written as 1 GiB when the box reports
+1,992 MiB, and a conclusion followed from it - that one build already takes most of this box, and that there is no room
+for two. The measured peak working set is unchanged, because it was measured; what changed is that the sentences which
+depended on the RAM figure now follow from the figure the box reports.
+
+The timings and allocations themselves were not re-run. They are one run on one shared machine, and a second run would
+produce different milliseconds without proving anything about the first.

@@ -21,17 +21,17 @@ Two tests carry it.
 | 5 | The archive carries the same files, not a different set | `GET /api/packs/{id}/pack.zip`, opened as a real `ZipArchive`: the names equal the manifest's names, and each named entry's checksum equals the manifest's | Not runnable here (same reason). |
 | 6 | The workbook a buyer opens holds one row per product that was selected | The downloaded `.xlsx` opened with `SpreadsheetDocument`; the codes read off the sheet are exactly `TEA-100`, `TEA-200`, `TEA-300` | Not runnable here (same reason). |
 | 7 | A pack id the session does not hold is refused | `GET /api/packs/pack-does-not-exist/manifest` → 404 | Not runnable here (same reason). |
-| 10 | One pack from build to a paid download in one walk: build, manifest, a supplier and a contact typed against it, a draft with an approved price, the buyer's page, the order, its confirmation, the pack's own file delivered once through the grant, and the second attempt refused | `PilotTrialTests.OnePackGoesFromBuildToAPaidDownloadInOneWalk` — every assertion on an artefact of that walk, and the delivered bytes compared with the manifest's checksum | Not runnable here: it needs the engine, like steps 1-7. Compiles; CI runs it. |
 | 8 | The same documents, built with no database, and held against the manifest on disk | `PilotTrialArtefactsTests` — three formats written, the manifest computed over their bytes, a ZIP built, then: each file's length and SHA-256 equal the manifest's; the workbook opened with a real reader and its data-row count equals the selection; every named product appears in the product column; the unnamed product prints the pack's own word for a value nobody gave; the ZIP reopened and the three files plus `manifest.json` are in it | **Proved.** Ran green in this environment. |
 | 9 | The workbook as a person sees it, not as bytes | The produced `.xlsx` converted to PDF and the pages read | **Proved, and it found two defects** — see below. |
+| 10 | One pack from build to a paid download in one walk: build, manifest, a supplier and a contact typed against it, a draft with an approved price, the buyer's page, the order, its confirmation, the pack's own file delivered once through the grant, and the second attempt refused | `PilotTrialTests.OnePackGoesFromBuildToAPaidDownloadInOneWalk` — every assertion on an artefact of that walk, and the delivered bytes compared with the manifest's checksum | Not runnable here: it needs the engine, like steps 1-7. Compiles; CI runs it. |
 
-### Why step 1–7 says "not runnable" rather than "skipped"
+### Why the database steps say "not runnable" rather than "skipped"
 
 There is no SQL Server in this environment, so the database test cannot run here. It does not go quiet: with `SANF_REQUIRE_LIVE_DB=1`
-set, both of its tests fail and the failure text is the reason, not an assertion.
+set, all three of its tests fail and the failure text is the reason, not an assertion.
 
     SANF_TEST_SQLSERVER is not set and SANF_REQUIRE_LIVE_DB=1: this run is supposed to have a database.
-    failed: 2, skipped: 0
+    failed: 3, skipped: 0
 
 That is the property the guard exists for: a trial that silently does not run proves nothing, so a missing engine fails the test.
 CI sets the variable and provides the engine, which is where steps 1–7 run.
@@ -80,3 +80,17 @@ property: a mark at each end, exactly two of them, and no other hidden character
 
 The word "converter" is a description of the tool, not a verdict on it: no Excel was available to compare, so nothing here says what a
 merchant opening the file in Excel sees.
+
+## Read against the code
+
+Both test files it names exist, and every step in the table names the assertion that carries it. Three claims were
+checked against the code and two of them changed:
+
+- The failure count said two tests for a class that has had three since the paid-download walk was added. With
+  `SANF_REQUIRE_LIVE_DB=1` and no engine it is three failures and no skips, which is what the block above now shows.
+- The steps were numbered 1 to 7, then 10, then 8 and 9. They are in order now; a table that reads out of order invites
+  the reader to stop counting.
+- The cover sentence's remedy is where the file says it is: `ExportDates.Window` carries a right-to-left mark at each end
+  (`\u200f`), and `ExportDatesTests` states the property. The workbook's landscape printing, its fitted width, its frozen
+  header row and its right-to-left sheet views are in `XlsxPackWriter`, and the three codes the workbook step names are the
+  three the fixture builds.
