@@ -8,11 +8,15 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\SanfBox.Domain\SanfBox.Domain.csproj" />
     <ProjectReference Include="..\..\src\SanfBox.Infrastructure\SanfBox.Infrastructure.csproj" />
+    <!-- The benchmark command lives in the CLI, and this project proves its shape. -->
+    <ProjectReference Include="..\..\src\SanfBox.Cli\SanfBox.Cli.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
+    <!-- The synthetic labels are drawn rather than committed, so the test carries the pictures it reads. -->
+    <PackageReference Include="SkiaSharp" />
   </ItemGroup>
 </Project>

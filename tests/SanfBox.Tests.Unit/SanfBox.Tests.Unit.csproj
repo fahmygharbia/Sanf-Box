@@ -10,6 +10,8 @@
     <ProjectReference Include="..\..\src\SanfBox.Application\SanfBox.Application.csproj" />
     <ProjectReference Include="..\..\src\SanfBox.Infrastructure\SanfBox.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\SanfBox.Api\SanfBox.Api.csproj" />
+    <!-- The vision check is a CLI command, and this project proves what it prints. -->
+    <ProjectReference Include="..\..\src\SanfBox.Cli\SanfBox.Cli.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

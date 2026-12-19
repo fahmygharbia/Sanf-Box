@@ -19,6 +19,9 @@ string? dumpPosts = null;
 var checkSecrets = false;
 string? benchmarkDirectory = null;
 var benchmarkWithVision = false;
+var checkVision = false;
+string? visionLive = null;
+string? heldOutDirectory = null;
 var useVision = false;
 var days = 30;
 
@@ -63,6 +66,16 @@ for (var i = 0; i < args.Length; i++)
         case "--ocr-bench-vision":
             benchmarkWithVision = true;
             break;
+        case "--held-out" when i + 1 < args.Length:
+            heldOutDirectory = args[++i];
+            break;
+        case "--vision-check":
+            checkVision = true;
+            break;
+        case "--vision-live" when i + 1 < args.Length:
+            visionLive = args[++i];
+            checkVision = true;
+            break;
         case "--check-secrets":
             checkSecrets = true;
             break;
@@ -72,7 +85,7 @@ for (var i = 0; i < args.Length; i++)
     }
 }
 
-if (!checkSecrets && benchmarkDirectory is null && (output is null || (channel is null && store is null)))
+if (!checkSecrets && !checkVision && heldOutDirectory is null && benchmarkDirectory is null && (output is null || (channel is null && store is null)))
 {
     Console.Error.WriteLine(Usage);
     return 2;
@@ -85,6 +98,10 @@ SanfBox.Domain.Sources.StoreAddress address = null!;
 if (benchmarkDirectory is not null)
 {
     // The benchmark reads a local directory: no channel, no shop and no output path to validate.
+}
+else if (checkVision || heldOutDirectory is not null)
+{
+    // The vision check and the held-out run read a local path only: no channel, no shop, no output directory.
 }
 else if (checkSecrets)
 {
@@ -180,6 +197,27 @@ services.AddSingleton<VisionPackBuilder>();
 
 using var provider = services.BuildServiceProvider();
 
+if (heldOutDirectory is not null)
+{
+    // The set is local and the reader is the same one a build uses; nothing here reaches the network.
+    return await SanfBox.Cli.HeldOutCommand
+        .RunAsync(heldOutDirectory, provider.GetRequiredService<IProductImageReader>(), Console.Out, CancellationToken.None)
+        .ConfigureAwait(false);
+}
+
+if (checkVision)
+{
+    // The chain is resolved from the same configuration a build uses, so what this prints is what a build would do.
+    return await SanfBox.Cli.VisionCheckCommand
+        .RunAsync(
+            provider.GetRequiredService<VisionOptions>(),
+            provider.GetRequiredService<IProductVisionReader>(),
+            Console.Out,
+            visionLive,
+            CancellationToken.None)
+        .ConfigureAwait(false);
+}
+
 if (benchmarkDirectory is not null)
 {
     // The vision reader is resolved only when the flag asked for it: a benchmark run without the flag touches no key
@@ -273,5 +311,5 @@ return 0;
 
 static partial class Program
 {
-    public const string Usage = "usage: sanfbox (--channel <handle> | --store <https://shop>) --out <directory> [--days 365] [--max-posts 20000] [--no-pictures] [--vision] [--dump-posts <file>]\n       sanfbox --check-secrets";
+    public const string Usage = "usage: sanfbox (--channel <handle> | --store <https://shop>) --out <directory> [--days 365] [--max-posts 20000] [--no-pictures] [--vision] [--dump-posts <file>]\n       sanfbox --check-secrets\n       sanfbox --vision-check [--vision-live <image>]\n       sanfbox --held-out <dir>";
 }
