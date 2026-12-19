@@ -19,6 +19,10 @@ const option = (name, fallback) => {
 };
 
 const base = option('base', process.env.SANF_CAPTURE_BASE ?? 'http://127.0.0.1:4300');
+// A run with no seed - a laptop with the screen up - has no public link and no buyer's link to open, and skipping those routes is
+// right there. In the capture job it is not: the seed runs first and its tokens are the only way those pages are ever photographed,
+// so a token the seed failed to write must fail the job rather than leave it green with three screens missing.
+const requireTokens = args.includes('--require-tokens') || process.env.SANF_CAPTURE_REQUIRE_TOKENS === '1';
 const out = path.resolve(option('out', 'screens'));
 
 // A route's steps may need a file from the repository, and the workflow copies this script out of it before running it, so
@@ -200,6 +204,21 @@ const closedOrderToken = await readFile(path.join(repository, '.capture-order-cl
   .catch(() => '');
 if (!orderToken) {
   process.stdout.write('no buyer link: the buyer page will not be photographed this run\n');
+}
+
+if (requireTokens) {
+  const missing = [
+    ['the published link', publishedToken],
+    ["the buyer's link", orderToken],
+    ["the closed window's link", closedOrderToken],
+  ]
+    .filter(([, value]) => !value)
+    .map(([name]) => name);
+  if (missing.length > 0) {
+    throw new Error(
+      `this run asked for every link and the seed left none for ${missing.join(', ')}: the seed failed, or it did not run`,
+    );
+  }
 }
 
 const captureRoutes = routes

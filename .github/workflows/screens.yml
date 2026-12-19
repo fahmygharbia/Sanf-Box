@@ -174,7 +174,7 @@ jobs:
       - name: Capture
         run: |
           cp frontend/e2e/capture.mjs "$RUNNER_TEMP/capture/capture.mjs"
-          node "$RUNNER_TEMP/capture/capture.mjs" --base "$SANF_CAPTURE_BASE" --out screens
+          node "$RUNNER_TEMP/capture/capture.mjs" --base "$SANF_CAPTURE_BASE" --out screens --require-tokens
 
       - name: Keep the captures
         if: always()
