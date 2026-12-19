@@ -259,16 +259,17 @@ and the ledger row names it. A file that proves two milestones appears under bot
 | `PublicationRouteTests` | Database | 8 |
 | `PublicationStoreTests` | Database | 4 |
 | `PublicationTests` | Unit | 4 |
-| `RouteShapeTests` | Unit | 16 |
+| `RouteShapeTests` | Unit | 17 |
 
 ### SP-014 - One-off pilot order and controlled delivery
 
 | Test file | Project | Cases |
 |---|---|---|
-| `PilotOrderRouteTests` | Database | 11 |
+| `OrderReceiptsTests` | Unit | 2 |
+| `PilotOrderRouteTests` | Database | 12 |
 | `PilotOrderStoreInMemoryTests` | Database | 4 |
 | `PilotOrderStoreTests` | Database | 9 |
-| `PilotOrderTests` | Unit | 19 |
+| `PilotOrderTests` | Unit | 20 |
 | `PilotSettingsTests` | Unit | 6 |
 
 ### SP-015 - Release candidate and acceptance evidence
