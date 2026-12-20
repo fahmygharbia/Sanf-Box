@@ -905,7 +905,7 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
                 "pack-of-the-owner",
                 ownerId,
                 SanfBox.Application.Suppliers.SupplierKind.TelegramChannel,
-                "@owned-shop",
+                "@owned_shop",
                 null,
                 1,
                 0,
@@ -927,7 +927,7 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
                 "pack-with-no-owner",
                 null,
                 SanfBox.Application.Suppliers.SupplierKind.TelegramChannel,
-                "@unowned-shop",
+                "@unowned_shop",
                 null,
                 1,
                 0,
@@ -1314,7 +1314,9 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     {
         var created = await _owner.PostAsJsonAsync(
             "/api/suppliers",
-            new { kind = "telegram", value = "@" + title, title, tags = Array.Empty<string>() },
+            // The title is a display name and may hold a hyphen; the value has to be a handle the product accepts, because a
+            // handle it would have to change is refused now rather than quietly rewritten into a different channel.
+            new { kind = "telegram", value = "@" + title.Replace('-', '_'), title, tags = Array.Empty<string>() },
             TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, created.StatusCode);

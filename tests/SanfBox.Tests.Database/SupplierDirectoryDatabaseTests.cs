@@ -46,11 +46,11 @@ public abstract class SupplierDirectoryDatabaseTests : LiveDatabaseTests
     [Fact]
     public async Task ADuplicateSourceIsAnsweredRatherThanDuplicated()
     {
-        var id = await NewSupplierAsync("duplicate-shop");
+        var id = await NewSupplierAsync("duplicate_shop");
         var directory = Directory();
 
-        var first = await directory.AddSourceAsync(id, SourceKind.TelegramChannel, "@duplicate-shop", SourceStatus.Qualified, null, null, "owner@example.com", "found it", TestContext.Current.CancellationToken);
-        var second = await directory.AddSourceAsync(id, SourceKind.TelegramChannel, "t.me/duplicate-shop", SourceStatus.Qualified, null, null, "owner@example.com", "found it again", TestContext.Current.CancellationToken);
+        var first = await directory.AddSourceAsync(id, SourceKind.TelegramChannel, "@duplicate_shop", SourceStatus.Qualified, null, null, "owner@example.com", "found it", TestContext.Current.CancellationToken);
+        var second = await directory.AddSourceAsync(id, SourceKind.TelegramChannel, "t.me/duplicate_shop", SourceStatus.Qualified, null, null, "owner@example.com", "found it again", TestContext.Current.CancellationToken);
 
         Assert.NotNull(first);
         Assert.NotNull(second);
@@ -67,7 +67,7 @@ public abstract class SupplierDirectoryDatabaseTests : LiveDatabaseTests
         // The admin directory printed "@@tarek-wholesale" because the row kept the at-sign it was typed with while
         // the screen adds one back for the reader. The value is now written in its canonical form, and a row that
         // already holds the typed form answers the canonical one on the way out.
-        var id = await NewSupplierAsync("typed-shop");
+        var id = await NewSupplierAsync("typed_shop");
         var directory = Directory();
 
         var added = await directory.AddSourceAsync(id, SourceKind.TelegramChannel, "@typed_shop", SourceStatus.Qualified, null, null, "owner@example.com", "found it", TestContext.Current.CancellationToken);
@@ -91,12 +91,12 @@ public abstract class SupplierDirectoryDatabaseTests : LiveDatabaseTests
     [Fact]
     public async Task ASourceStoredUnderTheOldKeyIsFoundRatherThanAddedAgain()
     {
-        // The identity key now comes from the channel parser, which drops a hyphen the older rule kept. A row written
-        // before that holds "telegram:old-shop"; adding the same channel today must answer that row, not make a second
-        // one, and must leave the row holding the key a lookup asks for.
-        var id = await NewSupplierAsync("old-shop");
-        var legacyKey = "telegram:old-shop";
-        var canonicalKey = "telegram:oldshop";
+        // A row written before values were canonicalised holds the form somebody typed, "@old_shop", and a key built from
+        // it as typed. Adding the same channel today must answer that row rather than make a second one, and must leave the
+        // row holding the value and key a lookup asks for now.
+        var id = await NewSupplierAsync("old_shop");
+        var legacyKey = "telegram:@old_shop";
+        var canonicalKey = "telegram:old_shop";
 
         await using (var context = Context())
         {
@@ -105,7 +105,7 @@ public abstract class SupplierDirectoryDatabaseTests : LiveDatabaseTests
                 Id = Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture),
                 SupplierId = id,
                 Kind = SourceKind.TelegramChannel,
-                Value = "@old-shop",
+                Value = "@old_shop",
                 IdentityKey = legacyKey,
                 Status = SourceStatus.Qualified,
                 CreatedAt = DateTimeOffset.UtcNow,
@@ -114,11 +114,11 @@ public abstract class SupplierDirectoryDatabaseTests : LiveDatabaseTests
         }
 
         var directory = Directory();
-        var added = await directory.AddSourceAsync(id, SourceKind.TelegramChannel, "@old-shop", SourceStatus.Qualified, null, null, "owner@example.com", "found it", TestContext.Current.CancellationToken);
+        var added = await directory.AddSourceAsync(id, SourceKind.TelegramChannel, "@old_shop", SourceStatus.Qualified, null, null, "owner@example.com", "found it", TestContext.Current.CancellationToken);
 
         Assert.NotNull(added);
         Assert.Equal(canonicalKey, added!.IdentityKey);
-        Assert.Equal("oldshop", added.Value);
+        Assert.Equal("old_shop", added.Value);
 
         await using (var context = Context())
         {
@@ -136,7 +136,7 @@ public abstract class SupplierDirectoryDatabaseTests : LiveDatabaseTests
     {
         // The screen sends the key it is given, which is the canonical one; a row written under the older rule has to
         // answer to it or an admin cannot qualify a source that is already in the directory.
-        var id = await NewSupplierAsync("old-status");
+        var id = await NewSupplierAsync("old_status");
         await using (var context = Context())
         {
             context.SupplierSources.Add(new SupplierSourceRow
@@ -144,8 +144,8 @@ public abstract class SupplierDirectoryDatabaseTests : LiveDatabaseTests
                 Id = Guid.NewGuid().ToString("N", System.Globalization.CultureInfo.InvariantCulture),
                 SupplierId = id,
                 Kind = SourceKind.TelegramChannel,
-                Value = "@old-status",
-                IdentityKey = "telegram:old-status",
+                Value = "@old_status",
+                IdentityKey = "telegram:@old_status",
                 Status = SourceStatus.Proposed,
                 CreatedAt = DateTimeOffset.UtcNow,
             });
@@ -153,26 +153,26 @@ public abstract class SupplierDirectoryDatabaseTests : LiveDatabaseTests
         }
 
         var directory = Directory();
-        var changed = await directory.SetSourceStatusAsync(id, "telegram:oldstatus", SourceStatus.Qualified, null, false, "admin@example.com", "checked the channel", TestContext.Current.CancellationToken);
+        var changed = await directory.SetSourceStatusAsync(id, "telegram:old_status", SourceStatus.Qualified, null, false, "admin@example.com", "checked the channel", TestContext.Current.CancellationToken);
 
         Assert.Equal(SourceChange.Changed, changed);
         await using (var context = Context())
         {
             var row = await context.SupplierSources.SingleAsync(source => source.SupplierId == id, TestContext.Current.CancellationToken);
             Assert.Equal(SourceStatus.Qualified, row.Status);
-            Assert.Equal("telegram:oldstatus", row.IdentityKey);
+            Assert.Equal("telegram:old_status", row.IdentityKey);
         }
     }
 
     [Fact]
     public async Task AQualifiedSourceKeepsItsEndDateAndReadsAsExpiredAfterIt()
     {
-        var id = await NewSupplierAsync("expiring-shop");
+        var id = await NewSupplierAsync("expiring_shop");
         var directory = Directory();
         // Deliberately tick-precise: the store cuts a moment to the precision the engine keeps, so what comes back is
         // equal to what the product meant rather than seven ticks short of it.
         var ends = DateTimeOffset.UtcNow.AddDays(30);
-        var source = await directory.AddSourceAsync(id, SourceKind.TelegramChannel, "@expiring-shop", SourceStatus.Qualified, ends, null, "owner@example.com", "permission until the end of the month", TestContext.Current.CancellationToken);
+        var source = await directory.AddSourceAsync(id, SourceKind.TelegramChannel, "@expiring_shop", SourceStatus.Qualified, ends, null, "owner@example.com", "permission until the end of the month", TestContext.Current.CancellationToken);
 
         Assert.Equal(StoredMoment.Of(ends), source!.ExpiresAt);
 
@@ -193,9 +193,9 @@ public abstract class SupplierDirectoryDatabaseTests : LiveDatabaseTests
     [Fact]
     public async Task ARevokedSourceIsOnlyBroughtBackByAReauthorisationAndTheTrailSaysWhich()
     {
-        var id = await NewSupplierAsync("revoked-shop");
+        var id = await NewSupplierAsync("revoked_shop");
         var directory = Directory();
-        var source = await directory.AddSourceAsync(id, SourceKind.TelegramChannel, "@revoked-shop", SourceStatus.Qualified, null, null, "owner@example.com", "found it", TestContext.Current.CancellationToken);
+        var source = await directory.AddSourceAsync(id, SourceKind.TelegramChannel, "@revoked_shop", SourceStatus.Qualified, null, null, "owner@example.com", "found it", TestContext.Current.CancellationToken);
 
         var revoked = await directory.SetSourceStatusAsync(id, source!.IdentityKey, SourceStatus.Revoked, null, false, "admin@example.com", "the supplier withdrew permission", TestContext.Current.CancellationToken);
         Assert.Equal(SourceChange.Changed, revoked);
@@ -224,7 +224,7 @@ public abstract class SupplierDirectoryDatabaseTests : LiveDatabaseTests
     [Fact]
     public async Task TheIdentityIndexRefusesASecondRowWithTheSameKey()
     {
-        var id = await NewSupplierAsync("indexed-shop");
+        var id = await NewSupplierAsync("indexed_shop");
         var directory = Directory();
         var source = await directory.AddSourceAsync(id, SourceKind.Website, "https://indexed-shop.example", SourceStatus.Qualified, null, null, "owner@example.com", "found it", TestContext.Current.CancellationToken);
 
@@ -246,7 +246,7 @@ public abstract class SupplierDirectoryDatabaseTests : LiveDatabaseTests
     [Fact]
     public async Task AHiddenSupplierIsGoneFromTheVisibleList()
     {
-        var id = await NewSupplierAsync("hidden-shop");
+        var id = await NewSupplierAsync("hidden_shop");
         var directory = Directory();
         await directory.SetVisibilityAsync(id, SupplierVisibility.Visible, "owner@example.com", "goes live", TestContext.Current.CancellationToken);
 
@@ -261,10 +261,10 @@ public abstract class SupplierDirectoryDatabaseTests : LiveDatabaseTests
     [Fact]
     public async Task EveryChangeWritesItsRowWithItsActorAndReason()
     {
-        var id = await NewSupplierAsync("audited-shop");
+        var id = await NewSupplierAsync("audited_shop");
         var directory = Directory();
 
-        var source = await directory.AddSourceAsync(id, SourceKind.TelegramChannel, "@audited-shop", SourceStatus.Proposed, null, "someone@example.com", "admin@example.com", "proposed by the merchant", TestContext.Current.CancellationToken);
+        var source = await directory.AddSourceAsync(id, SourceKind.TelegramChannel, "@audited_shop", SourceStatus.Proposed, null, "someone@example.com", "admin@example.com", "proposed by the merchant", TestContext.Current.CancellationToken);
         await directory.SetSourceStatusAsync(id, source!.IdentityKey, SourceStatus.Qualified, null, false, "admin@example.com", "checked the channel", TestContext.Current.CancellationToken);
         await directory.SetVisibilityAsync(id, SupplierVisibility.Hidden, "admin@example.com", "not for now", TestContext.Current.CancellationToken);
 
@@ -283,7 +283,7 @@ public abstract class SupplierDirectoryDatabaseTests : LiveDatabaseTests
     [Fact]
     public async Task ASupplierWithHistoryCannotBeDeleted()
     {
-        var id = await NewSupplierAsync("kept-shop");
+        var id = await NewSupplierAsync("kept_shop");
         var directory = Directory();
         await directory.SetVisibilityAsync(id, SupplierVisibility.Visible, "owner@example.com", "goes live", TestContext.Current.CancellationToken);
 
@@ -297,7 +297,7 @@ public abstract class SupplierDirectoryDatabaseTests : LiveDatabaseTests
     [Fact]
     public async Task ASupplierWithNoHistoryDeletes()
     {
-        var id = await NewSupplierAsync("fresh-shop");
+        var id = await NewSupplierAsync("fresh_shop");
 
         Assert.True(await Store().DeleteAsync(id, TestContext.Current.CancellationToken));
     }

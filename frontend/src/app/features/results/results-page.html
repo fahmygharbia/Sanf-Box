@@ -1,86 +1,98 @@
 <section class="card">
-  <h1>النتائج</h1>
+  <h1>{{ language.t('results.title') }}</h1>
   <p class="hint">
-    كل اللي اتقرا من مصادرك، بالسعر ومصدره. الفلاتر بتضيّق في قاعدة البيانات، مش في الصفحة.
+    {{ language.t('results.intro') }}
   </p>
 
   <div class="filterline">
     <label>
-      <span>الاسم</span>
-      <input type="text" [ngModel]="name()" (ngModelChange)="name.set($event)" placeholder="اسم المنتج" />
+      <span>{{ language.t('results.name') }}</span>
+      <input type="text" [ngModel]="name()" (ngModelChange)="name.set($event)" [placeholder]="language.t('results.namePlaceholder')" />
     </label>
     <label>
-      <span>المورد</span>
-      <input type="text" [ngModel]="supplier()" (ngModelChange)="supplier.set($event)" placeholder="رقم المورد" dir="ltr" />
+      <span>{{ language.t('results.supplier') }}</span>
+      <input type="text" [ngModel]="supplier()" (ngModelChange)="supplier.set($event)" [placeholder]="language.t('results.supplierPlaceholder')" dir="ltr" />
     </label>
     <label>
-      <span>التصنيف</span>
-      <input type="text" [ngModel]="category()" (ngModelChange)="category.set($event)" placeholder="التصنيف" />
+      <span>{{ language.t('results.category') }}</span>
+      <input type="text" [ngModel]="category()" (ngModelChange)="category.set($event)" [placeholder]="language.t('results.category')" />
     </label>
     <label>
-      <span>الكود</span>
+      <span>{{ language.t('results.code') }}</span>
       <input type="text" [ngModel]="sku()" (ngModelChange)="sku.set($event)" placeholder="SKU" dir="ltr" />
     </label>
     <label>
-      <span>الوحدة</span>
-      <input type="text" [ngModel]="unit()" (ngModelChange)="unit.set($event)" placeholder="كرتونة، قطعة…" />
+      <span>{{ language.t('results.unit') }}</span>
+      <input type="text" [ngModel]="unit()" (ngModelChange)="unit.set($event)" [placeholder]="language.t('results.unitPlaceholder')" />
     </label>
-    <!-- The price range and the two buttons are one item, so a range can never be split across two rows with the grid
-         between its halves: you type the low bound and the high bound stays beside it. -->
-    <div class="range-actions">
-      <label class="price">
-        <span>السعر من</span>
-        <input type="number" inputmode="decimal" min="0" placeholder="من" [ngModel]="minPrice()" (ngModelChange)="minPrice.set($event)" />
-      </label>
-      <label class="price">
-        <span>السعر لـ</span>
-        <input type="number" inputmode="decimal" min="0" placeholder="إلى" [ngModel]="maxPrice()" (ngModelChange)="maxPrice.set($event)" />
-      </label>
+    <!-- One label for the range, then its two bounds. Two labels that each began with the word "price" read as two prices, and
+         the pair could be split across two rows by the wrapping, which is how it looked like a truncated field rather than a
+         range. The dash between the bounds is what says it is one thing. -->
+    <div class="field price-range" role="group" [attr.aria-label]="language.t('results.price')">
+      <span class="field-label">{{ language.t('results.price') }}</span>
+      <div class="price-inputs">
+        <input
+          type="number"
+          inputmode="decimal"
+          min="0"
+          [placeholder]="language.t('results.priceFrom')"
+          [attr.aria-label]="language.t('results.priceFrom')"
+          [ngModel]="minPrice()"
+          (ngModelChange)="minPrice.set($event)"
+        />
+        <span class="range-dash" aria-hidden="true">–</span>
+        <input
+          type="number"
+          inputmode="decimal"
+          min="0"
+          [placeholder]="language.t('results.priceTo')"
+          [attr.aria-label]="language.t('results.priceTo')"
+          [ngModel]="maxPrice()"
+          (ngModelChange)="maxPrice.set($event)"
+        />
+      </div>
+    </div>
+    <div class="filter-actions">
       <button class="primary" type="button" (click)="search()" [disabled]="loading()">
-        {{ loading() ? 'بنبحث…' : 'دوّر' }}
+        {{ loading() ? language.t('results.searching') : language.t('results.search') }}
       </button>
-      <button class="ghost" type="button" (click)="clear()" [disabled]="loading()">امسح الفلاتر</button>
+      <button class="ghost" type="button" (click)="clear()" [disabled]="loading()">{{ language.t('results.clearFilters') }}</button>
     </div>
   </div>
 
   @if (!loading() && !error() && unlinked() > 0 && (filters().name || filters().category)) {
     <div class="state warn" role="status">
-      <p>
-        في {{ unlinked() }} صفوف في حسابك لسه مش مربوطة بمنتج، وفلتر الاسم أو التصنيف بيدوّر جوه المنتج، فالصفوف دي مش ظاهرة هنا.
-        امسح فلتر الاسم أو التصنيف تشوفها.
-      </p>
+      <p>{{ language.t('results.unlinked', { n: unlinked() }) }}</p>
     </div>
   }
 
   @if (error()) {
     <div class="state warn" role="alert">
       <p class="hint">{{ error() }}</p>
-      <button class="ghost" type="button" (click)="search()">حاول تاني</button>
+      <button class="ghost" type="button" (click)="search()">{{ language.t('results.tryAgain') }}</button>
     </div>
   } @else if (loading()) {
-    <p class="hint">بنقرا النتائج…</p>
+    <p class="hint">{{ language.t('results.loading') }}</p>
   } @else if (rows().length === 0) {
     @if (narrowed()) {
-      <p class="hint empty">مفيش حاجة مطابقة للفلاتر دي. وسّع الفلاتر أو امسحها.</p>
+      <p class="hint empty">{{ language.t('results.emptyFiltered') }}</p>
     } @else {
-      <p class="hint empty">مفيش صفوف متخزنة لسه: أول ما تبني ملف، صفوفه تظهر هنا.</p>
+      <p class="hint empty">{{ language.t('results.emptyStored') }}</p>
     }
   } @else {
     @if (more()) {
       <div class="state" role="status">
-        <p>
-          في أكتر من {{ cap() }} نتيجة، وده اللي معروض منها. ضيّق الفلاتر (المورد، التصنيف، أو السعر) عشان تشوف اللي محتاجه.
-        </p>
+        <p>{{ language.t('results.more', { n: cap() }) }}</p>
       </div>
     }
 
     <!-- The selection lives over the table because the picking happens in it. Two rows is the fewest that compares and
          four is where the columns stop being readable; the route enforces the same bound. -->
-    <div class="compare-bar" role="group" aria-label="المقارنة">
-      <p class="hint">اختار من صفّين لـ {{ arabicDigits(maxCompare) }} صفوف، وشوفهم جنب بعض بنفس الوحدة والقراءة والمصدر.</p>
-      <span class="count">{{ arabicDigits(selected().length) }} مختار</span>
+    <div class="compare-bar" role="group" [attr.aria-label]="language.t('results.compareTitle')">
+      <p class="hint">{{ language.t('results.compareHint', { n: maxCompare }) }}</p>
+      <span class="count">{{ language.t('results.selected', { n: selected().length }) }}</span>
       <button class="primary" type="button" (click)="compare()" [disabled]="selected().length < 2 || comparing()">
-        {{ comparing() ? 'بنقارن…' : 'قارن المختار' }}
+        {{ comparing() ? language.t('results.comparing') : language.t('results.compare') }}
       </button>
       <button
         class="ghost"
@@ -88,7 +100,7 @@
         (click)="clearSelection()"
         [disabled]="selected().length === 0 && compared().length === 0 && missing().length === 0"
       >
-        امسح الاختيار
+        {{ language.t('results.clearSelection') }}
       </button>
     </div>
 
@@ -96,15 +108,15 @@
       <table class="results">
         <thead>
           <tr>
-            <th scope="col" class="pick">مقارنة</th>
-            <th>المنتج</th>
-            <th>المورد</th>
-            <th>الكود</th>
-            <th>الوحدة</th>
-            <th>السعر</th>
-            <th>المخزون</th>
-            <th>القراءة</th>
-            <th>المصدر</th>
+            <th scope="col" class="pick">{{ language.t('results.pickColumn') }}</th>
+            <th>{{ language.t('results.product') }}</th>
+            <th>{{ language.t('results.supplier') }}</th>
+            <th>{{ language.t('results.code') }}</th>
+            <th>{{ language.t('results.unit') }}</th>
+            <th>{{ language.t('results.price') }}</th>
+            <th>{{ language.t('results.stock') }}</th>
+            <th>{{ language.t('results.reading') }}</th>
+            <th>{{ language.t('results.source') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -116,35 +128,35 @@
                   [checked]="isSelected(row.offerId)"
                   (change)="toggle(row.offerId)"
                   [disabled]="!isSelected(row.offerId) && !canPick()"
-                  [attr.aria-label]="'اختار ' + (row.title || row.sku || row.offerId) + ' للمقارنة'"
+                  [attr.aria-label]="language.t('results.selectFor', { name: row.title || row.sku || row.offerId })"
                 />
               </td>
               <td>
                 <span class="product-cell">
-                  <span>{{ row.title || 'بدون اسم' }}</span>
-                  <button class="ghost picture-button" type="button" (click)="openPicture(row)">صورة</button>
-                  <button class="ghost" type="button" (click)="openContact(row)">كلّم المورد</button>
+                  <span>{{ row.title || language.t('results.noName') }}</span>
+                  <button class="ghost picture-button" type="button" (click)="openPicture(row)">{{ language.t('results.picture') }}</button>
+                  <button class="ghost" type="button" (click)="openContact(row)">{{ language.t('results.contact') }}</button>
                 </span>
               </td>
-              <td [attr.title]="row.supplier ? null : row.supplierId">{{ row.supplier ?? 'مش معروف' }}</td>
+              <td [attr.title]="row.supplier ? null : row.supplierId">{{ row.supplier ?? language.t('results.unknown') }}</td>
               <td class="mono">{{ row.sku || '—' }}</td>
               <td>{{ row.unit || '—' }}</td>
               <td>{{ price(row) }}</td>
               <td>
                 @if (row.stock === 'Known' && row.stockQuantity !== null) {
-                  {{ arabicDigits(row.stockQuantity) }}
+                  {{ language.number(row.stockQuantity) }}
                 } @else if (row.stock === 'Known') {
-                  متاح
+                  {{ language.t('results.available') }}
                 } @else {
-                  مش معروف
+                  {{ language.t('results.unknown') }}
                 }
               </td>
               <td>{{ readAt(row) }}</td>
               <td>
                 @if (row.source) {
-                  <a [href]="row.source" target="_blank" rel="noopener noreferrer" dir="ltr">المصدر</a>
+                  <a [href]="row.source" target="_blank" rel="noopener noreferrer" dir="ltr">{{ language.t('results.source') }}</a>
                 } @else {
-                  مفيش لينك
+                  {{ language.t('results.noLink') }}
                 }
               </td>
             </tr>
@@ -160,82 +172,80 @@
     } @else if (compared().length > 0 || missing().length > 0) {
       <!-- One column per picked row, one line per fact: the units and the reading dates line up, so two prices that are not
            the same unit cannot be read as if they were. -->
-      <section class="compare" aria-label="المقارنة">
-        <h2>المقارنة</h2>
+      <section class="compare" [attr.aria-label]="language.t('results.compareTitle')">
+        <h2>{{ language.t('results.compareTitle') }}</h2>
         @if (missing().length > 0) {
-          <p class="hint warn" role="status">
-            {{ arabicDigits(missing().length) }} من الصفوف اللي اخترتها مش موجودة في حسابك، فمش في المقارنة.
-          </p>
+          <p class="hint warn" role="status">{{ language.t('results.missing', { n: missing().length }) }}</p>
         }
         @if (compared().length > 0) {
           <app-table-wrap>
             <table>
               <thead>
                 <tr>
-                  <th scope="col">البيان</th>
+                  <th scope="col">{{ language.t('results.fact') }}</th>
                   @for (row of compared(); track row.offerId) {
                     <th scope="col">
                       <span class="col-title">{{ row.title || row.sku || row.offerId }}</span>
                       <!-- The product is usually the same in both columns, so the column names its own supplier: a header
                            that reads the same twice cannot be told apart, read aloud or looked at. -->
-                      <span class="col-owner mono" [attr.title]="row.supplier ? null : row.supplierId">{{ row.supplier ?? 'مش معروف' }}</span>
+                      <span class="col-owner mono" [attr.title]="row.supplier ? null : row.supplierId">{{ row.supplier ?? language.t('results.unknown') }}</span>
                     </th>
                   }
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <th scope="row">المورد</th>
+                  <th scope="row">{{ language.t('results.supplier') }}</th>
                   @for (row of compared(); track row.offerId) {
-                    <td [attr.title]="row.supplier ? null : row.supplierId">{{ row.supplier ?? 'مش معروف' }}</td>
+                    <td [attr.title]="row.supplier ? null : row.supplierId">{{ row.supplier ?? language.t('results.unknown') }}</td>
                   }
                 </tr>
                 <tr>
-                  <th scope="row">الكود</th>
+                  <th scope="row">{{ language.t('results.code') }}</th>
                   @for (row of compared(); track row.offerId) {
                     <td class="mono">{{ row.sku || '—' }}</td>
                   }
                 </tr>
                 <tr>
-                  <th scope="row">الوحدة</th>
+                  <th scope="row">{{ language.t('results.unit') }}</th>
                   @for (row of compared(); track row.offerId) {
                     <td>{{ row.unit || '—' }}</td>
                   }
                 </tr>
                 <tr>
-                  <th scope="row">السعر</th>
+                  <th scope="row">{{ language.t('results.price') }}</th>
                   @for (row of compared(); track row.offerId) {
                     <td>{{ price(row) }}</td>
                   }
                 </tr>
                 <tr>
-                  <th scope="row">المخزون</th>
+                  <th scope="row">{{ language.t('results.stock') }}</th>
                   @for (row of compared(); track row.offerId) {
                     <td>
                       @if (row.stock === 'Known' && row.stockQuantity !== null) {
-                        {{ arabicDigits(row.stockQuantity) }}
+                        {{ language.number(row.stockQuantity) }}
                       } @else if (row.stock === 'Known') {
-                        متاح
+                        {{ language.t('results.available') }}
                       } @else {
-                        مش معروف
+                        {{ language.t('results.unknown') }}
                       }
                     </td>
                   }
                 </tr>
                 <tr>
-                  <th scope="row">القراءة</th>
+                  <th scope="row">{{ language.t('results.reading') }}</th>
                   @for (row of compared(); track row.offerId) {
                     <td>{{ readAt(row) }}</td>
                   }
                 </tr>
                 <tr>
-                  <th scope="row">المصدر</th>
+                  <th scope="row">{{ language.t('results.source') }}</th>
                   @for (row of compared(); track row.offerId) {
                     <td>
                       @if (row.source) {
-                        <a [href]="row.source" target="_blank" rel="noopener noreferrer" dir="ltr">المصدر</a>
+                        <a [href]="row.source" target="_blank" rel="noopener noreferrer" dir="ltr">{{ language.t('results.source') }}</a>
                       } @else {
-                        مفيش لينك
+                        {{ language.t('results.noLink') }}
                       }
                     </td>
                   }
@@ -250,49 +260,49 @@
 </section>
 
 @if (viewing(); as row) {
-  <sb-dialog (dismiss)="closePicture()" cardClass="viewer" role="dialog" ariaLabel="صورة المنتج">
+  <sb-dialog (dismiss)="closePicture()" cardClass="viewer" role="dialog" [ariaLabel]="language.t('results.pictureDialog')">
       <h2>{{ row.title || row.sku || row.offerId }}</h2>
 
       @if (pictureFailed()) {
-        <p class="hint">مفيش صورة محفوظة للصف ده. الصور بتتحفظ لما ترفعها بنفسك أو تجيبها من ملف صور.</p>
+        <p class="hint">{{ language.t('results.noPicture') }}</p>
       } @else {
         <div class="viewer-stage" [class.zoomed]="zoomed()">
-          <img [src]="picture(row)" [alt]="row.title || 'صورة المنتج'" (error)="pictureMissing()" />
+          <img [src]="picture(row)" [alt]="row.title || language.t('results.pictureDialog')" (error)="pictureMissing()" />
         </div>
       }
 
       <div class="modal-actions">
         @if (!pictureFailed()) {
           <button class="ghost" type="button" (click)="zoomed.set(!zoomed())">
-            {{ zoomed() ? 'صغّر' : 'كبّر' }}
+            {{ zoomed() ? language.t('results.shrink') : language.t('results.zoom') }}
           </button>
-          <a class="ghost" [href]="picture(row, true)" download>نزّل الصورة</a>
+          <a class="ghost" [href]="picture(row, true)" download>{{ language.t('results.downloadPicture') }}</a>
         }
-        <button class="primary" type="button" (click)="closePicture()">اقفل</button>
+        <button class="primary" type="button" (click)="closePicture()">{{ language.t('results.close') }}</button>
       </div>
   </sb-dialog>
 }
 
 @if (contacting(); as row) {
-  <sb-dialog (dismiss)="closeContact()" role="dialog" ariaLabel="مراسلة المورد">
-      <h2>مراسلة المورد — {{ row.title || row.sku || row.offerId }}</h2>
+  <sb-dialog (dismiss)="closeContact()" role="dialog" [ariaLabel]="language.t('results.contactDialog')">
+      <h2>{{ language.t('results.contactDialog') }} — {{ row.title || row.sku || row.offerId }}</h2>
 
       <label>
-        <span>الرسالة</span>
+        <span>{{ language.t('results.message') }}</span>
         <textarea rows="4" [value]="contactMessage()" (input)="contactMessage.set($any($event.target).value)"></textarea>
       </label>
 
       <div class="actions">
-        <button class="ghost" type="button" (click)="loadContacts()">حدّث الروابط</button>
-        <button class="ghost" type="button" (click)="copyMessage()">{{ contactCopied() ? 'اتنسخت' : 'انسخ الرسالة' }}</button>
+        <button class="ghost" type="button" (click)="loadContacts()">{{ language.t('results.refreshLinks') }}</button>
+        <button class="ghost" type="button" (click)="copyMessage()">{{ contactCopied() ? language.t('results.copied') : language.t('results.copyMessage') }}</button>
       </div>
 
       @if (contactState() === 'loading') {
-        <p class="hint">بنجهّز الروابط…</p>
+        <p class="hint">{{ language.t('results.preparingLinks') }}</p>
       } @else if (contactState() === 'failed') {
-        <p class="hint empty">مقدرتش أقرأ جهات الاتصال. جرّب تاني.</p>
+        <p class="hint empty">{{ language.t('results.contactsFailed') }}</p>
       } @else if (contactRows().length === 0) {
-        <p class="hint empty">المورد ده مالوش جهة اتصال مسجلة. سجّلها من صفحة الموردين الأول.</p>
+        <p class="hint empty">{{ language.t('results.noContacts') }}</p>
       } @else {
         <ul class="contact-list">
           @for (contact of contactRows(); track contact.kind + contact.value) {
@@ -300,17 +310,17 @@
               <span class="badge">{{ contactKind(contact.kind) }}</span>
               <span class="contact-value" dir="ltr">{{ contact.value }}</span>
               <div class="actions">
-                <a class="ghost" [href]="contact.compose || contact.link" target="_blank" rel="noopener">افتح بالقناة</a>
+                <a class="ghost" [href]="contact.compose || contact.link" target="_blank" rel="noopener">{{ language.t('results.openChannel') }}</a>
               </div>
             </li>
           }
         </ul>
       }
 
-      <p class="hint">الرسالة جاهزة، والمنتج بيتبعت بالمصدر بتاعه. مفيش حاجة بتتبعت من هنا: القناة بتفتح والرسالة جوّاها، وإنت اللي بتبعت.</p>
+      <p class="hint">{{ language.t('results.contactNote') }}</p>
 
       <div class="actions">
-        <button class="primary" type="button" (click)="closeContact()">اقفل</button>
+        <button class="primary" type="button" (click)="closeContact()">{{ language.t('results.close') }}</button>
       </div>
   </sb-dialog>
 }

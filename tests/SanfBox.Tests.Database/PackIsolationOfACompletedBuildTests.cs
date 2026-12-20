@@ -39,7 +39,7 @@ public sealed class PackIsolationOfACompletedBuildTests : IAsyncLifetime
     private const string ClientValue = "web";
 
     /// <summary>The channel the build reads. The same spelling the request uses, so the fake is chosen for this build and no other.</summary>
-    private const string Channel = "@isolation-shop";
+    private const string Channel = "@isolation_shop";
 
     private WebApplicationFactory<Program>? _factory;
     private string _connection = string.Empty;
@@ -294,7 +294,7 @@ public sealed class PackIsolationOfACompletedBuildTests : IAsyncLifetime
     /// <summary>One post, so the build has a product to put in a pack. Everything else about the read is the real pipeline's.</summary>
     private sealed class OnePostChannel : IChannelSource
     {
-        public string Name => "isolation-shop";
+        public string Name => "isolation_shop";
 
         public Task<ChannelLookup> ResolveAsync(ChannelHandle handle, CancellationToken cancellationToken) =>
             Task.FromResult(ChannelLookup.Found(new SupplierIdentity(handle, "متجر العزل", string.Empty, [], null, null)));

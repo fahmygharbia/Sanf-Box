@@ -73,18 +73,18 @@ public sealed class SourceCeilingRouteTests : IAsyncLifetime
         var account = await OwnerAccountAsync();
         var builtAt = new DateTimeOffset(2026, 12, 17, 18, 0, 0, TimeSpan.FromHours(2));
 
-        await SeedCachedAsync(account, "@supplier-one", "مورد أ", builtAt);
-        await SeedCachedAsync(account, "@supplier-two", "مورد ب", builtAt);
+        await SeedCachedAsync(account, "@supplier_one", "مورد أ", builtAt);
+        await SeedCachedAsync(account, "@supplier_two", "مورد ب", builtAt);
 
         // A third source is one past the ceiling, and the refusal is the merchant's sentence with the number in force.
-        var refused = await _owner.PostAsJsonAsync("/api/packs", new { channel = "@supplier-three", days = 7, maxPosts = 100 }, cancellationToken);
+        var refused = await _owner.PostAsJsonAsync("/api/packs", new { channel = "@supplier_three", days = 7, maxPosts = 100 }, cancellationToken);
         Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
         var body = await refused.Content.ReadFromJsonAsync<ErrorAnswer>(cancellationToken);
         Assert.Contains("حد المصادر", body!.Error!, StringComparison.Ordinal);
         Assert.Contains("٢", body.Error!, StringComparison.Ordinal);
 
         // Building again from a source already built is not "one more source": the ceiling counts sources, not builds.
-        var allowed = await _owner.PostAsJsonAsync("/api/packs", new { channel = "@supplier-one", days = 7, maxPosts = 100 }, cancellationToken);
+        var allowed = await _owner.PostAsJsonAsync("/api/packs", new { channel = "@supplier_one", days = 7, maxPosts = 100 }, cancellationToken);
         Assert.NotEqual(HttpStatusCode.TooManyRequests, allowed.StatusCode);
     }
 
@@ -92,20 +92,20 @@ public sealed class SourceCeilingRouteTests : IAsyncLifetime
     public async Task ACacheRowFromBeforeTheCanonicalFormIsTheSameSourceAndNotANewOne()
     {
         // The cache stores the source as it was written, and the ceiling derives each key from that value. A row written
-        // before a source value was canonicalised - "@supplier-one" kept as typed - has to answer for the same source as a
-        // build of "@supplier-one" today, or the account's own source would count twice against its ceiling.
+        // before a source value was canonicalised - "@supplier_one" kept as typed - has to answer for the same source as a
+        // build of "@supplier_one" today, or the account's own source would count twice against its ceiling.
         var cancellationToken = TestContext.Current.CancellationToken;
         var account = await OwnerAccountAsync();
         var builtAt = new DateTimeOffset(2026, 12, 17, 18, 0, 0, TimeSpan.FromHours(2));
 
-        await SeedCachedAsync(account, "@supplier-one", "مورد أ", builtAt, asStoredBeforeCanonicalForm: true);
-        await SeedCachedAsync(account, "@supplier-two", "مورد ب", builtAt, asStoredBeforeCanonicalForm: true);
+        await SeedCachedAsync(account, "@supplier_one", "مورد أ", builtAt, asStoredBeforeCanonicalForm: true);
+        await SeedCachedAsync(account, "@supplier_two", "مورد ب", builtAt, asStoredBeforeCanonicalForm: true);
 
-        var allowed = await _owner.PostAsJsonAsync("/api/packs", new { channel = "@supplier-one", days = 7, maxPosts = 100 }, cancellationToken);
+        var allowed = await _owner.PostAsJsonAsync("/api/packs", new { channel = "@supplier_one", days = 7, maxPosts = 100 }, cancellationToken);
         Assert.NotEqual(HttpStatusCode.TooManyRequests, allowed.StatusCode);
 
         // A source that really is new is still refused, which is what says the count did not collapse to nothing.
-        var refused = await _owner.PostAsJsonAsync("/api/packs", new { channel = "@supplier-three", days = 7, maxPosts = 100 }, cancellationToken);
+        var refused = await _owner.PostAsJsonAsync("/api/packs", new { channel = "@supplier_three", days = 7, maxPosts = 100 }, cancellationToken);
         Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
     }
 
@@ -116,13 +116,13 @@ public sealed class SourceCeilingRouteTests : IAsyncLifetime
         var account = await OwnerAccountAsync();
         var builtAt = new DateTimeOffset(2026, 12, 17, 18, 0, 0, TimeSpan.FromHours(2));
 
-        await SeedCachedAsync(account, "@supplier-one", "مورد أ", builtAt);
-        await SeedCachedAsync(account, "@supplier-two", "مورد ب", builtAt);
+        await SeedCachedAsync(account, "@supplier_one", "مورد أ", builtAt);
+        await SeedCachedAsync(account, "@supplier_two", "مورد ب", builtAt);
 
         var suppliers = _factory!.Services.GetRequiredService<SanfBox.Application.Suppliers.ISupplierStore>();
         var supplier = await suppliers.CreateAsync(
             SanfBox.Application.Suppliers.SupplierKind.TelegramChannel,
-            "@supplier-four",
+            "@supplier_four",
             "مورد د",
             [],
             OwnerEmail,

@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
+import { LanguageService } from '../../core/language';
 import { ApiError } from '../../core/models';
 import { ResultFilters, ResultPage, ResultRow, ResultsApi, ComparePage } from '../../core/results';
-import { arabicDigits, money, stamp } from '../../core/format';
-import { contactKindWords } from '../../core/contact-words';
+import { money, stamp } from '../../core/format';
+import { contactKindWords, supplierMessage } from '../../core/contact-words';
 import { SupplierContactRow, SuppliersApi } from '../../core/suppliers';
 import { TableWrap } from '../../core/table-wrap';
 import { DialogComponent } from '../../shared/dialog';
@@ -25,6 +26,9 @@ import { DialogComponent } from '../../shared/dialog';
 })
 export class ResultsPage implements OnInit {
   private readonly api = inject(ResultsApi);
+
+  /** The screen's words and digits come from the interface language, so one switch turns the whole page. */
+  protected readonly language = inject(LanguageService);
 
   protected readonly stamp = stamp;
   protected readonly rows = signal<ResultRow[]>([]);
@@ -63,9 +67,6 @@ export class ResultsPage implements OnInit {
    * How many rows a comparison takes: two is the fewest that compares, four is where the columns stop being readable. The
    * API enforces the same bound, so this only keeps the screen from offering something the route will refuse.
    */
-  /** The screen's own numbers go through the same helper as every other number on it: the compare hint printed 4 and the count printed 0. */
-  protected readonly arabicDigits = arabicDigits;
-
   protected readonly maxCompare = 4;
 
   protected readonly selected = signal<string[]>([]);
@@ -113,7 +114,7 @@ export class ResultsPage implements OnInit {
       },
       // The route answers its refusals as { error }: the screen shows that sentence when there is one.
       error: (failure: { error?: ApiError }) => {
-        this.error.set(failure?.error?.error ?? 'مش قادرين نقرا النتائج دلوقتي.');
+        this.error.set(failure?.error?.error ?? this.language.t('results.loadFailed'));
         this.loading.set(false);
       },
     });
@@ -151,7 +152,7 @@ export class ResultsPage implements OnInit {
     this.contactCopied.set(false);
     // The source is a link when the row came from a website and a handle when it came from a channel, so only an address goes in the words.
     const link = row.source && /^https?:/i.test(row.source) ? `\n${row.source}` : '';
-    this.contactMessage.set(`مساء الخير، بخصوص ${row.title || row.sku || 'المنتج'}: متاح عندكم الكمية دي؟${link}`);
+    this.contactMessage.set(supplierMessage(row.title || row.sku || this.language.t('results.product'), link));
     this.loadContacts();
   }
 
@@ -170,7 +171,7 @@ export class ResultsPage implements OnInit {
       },
       error: (error: { error?: ApiError }) => {
         this.contactState.set('failed');
-        this.error.set(error?.error?.error ?? 'مقدرتش أقرأ جهات الاتصال.');
+        this.error.set(error?.error?.error ?? this.language.t('results.contactsReadFailed'));
       },
     });
   }
@@ -182,7 +183,7 @@ export class ResultsPage implements OnInit {
 
   /** The kind in the operator's words, from the one mapping both screens read. */
   protected contactKind(kind: string): string {
-    return contactKindWords(kind);
+    return contactKindWords(kind, this.language.language());
   }
 
   protected copyMessage(): void {
@@ -207,7 +208,7 @@ export class ResultsPage implements OnInit {
    */
   protected price(row: ResultRow): string {
     if (row.price === null || row.price === undefined) {
-      return 'مش معروف';
+      return this.language.t('results.unknown');
     }
 
     return money(row.price, row.currency);
@@ -215,7 +216,7 @@ export class ResultsPage implements OnInit {
 
   /** When the reading this row was taken from happened, or that there is none on record. */
   protected readAt(row: ResultRow): string {
-    return row.readAt ? this.stamp(row.readAt) : 'مفيش قراءة مسجلة';
+    return row.readAt ? this.stamp(row.readAt) : this.language.t('results.noReading');
   }
 
   protected isSelected(offerId: string): boolean {
@@ -266,7 +267,7 @@ export class ResultsPage implements OnInit {
       error: (failure: { error?: ApiError }) => {
         this.compared.set([]);
         this.missing.set([]);
-        this.compareError.set(failure?.error?.error ?? 'مش قادرين نعمل المقارنة دلوقتي.');
+        this.compareError.set(failure?.error?.error ?? this.language.t('results.compareFailed'));
         this.comparing.set(false);
       },
     });
