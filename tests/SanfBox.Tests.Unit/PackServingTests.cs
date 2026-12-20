@@ -82,6 +82,18 @@ public sealed class PackServingTests
         Assert.Equal(["telegram:shop", "website:shop.example", "website:shop.example"], directory.Asked);
     }
 
+    [Fact]
+    public async Task AnAddressWithoutASchemeIsLookedUpAsAWebsiteAndNeverAsAChannel()
+    {
+        // The other side of the shape rule: a shop link a person pasted without a scheme still reaches the website parser,
+        // and it must not also be offered to the channel parser, which would read "www" as a handle.
+        var directory = new RecordingDirectory();
+
+        await PackServing.EntryForAsync(directory, "www.shop.example/offers?page=2", CancellationToken.None);
+
+        Assert.Equal(["website:shop.example"], directory.Asked);
+    }
+
     private sealed class RecordingDirectory : ISupplierDirectory
     {
         public List<string> Asked { get; } = [];

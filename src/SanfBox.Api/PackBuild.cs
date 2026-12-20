@@ -106,7 +106,7 @@ internal static class PackBuild
                         cancellationToken).ConfigureAwait(false);
                 }
 
-                var storeId = store.Save(fromStore, accountId);
+                var storeId = store.Save(fromStore, accountId, address.Origin);
 
                 if (SanfBox.Domain.Suppliers.SourceIdentity.TryWebsiteKey(address.Origin, out var storeSourceKey, out _))
                 {
@@ -386,7 +386,7 @@ internal static class PackBuild
             // The pack is stored first, so its id exists for the cached copy: a download can then be answered
             // by that id even after the process that built it has restarted.
             stage = BuildStage.Writing;
-            var packId = store.Save(built, accountId);
+            var packId = store.Save(built, accountId, handle.Value);
 
             // The channel's bio is the reading: its contacts are stored against the supplier that owns this handle.
             if (SanfBox.Domain.Suppliers.SourceIdentity.TryChannelKey(handle.Value, out var channelKey, out _))

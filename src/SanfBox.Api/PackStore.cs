@@ -23,7 +23,7 @@ public sealed class PackStore
 
     public PackStore(SanfBox.Infrastructure.Storage.PackFileStore files) => _files = files;
 
-    public string Save(BuildPackResult result, string? accountId = null)
+    public string Save(BuildPackResult result, string? accountId = null, string? source = null)
     {
         ArgumentNullException.ThrowIfNull(result);
         var id = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
@@ -44,7 +44,7 @@ public sealed class PackStore
 
         // The day on the name is the day the pack was built, not the day someone opened the screen.
         var name = PackFileName.For(document.Supplier.Title, document.GeneratedAt, "docx");
-        _packs[id] = new BuiltPack(docx, pdf, xlsx, name, accountId, document.Supplier.Title, document.GeneratedAt);
+        _packs[id] = new BuiltPack(docx, pdf, xlsx, name, accountId, document.Supplier.Title, document.GeneratedAt, source);
         return id;
     }
 
@@ -211,7 +211,7 @@ public sealed class PackStore
     /// What a manifest needs about a built pack: who it is for, when it was built, and every file with its bytes. Fails closed the same
     /// way the files do - a pack this session does not hold, or one built for another account, yields null.
     /// </summary>
-    public (string Supplier, DateTimeOffset GeneratedAt, IReadOnlyList<(string Name, string Format, byte[] Bytes)> Files)? TryManifest(string id, string? accountId)
+    public (string Supplier, DateTimeOffset GeneratedAt, string? Source, IReadOnlyList<(string Name, string Format, byte[] Bytes)> Files)? TryManifest(string id, string? accountId)
     {
         if (!_packs.TryGetValue(id, out var pack))
         {
@@ -231,7 +231,7 @@ public sealed class PackStore
             (stem + PackFileFacts.Extension(PackFormat.Xlsx), "xlsx", pack.Xlsx),
         };
 
-        return (pack.Supplier, pack.GeneratedAt, files);
+        return (pack.Supplier, pack.GeneratedAt, pack.Source, files);
     }
 
     public IResult File(string id, PackFormat format)
@@ -284,5 +284,19 @@ public sealed class PackStore
 
     /// <summary>A pack that was built, and the account that asked for it. The account is what stops one person
     /// downloading another person's build by guessing an id.</summary>
-    private sealed record BuiltPack(byte[] Docx, byte[] Pdf, byte[] Xlsx, string Name, string? AccountId, string Supplier, DateTimeOffset GeneratedAt);
+    private sealed record BuiltPack(
+        byte[] Docx,
+        byte[] Pdf,
+        byte[] Xlsx,
+        string Name,
+        string? AccountId,
+        string Supplier,
+        DateTimeOffset GeneratedAt,
+
+        /// <summary>
+        /// The handle or address this pack was built from, so the archive and manifest routes can ask the directory the same
+        /// question the cached download asks. Without it those two routes served a withdrawn source's rows for as long as the
+        /// process held the pack.
+        /// </summary>
+        string? Source);
 }

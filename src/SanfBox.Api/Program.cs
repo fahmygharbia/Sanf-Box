@@ -3903,6 +3903,7 @@ app.MapGet("/api/packs/{id}/pack.zip", async (
     string id,
     PackStore store,
     [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache,
+    [FromServices] SanfBox.Application.Suppliers.ISupplierDirectory? directory,
     [FromServices] SanfBox.Application.Settings.IAccountUsageStore? usage,
     [FromServices] IConfiguration configuration,
     TimeProvider clock,
@@ -3921,6 +3922,16 @@ app.MapGet("/api/packs/{id}/pack.zip", async (
         return Results.Json(
             new { error = "ملف الباك ده مش موجود في الجلسة دي — السيرفر اتعاد تشغيله. استخرجه تاني وهتلاقي الملف." },
             statusCode: 404);
+    }
+
+    // The same rule as the cached download: a pack whose source has since been denied, paused, expired or revoked is a copy of
+    // something nobody may read any more. This route serves a pack the process still holds, so it asks here as well.
+    if (await SanfBox.Application.Suppliers.PackServing
+        .EntryForAsync(directory, facts.Value.Source, cancellationToken)
+        .ConfigureAwait(false) is { } withdrawnSource
+        && SanfBox.Application.Suppliers.PackServing.Refusal(withdrawnSource, account, clock.GetUtcNow()) is { } refusal)
+    {
+        return Results.Json(new { error = refusal }, statusCode: StatusCodes.Status409Conflict);
     }
 
     // The row ceiling first: an export refused for being too large has not exported anything, so it does not spend a slot.
@@ -3968,6 +3979,8 @@ app.MapGet("/api/packs/{id}/manifest", async (
     string id,
     PackStore store,
     [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache,
+    [FromServices] SanfBox.Application.Suppliers.ISupplierDirectory? directory,
+    TimeProvider clock,
     HttpContext http,
     CancellationToken cancellationToken) =>
 {
@@ -3983,6 +3996,16 @@ app.MapGet("/api/packs/{id}/manifest", async (
         return Results.Json(
             new { error = "ملف الباك ده مش موجود في الجلسة دي — السيرفر اتعاد تشغيله. استخرجه تاني وهتلاقي البيان." },
             statusCode: 404);
+    }
+
+    // The same rule as the cached download: a pack whose source has since been denied, paused, expired or revoked is a copy of
+    // something nobody may read any more. This route serves a pack the process still holds, so it asks here as well.
+    if (await SanfBox.Application.Suppliers.PackServing
+        .EntryForAsync(directory, facts.Value.Source, cancellationToken)
+        .ConfigureAwait(false) is { } withdrawnSource
+        && SanfBox.Application.Suppliers.PackServing.Refusal(withdrawnSource, account, clock.GetUtcNow()) is { } refusal)
+    {
+        return Results.Json(new { error = refusal }, statusCode: StatusCodes.Status409Conflict);
     }
 
     var manifest = SanfBox.Domain.Exporting.PackManifest.For(
