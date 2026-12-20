@@ -144,3 +144,24 @@ What that does not mean: every screen still carries its own Arabic strings, so s
 an Arabic screen - and an Arabic paragraph inside a left-to-right page, which reads worse than either language alone until the
 screen is translated. Screens move one at a time, each photographed in both languages at 390 and 1440 before it is called done.
 Until then this milestone is PARTIAL, and the list below is the honest state rather than a percentage.
+
+## The trader's workspace moved under /app
+
+The public surface owns the root now, and the trader's three screens sit under `/app`. An address somebody bookmarked keeps
+working through a full-match redirect, which the router answers before it chooses a shell:
+
+| Old path | Where it lands now |
+| --- | --- |
+| `/` | `/app` |
+| `/results` | `/app/results` |
+| `/suppliers` | `/app/suppliers` |
+
+Verified in the browser: each of the three old paths arrived at the path in the right-hand column. The language choice survives
+a reload and a direct visit to an `/app` path - after switching to English, reloading `/app` kept `lang="en"` and `dir="ltr"`,
+and a direct visit to `/app/results` in the same browser kept both, with the navigation reading in English.
+
+The shell-coverage guard had a rule that the first shell claiming the empty path must have a screen for it. With the index
+answered by a redirect, that rule was stated for the redirect instead of being dropped: the guard now requires the index
+redirect to be a full match, to name a shell, and to name a path some screen answers. It failed on its first run because the
+check looked for a screen whose own path was empty, and a screen's path here is the full one - which is the guard catching its
+own mistake rather than a defect in the routes.
