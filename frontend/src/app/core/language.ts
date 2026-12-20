@@ -1,5 +1,7 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
 
+import { setFormatLanguage } from './format';
+
 /** The two languages the product ships in. Arabic is the default; English is a switch, not a build. */
 export type Language = 'ar' | 'en';
 
@@ -359,6 +361,7 @@ export class LanguageService {
     }
 
     const root = document.documentElement;
+    setFormatLanguage(language);
     root.setAttribute('lang', language);
     root.setAttribute('dir', language === 'ar' ? 'rtl' : 'ltr');
 

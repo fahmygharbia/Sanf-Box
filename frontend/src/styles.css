@@ -141,7 +141,7 @@ body {
 .row {
   display: flex;
   align-items: end;
-  gap: 9px 10px;
+  gap: 6px 10px;
   flex-wrap: wrap;
   margin: 13px 0;
 }
@@ -153,6 +153,43 @@ body {
   gap: 5px;
   min-width: 130px;
   flex: 1 1 130px;
+}
+
+/* The price range is one field with one label, and its two bounds sit beside each other with a dash between them: two labels that
+   each began with the word "price" read as two prices, and the pair could be pushed onto separate rows by the wrapping. */
+.filterline .field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 150px;
+  flex: 1 1 150px;
+}
+
+.filterline .field-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.filterline .price-inputs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.filterline .price-inputs input {
+  flex: 1 1 0;
+  min-width: 56px;
+}
+
+.filterline .range-dash {
+  color: var(--muted);
+}
+
+.filterline .filter-actions {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  flex: none;
 }
 
 .filterline label > span,

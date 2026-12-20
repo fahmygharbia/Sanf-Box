@@ -2,6 +2,24 @@
 
 const ARABIC_INDIC = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 
+/**
+ * The interface's language, for the helpers that print a number or a date.
+ *
+ * Digits and month names are part of the language a person reads, so a price on an English screen prints Western digits and an
+ * English month. The language service sets this once when the language changes rather than every call site passing it, because a
+ * formatter that has to be told the language is one a screen can forget to tell - which is how the results table printed
+ * Arabic-Indic prices beside English headings. Arabic stays the default, so a screen that has not moved yet is unchanged.
+ */
+let interfaceLanguage: 'ar' | 'en' = 'ar';
+
+/** Called by the language service, and only by it: one place decides what language the page is in. */
+export const setFormatLanguage = (language: 'ar' | 'en'): void => {
+  interfaceLanguage = language;
+};
+
+/** The locale the formatters print in. */
+const locale = (): string => (interfaceLanguage === 'en' ? 'en-GB' : 'ar-EG');
+
 /** Numbers on this screen are read in Arabic, so the digits are Arabic-Indic. Links stay as they are. */
 export const arabicDigits = (value: string | number | null | undefined): string =>
   String(value ?? '').replace(/[0-9]/g, (digit) => ARABIC_INDIC[Number(digit)]);
@@ -22,8 +40,9 @@ export const money = (value: number | null | undefined, currency: string | null 
     return '—';
   }
 
-  const amount = new Intl.NumberFormat('ar-EG', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(value);
-  const mark = currency ? currencyMarks[currency.toUpperCase()] ?? currency : '';
+  const amount = new Intl.NumberFormat(locale(), { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(value);
+  const code = currency?.toUpperCase();
+  const mark = code ? (interfaceLanguage === 'en' ? code : currencyMarks[code] ?? code) : '';
   return mark ? `${amount} ${mark}` : amount;
 };
 
@@ -69,13 +88,13 @@ const asDate = (value: string | null | undefined): Date | null => {
 /** The day alone, the way the tables in frames 05 and 27 print it. */
 export const dateOnly = (value: string | null | undefined): string => {
   const date = asDate(value);
-  return date ? new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long' }).format(date) : '';
+  return date ? new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long' }).format(date) : '';
 };
 
 /** The clock alone, for the lines that pair it with a day. */
 export const timeOnly = (value: string | null | undefined): string => {
   const date = asDate(value);
-  return date ? new Intl.DateTimeFormat('ar-EG', { hour: 'numeric', minute: '2-digit' }).format(date) : '';
+  return date ? new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' }).format(date) : '';
 };
 
 /** A day and a clock, with nothing between them: the frames never put a word there. */
