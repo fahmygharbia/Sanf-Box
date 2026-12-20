@@ -51,6 +51,25 @@ every table in a box was what kept it 366px wider than the phone even after the 
 it by naming the table specifically rather than by being written after the floor. Measured at 390, 768 and 1440: the
 box's scroll width equals its client width at all three, so nothing is hidden at any of them.
 
+**A stored pack is refused once its source may no longer be read.** A pack is a copy of a source's rows taken at one moment,
+so handing it over is handing over that source. The pack file download (`/api/packs/{id}/pack.docx`, `.pdf`, `.xlsx`) asks
+the directory for the pack's source before it serves the bytes, and answers 409 with a sentence when the source is denied,
+paused, expired or revoked - checked before the export slot is spent, because a refused download has exported nothing. The
+rule is one function, `PackServing.Refusal`, and the lookup is one function, `PackServing.EntryForAsync`, which resolves the
+recorded value by shape: an address through the website parser, a handle through the canonical channel key, so a pack
+recorded as `@shop` finds the entry filed as `telegram:shop` instead of missing it and letting the pack through. A pack
+whose source the directory has never heard of is not refused by this rule; it stays scoped to the account that built it,
+which is the owner check the download already makes, and that is a different guarantee.
+
+Not covered, named rather than implied: the session-only archive (`pack.zip`) and manifest routes serve a pack this process
+still holds and keep no source handle, so a revocation between the build and that download is not caught by this rule. The
+cached lookup itself is a projection that reads the source and the owner without the bytes.
+
+What ran: `dotnet test tests/SanfBox.Tests.Unit` 673 passed, 0 failed, 0 skipped, including the new cases for a qualified
+source being served, a denied, paused or revoked one refused, an end date that has passed refused, a hidden supplier
+refused, a source the directory never heard of not refused, and the four recorded spellings resolving to the keys the
+directory files them under. The route itself has not been exercised against a database here; CI is where that happens.
+
 **What is still owed.** The end-to-end enforcement on every surface named in the plan - search, comparison,
 cache reads, exports, publication and direct API access - is proven today for the build path, the publish route,
 the results query and its counts, and the refresh pass; the cache-read and export paths are the next slice. The
