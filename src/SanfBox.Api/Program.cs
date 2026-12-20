@@ -4020,9 +4020,9 @@ app.MapGet("/api/packs/recent", async (
 
 // A single file out of a pack is an export like any other, and it is the route a merchant refused the archive would try next: unguarded,
 // the limit would mean nothing one layer down. All three formats go through the same guard and the same counter as the archives.
-app.MapGet("/api/packs/{id}/pack.docx", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, [FromServices] SanfBox.Application.Settings.IAccountUsageStore? usage, [FromServices] IConfiguration configuration, TimeProvider clock, HttpContext http, CancellationToken cancellationToken) => PackFileAsync(id, PackFormat.Docx, store, cache, usage, configuration, clock, http, cancellationToken)).RequireAuthorization();
-app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, [FromServices] SanfBox.Application.Settings.IAccountUsageStore? usage, [FromServices] IConfiguration configuration, TimeProvider clock, HttpContext http, CancellationToken cancellationToken) => PackFileAsync(id, PackFormat.Pdf, store, cache, usage, configuration, clock, http, cancellationToken)).RequireAuthorization();
-app.MapGet("/api/packs/{id}/pack.xlsx", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, [FromServices] SanfBox.Application.Settings.IAccountUsageStore? usage, [FromServices] IConfiguration configuration, TimeProvider clock, HttpContext http, CancellationToken cancellationToken) => PackFileAsync(id, PackFormat.Xlsx, store, cache, usage, configuration, clock, http, cancellationToken)).RequireAuthorization();
+app.MapGet("/api/packs/{id}/pack.docx", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, [FromServices] SanfBox.Application.Suppliers.ISupplierDirectory? directory, [FromServices] SanfBox.Application.Settings.IAccountUsageStore? usage, [FromServices] IConfiguration configuration, TimeProvider clock, HttpContext http, CancellationToken cancellationToken) => PackFileAsync(id, PackFormat.Docx, store, cache, directory, usage, configuration, clock, http, cancellationToken)).RequireAuthorization();
+app.MapGet("/api/packs/{id}/pack.pdf", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, [FromServices] SanfBox.Application.Suppliers.ISupplierDirectory? directory, [FromServices] SanfBox.Application.Settings.IAccountUsageStore? usage, [FromServices] IConfiguration configuration, TimeProvider clock, HttpContext http, CancellationToken cancellationToken) => PackFileAsync(id, PackFormat.Pdf, store, cache, directory, usage, configuration, clock, http, cancellationToken)).RequireAuthorization();
+app.MapGet("/api/packs/{id}/pack.xlsx", (string id, PackStore store, [FromServices] SanfBox.Application.Suppliers.IPackCacheStore? cache, [FromServices] SanfBox.Application.Suppliers.ISupplierDirectory? directory, [FromServices] SanfBox.Application.Settings.IAccountUsageStore? usage, [FromServices] IConfiguration configuration, TimeProvider clock, HttpContext http, CancellationToken cancellationToken) => PackFileAsync(id, PackFormat.Xlsx, store, cache, directory, usage, configuration, clock, http, cancellationToken)).RequireAuthorization();
 
 app.MapPost("/api/imports", async (
     HttpContext http,
@@ -4521,12 +4521,26 @@ static async Task<IResult> PackFileAsync(
     PackFormat format,
     PackStore store,
     SanfBox.Application.Suppliers.IPackCacheStore? cache,
+    SanfBox.Application.Suppliers.ISupplierDirectory? directory,
     SanfBox.Application.Settings.IAccountUsageStore? usage,
     IConfiguration configuration,
     TimeProvider clock,
     HttpContext http,
     CancellationToken cancellationToken)
 {
+    // A stored pack is a copy of a source's rows, so handing it over is handing over that source: the directory is asked
+    // first, and a source that has since been denied, paused, expired or revoked stops the download with a sentence. It is
+    // checked before the export slot is spent, because a refused download has exported nothing.
+    if (cache is not null
+        && await cache.PackIdentityAsync(id, cancellationToken).ConfigureAwait(false) is { } packIdentity
+        && await SanfBox.Application.Suppliers.PackServing
+            .EntryForAsync(directory, packIdentity.Source, cancellationToken)
+            .ConfigureAwait(false) is { } packSource
+        && SanfBox.Application.Suppliers.PackServing.Refusal(packSource, AccountOf(http), clock.GetUtcNow()) is { } withdrawnSource)
+    {
+        return Results.Json(new { error = withdrawnSource }, statusCode: StatusCodes.Status409Conflict);
+    }
+
     // The ceilings are checked before the slot is spent: an export refused for being too large has not exported anything, and charging it
     // would let a refusal eat an allowance.
     if (AccountOf(http) is { } account

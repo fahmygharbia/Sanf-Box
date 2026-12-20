@@ -110,6 +110,21 @@ public sealed class EfPackCacheStore : IPackCacheStore
         return row is null ? null : (row.Docx, row.Pdf, row.Value, row.DocxPath, row.PdfPath, row.XlsxPath, row.BuiltAt, row.AccountId);
     }
 
+    public async Task<(string? Source, string? AccountId)?> PackIdentityAsync(string packId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packId);
+
+        await using var context = _contexts();
+        var row = await context.PackCache
+            .AsNoTracking()
+            .Where(cached => cached.PackId == packId)
+            .Select(cached => new { cached.Value, cached.AccountId })
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return row is null ? null : (row.Value, row.AccountId);
+    }
+
     public async Task<IReadOnlyList<PackCacheSummary>> ListAsync(CancellationToken cancellationToken)
     {
         await using var context = _contexts();

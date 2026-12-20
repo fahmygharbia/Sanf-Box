@@ -84,6 +84,12 @@ public interface IPackCacheStore
     /// </summary>
     Task<(byte[] Docx, byte[] Pdf, string? Source, string? DocxPath, string? PdfPath, string? XlsxPath, DateTimeOffset BuiltAt, string? AccountId)?> FindByPackIdAsync(string packId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The owner and the source of one cached pack, without its bytes. A download asks this before it hands a file over:
+    /// the bytes are the expensive part, and the question is only whether the source may still be read.
+    /// </summary>
+    Task<(string? Source, string? AccountId)?> PackIdentityAsync(string packId, CancellationToken cancellationToken);
+
     /// <summary>Every cached pack, newest first, without its bytes.</summary>
     Task<IReadOnlyList<PackCacheSummary>> ListAsync(CancellationToken cancellationToken);
 
