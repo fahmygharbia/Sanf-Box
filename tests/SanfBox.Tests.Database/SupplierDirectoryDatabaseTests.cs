@@ -169,16 +169,18 @@ public abstract class SupplierDirectoryDatabaseTests : LiveDatabaseTests
     {
         var id = await NewSupplierAsync("expiring-shop");
         var directory = Directory();
+        // Deliberately tick-precise: the store cuts a moment to the precision the engine keeps, so what comes back is
+        // equal to what the product meant rather than seven ticks short of it.
         var ends = DateTimeOffset.UtcNow.AddDays(30);
         var source = await directory.AddSourceAsync(id, SourceKind.TelegramChannel, "@expiring-shop", SourceStatus.Qualified, ends, null, "owner@example.com", "permission until the end of the month", TestContext.Current.CancellationToken);
 
-        Assert.Equal(ends, source!.ExpiresAt);
+        Assert.Equal(StoredMoment.Of(ends), source!.ExpiresAt);
 
         // The row carries the date; the answer at a moment comes from it, not from anything written down later.
         await using (var context = Context())
         {
             var row = await context.SupplierSources.SingleAsync(candidate => candidate.SupplierId == id, TestContext.Current.CancellationToken);
-            Assert.Equal(ends, row.ExpiresAt);
+            Assert.Equal(StoredMoment.Of(ends), row.ExpiresAt);
             Assert.Equal(SourceStatus.Qualified, row.Status);
         }
 

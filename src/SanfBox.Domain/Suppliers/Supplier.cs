@@ -81,7 +81,10 @@ public sealed record SupplierSource(
     {
         SourceStatus.Revoked => SourceStatus.Revoked,
         SourceStatus.Expired => SourceStatus.Expired,
-        _ => ExpiresAt is { } expiresAt && expiresAt <= now ? SourceStatus.Expired : Status,
+
+        // Compared at the precision a stored end date keeps: a clock value carrying a digit the database never stored
+        // would otherwise decide the boundary on a tick that does not exist.
+        _ => ExpiresAt is { } expiresAt && expiresAt <= StoredMoment.Of(now) ? SourceStatus.Expired : Status,
     };
 
     /// <summary>

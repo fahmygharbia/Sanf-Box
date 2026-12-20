@@ -181,9 +181,9 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
             IdentityKey = identity,
             Status = status,
             ProposedBy = proposedBy,
-            QualifiedAt = status == SourceStatus.Qualified ? now : null,
-            ExpiresAt = expiresAt,
-            CreatedAt = now,
+            QualifiedAt = status == SourceStatus.Qualified ? StoredMoment.Of(now) : null,
+            ExpiresAt = expiresAt is { } ends ? StoredMoment.Of(ends) : null,
+            CreatedAt = StoredMoment.Of(now),
         };
 
         context.SupplierSources.Add(row);
@@ -230,8 +230,8 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
         var now = _clock.GetUtcNow();
         var wasRevoked = row.Status == SourceStatus.Revoked;
         row.Status = status;
-        row.QualifiedAt = status == SourceStatus.Qualified ? now : null;
-        row.ExpiresAt = expiresAt;
+        row.QualifiedAt = status == SourceStatus.Qualified ? StoredMoment.Of(now) : null;
+        row.ExpiresAt = expiresAt is { } ends ? StoredMoment.Of(ends) : null;
         AddAudit(
             context,
             supplierId,
@@ -268,7 +268,7 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
 
         var now = _clock.GetUtcNow();
         profile.Visibility = visibility;
-        profile.UpdatedAt = now;
+        profile.UpdatedAt = StoredMoment.Of(now);
         profile.UpdatedBy = actor;
 
         // Hiding and unhiding are the two changes the plan names, so both leave a row with the actor and reason.
@@ -320,7 +320,7 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
             SourceIdentityKey = sourceIdentityKey,
             Actor = string.IsNullOrWhiteSpace(actor) ? "system" : actor,
             Reason = reason,
-            At = at,
+            At = StoredMoment.Of(at),
         });
 
     /// <summary>

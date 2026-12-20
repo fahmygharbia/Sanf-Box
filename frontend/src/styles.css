@@ -2054,6 +2054,70 @@ select {
   font-weight: 600;
 }
 
+/* Below the tablet width the directory is one card per row, not a table to drag sideways. At 390 the header and the actions
+   column were cut mid-word - "الم…", "إج…" - and the buttons hung off the edge, which is a layout that failed rather than a
+   wide table being wide. The row keeps its four fields, stacked with their labels, and the actions become full buttons under
+   them. From the tablet width up the table is unchanged, and the scroll cue never appears because nothing is hidden. */
+@media (max-width: 767px) {
+  /* A later rule gives this table a 690px floor by name (`.table-wrap table.suppliers-table`), and a floor is what kept it
+     366px wider than a phone even after its rows became cards. The lift names the table twice as specifically, so it wins
+     wherever the floor sits in the file rather than by being written after it. */
+  .table-wrap table.suppliers-table.directory-table {
+    min-width: 0;
+    table-layout: auto;
+  }
+
+  .directory-table thead {
+    display: none;
+  }
+
+  .directory-table,
+  .directory-table tbody,
+  .directory-table tr,
+  .directory-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .directory-table tr {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin: 0 0 12px;
+  }
+
+  .directory-table td {
+    padding: 6px 0;
+    border: 0;
+  }
+
+  .directory-table td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 12px;
+    opacity: 0.7;
+    margin-bottom: 2px;
+  }
+
+  .directory-table td[data-label="إجراءات"] .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .directory-table td[data-label="إجراءات"] .actions button {
+    flex: 1 1 calc(50% - 8px);
+    min-height: 40px;
+  }
+
+  /* The cue belongs to a table that is wider than its box. In card mode nothing is hidden, and the measurement still sees
+     the table's own box, so the sentence would tell a phone user to drag something that is not there. */
+  .table-cue {
+    display: none;
+  }
+}
+
+
 /* Every dialog opens with its tile at the start of the row, which is the right edge in Arabic. One rule
    for the whole family, so a new dialog cannot land it on the wrong side. */
 .modal-icon {

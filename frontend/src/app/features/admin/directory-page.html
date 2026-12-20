@@ -28,20 +28,20 @@
         <tbody>
           @for (row of rows(); track row.id) {
             <tr>
-              <td>
+              <td data-label="المورد">
                 <div class="supplier-name">{{ row.title }}</div>
                 @if (row.category) {
                   <span class="muted">{{ row.category }}</span>
                 }
               </td>
-              <td>
+              <td data-label="الظهور">
                 @if (row.visibility === 'Visible') {
                   <span class="state">ظاهر</span>
                 } @else {
                   <span class="state">مقفول</span>
                 }
               </td>
-              <td>
+              <td data-label="المصادر">
                 @if (row.sources.length === 0) {
                   <span class="muted">مفيش مصادر</span>
                 } @else {
@@ -63,7 +63,7 @@
                   </ul>
                 }
               </td>
-              <td>
+              <td data-label="إجراءات">
                 <div class="actions">
                 @if (row.visibility === 'Visible') {
                   <button class="ghost" type="button" (click)="askVisibility(row, 'Hidden')">اقفله</button>

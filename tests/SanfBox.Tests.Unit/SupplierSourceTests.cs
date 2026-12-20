@@ -108,6 +108,26 @@ public sealed class SupplierSourceTests
     }
 
     [Fact]
+    public void AMomentIsComparedAtThePrecisionStorageKeeps()
+    {
+        // A tick is 100ns and the engines keep microseconds, so the last digit of a .NET value never survives a round
+        // trip. The end date is cut to that precision when it is written and the clock is cut the same way when it is
+        // compared, so the boundary does not turn on a digit the database never held.
+        var ends = new DateTimeOffset(2027, 1, 19, 12, 22, 56, TimeSpan.Zero).AddTicks(6_894_697);
+        var stored = StoredMoment.Of(ends);
+
+        Assert.Equal(6_894_690, stored.Ticks % TimeSpan.TicksPerSecond);
+        Assert.Equal(stored, StoredMoment.Of(stored));
+
+        var source = Qualified(SourceKind.TelegramChannel, "shop") with { ExpiresAt = stored };
+
+        // One tick before the stored end: still readable. At the stored end: expired, exactly.
+        Assert.Equal(SourceStatus.Qualified, source.StateAt(stored.AddTicks(-1)));
+        Assert.Equal(SourceStatus.Expired, source.StateAt(stored));
+        Assert.Equal(SourceStatus.Expired, source.StateAt(stored.AddTicks(9)));
+    }
+
+    [Fact]
     public void AQualifiedSourceWithNoExpiryNeverExpires()
     {
         // Expiration is optional. Absent means no end date, not a default period imposed on the source.
