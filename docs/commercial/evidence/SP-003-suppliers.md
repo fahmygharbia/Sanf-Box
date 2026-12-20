@@ -61,14 +61,18 @@ recorded as `@shop` finds the entry filed as `telegram:shop` instead of missing 
 whose source the directory has never heard of is not refused by this rule; it stays scoped to the account that built it,
 which is the owner check the download already makes, and that is a different guarantee.
 
-Not covered, named rather than implied: the session-only archive (`pack.zip`) and manifest routes serve a pack this process
-still holds and keep no source handle, so a revocation between the build and that download is not caught by this rule. The
-cached lookup itself is a projection that reads the source and the owner without the bytes.
+The session-only routes ask the same question. The archive (`pack.zip`) and manifest routes serve a pack the process still
+holds rather than one read from the cache, and they used to keep no source at all, so a revocation between the build and that
+download got through. The session record now carries the handle or address it was built from, both build paths pass it, and
+both routes ask `PackServing` before they answer. The cached lookup itself is a projection that reads the source and the owner
+without the bytes.
 
-What ran: `dotnet test tests/SanfBox.Tests.Unit` 673 passed, 0 failed, 0 skipped, including the new cases for a qualified
+What ran: `dotnet test tests/SanfBox.Tests.Unit` 674 passed, 0 failed, 0 skipped, including the new cases for a qualified
 source being served, a denied, paused or revoked one refused, an end date that has passed refused, a hidden supplier
-refused, a source the directory never heard of not refused, and the four recorded spellings resolving to the keys the
-directory files them under. The route itself has not been exercised against a database here; CI is where that happens.
+refused, a source the directory never heard of not refused, and the recorded spellings resolving to the keys the directory
+files them under from both sides of the shape rule - a handle to the channel key, an address with or without a scheme to the
+website key and never to a channel. The routes themselves have not been exercised against a database here; CI is where that
+happens.
 
 **What is still owed.** The end-to-end enforcement on every surface named in the plan - search, comparison,
 cache reads, exports, publication and direct API access - is proven today for the build path, the publish route,
