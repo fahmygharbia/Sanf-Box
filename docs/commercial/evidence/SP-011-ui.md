@@ -127,3 +127,20 @@ three of its findings are now fixed on the branch, not described:
 One answer, and it is the owner's: are the three shells, AR/EN with per-locale direction, and the shared primitives part of the
 pilot or deliberately after it? The shells already exist, so the decision is about the other two and about the phone-width table layout
 that follows from them. Nothing else in this row is open.
+
+## What is in both languages now
+
+The shell is bilingual and the screens are not yet. `LanguageService` holds `ar` or `en`, keeps the choice per browser, and sets
+the document's own `lang` and `dir` - so one flip turns the whole page rather than one component: the direction, the browser's
+own controls and the text flow all follow. The shared header carries the switch, naming the language it goes to, and its tag,
+theme labels and sign-out read from the catalogue. Navigation is keyed rather than literal (`labelKey`), so a trader's or an
+admin's list reads in whichever language is in use without a second list to keep in step.
+
+Verified in the browser at 390 and 1440 by pressing the switch and reading the document: `lang` went ar to en, `dir` went rtl to
+ltr, `body` direction followed, and the navigation read "Extract products / Results / Suppliers" with the tag in English. Both
+pictures are in the batch that carries this change.
+
+What that does not mean: every screen still carries its own Arabic strings, so switching to English gives an English shell around
+an Arabic screen - and an Arabic paragraph inside a left-to-right page, which reads worse than either language alone until the
+screen is translated. Screens move one at a time, each photographed in both languages at 390 and 1440 before it is called done.
+Until then this milestone is PARTIAL, and the list below is the honest state rather than a percentage.
