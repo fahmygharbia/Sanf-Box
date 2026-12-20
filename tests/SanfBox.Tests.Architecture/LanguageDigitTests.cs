@@ -105,6 +105,40 @@ public sealed class LanguageDigitTests
                 + Environment.NewLine + string.Join(Environment.NewLine, offenders));
     }
 
+    /// <summary>
+    /// Every key a screen asks the catalogue for has to be in the catalogue. A missing one is not a build error - the lookup
+    /// answers with the key itself - so the screen simply prints "pack.title" where its heading should be, in both languages,
+    /// and only a picture catches it. This check is that picture, taken once per commit.
+    /// </summary>
+    [Fact]
+    public void EveryKeyAScreenAsksForIsInTheCatalogue()
+    {
+        var catalogue = File.ReadAllText(Path.Combine(RepositoryRoot(), "frontend", "src", "app", "core", "language.ts"));
+        var asked = new Regex(@"language\.t\(\s*'(?<key>[^']+)'", RegexOptions.Compiled);
+        var declared = new Regex(@"^\s*'(?<key>[^']+)':\s*\{", RegexOptions.Compiled | RegexOptions.Multiline);
+
+        var known = declared.Matches(catalogue).Select(match => match.Groups["key"].Value).ToHashSet(StringComparer.Ordinal);
+        Assert.True(known.Count > 50, $"the catalogue holds only {known.Count} keys, so this check is reading the wrong thing");
+
+        var missing = new List<string>();
+        foreach (var file in ScreenFiles(".html").Concat(ScreenFiles(".ts")))
+        {
+            foreach (Match match in asked.Matches(File.ReadAllText(file)))
+            {
+                var key = match.Groups["key"].Value;
+                if (!known.Contains(key))
+                {
+                    missing.Add($"{Path.GetFileName(file)}: {key}");
+                }
+            }
+        }
+
+        Assert.True(
+            missing.Count == 0,
+            "a screen asks the catalogue for a key it does not hold, so that word prints as the key itself:"
+                + Environment.NewLine + string.Join(Environment.NewLine, missing.Distinct()));
+    }
+
     private static string RepositoryRoot([CallerFilePath] string caller = "")
     {
         var directory = new DirectoryInfo(Path.GetDirectoryName(caller)!);
