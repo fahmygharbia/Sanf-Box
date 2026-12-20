@@ -1,11 +1,11 @@
 <form class="card" (ngSubmit)="build()">
-  <h1>استخراج المنتجات</h1>
+  <h1>{{ language.t('pack.title') }}</h1>
   <p class="hint">
-    اكتب اسم قناة تلجرام بدون @، أو الصق لينك متجر. هيطلع لك ملف المنتجات في وورد وPDF بنفس التصميم.
+    {{ language.t('pack.intro') }}
   </p>
 
   <label>
-    <span>{{ isStore() ? 'لينك المتجر' : 'اسم القناة أو لينك المتجر' }}</span>
+    <span>{{ language.t(isStore() ? 'pack.storeLink' : 'pack.channelOrStore') }}</span>
     <input
       type="text"
       name="source"
@@ -20,7 +20,7 @@
 
   @if (!isStore()) {
   <label>
-    <span>عدد الأيام</span>
+    <span>{{ language.t('pack.days') }}</span>
     <input
       type="text"
       inputmode="numeric"
@@ -30,7 +30,7 @@
       (input)="setDays($any($event.target).value)"
     />
     <button class="ghost" type="button" [disabled]="counting()" (click)="countPeriod()">
-      {{ counting() ? 'بنجيب العدد…' : 'اعرف عدد بوستات المدة' }}
+      {{ language.t(counting() ? 'pack.counting' : 'pack.countPosts') }}
     </button>
     @if (periodCount() && estimateMatches()) {
       <small class="muted">{{ periodCount() }}</small>
@@ -50,25 +50,25 @@
       [ngModel]="readPictures()"
       (ngModelChange)="readPictures.set($event)"
     />
-    <span>اقرا الصور (أبطأ، بس بيجيب الأسماء والأكواد من الصور)</span>
+    <span>{{ language.t('pack.readPictures') }}</span>
   </label>
 
   @if (ocr(); as local) {
     @if (!local.binaryFound || local.missingLanguages.length > 0) {
       @if (plan()?.mode === 'ocr') {
         <p class="hint mode">
-          القراءة المحلية مش متاحة على الجهاز ده دلوقتي. اختار القراءة السحابية، أو كلّم الأدمن يظبطها.
+          {{ language.t('pack.localUnavailable') }}
         </p>
       }
     }
   }
 
-  <button class="primary" type="submit" [disabled]="busy()">استخرج المنتجات</button>
+  <button class="primary" type="submit" [disabled]="busy()">{{ language.t('pack.extract') }}</button>
   @if (busy()) {
     <div class="build-running" aria-live="polite">
-      <span class="progress-line">{{ progressLine() || 'بنبدأ…' }}</span>
+      <span class="progress-line">{{ progressLine() || language.t('pack.starting') }}</span>
       <span class="spinner" aria-hidden="true"></span>
-      <button class="ghost" type="button" (click)="stopBuild()">وقّف</button>
+      <button class="ghost" type="button" (click)="stopBuild()">{{ language.t('pack.stop') }}</button>
     </div>
   }
   @if (logLines().length > 0) {
@@ -80,14 +80,14 @@
   }
 
   @if (attempts(); as left) {
-    <p class="hint attempts-line">فاضل لك {{ left }} محاولة من {{ allowanceLine() }}</p>
+    <p class="hint attempts-line">{{ language.number(left) }} {{ language.t('pack.attemptsLeft') }} {{ allowanceLine() }} {{ language.t('pack.attemptsWord') }}</p>
   } @else if (unlimited()) {
-    <p class="hint attempts-line">حساب المالك مالهوش حد في المحاولات</p>
+    <p class="hint attempts-line">{{ language.t('pack.ownerNoLimit') }}</p>
   }
   <p class="state" [class.error]="phase() === 'failed'" role="status">{{ message() }}</p>
 
   @if (canRestart()) {
-    <button class="primary" type="button" (click)="rebuild()">ابدأ البناء تاني</button>
+    <button class="primary" type="button" (click)="rebuild()">{{ language.t('pack.buildAgain') }}</button>
   }
 
 
@@ -111,12 +111,12 @@
     <p class="hint">{{ stats() }}</p>
     <p class="hint mode reader-line">
       @if (pack.mode === 'vision') {
-        الملف ده اتعمله قراءة بـ <strong>{{ pack.reader }}</strong>.
+        {{ language.t('pack.readBy') }} <strong>{{ pack.reader }}</strong>.
         @if (pack.readerNote) {
-          <span class="warn-text">الموديل مردش: {{ pack.readerNote }}</span>
+          <span class="warn-text">{{ language.t('pack.modelSilent') }} {{ pack.readerNote }}</span>
         }
       } @else {
-        الملف ده اتعمل بالقراءة المحلية.
+        {{ language.t('pack.localRead') }}
         @if (readerReason()) {
           <span>({{ readerReason() }})</span>
         }
@@ -125,35 +125,35 @@
     @if (pack.cached) {
       <div class="result-state">
         <p class="hint">
-          الملفات دي من الكاش — القناة مفيش فيها جديد من آخر مرة. اتعملت {{ builtAt() }}.
-          لو عايز نتيجة جديدة بالقراءة الحالية، اضغط «استخرج من جديد» وهيتبني من غير كاش.
+          {{ language.t('pack.fromCache') }} {{ builtAt() }}.
+          {{ language.t('pack.rebuildHint') }}
         </p>
-        <button class="primary" type="button" (click)="rebuild()">استخرج من جديد (من غير كاش)</button>
+        <button class="primary" type="button" (click)="rebuild()">{{ language.t('pack.rebuildNoCache') }}</button>
       </div>
     }
 
     @if (nothingUsable()) {
       <div class="result-state">
-        <h3>القناة دي مطلعتش حاجة نافعة</h3>
+        <h3>{{ language.t('pack.nothingUseful') }}</h3>
         <p class="hint">
-          البوستات اتقرأت، بس مفيش منتج اتكوّن منها. جرّب تزوّد عدد الأيام، أو قناة تانية، أو اقفل قراءة
-          الصور لو القناة بتنشر صور من غير نص.
+          {{ language.t('pack.nothingUsefulWhy') }}
+
         </p>
-        <button class="primary" type="button" (click)="rebuild()">جرّب تاني</button>
+        <button class="primary" type="button" (click)="rebuild()">{{ language.t('pack.tryAgain') }}</button>
       </div>
     } @else {
       <div class="downloads">
-        <button class="primary" type="button" (click)="download(pack.docx, pack.docxName)">تحميل Word</button>
-        <button class="primary" type="button" (click)="download(pack.pdf, pack.pdfName)">تحميل PDF</button>
-        <button class="primary" type="button" (click)="download(pack.xlsx, pack.xlsxName)">تحميل Excel</button>
+        <button class="primary" type="button" (click)="download(pack.docx, pack.docxName)">{{ language.t('pack.downloadWord') }}</button>
+        <button class="primary" type="button" (click)="download(pack.pdf, pack.pdfName)">{{ language.t('pack.downloadPdf') }}</button>
+        <button class="primary" type="button" (click)="download(pack.xlsx, pack.xlsxName)">{{ language.t('pack.downloadExcel') }}</button>
       </div>
     }
 
     @if (expired()) {
       <div class="result-state warn">
-        <h3>اللينك ده انتهت صلاحيته</h3>
-        <p class="hint">ملفات المنتجات بتتشال بعد المدة المحددة. استخرجها تاني وهتلاقي ملفين جداد.</p>
-        <button class="primary" type="button" (click)="rebuild()">استخرج المنتجات تاني</button>
+        <h3>{{ language.t('pack.expired') }}</h3>
+        <p class="hint">{{ language.t('pack.expiredWhy') }}</p>
+        <button class="primary" type="button" (click)="rebuild()">{{ language.t('pack.extractAgain') }}</button>
       </div>
     }
 
@@ -163,14 +163,14 @@
       <thead>
         <tr>
           <th>#</th>
-          <th class="picture-col"><span class="visually-hidden">الصورة</span></th>
-          <th>المنتج</th>
-          <th>الكود</th>
-          <th>سعر الوحدة</th>
-          <th>سعر الكرتونة</th>
-          <th>قطع/كرتونة</th>
-          <th>الحالة</th>
-          <th>الرابط</th>
+          <th class="picture-col"><span class="visually-hidden">{{ language.t('pack.picture') }}</span></th>
+          <th>{{ language.t('pack.product') }}</th>
+          <th>{{ language.t('pack.code') }}</th>
+          <th>{{ language.t('pack.unitPrice') }}</th>
+          <th>{{ language.t('pack.cartonPrice') }}</th>
+          <th>{{ language.t('pack.perCarton') }}</th>
+          <th>{{ language.t('pack.status') }}</th>
+          <th>{{ language.t('pack.link') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -181,7 +181,7 @@
               @if (product.image) {
                 <img [src]="product.image" [alt]="product.name ?? ''" loading="lazy" referrerpolicy="no-referrer" />
               } @else {
-                <span class="picture-none" aria-label="من غير صورة">—</span>
+                <span class="picture-none" [attr.aria-label]="language.t('pack.noPicture')">—</span>
               }
             </td>
             <td>{{ orDash(product.name) }}</td>
@@ -208,10 +208,10 @@
             <span class="status">{{ product.status }}</span>
           </div>
           <div class="product-fields">
-            <span>سعر الوحدة {{ arabicDigits(orDash(product.unitPrice)) }}</span>
-            <span>سعر الكرتونة {{ arabicDigits(orDash(product.cartonPrice)) }}</span>
-            <span>قطع/كرتونة {{ arabicDigits(orDash(product.unitsPerCarton)) }}</span>
-            <span>الكود {{ orDash(product.sku) }}</span>
+            <span>{{ language.t('pack.unitPrice') }} {{ language.number(orDash(product.unitPrice)) }}</span>
+            <span>{{ language.t('pack.cartonPrice') }} {{ language.number(orDash(product.cartonPrice)) }}</span>
+            <span>{{ language.t('pack.perCarton') }} {{ language.number(orDash(product.unitsPerCarton)) }}</span>
+            <span>{{ language.t('pack.code') }} {{ orDash(product.sku) }}</span>
           </div>
           <a class="product-link" [href]="product.link" target="_blank" rel="noreferrer">
             {{ product.link }}
@@ -222,11 +222,11 @@
 
     @if (pages() > 1) {
       <div class="pager pager-below">
-        <button class="ghost" type="button" [disabled]="page() === 0" (click)="turn(-1)">السابق</button>
-        <span class="muted">صفحة {{ arabicDigits(page() + 1) }} من {{ arabicDigits(pages()) }}</span>
-        <button class="ghost" type="button" [disabled]="page() >= pages() - 1" (click)="turn(1)">التالي</button>
+        <button class="ghost" type="button" [disabled]="page() === 0" (click)="turn(-1)">{{ language.t('pack.previous') }}</button>
+        <span class="muted">{{ language.t('pack.pageOf') }} {{ language.number(page() + 1) }} {{ language.t('pack.of') }} {{ language.number(pages()) }}</span>
+        <button class="ghost" type="button" [disabled]="page() >= pages() - 1" (click)="turn(1)">{{ language.t('pack.next') }}</button>
       </div>
     }
-    <p class="hint">أول ٥٠ صف هنا للمعاينة السريعة؛ الملف الكامل فيه كل الصفوف.</p>
+    <p class="hint">{{ language.t('pack.previewNote') }}</p>
   </section>
 }

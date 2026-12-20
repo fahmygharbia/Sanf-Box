@@ -7,7 +7,7 @@ export type Language = 'ar' | 'en';
  * The strings the shell itself needs, in both languages. A key that is missing here falls back to the Arabic entry rather than
  * to the key, because a screen with a raw key in it is worse than a screen in the wrong language.
  */
-const SHELL_STRINGS: Record<string, { ar: string; en: string }> = {
+const STRINGS: Record<string, { ar: string; en: string }> = {
   'nav.extract': { ar: 'استخراج المنتجات', en: 'Extract products' },
   'nav.results': { ar: 'النتائج', en: 'Results' },
   'nav.suppliers': { ar: 'الموردين', en: 'Suppliers' },
@@ -32,6 +32,140 @@ const SHELL_STRINGS: Record<string, { ar: string; en: string }> = {
   'header.darkMode': { ar: 'الوضع الغامق', en: 'Dark mode' },
   'header.signOut': { ar: 'خروج', en: 'Sign out' },
   'header.switchLanguage': { ar: 'English', en: 'العربية' },
+
+  'pack.title': { ar: 'استخراج المنتجات', en: 'Extract products' },
+  'pack.intro': {
+    ar: 'اكتب اسم قناة تلجرام بدون @، أو الصق لينك متجر. هيطلع لك ملف المنتجات في وورد وPDF بنفس التصميم.',
+    en: 'Type a Telegram channel without the @, or paste a store link. You get the product file in Word and PDF, in the same design.',
+  },
+  'pack.storeLink': { ar: 'لينك المتجر', en: 'Store link' },
+  'pack.channelOrStore': { ar: 'اسم القناة أو لينك المتجر', en: 'Channel name or store link' },
+  'pack.days': { ar: 'عدد الأيام', en: 'Days' },
+  'pack.counting': { ar: 'بنجيب العدد…', en: 'Counting…' },
+  'pack.countPosts': { ar: 'اعرف عدد بوستات المدة', en: 'Count the posts in that period' },
+  'pack.readPictures': {
+    ar: 'اقرا الصور (أبطأ، بس بيجيب الأسماء والأكواد من الصور)',
+    en: 'Read the pictures (slower, but it takes names and codes from them)',
+  },
+  'pack.localUnavailable': {
+    ar: 'القراءة المحلية مش متاحة على الجهاز ده دلوقتي. اختار القراءة السحابية، أو كلّم الأدمن يظبطها.',
+    en: 'Local reading is not available on this machine right now. Choose cloud reading, or ask the admin to set it up.',
+  },
+  'pack.extract': { ar: 'استخرج المنتجات', en: 'Extract products' },
+  'pack.starting': { ar: 'بنبدأ…', en: 'Starting…' },
+  'pack.stop': { ar: 'وقّف', en: 'Stop' },
+  'pack.attemptsLeft': { ar: 'محاولة من', en: 'of' },
+  'pack.attemptsWord': { ar: 'فاضل لك', en: 'attempts left' },
+  'pack.ownerNoLimit': { ar: 'حساب المالك مالهوش حد في المحاولات', en: 'The owner account has no attempt limit' },
+  'pack.buildAgain': { ar: 'ابدأ البناء تاني', en: 'Start the build again' },
+  'pack.readBy': { ar: 'الملف ده اتعمله قراءة بـ', en: 'This file was read by' },
+  'pack.modelSilent': { ar: 'الموديل مردش:', en: 'The model did not answer:' },
+  'pack.localRead': { ar: 'الملف ده اتعمل بالقراءة المحلية.', en: 'This file was built with local reading.' },
+  'pack.fromCache': {
+    ar: 'الملفات دي من الكاش — القناة مفيش فيها جديد من آخر مرة.',
+    en: 'These files are from the cache - the channel has nothing new since last time.',
+  },
+  'pack.rebuildHint': {
+    ar: 'لو عايز نتيجة جديدة بالقراءة الحالية، اضغط «استخرج من جديد» وهيتبني من غير كاش.',
+    en: 'For a fresh result with the current reader, press "Rebuild" and it is built without the cache.',
+  },
+  'pack.rebuildNoCache': { ar: 'استخرج من جديد (من غير كاش)', en: 'Rebuild (no cache)' },
+  'pack.nothingUseful': { ar: 'القناة دي مطلعتش حاجة نافعة', en: 'That channel produced nothing usable' },
+  'pack.nothingUsefulWhy': {
+    ar: 'البوستات اتقرأت، بس مفيش منتج اتكوّن منها. جرّب تزوّد عدد الأيام، أو قناة تانية، أو اقفل قراءة الصور لو القناة بتنشر صور من غير نص.',
+    en: 'The posts were read, but no product came out of them. Try more days, another channel, or switch off picture reading if the channel posts pictures without text.',
+  },
+  'pack.tryAgain': { ar: 'جرّب تاني', en: 'Try again' },
+  'pack.expired': { ar: 'اللينك ده انتهت صلاحيته', en: 'That link has expired' },
+  'pack.expiredWhy': {
+    ar: 'ملفات المنتجات بتتشال بعد المدة المحددة. استخرجها تاني وهتلاقي ملفين جداد.',
+    en: 'Product files are removed after the set period. Extract again and you will find two new files.',
+  },
+  'pack.extractAgain': { ar: 'استخرج المنتجات تاني', en: 'Extract the products again' },
+  'pack.picture': { ar: 'الصورة', en: 'Picture' },
+  'pack.product': { ar: 'المنتج', en: 'Product' },
+  'pack.code': { ar: 'الكود', en: 'Code' },
+  'pack.unitPrice': { ar: 'سعر الوحدة', en: 'Unit price' },
+  'pack.cartonPrice': { ar: 'سعر الكرتونة', en: 'Carton price' },
+  'pack.perCarton': { ar: 'قطع/كرتونة', en: 'Units per carton' },
+  'pack.status': { ar: 'الحالة', en: 'Status' },
+  'pack.link': { ar: 'الرابط', en: 'Link' },
+  'pack.noPicture': { ar: 'من غير صورة', en: 'No picture' },
+  'pack.previous': { ar: 'السابق', en: 'Previous' },
+  'pack.next': { ar: 'التالي', en: 'Next' },
+  'pack.pageOf': { ar: 'صفحة', en: 'Page' },
+  'pack.of': { ar: 'من', en: 'of' },
+  'pack.previewNote': {
+    ar: 'أول ٥٠ صف هنا للمعاينة السريعة؛ الملف الكامل فيه كل الصفوف.',
+    en: 'The first 50 rows are here for a quick look; the full file carries every row.',
+  },
+  'pack.downloadWord': { ar: 'تحميل Word', en: 'Download Word' },
+  'pack.downloadPdf': { ar: 'تحميل PDF', en: 'Download PDF' },
+  'pack.downloadExcel': { ar: 'تحميل Excel', en: 'Download Excel' },
+
+  'pack.periodCount': { ar: 'الفترة دي فيها حوالي {n} بوست', en: 'That period has about {n} posts' },
+  'pack.periodBig': {
+    ar: 'الفترة دي كبيرة: البناء ممكن ياخد {low}-{high} دقيقة، وانت شايفه شغال خطوة بخطوة.',
+    en: 'That period is large: the build may take {low}-{high} minutes, and you watch it run step by step.',
+  },
+  'pack.periodUnknown': { ar: 'معرفناش نعد بوستات المدة دي.', en: 'We could not count the posts in that period.' },
+  'pack.postsRead': { ar: '{n} بوست اتقروا', en: '{n} posts read' },
+  'pack.picturesOf': { ar: 'صور {n} من {total}', en: 'pictures {n} of {total}' },
+  'pack.pictures': { ar: '{n} صورة', en: '{n} pictures' },
+  'pack.products': { ar: '{n} منتج', en: '{n} products' },
+  'pack.foundAll': {
+    ar: 'البناء لقى {n} منتج، والجدول بيعرضهم كلهم.',
+    en: 'The build found {n} products, and the table shows all of them.',
+  },
+  'pack.foundSample': {
+    ar: 'البناء لقى {n} منتج، والجدول بيعرض {shown} منهم بس لأن عدد الصفوف اللي بتتعرض متحدد من الإعدادات، والملف فيه الـ{n} كلهم.',
+    en: 'The build found {n} products; the table shows only {shown} of them because the number of rows shown is set in settings, and the file carries all {n}.',
+  },
+  'pack.providersOff': {
+    ar: 'انت قافل المزودين، فالبناء بيقرا محلي بس',
+    en: 'You have switched the providers off, so the build reads locally only',
+  },
+  'pack.providerOffInSettings': { ar: 'المزود مقفول من الإعدادات', en: 'The provider is switched off in settings' },
+  'pack.noKey': { ar: 'مفيش مفتاح محفوظ للمزود', en: 'No key is stored for the provider' },
+  'pack.keyNoModel': { ar: 'المفتاح موجود بس مفيش موديل متختار', en: 'The key is stored but no model is chosen' },
+  'pack.modelNoPictures': { ar: 'الموديل المختار مش بيقرا صور', en: 'The chosen model does not read pictures' },
+  'pack.pictureReadFailed': {
+    ar: 'قراءة الصور بالموديل مش شغالة دلوقتي، فالملف ده اتعمل من نص البوستات',
+    en: 'Reading pictures with the model is not working right now, so this file was built from the posts text',
+  },
+  'pack.modelPartial': {
+    ar: 'الموديل مردش على بعض البوستات، فالصفوف دي جاية من نص البوست',
+    en: 'The model did not answer for some posts, so those rows come from the post text',
+  },
+  'pack.needInput': { ar: 'اكتب اسم القناة أو لينك المتجر الأول.', en: 'Type the channel name or the store link first.' },
+  'pack.preparing': {
+    ar: 'بنجهز ملف المنتجات… القناة اللي فيها بوستات كتير بتاخد دقيقة أو أكتر.',
+    en: 'Preparing the product file… a channel with many posts takes a minute or more.',
+  },
+  'pack.buildStarted': {
+    ar: 'البناء اشتغل. تقدر تتابعه هنا لحد ما يخلص.',
+    en: 'The build started. You can follow it here until it finishes.',
+  },
+  'pack.buildFailed': { ar: 'البناء مبدأش', en: 'The build did not start' },
+  'pack.serverSaid': { ar: 'السيرفر رد بـ {status}', en: 'the server answered {status}' },
+  'pack.stopped': { ar: 'وقفت البناء.', en: 'You stopped the build.' },
+  'pack.fileFallback': { ar: 'ملف المنتجات', en: 'product file' },
+  'pack.stageStart': { ar: 'بدأنا', en: 'Started' },
+  'pack.logStart': { ar: 'بدأنا — بنجيب القناة', en: 'Started - fetching the channel' },
+  'pack.done': { ar: 'خلص. الملفين جاهزين تحت.', en: 'Done. The two files are ready below.' },
+  'pack.buildStopped': { ar: 'البناء وقف ومكملش.', en: 'The build stopped before it finished.' },
+  'pack.buildNoFile': { ar: 'البناء خلص من غير ملف.', en: 'The build finished without a file.' },
+  'pack.neverStarted': {
+    ar: 'البناء مبدأش أصلاً — السيرفر مردش على طلب البداية. شوف رسايل السيرفر.',
+    en: 'The build never started - the server did not answer the start request. Check the server logs.',
+  },
+  'pack.noFollowUp': {
+    ar: 'مش قادرين نجيب متابعة البناء ({status})',
+    en: 'We cannot read the build progress ({status})',
+  },
+
+
+
 };
 
 const STORAGE_KEY = 'sanfbox.language';
@@ -70,14 +204,40 @@ export class LanguageService {
     this.set(this.isArabic() ? 'en' : 'ar');
   }
 
-  /** One string in the current language. */
-  t(key: string): string {
-    const entry = SHELL_STRINGS[key];
+  /**
+   * A number in the interface's own digits: Arabic-Indic in Arabic, Western in English. Digits are part of the language a person
+   * reads, so they follow it; identifiers - a SKU, a version, a reference - never do, and they are strings rather than numbers
+   * everywhere they are printed.
+   */
+  number(value: number | string | null | undefined): string {
+    if (value === null || value === undefined || value === '') {
+      return '';
+    }
+
+    const text = String(value);
+    if (!this.isArabic()) {
+      return text;
+    }
+
+    return text.replace(/[0-9]/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
+  }
+
+  /** One string in the current language, with {placeholders} filled from the values given. */
+  t(key: string, values?: Record<string, string | number>): string {
+    const entry = STRINGS[key];
     if (!entry) {
       return key;
     }
 
-    return this.isArabic() ? entry.ar : entry.en;
+    let text = this.isArabic() ? entry.ar : entry.en;
+    if (values) {
+      for (const [name, value] of Object.entries(values)) {
+        // A number goes through the same digit rule as every other number on the screen; a string is printed as given.
+        text = text.split('{' + name + '}').join(typeof value === 'number' ? this.number(value) : value);
+      }
+    }
+
+    return text;
   }
 
   private apply(language: Language): void {

@@ -6,6 +6,7 @@ import { HttpClient } from '@angular/common/http';
 import { PackApi } from '../../core/api';
 import { API_BASE, DAYS_RANGE, DEFAULT_DAYS } from '../../core/config';
 import { Auth } from '../../core/auth';
+import { LanguageService } from '../../core/language';
 import { BuildHub } from '../../core/build-hub';
 import { arabicDigits, latinDigits, orDash, statsLine } from '../../core/format';
 import { ApiError, BuildProgress, OcrReadiness, PackPlan, PackSummary } from '../../core/models';
@@ -29,6 +30,9 @@ export class PackPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly hub = inject(BuildHub);
   protected readonly auth = inject(Auth);
+
+  /** The screen's strings and digits come from the interface language, so one switch turns the whole page. */
+  protected readonly language = inject(LanguageService);
 
   protected readonly daysRange = DAYS_RANGE;
 
@@ -126,7 +130,7 @@ export class PackPage implements OnInit {
     this.api.countPosts(typed, this.days()).subscribe({
       next: (answer) => {
         this.counting.set(false);
-        this.periodCount.set('الفترة دي فيها حوالي ' + arabicDigits(answer.estimated) + ' بوست');
+        this.periodCount.set(this.language.t('pack.periodCount', { n: answer.estimated }));
         // The estimate is stamped with the search it belongs to, so it can be checked before it is shown.
         this.estimatedFor.set(this.searchKey());
 
@@ -135,17 +139,14 @@ export class PackPage implements OnInit {
         if (answer.estimated > 300) {
           const low = Math.max(1, Math.round((answer.estimated / 10) * 1.8 / 60));
           const high = Math.max(2, Math.round((answer.estimated / 10) * 5 / 60));
-          this.periodWarning.set(
-            'الفترة دي كبيرة: البناء ممكن ياخد ' + arabicDigits(low) + '-' + arabicDigits(high) +
-            ' دقيقة، وانت شايفه شغال خطوة بخطوة.',
-          );
+          this.periodWarning.set(this.language.t('pack.periodBig', { low, high }));
         } else {
           this.periodWarning.set('');
         }
       },
       error: () => {
         this.counting.set(false);
-        this.periodCount.set('معرفناش نعد بوستات المدة دي.');
+        this.periodCount.set(this.language.t('pack.periodUnknown'));
         this.periodWarning.set('');
         this.estimatedFor.set(this.searchKey());
       },
@@ -182,17 +183,17 @@ export class PackPage implements OnInit {
 
     const parts = [running.stageLabel];
     if (running.postsRead > 0) {
-      parts.push(arabicDigits(running.postsRead) + ' بوست اتقروا');
+      parts.push(this.language.t('pack.postsRead', { n: running.postsRead }));
     }
 
     if (running.picturesTotal > 0) {
-      parts.push('صور ' + arabicDigits(running.picturesRead) + ' من ' + arabicDigits(running.picturesTotal));
+      parts.push(this.language.t('pack.picturesOf', { n: running.picturesRead, total: running.picturesTotal }));
     } else if (running.picturesRead > 0) {
-      parts.push(arabicDigits(running.picturesRead) + ' صورة');
+      parts.push(this.language.t('pack.pictures', { n: running.picturesRead }));
     }
 
     if (running.productsFound > 0) {
-      parts.push(arabicDigits(running.productsFound) + ' منتج');
+      parts.push(this.language.t('pack.products', { n: running.productsFound }));
     }
 
     return parts.join(' — ');
@@ -239,14 +240,11 @@ export class PackPage implements OnInit {
     }
 
     if (shown >= found) {
-      return 'البناء لقى ' + arabicDigits(found) + ' منتج، والجدول بيعرضهم كلهم.';
+      return this.language.t('pack.foundAll', { n: found });
     }
 
     // One sentence that names both numbers and says why they differ: "عينة من ٢٠ من أصل ٥٠" named neither.
-    return (
-      'البناء لقى ' + arabicDigits(found) + ' منتج، والجدول بيعرض ' + arabicDigits(shown) +
-      ' منهم بس لأن عدد الصفوف اللي بتتعرض متحدد من الإعدادات، والملف فيه الـ' + arabicDigits(found) + ' كلهم.'
-    );
+    return this.language.t('pack.foundSample', { n: found, shown });
   });
 
   /** The admin sets this on the permissions screen; here it is only read, and the line above the table says it. */
@@ -267,22 +265,22 @@ export class PackPage implements OnInit {
   protected readonly readerReason = computed(() => {
     switch (this.summary()?.readerNote) {
       case 'local-only':
-        return 'انت قافل المزودين، فالبناء بيقرا محلي بس';
+        return this.language.t('pack.providersOff');
       case 'provider-off':
-        return 'المزود مقفول من الإعدادات';
+        return this.language.t('pack.providerOffInSettings');
       case 'no-key':
-        return 'مفيش مفتاح محفوظ للمزود';
+        return this.language.t('pack.noKey');
       case 'model-not-picked':
-        return 'المفتاح موجود بس مفيش موديل متختار';
+        return this.language.t('pack.keyNoModel');
       case 'model-not-vision':
-        return 'الموديل المختار مش بيقرا صور';
+        return this.language.t('pack.modelNoPictures');
 
       // The models failed and the local reader built the pack from the post text. One sentence, no status
       // codes: the provider's own words are in the log, not on a merchant's screen.
       case 'vision-failed':
-        return 'قراءة الصور بالموديل مش شغالة دلوقتي، فالملف ده اتعمل من نص البوستات';
+        return this.language.t('pack.pictureReadFailed');
       case 'vision-some-posts-failed':
-        return 'الموديل مردش على بعض البوستات، فالصفوف دي جاية من نص البوست';
+        return this.language.t('pack.modelPartial');
       default:
         return '';
     }
@@ -341,7 +339,7 @@ export class PackPage implements OnInit {
     this.startOver();
     const typed = this.source().trim();
     if (!typed) {
-      this.fail('اكتب اسم القناة أو لينك المتجر الأول.');
+      this.fail(this.language.t('pack.needInput'));
       return;
     }
 
@@ -355,18 +353,18 @@ export class PackPage implements OnInit {
     this.page.set(0);
     this.phase.set('building');
     this.watch(buildId);
-    this.message.set('بنجهز ملف المنتجات… القناة اللي فيها بوستات كتير بتاخد دقيقة أو أكتر.');
+    this.message.set(this.language.t('pack.preparing'));
 
     this.api.build(request).subscribe({
       next: (started) => {
-        this.message.set('البناء اشتغل. تقدر تتابعه هنا لحد ما يخلص.');
+        this.message.set(this.language.t('pack.buildStarted'));
         this.watch(started.buildId);
       },
       error: (error: { error?: ApiError; status?: number }) => {
         this.stopWatching();
         this.fail(
           error?.error?.error ??
-            'البناء مبدأش' + (error?.status ? ' (السيرفر رد بـ ' + error.status + ')' : ''),
+            this.language.t('pack.buildFailed') + (error?.status ? ' (' + this.language.t('pack.serverSaid', { status: error.status }) + ')' : ''),
         );
       },
     });
@@ -382,7 +380,7 @@ export class PackPage implements OnInit {
     this.api.cancelBuild(running).subscribe({ next: () => undefined, error: () => undefined });
     this.stopWatching();
     this.phase.set('idle');
-    this.message.set('وقفت البناء.');
+    this.message.set(this.language.t('pack.stopped'));
   }
 
   /** The id of the build this screen is watching, so it can be stopped or cancelled. */
@@ -406,7 +404,7 @@ export class PackPage implements OnInit {
         const anchor = document.createElement('a');
         anchor.href = url;
         // The name the API sent: the source and the day. A file saved from a blob has no other name to take.
-        anchor.download = filename || path.split('/').pop() || 'ملف المنتجات';
+        anchor.download = filename || path.split('/').pop() || this.language.t('pack.fileFallback');
         anchor.click();
         URL.revokeObjectURL(url);
       },
@@ -425,7 +423,7 @@ export class PackPage implements OnInit {
     // The first line is ours and it is instant: a screen that says nothing for the first second reads as broken.
     this.progress.set({
       stage: 'Starting',
-      stageLabel: 'بدأنا',
+      stageLabel: this.language.t('pack.stageStart'),
       done: 0,
       total: 0,
       postsRead: 0,
@@ -435,7 +433,7 @@ export class PackPage implements OnInit {
       finished: false,
       error: null,
       startedAt: new Date().toISOString(),
-      log: [{ at: new Date().toISOString(), text: 'بدأنا — بنجيب القناة', kind: 'info' }],
+      log: [{ at: new Date().toISOString(), text: this.language.t('pack.logStart'), kind: 'info' }],
     });
 
     // The fallback runs from the first moment, and gives way to the channel as soon as it is up.
@@ -466,15 +464,15 @@ export class PackPage implements OnInit {
       // The pack arrives through the channel or the poll, not through the request that started the build.
       this.summary.set(running.summary);
       this.phase.set('done');
-      this.message.set('خلص. الملفين جاهزين تحت.');
+      this.message.set(this.language.t('pack.done'));
       this.auth.load();
     } else if (running.finished) {
       // Two different facts get two different sentences: a build that failed says why in its own words, and a build that
       // stopped because the process it was running in went away says that, without inventing a reason for it.
       if (running.status === 'stopped') {
-        this.fail(running.error ?? 'البناء وقف ومكملش.');
+        this.fail(running.error ?? this.language.t('pack.buildStopped'));
       } else {
-        this.fail(running.error ?? 'البناء خلص من غير ملف.');
+        this.fail(running.error ?? this.language.t('pack.buildNoFile'));
       }
     }
 
@@ -499,11 +497,11 @@ export class PackPage implements OnInit {
           if (error?.status === 404) {
             this.stopWatching();
             this.phase.set('failed');
-            this.fail('البناء مبدأش أصلاً — السيرفر مردش على طلب البداية. شوف رسايل السيرفر.');
+            this.fail(this.language.t('pack.neverStarted'));
             return;
           }
 
-          this.appendLine('مش قادرين نجيب متابعة البناء (' + (error?.status ?? '؟') + ')', 'warn');
+          this.appendLine(this.language.t('pack.noFollowUp', { status: String(error?.status ?? '?') }), 'warn');
         },
       });
     }, 2000);

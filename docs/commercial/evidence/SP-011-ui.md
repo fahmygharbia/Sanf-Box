@@ -165,3 +165,21 @@ answered by a redirect, that rule was stated for the redirect instead of being d
 redirect to be a full match, to name a shell, and to name a path some screen answers. It failed on its first run because the
 check looked for a screen whose own path was empty, and a screen's path here is the full one - which is the guard catching its
 own mistake rather than a defect in the routes.
+
+## The extract screen, in both languages
+
+`/app` is the first screen fully in both languages. Its copy lives in the catalogue under `pack.*`, the component's own
+sentences - the period estimate, the progress line, the provider notes, the refusals - go through the same lookup with their
+numbers as placeholders, and the screen reads its digits from the interface language.
+
+Verified in the browser at 390 and 1440, in both languages, by reading the document and the page: in Arabic `lang="ar"`,
+`dir="rtl"`, the heading reads استخراج المنتجات; in English `lang="en"`, `dir="ltr"`, the heading reads "Extract products" and
+the labels read "Channel name or store link", "Days", "Read the pictures (slower, but it takes names and codes from them)". The
+only Arabic left on the page in English is the language switch, which names the language it will go to.
+
+**Engineering decision: digits follow the interface language; identifiers do not.** A number a person reads - a count, a price,
+a page number - prints Arabic-Indic digits in Arabic and Western digits in English, because the digits are part of the language
+and an English screen printing ٤٢ would look wrong. A SKU, a version, an order reference and a source handle are strings, not
+numbers, and stay Latin in both languages: they are names, and a name that changes shape with the interface is a different name.
+`LanguageService.number` is the one place that rule lives, and the existing `arabicDigits` helper is now the Arabic branch of it
+for the screens that have not moved yet.
