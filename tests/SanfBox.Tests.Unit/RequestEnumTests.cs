@@ -45,8 +45,8 @@ public sealed class RequestEnumTests
             null,
             null);
 
-        Assert.Empty(supplier.ReadableSources(null));
-        Assert.False(supplier.UsableBy(null));
+        Assert.Empty(supplier.ReadableSources(null, DateTimeOffset.UnixEpoch));
+        Assert.False(supplier.UsableBy(null, DateTimeOffset.UnixEpoch));
         Assert.False(supplier.InDirectory);
     }
 

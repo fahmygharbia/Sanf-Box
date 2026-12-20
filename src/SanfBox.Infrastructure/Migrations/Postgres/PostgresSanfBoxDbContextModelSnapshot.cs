@@ -1360,6 +1360,9 @@ namespace SanfBox.Infrastructure.Migrations.Postgres
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("IdentityKey")
                         .IsRequired()
                         .HasMaxLength(400)

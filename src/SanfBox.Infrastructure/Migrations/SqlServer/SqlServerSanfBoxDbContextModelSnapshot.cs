@@ -1361,6 +1361,9 @@ namespace SanfBox.Infrastructure.Migrations.SqlServer
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("IdentityKey")
                         .IsRequired()
                         .HasMaxLength(400)

@@ -49,7 +49,15 @@
                     @for (source of row.sources; track source.identityKey) {
                       <li [title]="source.value">
                         <span class="source-value" dir="ltr">{{ source.value }}</span>
-                        <span class="source-meta">{{ kindLabel(source.kind) }} · {{ statusLabel(source.status) }}</span>
+                        <span class="source-meta">
+                          {{ kindLabel(source.kind) }} · {{ statusLabel(source.state) }}
+                          @if (expiryLabel(source.expiresAt)) {
+                            · {{ expiryLabel(source.expiresAt) }}
+                          }
+                          @if (source.state === 'Expired') {
+                            · الصلاحية خلصت لوحدها، مش حد وقّفها
+                          }
+                        </span>
                       </li>
                     }
                   </ul>
@@ -67,15 +75,23 @@
                      refused; a refused one can be accepted again. Offering all three at once, as this did, read as debris -
                      five buttons in a 197px cell - and asked the operator to choose a move that would change nothing. -->
                 @for (source of row.sources; track source.identityKey) {
-                  @if (source.status === 'Proposed') {
+                  @if (source.state === 'Revoked') {
+                    <!-- Revocation is not undone by an ordinary click: this button asks for a new authorization and says so. -->
+                    <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified', true)">رجّع {{ kindLabel(source.kind) }} بصلاحية جديدة</button>
+                  } @else if (source.state === 'Expired') {
+                    <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">جدّد {{ kindLabel(source.kind) }}</button>
+                    <button class="ghost" type="button" (click)="askSource(row, source, 'Revoked')">اسحب {{ kindLabel(source.kind) }}</button>
+                  } @else if (source.state === 'Proposed') {
                     <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">اقبل {{ kindLabel(source.kind) }}</button>
                     <button class="ghost" type="button" (click)="askSource(row, source, 'Denied')">ارفض {{ kindLabel(source.kind) }}</button>
-                  } @else if (source.status === 'Qualified') {
+                  } @else if (source.state === 'Qualified') {
                     <button class="ghost" type="button" (click)="askSource(row, source, 'Paused')">وقّف {{ kindLabel(source.kind) }}</button>
                     <button class="ghost" type="button" (click)="askSource(row, source, 'Denied')">ارفض {{ kindLabel(source.kind) }}</button>
-                  } @else if (source.status === 'Paused') {
+                    <button class="ghost" type="button" (click)="askSource(row, source, 'Revoked')">اسحب {{ kindLabel(source.kind) }}</button>
+                  } @else if (source.state === 'Paused') {
                     <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">رجّع {{ kindLabel(source.kind) }}</button>
                     <button class="ghost" type="button" (click)="askSource(row, source, 'Denied')">ارفض {{ kindLabel(source.kind) }}</button>
+                    <button class="ghost" type="button" (click)="askSource(row, source, 'Revoked')">اسحب {{ kindLabel(source.kind) }}</button>
                   } @else {
                     <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">اقبل {{ kindLabel(source.kind) }}</button>
                   }
@@ -108,6 +124,26 @@
         }
       </h2>
       <p class="hint">{{ row.title }}</p>
+
+      @if (askingSource() && nextStatus() === 'Qualified') {
+        <label>
+          <span>آخر يوم للصلاحية (اختياري)</span>
+          <input type="date" [ngModel]="nextExpiry()" (ngModelChange)="nextExpiry.set($event)" />
+        </label>
+        <p class="hint">
+          سيبها فاضية لو الصلاحية مفتوحة من غير تاريخ. لو كتبت تاريخ، المصدر بيقف لوحده بعده، ومش محتاج حد يفتكر يوقفه.
+        </p>
+      }
+
+      @if (reauthorising()) {
+        <p class="hint warn-text">
+          المصدر ده متسحوب. اللي جاي مش تعديل: ده تصريح جديد بيتسجل في السجل كإعادة تصريح، فاكتب السبب اللي بيسنده.
+        </p>
+      }
+
+      @if (askingSource() && nextStatus() === 'Revoked') {
+        <p class="hint warn-text">السحب مش بيترجع لوحده، ومش بيترجع بزرار عادي بعد كده.</p>
+      }
 
       <label>
         <span>السبب</span>

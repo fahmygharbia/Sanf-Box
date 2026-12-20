@@ -324,7 +324,7 @@ public sealed class RouteShapeTests
             "مواد غذائية",
             "القاهرة");
 
-        AssertSameKeys("/api/directory", SanfBox.Api.RouteShapes.Directory(entry));
+        AssertSameKeys("/api/directory", SanfBox.Api.RouteShapes.Directory(entry, DateTimeOffset.Parse("2026-12-20T12:00:00+02:00", System.Globalization.CultureInfo.InvariantCulture)));
     }
 
     [Fact]

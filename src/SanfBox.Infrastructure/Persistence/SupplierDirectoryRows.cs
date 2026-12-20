@@ -47,6 +47,12 @@ public sealed class SupplierSourceRow
 
     public DateTimeOffset? QualifiedAt { get; set; }
 
+    /// <summary>
+    /// When the authorization ends, or null for a source with no end date. Expiry is read from this value against the
+    /// clock rather than written into <see cref="Status"/>, so nothing has to run to make a source expire.
+    /// </summary>
+    public DateTimeOffset? ExpiresAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }
 
@@ -61,7 +67,10 @@ public sealed class SupplierAuditRow
 
     public required string SupplierId { get; set; }
 
-    /// <summary>What changed: source-added, source-qualified, source-denied, source-paused, supplier-hidden, supplier-shown.</summary>
+    /// <summary>
+    /// What changed: source-added, source-qualified, source-denied, source-paused, source-expired, source-revoked,
+    /// source-reauthorised, supplier-hidden, supplier-shown.
+    /// </summary>
     public required string Action { get; set; }
 
     /// <summary>The source this change was about, when it was about one.</summary>

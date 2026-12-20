@@ -30,9 +30,10 @@ public static class RefreshTargetList
         {
             foreach (var source in entry.Sources.Where(source => source.Kind == SourceKind.TelegramChannel))
             {
-                // A denied source is not read at all, so it is not a target: the pass would only report a decision the
-                // directory has already made.
-                if (source.Status == SourceStatus.Denied)
+                // A denied, revoked or expired source is not read at all, so it is not a target: the pass would only
+                // report a decision the directory has already made, or read something nobody is allowed to read.
+                var state = source.StateAt(now);
+                if (state is SourceStatus.Denied or SourceStatus.Revoked or SourceStatus.Expired)
                 {
                     continue;
                 }
@@ -42,7 +43,7 @@ public static class RefreshTargetList
                     targets.Add(new RefreshTarget(
                         handle,
                         ChannelPostWindow.LastDays(now, WindowDays, WindowPosts),
-                        Paused: source.Status == SourceStatus.Paused));
+                        Paused: state == SourceStatus.Paused));
                 }
             }
         }

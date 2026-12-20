@@ -4,6 +4,8 @@ namespace SanfBox.Tests.Unit;
 
 public sealed class SupplierSourceTests
 {
+    private static readonly DateTimeOffset Now = new(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
+
     private static SupplierSource Qualified(SourceKind kind, string value) =>
         new(kind, value, SourceStatus.Qualified, null, DateTimeOffset.Parse("2026-12-16T10:00:00Z", System.Globalization.CultureInfo.InvariantCulture));
 
@@ -80,15 +82,64 @@ public sealed class SupplierSourceTests
         var denied = new SupplierSource(SourceKind.TelegramChannel, "gone", SourceStatus.Denied, "acc-1", null);
         var paused = new SupplierSource(SourceKind.TelegramChannel, "later", SourceStatus.Paused, null, null);
 
-        Assert.True(qualified.ReadableBy(null));
-        Assert.True(qualified.ReadableBy("anyone"));
+        Assert.True(qualified.ReadableBy(null, Now));
+        Assert.True(qualified.ReadableBy("anyone", Now));
 
-        Assert.True(proposed.ReadableBy("acc-1"));
-        Assert.False(proposed.ReadableBy("acc-2"));
-        Assert.False(proposed.ReadableBy(null));
+        Assert.True(proposed.ReadableBy("acc-1", Now));
+        Assert.False(proposed.ReadableBy("acc-2", Now));
+        Assert.False(proposed.ReadableBy(null, Now));
 
-        Assert.False(denied.ReadableBy("acc-1"));
-        Assert.False(paused.ReadableBy("acc-1"));
+        Assert.False(denied.ReadableBy("acc-1", Now));
+        Assert.False(paused.ReadableBy("acc-1", Now));
+    }
+
+    [Fact]
+    public void AQualifiedSourceStopsBeingReadableWhenItsExpiryPasses()
+    {
+        var source = Qualified(SourceKind.TelegramChannel, "shop") with { ExpiresAt = Now.AddDays(30) };
+
+        Assert.Equal(SourceStatus.Qualified, source.StateAt(Now));
+        Assert.True(source.ReadableBy(null, Now));
+
+        // The clock is the only thing that changed: the row still says qualified, and the answer at the boundary is no.
+        Assert.Equal(SourceStatus.Expired, source.StateAt(Now.AddDays(30)));
+        Assert.False(source.ReadableBy(null, Now.AddDays(30)));
+        Assert.False(source.ReadableBy("anyone", Now.AddDays(31)));
+    }
+
+    [Fact]
+    public void AQualifiedSourceWithNoExpiryNeverExpires()
+    {
+        // Expiration is optional. Absent means no end date, not a default period imposed on the source.
+        var source = Qualified(SourceKind.TelegramChannel, "shop");
+
+        Assert.Null(source.ExpiresAt);
+        Assert.Equal(SourceStatus.Qualified, source.StateAt(Now.AddYears(50)));
+        Assert.True(source.ReadableBy(null, Now.AddYears(50)));
+    }
+
+    [Fact]
+    public void ARevokedSourceStaysRevokedWhateverTheDateAndWhateverItWasBefore()
+    {
+        var revoked = Qualified(SourceKind.TelegramChannel, "shop") with { Status = SourceStatus.Revoked, ExpiresAt = Now.AddDays(30) };
+
+        Assert.Equal(SourceStatus.Revoked, revoked.StateAt(Now));
+        Assert.Equal(SourceStatus.Revoked, revoked.StateAt(Now.AddYears(10)));
+        Assert.False(revoked.ReadableBy(null, Now));
+        Assert.False(revoked.ReadableBy("anyone", Now.AddYears(10)));
+    }
+
+    [Fact]
+    public void RevocationIsOnlyUndoneByAnExplicitReauthorisation()
+    {
+        // The ordinary admin moves: nothing leaves revoked on its own, and no clock does it.
+        Assert.False(SourceAuthorization.MayMoveTo(SourceStatus.Revoked, SourceStatus.Qualified, reauthorising: false));
+        Assert.False(SourceAuthorization.MayMoveTo(SourceStatus.Revoked, SourceStatus.Paused, reauthorising: false));
+        Assert.True(SourceAuthorization.MayMoveTo(SourceStatus.Revoked, SourceStatus.Qualified, reauthorising: true));
+
+        // An expired source is renewed, not reauthorised: it was allowed and the permission ran out.
+        Assert.True(SourceAuthorization.MayMoveTo(SourceStatus.Expired, SourceStatus.Qualified, reauthorising: false));
+        Assert.True(SourceAuthorization.MayMoveTo(SourceStatus.Qualified, SourceStatus.Revoked, reauthorising: false));
     }
 
     [Fact]
@@ -121,8 +172,8 @@ public sealed class SupplierSourceTests
             null,
             null);
 
-        Assert.Empty(supplier.ReadableSources(null));
-        Assert.False(supplier.UsableBy(null));
+        Assert.Empty(supplier.ReadableSources(null, Now));
+        Assert.False(supplier.UsableBy(null, Now));
         Assert.False(supplier.InDirectory);
     }
 
@@ -138,8 +189,8 @@ public sealed class SupplierSourceTests
             null,
             null);
 
-        Assert.Empty(supplier.ReadableSources("acc-1"));
-        Assert.False(supplier.UsableBy("acc-1"));
+        Assert.Empty(supplier.ReadableSources("acc-1", Now));
+        Assert.False(supplier.UsableBy("acc-1", Now));
         Assert.False(supplier.InDirectory);
     }
 
@@ -150,12 +201,12 @@ public sealed class SupplierSourceTests
 
         var visible = new Supplier("s2", "مندوب", SupplierVisibility.Visible, [manual], [], null, null);
         Assert.True(visible.IsManualOnly);
-        Assert.True(visible.UsableBy(null));
+        Assert.True(visible.UsableBy(null, Now));
 
         // Hiding is a real control: a hidden supplier takes no part in a build, manual or not.
         var hidden = visible with { Visibility = SupplierVisibility.Hidden };
         Assert.True(hidden.IsManualOnly);
-        Assert.False(hidden.UsableBy(null));
+        Assert.False(hidden.UsableBy(null, Now));
     }
 
     [Fact]
@@ -172,7 +223,7 @@ public sealed class SupplierSourceTests
 
         Assert.Equal("shop", SourceIdentity.SupplierKey(supplier.Sources));
         Assert.True(supplier.InDirectory);
-        Assert.Equal(2, supplier.ReadableSources(null).Count());
+        Assert.Equal(2, supplier.ReadableSources(null, Now).Count());
     }
 
     [Fact]

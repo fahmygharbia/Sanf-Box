@@ -120,6 +120,7 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
         SourceKind kind,
         string value,
         SourceStatus status,
+        DateTimeOffset? expiresAt,
         string? proposedBy,
         string? actor,
         string? reason,
@@ -181,6 +182,7 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
             Status = status,
             ProposedBy = proposedBy,
             QualifiedAt = status == SourceStatus.Qualified ? now : null,
+            ExpiresAt = expiresAt,
             CreatedAt = now,
         };
 
@@ -190,10 +192,12 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
         return ToSource(row);
     }
 
-    public async Task<bool> SetSourceStatusAsync(
+    public async Task<SourceChange> SetSourceStatusAsync(
         string supplierId,
         string identityKey,
         SourceStatus status,
+        DateTimeOffset? expiresAt,
+        bool reauthorising,
         string? actor,
         string? reason,
         CancellationToken cancellationToken)
@@ -210,18 +214,34 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
             row = await LegacySourceAsync(context, identityKey, supplierId, cancellationToken, tracked: true).ConfigureAwait(false);
             if (row is null)
             {
-                return false;
+                return SourceChange.Missing;
             }
 
             row.IdentityKey = identityKey;
         }
 
+        // Revocation is a separate event: nothing in the system moves a revoked source back, so the caller has to say
+        // that leaving it is what it means. The domain decides; the store only asks it.
+        if (!SourceAuthorization.MayMoveTo(row.Status, status, reauthorising))
+        {
+            return SourceChange.Refused;
+        }
+
         var now = _clock.GetUtcNow();
+        var wasRevoked = row.Status == SourceStatus.Revoked;
         row.Status = status;
         row.QualifiedAt = status == SourceStatus.Qualified ? now : null;
-        AddAudit(context, supplierId, ActionFor(status), identityKey, actor, reason, now);
+        row.ExpiresAt = expiresAt;
+        AddAudit(
+            context,
+            supplierId,
+            wasRevoked && reauthorising ? "source-reauthorised" : ActionFor(status),
+            identityKey,
+            actor,
+            reason,
+            now);
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        return true;
+        return SourceChange.Changed;
     }
 
     public async Task<bool> SetVisibilityAsync(
@@ -278,6 +298,8 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
         SourceStatus.Qualified => "source-qualified",
         SourceStatus.Denied => "source-denied",
         SourceStatus.Paused => "source-paused",
+        SourceStatus.Expired => "source-expired",
+        SourceStatus.Revoked => "source-revoked",
         _ => "source-proposed",
     };
 
@@ -339,5 +361,5 @@ public sealed class EfSupplierDirectory : ISupplierDirectory
     private static SupplierSource ToSource(SupplierSourceRow row) =>
         // A row written before the value was canonicalised still holds what was typed, so the read answers the
         // canonical value through the same function the write uses.
-        new(row.Kind, SourceIdentity.Canonical(row.Kind, row.Value), row.Status, row.ProposedBy, row.QualifiedAt);
+        new(row.Kind, SourceIdentity.Canonical(row.Kind, row.Value), row.Status, row.ProposedBy, row.QualifiedAt, row.ExpiresAt);
 }

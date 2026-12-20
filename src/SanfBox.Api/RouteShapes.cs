@@ -277,7 +277,7 @@ internal static class RouteShapes
     /// One supplier in the directory: who it is, how visible, and every source it has with the state an admin set. Hiding a supplier or
     /// denying a source changes what a build may read, so this is the answer the directory screen acts on, not a summary of it.
     /// </summary>
-    internal static object Directory(SanfBox.Application.Suppliers.DirectoryEntry entry) => new
+    internal static object Directory(SanfBox.Application.Suppliers.DirectoryEntry entry, DateTimeOffset now) => new
     {
         id = entry.SupplierId,
         title = entry.Title,
@@ -289,7 +289,12 @@ internal static class RouteShapes
         {
             kind = source.Kind.ToString(),
             value = source.Value,
+
+            // What the row records, and what it means right now: a qualified source whose end date has passed reads as
+            // Expired here without anybody having written that down, which is the same answer the build gets.
             status = source.Status.ToString(),
+            state = source.StateAt(now).ToString(),
+            expiresAt = source.ExpiresAt,
             identityKey = source.IdentityKey,
             proposedBy = source.ProposedBy,
             qualifiedAt = source.QualifiedAt,

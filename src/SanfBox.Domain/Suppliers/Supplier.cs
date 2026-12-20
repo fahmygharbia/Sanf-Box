@@ -29,6 +29,31 @@ public enum SourceStatus
     Qualified,
     Denied,
     Paused,
+
+    /// <summary>
+    /// Its authorization ran out at <see cref="SupplierSource.ExpiresAt"/>. Expiry is not a refusal: the source was
+    /// allowed and the permission ended, so renewing it makes it readable again without anybody having to undo anything.
+    /// </summary>
+    Expired,
+
+    /// <summary>
+    /// Withdrawn by whoever could authorize it. This is a separate event from expiry, and nothing in the system puts a
+    /// revoked source back: only a person can, and only by saying so.
+    /// </summary>
+    Revoked,
+}
+
+/// <summary>
+/// What may be done to a source's authorization. The one rule here is that revocation is a separate event: nothing in
+/// this system moves a revoked source back on its own, so leaving <see cref="SourceStatus.Revoked"/> takes a deliberate
+/// re-authorization that says so, while every other move - qualifying, denying, pausing, renewing an expiry - is the
+/// ordinary admin act.
+/// </summary>
+public static class SourceAuthorization
+{
+    /// <summary>True when this move is allowed. <paramref name="reauthorising"/> is the caller saying it means to.</summary>
+    public static bool MayMoveTo(SourceStatus from, SourceStatus to, bool reauthorising) =>
+        from != SourceStatus.Revoked || reauthorising || to == SourceStatus.Revoked;
 }
 
 /// <summary>Whether a supplier is visible in the public directory. Hidden is not deleted.</summary>
@@ -44,13 +69,26 @@ public sealed record SupplierSource(
     string Value,
     SourceStatus Status,
     string? ProposedBy,
-    DateTimeOffset? QualifiedAt)
+    DateTimeOffset? QualifiedAt,
+    DateTimeOffset? ExpiresAt = null)
 {
     /// <summary>
-    /// True when a build may read this source on behalf of the given account. A qualified source is readable
-    /// by anyone who may use the supplier; a proposed one only by the account that proposed it.
+    /// The status as of a moment. Expiry is read from the clock rather than written into the row, so a source that ran
+    /// out is expired on every surface at the same instant, with no job to run and nothing to get out of step. A
+    /// recorded <see cref="SourceStatus.Expired"/> stays expired; a revoked source stays revoked whatever the date.
     /// </summary>
-    public bool ReadableBy(string? accountId) => Status switch
+    public SourceStatus StateAt(DateTimeOffset now) => Status switch
+    {
+        SourceStatus.Revoked => SourceStatus.Revoked,
+        SourceStatus.Expired => SourceStatus.Expired,
+        _ => ExpiresAt is { } expiresAt && expiresAt <= now ? SourceStatus.Expired : Status,
+    };
+
+    /// <summary>
+    /// True when a build may read this source on behalf of the given account at the given moment. A qualified source is
+    /// readable by anyone who may use the supplier until it expires; a proposed one only by the account that proposed it.
+    /// </summary>
+    public bool ReadableBy(string? accountId, DateTimeOffset now) => StateAt(now) switch
     {
         SourceStatus.Qualified => true,
         SourceStatus.Proposed => accountId is { Length: > 0 }
@@ -86,13 +124,13 @@ public sealed record Supplier(
     /// Fails closed: only an explicitly visible supplier is readable. A value that is not one of the two known
     /// visibilities - a number from a hand-written request, a row written by an older build - is not visible.
     /// </remarks>
-    public IEnumerable<SupplierSource> ReadableSources(string? accountId) =>
+    public IEnumerable<SupplierSource> ReadableSources(string? accountId, DateTimeOffset now) =>
         Visibility == SupplierVisibility.Visible
-            ? Sources.Where(source => source.ReadableBy(accountId))
+            ? Sources.Where(source => source.ReadableBy(accountId, now))
             : [];
 
     /// <summary>True when any source may be read for this account: what a build checks before it starts.</summary>
-    public bool UsableBy(string? accountId) => ReadableSources(accountId).Any();
+    public bool UsableBy(string? accountId, DateTimeOffset now) => ReadableSources(accountId, now).Any();
 
     /// <summary>True when the supplier has nothing online: an operator-typed vendor, which is allowed.</summary>
     public bool IsManualOnly => Sources.Count > 0 && Sources.All(source => source.Kind == SourceKind.Manual);

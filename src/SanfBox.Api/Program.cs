@@ -1600,6 +1600,7 @@ app.MapPost("/api/packs", async (
     if (services.GetService<SanfBox.Application.Suppliers.ISupplierDirectory>() is { } directory)
     {
         var keys = buildKeys;
+        var at = services.GetRequiredService<TimeProvider>().GetUtcNow();
 
         if (!string.IsNullOrWhiteSpace(request.Channel))
         {
@@ -1636,9 +1637,9 @@ app.MapPost("/api/packs", async (
             }
 
             var source = entry.Sources.FirstOrDefault(candidate => string.Equals(candidate.IdentityKey, key, StringComparison.Ordinal));
-            if (source is not null && !source.ReadableBy(accountId))
+            if (source is not null && !source.ReadableBy(accountId, at))
             {
-                return Results.Json(new { error = "المصدر ده موقوف أو مرفوض، فمش هنقراه. راجع حالته في الدليل الأول." }, statusCode: StatusCodes.Status400BadRequest);
+                return Results.Json(new { error = "المصدر ده موقوف أو مرفوض أو صلاحيته خلصت، فمش هنقراه. راجع حالته في الدليل الأول." }, statusCode: StatusCodes.Status400BadRequest);
             }
         }
     }
@@ -2335,6 +2336,7 @@ app.MapDelete("/api/suppliers/{id}", async (
 app.MapGet("/api/directory", async (
     [FromServices] SanfBox.Application.Suppliers.ISupplierDirectory? directory,
     bool? visible,
+    [FromServices] TimeProvider clock,
     CancellationToken cancellationToken) =>
 {
     if (directory is null)
@@ -2343,7 +2345,8 @@ app.MapGet("/api/directory", async (
     }
 
     var entries = await directory.ListAsync(visible ?? false, cancellationToken).ConfigureAwait(false);
-    return Results.Ok(entries.Select(SanfBox.Api.RouteShapes.Directory));
+    var now = clock.GetUtcNow();
+    return Results.Ok(entries.Select(entry => SanfBox.Api.RouteShapes.Directory(entry, now)));
 }).RequireAuthorization("Admin");
 
 app.MapPost("/api/directory/{id}/sources", async (
@@ -2369,7 +2372,7 @@ app.MapPost("/api/directory/{id}/sources", async (
     }
 
     var source = await directory
-        .AddSourceAsync(id, kind, body.Value, status, body.ProposedBy, Actor(http), body.Reason, cancellationToken)
+        .AddSourceAsync(id, kind, body.Value, status, body.ExpiresAt, body.ProposedBy, Actor(http), body.Reason, cancellationToken)
         .ConfigureAwait(false);
 
     return source is null
@@ -2394,10 +2397,21 @@ app.MapPost("/api/directory/{id}/source-status", async (
         return Results.BadRequest(new { error = "حالة المصدر مش معروفة." });
     }
 
-    var changed = await directory
-        .SetSourceStatusAsync(id, body.IdentityKey, status, Actor(http), body.Reason, cancellationToken)
+    var change = await directory
+        .SetSourceStatusAsync(id, body.IdentityKey, status, body.ExpiresAt, body.Reauthorising, Actor(http), body.Reason, cancellationToken)
         .ConfigureAwait(false);
-    return changed ? Results.Ok(new { id, status = status.ToString() }) : Results.NotFound(new { error = "المصدر ده مش موجود على المورد ده." });
+
+    if (change == SanfBox.Application.Suppliers.SourceChange.Refused)
+    {
+        // Revocation is not undone by the next admin click: it takes a request that says it is a re-authorization.
+        return Results.Json(
+            new { error = "المصدر ده مرفوض، والرفض مش بيترجع لوحده. لو عايز ترجعه بصلاحية جديدة، ابعت الطلب مع تأكيد إنه إعادة تصريح." },
+            statusCode: StatusCodes.Status409Conflict);
+    }
+
+    return change == SanfBox.Application.Suppliers.SourceChange.Changed
+        ? Results.Ok(new { id, status = status.ToString(), expiresAt = body.ExpiresAt })
+        : Results.NotFound(new { error = "المصدر ده مش موجود على المورد ده." });
 }).RequireAuthorization("Admin");
 
 app.MapPost("/api/directory/{id}/visibility", async (
@@ -4674,9 +4688,9 @@ static bool TryParseKind(string? kind, out SanfBox.Application.Suppliers.Supplie
     return false;
 }
 
-internal sealed record DirectorySourceModel(string Kind, string Value, string? Status, string? ProposedBy, string? Reason);
+internal sealed record DirectorySourceModel(string Kind, string Value, string? Status, string? ProposedBy, string? Reason, DateTimeOffset? ExpiresAt);
 
-internal sealed record DirectorySourceStatusModel(string IdentityKey, string Status, string? Reason);
+internal sealed record DirectorySourceStatusModel(string IdentityKey, string Status, string? Reason, DateTimeOffset? ExpiresAt, bool Reauthorising);
 
 internal sealed record DirectoryVisibilityModel(string Visibility, string? Reason);
 

@@ -47,6 +47,36 @@ public sealed class RefreshTargetListTests
         Assert.Empty(targets);
     }
 
+    [Fact]
+    public void ARevokedSourceIsNotATargetAtAll()
+    {
+        var targets = RefreshTargetList.From([Supplier(SupplierVisibility.Visible, Source("revokedshop", SourceStatus.Revoked))], Now);
+
+        Assert.Empty(targets);
+    }
+
+    /// <summary>
+    /// An expiry that has passed stops the read without anybody changing the row: the pass asks the source what it is at
+    /// this moment, so a source that ran out at midnight is out of the next pass with no job to mark it.
+    /// </summary>
+    [Fact]
+    public void ASourceWhoseExpiryHasPassedIsNotATarget()
+    {
+        var expired = Source("oldshop") with { ExpiresAt = Now.AddHours(-1) };
+        var targets = RefreshTargetList.From([Supplier(SupplierVisibility.Visible, expired)], Now);
+
+        Assert.Empty(targets);
+    }
+
+    [Fact]
+    public void ASourceThatHasNotExpiredYetIsStillATarget()
+    {
+        var running = Source("newshop") with { ExpiresAt = Now.AddHours(1) };
+        var targets = RefreshTargetList.From([Supplier(SupplierVisibility.Visible, running)], Now);
+
+        Assert.Equal("newshop", Assert.Single(targets).Handle.Value);
+    }
+
     /// <summary>A paused source is still a target: the pass reports it as paused, which a person can see and undo.</summary>
     [Fact]
     public void APausedSourceIsATargetMarkedPaused()

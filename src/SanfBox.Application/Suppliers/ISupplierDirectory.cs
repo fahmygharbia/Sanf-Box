@@ -2,6 +2,19 @@ using SanfBox.Domain.Suppliers;
 
 namespace SanfBox.Application.Suppliers;
 
+/// <summary>What happened to a requested change of a source's authorization.</summary>
+public enum SourceChange
+{
+    /// <summary>It was made, and the trail has a row for it.</summary>
+    Changed,
+
+    /// <summary>That source is not on that supplier.</summary>
+    Missing,
+
+    /// <summary>The move is not allowed: a revoked source is only left by a re-authorization that says it is one.</summary>
+    Refused,
+}
+
 /// <summary>One change to a supplier, with who did it, why, and when.</summary>
 public sealed record SupplierAudit(string Action, string? SourceIdentityKey, string Actor, string? Reason, DateTimeOffset At);
 
@@ -52,16 +65,23 @@ public interface ISupplierDirectory
         SourceKind kind,
         string value,
         SourceStatus status,
+        DateTimeOffset? expiresAt,
         string? proposedBy,
         string? actor,
         string? reason,
         CancellationToken cancellationToken);
 
-    /// <summary>Qualifies, denies or pauses one source. Answers false when that source is not this supplier's.</summary>
-    Task<bool> SetSourceStatusAsync(
+    /// <summary>
+    /// Qualifies, denies, pauses, expires or revokes one source. <paramref name="expiresAt"/> is the end of the
+    /// authorization, or null for none; it is set for every status so that renewing a source is one call.
+    /// <paramref name="reauthorising"/> is the caller stating that leaving a revoked source is what it means to do.
+    /// </summary>
+    Task<SourceChange> SetSourceStatusAsync(
         string supplierId,
         string identityKey,
         SourceStatus status,
+        DateTimeOffset? expiresAt,
+        bool reauthorising,
         string? actor,
         string? reason,
         CancellationToken cancellationToken);

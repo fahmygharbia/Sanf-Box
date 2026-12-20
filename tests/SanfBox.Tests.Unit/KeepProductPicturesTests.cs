@@ -58,10 +58,10 @@ public sealed class KeepProductPicturesTests
                 ? null
                 : new DirectoryEntry(supplierId, "متجر عالم الأطفال", SupplierVisibility.Visible, [], [], null, null));
 
-        public Task<SupplierSource?> AddSourceAsync(string supplierId, SourceKind kind, string value, SourceStatus status, string? proposedBy, string? actor, string? reason, CancellationToken cancellationToken) =>
+        public Task<SupplierSource?> AddSourceAsync(string supplierId, SourceKind kind, string value, SourceStatus status, DateTimeOffset? expiresAt, string? proposedBy, string? actor, string? reason, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        public Task<bool> SetSourceStatusAsync(string supplierId, string identityKey, SourceStatus status, string? actor, string? reason, CancellationToken cancellationToken) =>
+        public Task<SourceChange> SetSourceStatusAsync(string supplierId, string identityKey, SourceStatus status, DateTimeOffset? expiresAt, bool reauthorising, string? actor, string? reason, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
         public Task<bool> SetVisibilityAsync(string supplierId, SupplierVisibility visibility, string? actor, string? reason, CancellationToken cancellationToken) =>

@@ -8,13 +8,22 @@ export type Visibility = 'Visible' | 'Hidden';
 
 export type SourceKind = 'TelegramChannel' | 'Website' | 'DirectFile' | 'Manual';
 
-export type SourceStatus = 'Proposed' | 'Qualified' | 'Denied' | 'Paused';
+export type SourceStatus = 'Proposed' | 'Qualified' | 'Denied' | 'Paused' | 'Expired' | 'Revoked';
 
 /** One source of one supplier, as the directory keeps it. */
 export interface DirectorySource {
   kind: SourceKind;
   value: string;
+
+  /** What the row records. */
   status: SourceStatus;
+
+  /** What that record means at this moment: a qualified source whose end date passed reads as Expired here. */
+  state: SourceStatus;
+
+  /** The last moment the authorization holds, or null for a source with no end date. */
+  expiresAt: string | null;
+
   identityKey: string;
 }
 
@@ -50,11 +59,14 @@ export class DirectoryApi {
     return this.http.get<DirectoryEntry[]>(`${API_BASE}/directory?visible=${visibleOnly}`);
   }
 
-  addSource(id: string, body: { kind: SourceKind; value: string; status: SourceStatus; reason: string }): Observable<DirectorySource> {
+  addSource(id: string, body: { kind: SourceKind; value: string; status: SourceStatus; reason: string; expiresAt?: string | null }): Observable<DirectorySource> {
     return this.http.post<DirectorySource>(`${API_BASE}/directory/${id}/sources`, body);
   }
 
-  setSourceStatus(id: string, body: { identityKey: string; status: SourceStatus; reason: string }): Observable<unknown> {
+  setSourceStatus(
+    id: string,
+    body: { identityKey: string; status: SourceStatus; reason: string; expiresAt?: string | null; reauthorising?: boolean },
+  ): Observable<unknown> {
     return this.http.post(`${API_BASE}/directory/${id}/source-status`, body);
   }
 

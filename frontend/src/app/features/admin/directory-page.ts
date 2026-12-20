@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { FormsModule } from '@angular/forms';
 
 import { DirectoryApi, DirectoryAudit, DirectoryEntry, DirectorySource, SourceStatus, Visibility } from '../../core/directory';
+import { stamp } from '../../core/format';
 import { ApiError } from '../../core/models';
 import { TableWrap } from '../../core/table-wrap';
 import { DialogComponent } from '../../shared/dialog';
@@ -32,6 +33,12 @@ export class DirectoryPage implements OnInit {
   protected readonly nextVisibility = signal<Visibility>('Hidden');
   protected readonly reason = signal('');
 
+  /** The last day the authorization holds, as the date input gives it, or empty for a source with no end date. */
+  protected readonly nextExpiry = signal('');
+
+  /** True when the move being asked for brings a revoked source back, which is a new authorization rather than an edit. */
+  protected readonly reauthorising = signal(false);
+
   protected readonly trailFor = signal<DirectoryEntry | null>(null);
   protected readonly trail = signal<DirectoryAudit[]>([]);
 
@@ -60,10 +67,14 @@ export class DirectoryPage implements OnInit {
     this.error.set('');
   }
 
-  protected askSource(row: DirectoryEntry, source: DirectorySource, status: SourceStatus): void {
+  protected askSource(row: DirectoryEntry, source: DirectorySource, status: SourceStatus, reauthorising = false): void {
     this.asking.set(row);
     this.askingSource.set(source);
     this.nextStatus.set(status);
+    this.reauthorising.set(reauthorising);
+
+    // An end date already set is shown as it stands, so renewing a source is editing one field rather than retyping it.
+    this.nextExpiry.set(source.expiresAt ? source.expiresAt.slice(0, 10) : '');
     this.reason.set('');
     this.note.set('');
     this.error.set('');
@@ -72,6 +83,7 @@ export class DirectoryPage implements OnInit {
   protected close(): void {
     this.asking.set(null);
     this.askingSource.set(null);
+    this.reauthorising.set(false);
   }
 
   protected confirm(): void {
@@ -88,13 +100,25 @@ export class DirectoryPage implements OnInit {
     const failed = (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'التغيير متمش.');
 
     if (source) {
-      this.api.setSourceStatus(row.id, { identityKey: source.identityKey, status: this.nextStatus(), reason: this.reason() }).subscribe({
-        next: () => {
-          this.note.set('حالة المصدر اتغيرت.');
-          done();
-        },
-        error: failed,
-      });
+      // The date the operator picked is the last day the permission holds, so the moment it ends is the end of that day.
+      const picked = this.nextExpiry().trim();
+      const expiresAt = picked ? new Date(picked + 'T23:59:59').toISOString() : null;
+
+      this.api
+        .setSourceStatus(row.id, {
+          identityKey: source.identityKey,
+          status: this.nextStatus(),
+          reason: this.reason(),
+          expiresAt,
+          reauthorising: this.reauthorising(),
+        })
+        .subscribe({
+          next: () => {
+            this.note.set(this.reauthorising() ? 'المصدر رجع بصلاحية جديدة، والسجل فيه إنها إعادة تصريح.' : 'حالة المصدر اتغيرت.');
+            done();
+          },
+          error: failed,
+        });
       return;
     }
 
@@ -128,9 +152,18 @@ export class DirectoryPage implements OnInit {
         return 'مرفوض';
       case 'Paused':
         return 'موقوف';
+      case 'Expired':
+        return 'صلاحيته خلصت';
+      case 'Revoked':
+        return 'اتسحب';
       default:
         return 'مقترح';
     }
+  }
+
+  /** The end date as a person reads it, in the product's own date form, or nothing when the source has none. */
+  protected expiryLabel(expiresAt: string | null): string {
+    return expiresAt ? 'لحد ' + stamp(expiresAt) : '';
   }
 
   protected kindLabel(kind: string): string {
@@ -147,6 +180,12 @@ export class DirectoryPage implements OnInit {
         return 'مصدر اترفض';
       case 'source-paused':
         return 'مصدر اتوقف';
+      case 'source-expired':
+        return 'صلاحية المصدر خلصت';
+      case 'source-revoked':
+        return 'مصدر اتسحب';
+      case 'source-reauthorised':
+        return 'مصدر رجع بصلاحية جديدة';
       case 'supplier-shown':
         return 'المورد بقى ظاهر';
       case 'supplier-hidden':
