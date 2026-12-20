@@ -4,7 +4,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { Auth } from '../../core/auth';
 import { ContactsApi, SupplierContactsView } from '../../core/contacts';
-import { arabicDigits } from '../../core/format';
+import { contactKindWords } from '../../core/contact-words';
+import { LanguageService } from '../../core/language';
 import { ApiError, PackSummary } from '../../core/models';
 import { Supplier, SupplierKind, SuppliersApi } from '../../core/suppliers';
 import { DialogComponent } from '../../shared/dialog';
@@ -31,7 +32,8 @@ export class SuppliersPage implements OnInit {
   protected readonly rows = signal<Supplier[]>([]);
   protected readonly error = signal('');
   protected readonly note = signal('');
-  protected readonly arabicDigits = arabicDigits;
+  /** The screen's words and digits come from the interface language, so one switch turns the whole page. */
+  protected readonly language = inject(LanguageService);
 
   /** The supplier whose contacts are open, and what the newest reading says about them. */
   protected readonly contactsFor = signal<string | null>(null);
@@ -167,21 +169,9 @@ export class SuppliersPage implements OnInit {
       .map((contact) => ({ kind: contact.kind, value: contact.value, compose: contact.compose as string }));
   }
 
+  /** The kind in the operator's words, from the one mapping both screens read, in the interface's language. */
   protected kindLabel(kind: string): string {
-    switch (kind) {
-      case 'Phone':
-        return 'تليفون';
-      case 'WhatsApp':
-        return 'واتساب';
-      case 'Email':
-        return 'إيميل';
-      case 'Username':
-        return 'يوزر';
-      case 'Website':
-        return 'موقع';
-      default:
-        return 'وسيلة';
-    }
+    return contactKindWords(kind, this.language.language());
   }
 
   protected async copy(value: string): Promise<void> {
