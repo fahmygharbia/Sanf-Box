@@ -9,7 +9,7 @@
     <input
       type="text"
       name="source"
-      placeholder="@channel أو https://www.example.com"
+      [placeholder]="language.t('pack.sourcePlaceholder')"
       autocomplete="off"
       dir="ltr"
       required
@@ -26,7 +26,7 @@
       inputmode="numeric"
       name="days"
       required
-      [value]="arabicDigits(days())"
+      [value]="language.number(days())"
       (input)="setDays($any($event.target).value)"
     />
     <button class="ghost" type="button" [disabled]="counting()" (click)="countPeriod()">
@@ -176,7 +176,7 @@
       <tbody>
         @for (product of visibleProducts(); track product.position) {
           <tr>
-            <td>{{ arabicDigits(product.position) }}</td>
+            <td>{{ language.number(product.position) }}</td>
             <td class="picture-cell">
               @if (product.image) {
                 <img [src]="product.image" [alt]="product.name ?? ''" loading="lazy" referrerpolicy="no-referrer" />
@@ -186,9 +186,9 @@
             </td>
             <td>{{ orDash(product.name) }}</td>
             <td>{{ orDash(product.sku) }}</td>
-            <td>{{ arabicDigits(orDash(product.unitPrice)) }}</td>
-            <td>{{ arabicDigits(orDash(product.cartonPrice)) }}</td>
-            <td>{{ arabicDigits(orDash(product.unitsPerCarton)) }}</td>
+            <td>{{ language.number(orDash(product.unitPrice)) }}</td>
+            <td>{{ language.number(orDash(product.cartonPrice)) }}</td>
+            <td>{{ language.number(orDash(product.unitsPerCarton)) }}</td>
             <td>{{ product.status }}</td>
             <td><a [href]="product.link" target="_blank" rel="noreferrer">{{ product.link }}</a></td>
           </tr>
@@ -203,7 +203,7 @@
             <img class="product-picture" [src]="product.image" [alt]="product.name ?? ''" loading="lazy" referrerpolicy="no-referrer" />
           }
           <div class="product-head">
-            <span class="num">{{ arabicDigits(product.position) }}</span>
+            <span class="num">{{ language.number(product.position) }}</span>
             <strong>{{ orDash(product.name) }}</strong>
             <span class="status">{{ product.status }}</span>
           </div>

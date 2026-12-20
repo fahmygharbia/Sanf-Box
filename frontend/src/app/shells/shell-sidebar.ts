@@ -16,7 +16,7 @@ import { NavGroup, NavLink, activePath } from './shell-links';
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <aside class="aside" [attr.aria-label]="label()">
+    <aside class="aside" [attr.aria-label]="label() || null">
       @for (group of groups(); track group.labelKey) {
         @if (group.labelKey) {
           <h3>{{ language.t(group.labelKey) }}</h3>
@@ -83,8 +83,11 @@ export class ShellSidebar {
 
   readonly groups = input<NavGroup[]>([]);
 
-  /** What the strip is called for a screen reader: the workspace's own name, not a generic "navigation". */
-  readonly label = input('القائمة');
+  /**
+   * What the strip is called for a screen reader: the workspace's own name, not a generic "navigation". The shell supplies it
+   * from the catalogue, because a default written here would be in one language and would outlive the switch.
+   */
+  readonly label = input('');
 
   private readonly url = signal(this.router.url);
 

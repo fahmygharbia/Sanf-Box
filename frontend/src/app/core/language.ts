@@ -33,12 +33,10 @@ const STRINGS: Record<string, { ar: string; en: string }> = {
   'header.signOut': { ar: 'خروج', en: 'Sign out' },
   'header.switchLanguage': { ar: 'English', en: 'العربية' },
 
-  'pack.title': { ar: 'استخراج المنتجات', en: 'Extract products' },
-  'pack.intro': {
-    ar: 'اكتب اسم قناة تلجرام بدون @، أو الصق لينك متجر. هيطلع لك ملف المنتجات في وورد وPDF بنفس التصميم.',
-    en: 'Type a Telegram channel without the @, or paste a store link. You get the product file in Word and PDF, in the same design.',
-  },
-  'pack.storeLink': { ar: 'لينك المتجر', en: 'Store link' },
+  'shell.workspace': { ar: 'مساحة العمل', en: 'Workspace' },
+  'shell.adminArea': { ar: 'الإدارة', en: 'Administration' },
+
+  'pack.sourcePlaceholder': { ar: '@channel أو https://www.example.com', en: '@channel or https://www.example.com' },
   'pack.channelOrStore': { ar: 'اسم القناة أو لينك المتجر', en: 'Channel name or store link' },
   'pack.days': { ar: 'عدد الأيام', en: 'Days' },
   'pack.counting': { ar: 'بنجيب العدد…', en: 'Counting…' },
@@ -102,6 +100,11 @@ const STRINGS: Record<string, { ar: string; en: string }> = {
   'pack.downloadWord': { ar: 'تحميل Word', en: 'Download Word' },
   'pack.downloadPdf': { ar: 'تحميل PDF', en: 'Download PDF' },
   'pack.downloadExcel': { ar: 'تحميل Excel', en: 'Download Excel' },
+
+  'pack.statsLine': {
+    ar: '{products} منتج · {posts} بوست اتقرأ · {duplicates} بوست اتلم كتكرار',
+    en: '{products} products · {posts} posts read · {duplicates} collapsed as duplicates',
+  },
 
   'pack.periodCount': { ar: 'الفترة دي فيها حوالي {n} بوست', en: 'That period has about {n} posts' },
   'pack.periodBig': {

@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+
+import { LanguageService } from '../core/language';
 
 import { ShellHeader } from './shell-header';
 import { ShellSidebar } from './shell-sidebar';
@@ -14,9 +16,9 @@ import { adminGroups } from './shell-links';
   imports: [RouterOutlet, ShellHeader, ShellSidebar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-shell-header chip="الإدارة" [signedIn]="true" />
+    <app-shell-header [chip]="language.t('shell.adminArea')" [signedIn]="true" />
     <div class="shell-body">
-      <app-shell-sidebar [groups]="groups" label="الإدارة" />
+      <app-shell-sidebar [groups]="groups" [label]="language.t('shell.adminArea')" />
       <main>
         <router-outlet />
       </main>
@@ -24,5 +26,8 @@ import { adminGroups } from './shell-links';
   `,
 })
 export class AdminShell {
+  /** The console's own name, in the interface's language, in the header and on the navigation. */
+  protected readonly language = inject(LanguageService);
+
   protected readonly groups = adminGroups();
 }

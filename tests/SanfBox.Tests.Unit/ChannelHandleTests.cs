@@ -32,6 +32,37 @@ public sealed class ChannelHandleTests
         Assert.False(ChannelHandle.TryCreate(input, out _, out var reason));
         Assert.NotNull(reason);
     }
+
+    /// <summary>
+    /// A hyphen is not a character a username may hold, and this used to delete it instead of refusing it: "@my-shop" became
+    /// "myshop", a different channel that would be read and served as if it were the one the person typed. The refusal is the
+    /// answer, and it is the same sentence the other unusable characters get.
+    /// </summary>
+    [Theory]
+    [InlineData("@my-shop")]
+    [InlineData("my-shop")]
+    [InlineData("https://t.me/my-shop")]
+    [InlineData("@my.shop")]
+    public void RefusesAHandleItWouldHaveToChangeToAccept(string input)
+    {
+        Assert.False(ChannelHandle.TryCreate(input, out var handle, out var reason));
+        Assert.Equal("اسم القناة حروف إنجليزي وأرقام وشرطة سفلية بس.", reason);
+        Assert.True(string.IsNullOrEmpty(handle.Value), "a refused handle carries no value");
+    }
+
+    /// <summary>
+    /// Removing the silent clean-up must not take the decoration handling with it: the shapes a person actually pastes still
+    /// canonicalise, including a t.me link that carries a query.
+    /// </summary>
+    [Theory]
+    [InlineData("https://t.me/kidsworldstore?before=12", "kidsworldstore")]
+    [InlineData("t.me/s/kidsworldstore", "kidsworldstore")]
+    [InlineData("@Kidsworld_Store", "kidsworld_store")]
+    public void StillReadsDecorationOffARealHandle(string input, string expected)
+    {
+        Assert.True(ChannelHandle.TryCreate(input, out var handle, out var reason), reason);
+        Assert.Equal(expected, handle.Value);
+    }
 }
 
 public sealed class ContactExtractorTests

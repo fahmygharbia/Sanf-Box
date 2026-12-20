@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
 import { Auth } from '../core/auth';
+import { LanguageService } from '../core/language';
 import { ShellHeader } from './shell-header';
 import { ShellSidebar } from './shell-sidebar';
 import { traderGroups } from './shell-links';
@@ -17,7 +18,7 @@ import { traderGroups } from './shell-links';
   template: `
     <app-shell-header [chip]="chip()" [signedIn]="true" />
     <div class="shell-body">
-      <app-shell-sidebar [groups]="groups" label="مساحة العمل" />
+      <app-shell-sidebar [groups]="groups" [label]="language.t('shell.workspace')" />
       <main>
         <router-outlet />
       </main>
@@ -27,10 +28,13 @@ import { traderGroups } from './shell-links';
 export class TraderShell {
   private readonly auth = inject(Auth);
 
+  /** The workspace's own name, in the interface's language, on the navigation. */
+  protected readonly language = inject(LanguageService);
+
   protected readonly groups = traderGroups();
 
   /** The account chip: who is working, as the header of a workspace should say. */
   protected chip(): string | null {
-    return this.auth.me()?.email ?? 'مساحة العمل';
+    return this.auth.me()?.email ?? this.language.t('shell.workspace');
   }
 }

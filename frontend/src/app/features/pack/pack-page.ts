@@ -8,7 +8,7 @@ import { API_BASE, DAYS_RANGE, DEFAULT_DAYS } from '../../core/config';
 import { Auth } from '../../core/auth';
 import { LanguageService } from '../../core/language';
 import { BuildHub } from '../../core/build-hub';
-import { arabicDigits, latinDigits, orDash, statsLine } from '../../core/format';
+import { latinDigits, orDash } from '../../core/format';
 import { ApiError, BuildProgress, OcrReadiness, PackPlan, PackSummary } from '../../core/models';
 import { TableWrap } from '../../core/table-wrap';
 
@@ -54,13 +54,13 @@ export class PackPage implements OnInit {
       return '';
     }
 
-    return arabicDigits(me.remaining);
+    return this.language.number(me.remaining);
   });
 
   /** The owner has no counter at all, so the line says that instead of a budget he does not have. */
   protected readonly unlimited = computed(() => this.auth.me()?.role === 'Owner');
 
-  protected readonly allowanceLine = computed(() => arabicDigits(this.auth.me()?.allowance ?? 0));
+  protected readonly allowanceLine = computed(() => this.language.number(this.auth.me()?.allowance ?? 0));
 
   /** The days box is read in Arabic digits, so what is typed comes back as Arabic-Indic and is clamped. */
   protected setDays(value: string): void {
@@ -212,7 +212,11 @@ export class PackPage implements OnInit {
       return '';
     }
 
-    return statsLine(summary.stats.products, summary.stats.postsRead, summary.stats.duplicatesCollapsed);
+    return this.language.t('pack.statsLine', {
+      products: summary.stats.products,
+      posts: summary.stats.postsRead,
+      duplicates: summary.stats.duplicatesCollapsed,
+    });
   });
 
   protected readonly orDash = orDash;
@@ -329,7 +333,6 @@ export class PackPage implements OnInit {
     this.readPictures.set(params.get('pictures') !== '0');
     this.build();
   }
-  protected readonly arabicDigits = arabicDigits;
 
   /** A failure that earns a panel of its own, in the set's warning pattern. */
   protected readonly failure = signal<{ title: string; body: string } | null>(null);

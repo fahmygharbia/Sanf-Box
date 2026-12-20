@@ -118,15 +118,10 @@ public readonly record struct ChannelHandle
 
         value = value.TrimStart('@').Trim();
 
-        var builder = new System.Text.StringBuilder(value.Length);
-        foreach (var character in value)
-        {
-            if (char.IsAsciiLetterOrDigit(character) || character == '_')
-            {
-                builder.Append(char.ToLowerInvariant(character));
-            }
-        }
-
-        return builder.ToString();
+        // Nothing is dropped here. This used to copy only the characters a username may contain and discard the rest, which turned
+        // a typed "@my-shop" into "myshop" - a different channel, read and served as if it were the one the person meant - and it
+        // made the check in TryCreate that refuses those characters unreachable, because they had already been deleted by the time it
+        // ran. Decoration is removed here; what a username may contain is decided there, by refusing, not by rewriting.
+        return value.ToLowerInvariant();
     }
 }

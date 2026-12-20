@@ -834,12 +834,18 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
 
         // A supplier the directory knows, made visible, then its one source withdrawn - the state a pack built before the
         // withdrawal must not be served in.
-        var supplierId = await NewSupplierAsync("revoked-source-shop");
+        var supplierId = await NewSupplierAsync("revoked_source_shop");
         var added = await _owner.PostAsJsonAsync(
             $"/api/directory/{supplierId}/sources",
-            new { kind = "TelegramChannel", value = "@revoked-source-shop", status = "Qualified", reason = "found it" },
+            new { kind = "TelegramChannel", value = "@revoked_source_shop", status = "Qualified", reason = "found it" },
             cancellationToken);
         Assert.Equal(HttpStatusCode.OK, added.StatusCode);
+
+        // The key the row was written under is the route's answer, not a string this test composes: the canonical form is the
+        // product's to decide, and a test that guesses it tests its own guess. This is what let the hyphen case sit here
+        // looking like a download failure - the guess was a key no row could ever hold.
+        var source = await added.Content.ReadFromJsonAsync<SourceRow>(cancellationToken);
+        Assert.False(string.IsNullOrWhiteSpace(source!.IdentityKey));
 
         var shown = await _owner.PostAsJsonAsync(
             $"/api/directory/{supplierId}/visibility",
@@ -849,7 +855,7 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
 
         var revoked = await _owner.PostAsJsonAsync(
             $"/api/directory/{supplierId}/source-status",
-            new { identityKey = "telegram:revoked-source-shop", status = "Revoked", reason = "the supplier withdrew permission" },
+            new { identityKey = source.IdentityKey, status = "Revoked", reason = "the supplier withdrew permission" },
             cancellationToken);
         Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
 
@@ -861,7 +867,7 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
                 "pack-of-the-revoked-source",
                 ownerId,
                 SanfBox.Application.Suppliers.SupplierKind.TelegramChannel,
-                "@revoked-source-shop",
+                "@revoked_source_shop",
                 null,
                 1,
                 0,
@@ -1316,6 +1322,9 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
         Assert.NotNull(row);
         return row!.Id;
     }
+
+    /// <summary>A directory source as the add route answers it, including the identity key the row was written under.</summary>
+    private sealed record SourceRow(string? Kind, string? Value, string? Status, string? IdentityKey);
 
     private sealed record ImportPreviewRow(
         string? Id,
