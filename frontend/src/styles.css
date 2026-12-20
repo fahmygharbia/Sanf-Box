@@ -2289,8 +2289,23 @@ button.ghost.danger-text {
 .switch-line {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 12px;
   margin-block: 12px;
+}
+
+/* The control has to look like one. A native checkbox at the browser's 13px on a dark card is a speck at the edge of the
+   row - at phone width it read as missing entirely - so it keeps its native behaviour at a size a person can aim at, and
+   the label takes the rest of the line and wraps inside it rather than running to the card's edge. */
+.switch-line input[type='checkbox'] {
+  flex: 0 0 auto;
+  inline-size: 18px;
+  block-size: 18px;
+  margin: 2px 0 0;
+}
+
+.switch-line > span {
+  flex: 1 1 auto;
+  min-inline-size: 0;
 }
 
 .pager {
