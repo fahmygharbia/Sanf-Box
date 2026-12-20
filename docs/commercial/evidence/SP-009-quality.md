@@ -197,3 +197,12 @@ scoring nothing.
 
 What it does not do: it does not decide what a real set should contain, and it makes no claim about real supplier data.
 The first real number arrives the day a set of authorised groups is pointed at it.
+
+The runner carries its own fixture handle, and that handle is a label rather than a channel: it is `heldout`, a form the
+product's validator accepts. It was `held-out` until the canonicaliser stopped deleting characters it does not accept, and it
+only ever ran because that deletion turned it into `heldout` silently. The choice is deliberate and it decides what the number
+means: the set scores the posts and the products, the handle appears nowhere in the scored output, and a value the product
+would refuse cannot be an input to a score at all. So the refusal is not a case in the scoring set. It is tested where it
+belongs, in the source-handling cases - `ChannelHandleTests` refuses a hyphenated handle with its reason, and
+`SupplierSourceTests` refuses a value it would have to change rather than rewriting it - and the scoring set stays a measure
+of extraction alone.
