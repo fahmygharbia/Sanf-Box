@@ -1,7 +1,8 @@
 # SP-003 — Supplier and source management
 
-Recorded 2026-12-16 on branch `execution/commercial-launch`. State: PARTIAL. The persistence acceptance needs a
-running SQL Server, which this machine does not have; it is recorded as BLOCKED with the command, not passed.
+Recorded 2026-12-16 on branch `execution/commercial-launch`, reconciled against the tree at `388a863`. State:
+DONE_OUR_SIDE. The persistence acceptance no longer needs a machine with SQL Server on it: it runs in the CI database job, which
+brings both engines up and runs the project against each, and that job gates the build.
 
 ## What exists now
 
@@ -246,10 +247,15 @@ than claimed.
 
 ## Still open
 
-- **Expired and revoked sources are not modelled.** `SourceStatus` has four values - `Proposed`, `Qualified`, `Denied`, `Paused` -
-  and the acceptance line names four states: allowed, denied, expired, revoked. `Paused` stands in for revoked, and nothing expires:
-  a source qualified today is readable until somebody pauses or denies it. Whether a source should expire, and after what, is a
-  product decision rather than an omission to fix quietly.
+- **Allowed, denied, expired and revoked are four states, and all four are modelled.** `SourceStatus` carries `Proposed`,
+  `Qualified`, `Denied`, `Paused`, `Expired` and `Revoked`. Expiry is optional per source and read from the clock, so a source
+  that ran out stops being read with nothing left to run: `AQualifiedSourceStopsBeingReadableWhenItsExpiryPasses`,
+  `AQualifiedSourceWithNoExpiryNeverExpires` and, on a real database, `AQualifiedSourceKeepsItsEndDateAndReadsAsExpiredAfterIt`.
+  Revocation is a separate event that nothing reverses on its own, and leaving it takes a stated re-authorisation recorded as
+  `source-reauthorised`, refused with 409 without one: `ARevokedSourceStaysRevokedWhateverTheDateAndWhateverItWasBefore`,
+  `RevocationIsOnlyUndoneByAnExplicitReauthorisation`, and `ARevokedSourceIsOnlyBroughtBackByAReauthorisationAndTheTrailSaysWhich`
+  on both engines. `Paused` is the state an operator sets when a source stops without being withdrawn. What an admin sets and
+  what the reader sees are the same rule: `ASourceIsReadableOnlyWhenItIsQualifiedOrTheProposerAsks`.
 - **Hidden-supplier filtering is proven for the build, the search, the counts and the publish path.** A hidden supplier cannot be
   built from, the directory query filters visibility, and the one rule that decides it - `SupplierExposure.Withdrawn`, a recorded
   visibility that is not visible, with nothing recorded meaning nobody withdrew it - now reaches the results query, both counts
@@ -259,13 +265,27 @@ than claimed.
   import's duplicate check reads through the same store call, and the comparison of ids a person picked. Neither reaches a buyer or
   a package.
 
-## What this row is waiting on
+## The acceptance line, clause by clause
 
-One answer, and it is the owner's: should a qualified source expire, and after what - or is a person pausing or denying it the
-only way a source stops being read? Nothing else in this row is open.
+Each clause of the plan's acceptance line, with the artefact that proves it and where that artefact ran.
+
+| Clause | Proven by | Ran |
+| --- | --- | --- |
+| A manual vendor with no URL | `ASupplierWithNoOnlineSourceIsAllowed` - a supplier whose only source is a typed record is usable, and hiding still stops it | unit suite, locally on this branch |
+| Duplicate handle aliases | `OneChannelTypedSixWaysIsOneSource`, `OneWebsiteTypedFourWaysIsOneSource`, `TwoHandlesForOneShopShareTheSupplierKey`; `ADuplicateSourceIsAnsweredRatherThanDuplicated` and `TheIdentityIndexRefusesASecondRowWithTheSameKey` | unit suite locally; the two database cases on both engines in the CI database job |
+| A user-proposed source is private until eligible | `ASourceIsReadableOnlyWhenItIsQualifiedOrTheProposerAsks` - a proposed source is readable by the account that proposed it and by nobody else; `EveryChangeWritesItsRowWithItsActorAndReason` records who proposed it and why | unit suite locally; the database case on both engines in CI |
+| Multiple sources on one supplier | `TwoHandlesForOneShopShareTheSupplierKey` - one supplier holding a channel and a website, both readable, one supplier key; `ADuplicateSourceIsAnsweredRatherThanDuplicated` persists two spellings of one source as one row rather than two | unit suite locally; the database case on both engines in CI |
+| Allowed, denied, expired and revoked | the four states above: `AQualifiedSourceStopsBeingReadableWhenItsExpiryPasses`, `ARevokedSourceStaysRevokedWhateverTheDateAndWhateverItWasBefore`, `RevocationIsOnlyUndoneByAnExplicitReauthorisation`, `AQualifiedSourceKeepsItsEndDateAndReadsAsExpiredAfterIt`, `ARevokedSourceIsOnlyBroughtBackByAReauthorisationAndTheTrailSaysWhich`, and `ACachedPackWhoseSourceWasRevokedIsRefusedToItsOwnerOverHttp`, which walks a revoked source's download over HTTP | unit suite locally; the database cases on both engines in CI, and the Postgres half of the directory cases re-run locally at `388a863`, 12 of 12 |
+| A hidden supplier is omitted from search, count, export and job | `AHiddenSupplierHasNoReadableSourcesAtAll`, `AHiddenSupplierIsGoneFromTheVisibleList`, `AHiddenSuppliersOfferIsOutOfTheSearchAndOutOfItsCount` (both engines), `AHiddenSupplierIsRefusedAPublishAndItsRowsAreOutOfTheSearchThePackageIsBuiltFrom` (the publish path over HTTP), `AHiddenSupplierStopsABuildAndADeniedSourceStopsItToo` and `EveryChannelSpellingTheBuildAcceptsIsRefusedWhenTheSupplierIsHidden` (the build path, over five spellings of one channel) | unit suite locally; the rest in the CI database job |
+| Unhiding is audited and no rights come back automatically | `EveryChangeWritesItsRowWithItsActorAndReason` writes `supplier-shown` with the actor and the reason, and a revoked source stays revoked until a stated re-authorisation - `ARevokedSourceIsOnlyBroughtBackByAReauthorisationAndTheTrailSaysWhich` answers 409 without one | unit suite locally; the database cases on both engines in CI |
+
+Every clause has an artefact, and every artefact named here is in the tree at `388a863`. The two that were owed when this row was
+last written - the owner-scoping of a cached pack and the refused download of a source revoked after the build - are
+`ACachedPackWhoseSourceWasRevokedIsRefusedToItsOwnerOverHttp` and its neighbours in `AuthenticatedRouteTests`, and they ran in the
+database job of the run at that commit, which is green.
 
 ## State
 
-- SP-003: PARTIAL. Domain rules, storage, migrations, store, admin API and the admin screen are implemented and the pack flow reads
-  the directory; the runtime checks run in CI. What keeps the row open is the source-state model above and the unproven filtering
-  across search, counts and exports.
+- SP-003: DONE_OUR_SIDE. Every clause of the acceptance line has an artefact in this file, the source-state model is the four
+  states the plan names plus the paused state an operator sets, and the filtering is proven across search, counts, exports and
+  builds. What is left is the owner's acceptance, which is not ours to give.
