@@ -126,6 +126,15 @@ body {
   font-size: 14px;
 }
 
+/* On a phone the tagline had no room beside the lockup. It sits in the brand's 28px line box, its second line painted outside
+   that box and the bar's edge sliced it, so it read as cut rather than small. Below the phone breakpoint the lockup stands
+   alone: a mark with no tagline reads as a brand, a tagline with its bottom cut reads as a bug. */
+@media (max-width: 480px) {
+  .brand .tag {
+    display: none;
+  }
+}
+
 /* A line of filters above a table: the fields sit beside each other and wrap on a narrow screen, and the buttons keep their own
    size instead of stretching like a field. */
 .filterline,
