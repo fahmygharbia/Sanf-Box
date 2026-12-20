@@ -25,9 +25,9 @@ export function traderGroups(): NavGroup[] {
     {
       labelKey: null,
       links: [
-        { path: '/', labelKey: 'nav.extract', glyph: 'extract', matches: ['/'] },
-        { path: '/results', labelKey: 'nav.results', glyph: 'results', matches: ['/results'] },
-        { path: '/suppliers', labelKey: 'nav.suppliers', glyph: 'suppliers', matches: ['/suppliers'] },
+        { path: '/app', labelKey: 'nav.extract', glyph: 'extract', matches: ['/app'] },
+        { path: '/app/results', labelKey: 'nav.results', glyph: 'results', matches: ['/app/results'] },
+        { path: '/app/suppliers', labelKey: 'nav.suppliers', glyph: 'suppliers', matches: ['/app/suppliers'] },
       ],
     },
   ];

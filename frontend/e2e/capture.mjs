@@ -36,14 +36,14 @@ if (!password) {
 
 /** The screens that exist today. As SP-011 adds shells and locales, this list grows with them. */
 const routes = [
-  { name: 'pack', path: '/' },
-  { name: 'results', path: '/results' },
-  { name: 'suppliers', path: '/suppliers' },
+  { name: 'pack', path: '/app' },
+  { name: 'results', path: '/app/results' },
+  { name: 'suppliers', path: '/app/suppliers' },
   // The merchant's card lives on the website tab: /suppliers opens the channels tab, so every capture so far photographed
   // an empty screen while the card, its contacts panel and the message box beside it were never looked at.
   {
     name: 'suppliers-website',
-    path: '/suppliers?kind=website',
+    path: '/app/suppliers?kind=website',
     // The card alone stops at a button. Opening its contacts panel is what puts the numbers, the message box and the send
     // links in the picture - the part of this screen a merchant actually uses.
     act: async (page) => {

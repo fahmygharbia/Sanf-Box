@@ -186,6 +186,31 @@ public sealed class ShellCoverageTests
         Assert.True(shells.Count > 0, "no shell parents were found, so this check proved nothing");
 
         var empty = shells.Where(shell => shell.Path.Length == 0).ToList();
+
+        // The trader's workspace moved under /app, so the empty URL is answered by a redirect before any shell is chosen. That
+        // is the same guarantee this check exists for - / never renders a header around nothing - reached the other way, so the
+        // rule is stated for it rather than skipped: the redirect must be a full match, and the path it goes to must be a shell
+        // that has a screen for its own empty path.
+        var routesFile = File.ReadAllLines(System.IO.Path.Combine(RepositoryRoot(), "frontend", "src", "app", "app.routes.ts"));
+        var indexRedirect = routesFile.FirstOrDefault(line => line.Contains("path: ''") && line.Contains("redirectTo"));
+        if (indexRedirect is not null)
+        {
+            Assert.Contains("pathMatch: 'full'", indexRedirect, StringComparison.Ordinal);
+
+            var target = Regex.Match(indexRedirect, @"redirectTo:\s*'(?<to>[^']*)'").Groups["to"].Value;
+            Assert.False(string.IsNullOrWhiteSpace(target), "the index redirect names no path");
+
+            var targetShell = shells.FirstOrDefault(shell => string.Equals(shell.Path, target, StringComparison.Ordinal));
+            Assert.True(targetShell is not null, "the index redirect goes to '" + target + "', which is not a shell");
+
+            // A screen's path is the full one, so the shell's own landing screen is the one whose URL is the shell's path.
+            Assert.True(
+                declarations.Any(declaration => declaration.Shape == Shape.Screen && declaration.Url == "/" + target),
+                "the index redirect goes to '" + target + "', and no screen answers that path");
+
+            return;
+        }
+
         Assert.True(empty.Count > 0, "no shell owns the empty path, so the index route has no shell");
 
         bool HasEmptyScreen(Declared shell) =>

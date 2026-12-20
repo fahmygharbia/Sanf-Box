@@ -19,8 +19,13 @@ import { TraderShell } from './shells/trader-shell';
  * paths. ShellCoverageTests holds that rule from both ends.
  */
 export const routes: Routes = [
+  // The trader's workspace lives under /app, so the public surface owns the root. These three redirects are what keeps an
+  // address somebody bookmarked - or a link in an email - landing on the screen it named rather than on the wildcard.
+  { path: '', pathMatch: 'full', redirectTo: 'app' },
+  { path: 'results', pathMatch: 'full', redirectTo: 'app/results' },
+  { path: 'suppliers', pathMatch: 'full', redirectTo: 'app/suppliers' },
   {
-    path: '',
+    path: 'app',
     component: TraderShell,
     canActivate: [signedIn],
     data: { shell: 'trader' },
