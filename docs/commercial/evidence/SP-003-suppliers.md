@@ -36,6 +36,21 @@ passed both being out of the pass, and one that has not expired yet still in it.
 date reaching the row, the derived state on either side of it, and the refused-then-reauthorised trail - run in
 the CI database job, which is the only place with an engine.
 
+**A stored moment keeps the precision the engine keeps.** PostgreSQL's `timestamptz` holds microseconds where a .NET
+tick is 100 nanoseconds, so an end date written with tick precision came back seven ticks short and a database test
+caught it on the CI run for 7bd0416. The fix is at the boundary rather than in the assertion: `StoredMoment.Of` cuts a
+moment to microseconds, the store writes every moment it records through it, and `StateAt` compares the clock at the
+same precision - so the equality the test asserts is true, and a boundary cannot turn on a digit the database never
+held. The unit case `AMomentIsComparedAtThePrecisionStorageKeeps` holds the rule itself.
+
+**The directory at phone width is cards, not a table to drag.** At 390 the header and the actions column were cut
+mid-word and the buttons hung off the edge, and the scroll cue asked a phone user to drag a layout that had failed.
+Below 768 one row is one card - the four fields stacked with their labels, the actions as full buttons under them -
+and the table returns from 768 up, where it fits inside the card without a cue. The 690px floor that a later rule gives
+every table in a box was what kept it 366px wider than the phone even after the rows became cards; the card rule lifts
+it by naming the table specifically rather than by being written after the floor. Measured at 390, 768 and 1440: the
+box's scroll width equals its client width at all three, so nothing is hidden at any of them.
+
 **What is still owed.** The end-to-end enforcement on every surface named in the plan - search, comparison,
 cache reads, exports, publication and direct API access - is proven today for the build path, the publish route,
 the results query and its counts, and the refresh pass; the cache-read and export paths are the next slice. The
