@@ -123,11 +123,18 @@ export class AccessPage implements OnInit {
       }>(`${API_BASE}/settings`)
       .subscribe({
         next: (settings) => {
-          this.countEmptySearches.set(settings.countEmptySearches);
-          this.tableSampleSize.set(settings.tableSampleSize);
-          this.localOnly.set(settings.localOnly);
-          this.geminiEnabled.set(settings.geminiEnabled);
-          this.cloudflareEnabled.set(settings.cloudflareEnabled);
+          // A setting the server does not send keeps the value the screen already has. Taking a missing number as-is blanked
+          // the field, which leaves an owner unable to tell what the sample is - and the sample has a default whether or not
+          // this response carried one.
+          this.countEmptySearches.set(settings.countEmptySearches ?? this.countEmptySearches());
+          this.tableSampleSize.set(
+            Number.isInteger(settings.tableSampleSize) && settings.tableSampleSize > 0
+              ? settings.tableSampleSize
+              : this.tableSampleSize(),
+          );
+          this.localOnly.set(settings.localOnly ?? this.localOnly());
+          this.geminiEnabled.set(settings.geminiEnabled ?? this.geminiEnabled());
+          this.cloudflareEnabled.set(settings.cloudflareEnabled ?? this.cloudflareEnabled());
         },
         error: () => undefined,
       });

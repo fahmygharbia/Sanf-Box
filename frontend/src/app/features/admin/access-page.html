@@ -14,6 +14,7 @@
         [value]="arabicDigits(tableSampleSize())"
         (change)="setTableSampleSize($any($event.target).value)"
       />
+      <span class="muted">الجدول بيعرض {{ arabicDigits(tableSampleSize()) }} منتج، والملف بياخد كل المنتجات.</span>
       @if (settingsNote()) {
         <span class="muted">{{ settingsNote() }}</span>
       }
