@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { FormsModule } from '@angular/forms';
 
 import { DirectoryApi, DirectoryAudit, DirectoryEntry, DirectorySource, SourceStatus, Visibility } from '../../core/directory';
-import { stamp } from '../../core/format';
+import { arabicDigits, dateOnly, stamp } from '../../core/format';
 import { ApiError } from '../../core/models';
 import { TableWrap } from '../../core/table-wrap';
 import { DialogComponent } from '../../shared/dialog';
@@ -21,6 +21,8 @@ import { DialogComponent } from '../../shared/dialog';
 export class DirectoryPage implements OnInit {
   private readonly api = inject(DirectoryApi);
 
+  protected readonly arabicDigits = arabicDigits;
+
   protected readonly rows = signal<DirectoryEntry[]>([]);
   protected readonly note = signal('');
   protected readonly error = signal('');
@@ -33,8 +35,20 @@ export class DirectoryPage implements OnInit {
   protected readonly nextVisibility = signal<Visibility>('Hidden');
   protected readonly reason = signal('');
 
-  /** The last day the authorization holds, as the date input gives it, or empty for a source with no end date. */
-  protected readonly nextExpiry = signal('');
+  /** The last day the authorization holds, in parts: the native date field prints its own month-first form in Arabic, so the
+   * screen asks for the date in the product's own words instead. All three empty means no end date. */
+  protected readonly expiryYear = signal('');
+  protected readonly expiryMonth = signal('');
+  protected readonly expiryDay = signal('');
+
+  /** The years the control offers: this one and the five after it. */
+  protected readonly expiryYears = Array.from({ length: 6 }, (_, index) => new Date().getFullYear() + index);
+
+  /** The month names the control offers, in order, with the number a date needs. */
+  protected readonly expiryMonths = [
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  ];
 
   /** True when the move being asked for brings a revoked source back, which is a new authorization rather than an edit. */
   protected readonly reauthorising = signal(false);
@@ -73,8 +87,11 @@ export class DirectoryPage implements OnInit {
     this.nextStatus.set(status);
     this.reauthorising.set(reauthorising);
 
-    // An end date already set is shown as it stands, so renewing a source is editing one field rather than retyping it.
-    this.nextExpiry.set(source.expiresAt ? source.expiresAt.slice(0, 10) : '');
+    // An end date already set is shown as it stands, so renewing a source is editing the part that changes.
+    const set = source.expiresAt ? source.expiresAt.slice(0, 10).split('-') : null;
+    this.expiryYear.set(set ? String(Number(set[0])) : '');
+    this.expiryMonth.set(set ? String(Number(set[1])) : '');
+    this.expiryDay.set(set ? String(Number(set[2])) : '');
     this.reason.set('');
     this.note.set('');
     this.error.set('');
@@ -100,9 +117,17 @@ export class DirectoryPage implements OnInit {
     const failed = (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'التغيير متمش.');
 
     if (source) {
-      // The date the operator picked is the last day the permission holds, so the moment it ends is the end of that day.
-      const picked = this.nextExpiry().trim();
-      const expiresAt = picked ? new Date(picked + 'T23:59:59').toISOString() : null;
+      // The last day the permission holds: the chosen day runs to its end, so the moment it ends is 23:59:59 that day.
+      const parts = [this.expiryYear(), this.expiryMonth(), this.expiryDay()].map(part => part.trim());
+      const given = parts.filter(part => part.length > 0).length;
+      if (given > 0 && given < 3) {
+        this.error.set('اكتب اليوم والشهر والسنة كلهم، أو سيبهم فاضيين لو الصلاحية من غير تاريخ.');
+        return;
+      }
+
+      const expiresAt = given === 3
+        ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 23, 59, 59).toISOString()
+        : null;
 
       this.api
         .setSourceStatus(row.id, {
@@ -159,6 +184,19 @@ export class DirectoryPage implements OnInit {
       default:
         return 'مقترح';
     }
+  }
+
+  /** The date the control currently spells out, in the product's own form, so the operator sees what it means. */
+  protected chosenExpiryLabel(): string {
+    const year = this.expiryYear();
+    const month = this.expiryMonth();
+    const day = this.expiryDay();
+    if (!year || !month || !day) {
+      return '';
+    }
+
+    const picked = new Date(Number(year), Number(month) - 1, Number(day), 23, 59, 59);
+    return dateOnly(picked.toISOString()) + ' ' + arabicDigits(Number(year));
   }
 
   /** The end date as a person reads it, in the product's own date form, or nothing when the source has none. */

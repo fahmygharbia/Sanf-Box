@@ -128,10 +128,32 @@
       @if (askingSource() && nextStatus() === 'Qualified') {
         <label>
           <span>آخر يوم للصلاحية (اختياري)</span>
-          <input type="date" [ngModel]="nextExpiry()" (ngModelChange)="nextExpiry.set($event)" />
+          <div class="expiry-parts">
+            <select [ngModel]="expiryDay()" (ngModelChange)="expiryDay.set($event)" aria-label="اليوم">
+              <option value="">اليوم</option>
+              @for (day of [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31]; track day) {
+                <option [value]="day">{{ arabicDigits(day) }}</option>
+              }
+            </select>
+            <select [ngModel]="expiryMonth()" (ngModelChange)="expiryMonth.set($event)" aria-label="الشهر">
+              <option value="">الشهر</option>
+              @for (month of expiryMonths; track month; let index = $index) {
+                <option [value]="index + 1">{{ month }}</option>
+              }
+            </select>
+            <select [ngModel]="expiryYear()" (ngModelChange)="expiryYear.set($event)" aria-label="السنة">
+              <option value="">السنة</option>
+              @for (year of expiryYears; track year) {
+                <option [value]="year">{{ arabicDigits(year) }}</option>
+              }
+            </select>
+          </div>
         </label>
+        @if (chosenExpiryLabel()) {
+          <p class="hint">الصلاحية بتنتهي آخر يوم {{ chosenExpiryLabel() }}.</p>
+        }
         <p class="hint">
-          سيبها فاضية لو الصلاحية مفتوحة من غير تاريخ. لو كتبت تاريخ، المصدر بيقف لوحده بعده، ومش محتاج حد يفتكر يوقفه.
+          سيبها فاضية لو الصلاحية مفتوحة من غير تاريخ. لو حددت يوم، المصدر بيقف لوحده بعده، ومش محتاج حد يفتكر يوقفه.
         </p>
       }
 
