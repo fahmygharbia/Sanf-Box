@@ -9,11 +9,37 @@ running SQL Server, which this machine does not have; it is recorded as BLOCKED 
 file the supplier sent, or a record an operator typed. A supplier with no online source at all is allowed,
 which is the plan's manual vendor.
 
-**A source is proposed, qualified, denied or paused.** Only a qualified source may be read, and a proposed one
-only by the account that proposed it. Denied and paused sources are never read.
+**A source is proposed, qualified, denied, paused, expired or revoked.** Only a qualified source may be read,
+and a proposed one only by the account that proposed it. Denied, paused, expired and revoked sources are never
+read - by a build, by a refresh pass, or by any read that exposes an offer.
+
+**Expiration is optional and read from the clock.** A source carries an end date or none; a qualified source
+whose end date has passed reads as expired at that instant, on every surface, with nothing to run and no row to
+rewrite. Renewing it is an ordinary admin act and makes it readable again. No period is imposed on a source that
+was given no end date.
+
+**Revocation is a separate event and is never reversed automatically.** A revoked source stays revoked whatever
+the date. Leaving that state takes a request that says it is a re-authorization (`reauthorising`), and the trail
+records it as `source-reauthorised` rather than as a quiet return to qualified; the same request without that
+word is refused with a 409 and writes nothing. The rule lives in `SourceAuthorization.MayMoveTo`, so the store,
+the route and the screen all get the same answer.
 
 **Hiding is a real control.** A hidden supplier has no readable sources at all - the rule lives on the domain
 object, so a build, the API and the screen all get the same answer. Hiding is not deletion.
+
+**What ran for the states.** `dotnet test tests/SanfBox.Tests.Unit` 664 passed, 0 failed, 0 skipped, and
+`dotnet test tests/SanfBox.Tests.Sources` 159 passed, 0 failed, 0 skipped, on this branch. The new unit cases
+cover a qualified source that stops being readable when its end date passes, a source with no end date that never
+expires, a revoked source that stays revoked whatever the date, and the transition rule that only a stated
+re-authorization leaves revocation. The refresh-pass cases cover a revoked source and a source whose expiry has
+passed both being out of the pass, and one that has not expired yet still in it. The database cases - the end
+date reaching the row, the derived state on either side of it, and the refused-then-reauthorised trail - run in
+the CI database job, which is the only place with an engine.
+
+**What is still owed.** The end-to-end enforcement on every surface named in the plan - search, comparison,
+cache reads, exports, publication and direct API access - is proven today for the build path, the publish route,
+the results query and its counts, and the refresh pass; the cache-read and export paths are the next slice. The
+legacy artifacts written before sources were scoped are not yet audited for reachability.
 
 **One address of one kind is one source.** Identity keys collapse the six ways a channel gets typed (`@x`, `x`,
 `t.me/x`, `t.me/s/x`, a link to a post, any capitalisation) and the four ways a website does

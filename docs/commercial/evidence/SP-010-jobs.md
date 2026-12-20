@@ -425,7 +425,7 @@ over directory entries: a hidden supplier contributes nothing, a denied source i
 already decided, and a pass would only restate it), a paused source is a target marked paused so the operator sees the
 difference between "switched off" and "never listed", a source kind the channel reader cannot read is skipped, a handle that
 cannot be parsed is skipped, and every channel of a supplier is its own target. `RefreshTargets` in the host now only holds
-the directory lookup. Tests: `RefreshTargetListTests`, seven cases, one per rule.
+the directory lookup. Tests: `RefreshTargetListTests`, ten cases, one per rule - the last three added when revocation and expiry joined the states a pass refuses.
 
 ## The failure record, and what the day's ceiling counts
 
