@@ -71,7 +71,7 @@ const STRINGS: Record<string, { ar: string; en: string }> = {
   'suppliers.add': { ar: 'ضيف مورد', en: 'Add a supplier' },
   'suppliers.openPage': { ar: 'افتح الصفحة', en: 'Open the page' },
   'suppliers.openSite': { ar: 'افتح الموقع', en: 'Open the site' },
-  'suppliers.download': { ar: 'نزّل البيانات', en: 'Download the data' },
+  'suppliers.download': { ar: 'نزّل البيانات', en: 'Download data' },
   'suppliers.contacts': { ar: 'تواصل', en: 'Contacts' },
   'suppliers.closeContacts': { ar: 'اقفل التواصل', en: 'Close the contacts' },
   'suppliers.contactsRegion': { ar: 'وسائل التواصل', en: 'Ways to reach them' },

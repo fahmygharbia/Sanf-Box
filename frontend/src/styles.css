@@ -1964,7 +1964,9 @@ select {
 .supplier-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  align-items: center;
+  /* Both buttons take the row's height rather than their own: one label wraps and the other does not, and centred items of two
+     heights read as an uneven pair. Stretched, the pair is one block whatever the words are in either language. */
+  align-items: stretch;
   gap: 8px;
   width: 100%;
 }
