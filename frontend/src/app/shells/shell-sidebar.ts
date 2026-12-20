@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angu
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
 
+import { LanguageService } from '../core/language';
 import { NavGroup, NavLink, activePath } from './shell-links';
 
 /**
@@ -16,9 +17,9 @@ import { NavGroup, NavLink, activePath } from './shell-links';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <aside class="aside" [attr.aria-label]="label()">
-      @for (group of groups(); track group.label) {
-        @if (group.label) {
-          <h3>{{ group.label }}</h3>
+      @for (group of groups(); track group.labelKey) {
+        @if (group.labelKey) {
+          <h3>{{ language.t(group.labelKey) }}</h3>
         }
         @for (link of group.links; track link.path) {
           <a [routerLink]="link.path" [class.active]="isActive(link)">
@@ -68,7 +69,7 @@ import { NavGroup, NavLink, activePath } from './shell-links';
                 }
               }
             </svg>
-            <span>{{ link.label }}</span>
+            <span>{{ language.t(link.labelKey) }}</span>
           </a>
         }
       }
@@ -76,6 +77,8 @@ import { NavGroup, NavLink, activePath } from './shell-links';
   `,
 })
 export class ShellSidebar {
+  protected readonly language = inject(LanguageService);
+
   private readonly router = inject(Router);
 
   readonly groups = input<NavGroup[]>([]);

@@ -1,7 +1,8 @@
 /** A destination in a shell's navigation. */
 export interface NavLink {
   path: string;
-  label: string;
+  /** The catalogue key for this destination's name, so the list reads in whichever language is in use. */
+  labelKey: string;
   /** The glyph the frames put before the label. */
   glyph: 'extract' | 'results' | 'suppliers' | 'keys' | 'access' | 'email' | 'jobs' | 'cache' | 'quality';
   /** Every route this item stands for, so a sub-screen never leaves the bar with nothing active. */
@@ -10,8 +11,8 @@ export interface NavLink {
 
 /** A titled group of destinations in a sidebar. A group with no screens in it is never rendered. */
 export interface NavGroup {
-  /** The heading above the group, or null for a single ungrouped list. */
-  label: string | null;
+  /** The catalogue key for the heading above the group, or null for a single ungrouped list. */
+  labelKey: string | null;
   links: NavLink[];
 }
 
@@ -22,11 +23,11 @@ export interface NavGroup {
 export function traderGroups(): NavGroup[] {
   return [
     {
-      label: null,
+      labelKey: null,
       links: [
-        { path: '/', label: 'استخراج المنتجات', glyph: 'extract', matches: ['/'] },
-        { path: '/results', label: 'النتائج', glyph: 'results', matches: ['/results'] },
-        { path: '/suppliers', label: 'الموردين', glyph: 'suppliers', matches: ['/suppliers'] },
+        { path: '/', labelKey: 'nav.extract', glyph: 'extract', matches: ['/'] },
+        { path: '/results', labelKey: 'nav.results', glyph: 'results', matches: ['/results'] },
+        { path: '/suppliers', labelKey: 'nav.suppliers', glyph: 'suppliers', matches: ['/suppliers'] },
       ],
     },
   ];
@@ -39,37 +40,37 @@ export function traderGroups(): NavGroup[] {
 export function adminGroups(): NavGroup[] {
   return [
     {
-      label: 'الموردون والمصادر',
+      labelKey: 'group.suppliers',
       links: [
-        { path: '/admin/directory', label: 'الدليل', glyph: 'suppliers', matches: ['/admin/directory'] },
-        { path: '/admin/suppliers', label: 'موردين الإدارة', glyph: 'suppliers', matches: ['/admin/suppliers'] },
-        { path: '/admin/import', label: 'استيراد', glyph: 'jobs', matches: ['/admin/import'] },
-        { path: '/admin/package', label: 'الباقة', glyph: 'cache', matches: ['/admin/package'] },
-        { path: '/admin/orders', label: 'الطلبات', glyph: 'cache', matches: ['/admin/orders'] },
+        { path: '/admin/directory', labelKey: 'nav.directory', glyph: 'suppliers', matches: ['/admin/directory'] },
+        { path: '/admin/suppliers', labelKey: 'nav.adminSuppliers', glyph: 'suppliers', matches: ['/admin/suppliers'] },
+        { path: '/admin/import', labelKey: 'nav.import', glyph: 'jobs', matches: ['/admin/import'] },
+        { path: '/admin/package', labelKey: 'nav.package', glyph: 'cache', matches: ['/admin/package'] },
+        { path: '/admin/orders', labelKey: 'nav.orders', glyph: 'cache', matches: ['/admin/orders'] },
       ],
     },
     {
-      label: 'المهام والكاش',
+      labelKey: 'group.work',
       links: [
-        { path: '/admin/jobs', label: 'المهام', glyph: 'jobs', matches: ['/admin/jobs'] },
-        { path: '/admin/quality', label: 'طابور المراجعة', glyph: 'quality', matches: ['/admin/quality'] },
-        { path: '/admin/cache', label: 'الكاش', glyph: 'cache', matches: ['/admin/cache'] },
+        { path: '/admin/jobs', labelKey: 'nav.jobs', glyph: 'jobs', matches: ['/admin/jobs'] },
+        { path: '/admin/quality', labelKey: 'nav.review', glyph: 'quality', matches: ['/admin/quality'] },
+        { path: '/admin/cache', labelKey: 'nav.cache', glyph: 'cache', matches: ['/admin/cache'] },
       ],
     },
     {
-      label: 'العملاء والصلاحيات',
+      labelKey: 'group.people',
       links: [
-        { path: '/admin/access', label: 'الصلاحيات', glyph: 'access', matches: ['/admin/access'] },
+        { path: '/admin/access', labelKey: 'nav.access', glyph: 'access', matches: ['/admin/access'] },
       ],
     },
     {
       // Not "الإعدادات": the group holds a screen of that name, and two identical words in one column read as a duplicate entry rather
       // than as a heading and the thing under it. The group is the console's system side - keys, the mail it sends, and its settings.
-      label: 'النظام',
+      labelKey: 'group.system',
       links: [
-        { path: '/admin', label: 'المفاتيح', glyph: 'keys', matches: ['/admin'] },
-        { path: '/admin/email', label: 'الإيميل', glyph: 'email', matches: ['/admin/email', '/admin/email/template'] },
-        { path: '/admin/settings', label: 'الإعدادات', glyph: 'cache', matches: ['/admin/settings'] },
+        { path: '/admin', labelKey: 'nav.keys', glyph: 'keys', matches: ['/admin'] },
+        { path: '/admin/email', labelKey: 'nav.email', glyph: 'email', matches: ['/admin/email', '/admin/email/template'] },
+        { path: '/admin/settings', labelKey: 'nav.settings', glyph: 'cache', matches: ['/admin/settings'] },
       ],
     },
   ];

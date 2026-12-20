@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 
 import { Auth } from '../core/auth';
+import { LanguageService } from '../core/language';
 import { ThemeService } from '../core/theme';
 
 /**
@@ -16,6 +17,7 @@ import { ThemeService } from '../core/theme';
 })
 export class ShellHeader {
   protected readonly auth = inject(Auth);
+  protected readonly language = inject(LanguageService);
   protected readonly theme = inject(ThemeService);
   /** What the bar says about who is signed in, or null where nobody is. */
   readonly chip = input<string | null>(null);
@@ -34,5 +36,5 @@ export class ShellHeader {
   }
 
   /** The line beside the mark, when the shell wants one. */
-  readonly tag = input<string | null>('ملف المنتجات من قناة أو متجر');
+  readonly tag = input<string | null>(null);
 }

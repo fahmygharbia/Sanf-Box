@@ -4,9 +4,7 @@
          scaled PNG is what softened it into a dome before. Two files because the light and dark lockups are drawn, not
          tinted; the theme picks one, since the app's toggle sets data-theme and no media query can see that. -->
     <img class="lockup" [src]="lockup()" width="112" height="28" alt="Sanf Box" />
-    @if (tag()) {
-      <span class="tag">{{ tag() }}</span>
-    }
+    <span class="tag">{{ tag() ?? language.t('header.tag') }}</span>
   </div>
 
   <nav class="bar-actions">
@@ -16,10 +14,18 @@
 
     <button
       type="button"
+      class="ghost language-toggle"
+      (click)="language.toggle()"
+      [attr.aria-label]="language.t('header.switchLanguage')"
+      [attr.title]="language.t('header.switchLanguage')"
+    >{{ language.t('header.switchLanguage') }}</button>
+
+    <button
+      type="button"
       class="ghost theme-toggle"
       (click)="theme.toggle()"
-      [attr.aria-label]="theme.isDark() ? 'الوضع الفاتح' : 'الوضع الغامق'"
-      [attr.title]="theme.isDark() ? 'الوضع الفاتح' : 'الوضع الغامق'"
+      [attr.aria-label]="language.t(theme.isDark() ? 'header.lightMode' : 'header.darkMode')"
+      [attr.title]="language.t(theme.isDark() ? 'header.lightMode' : 'header.darkMode')"
     >
       @if (theme.isDark()) {
         <svg class="theme-glyph" viewBox="0 0 24 24" aria-hidden="true">
@@ -41,7 +47,7 @@
           <path d="M10 8l-4 4 4 4" />
           <path d="M6 12h10" />
         </svg>
-        <span>خروج</span>
+        <span>{{ language.t('header.signOut') }}</span>
       </button>
     }
   </nav>
