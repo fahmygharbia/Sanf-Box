@@ -16,7 +16,7 @@
     <p class="hint empty">مفيش موردين في الدليل لسه.</p>
   } @else {
     <app-table-wrap>
-      <table class="suppliers-table directory-table">
+      <table class="suppliers-table directory-table cards-table">
         <thead>
           <tr>
             <th>المورد</th>
@@ -58,6 +58,30 @@
                             · الصلاحية خلصت لوحدها، مش حد وقّفها
                           }
                         </span>
+                        <!-- The actions belong to this source and sit under it. Flattened into one column they read as a
+                             pile of eleven buttons with one heading, and a reader cannot tell which source اسحب would
+                             withdraw - which is a destructive act attributed to nothing. -->
+                        <div class="source-actions">
+                          @if (source.state === 'Revoked') {
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified', true)">رجّع بصلاحية جديدة</button>
+                          } @else if (source.state === 'Expired') {
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">جدّد</button>
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Revoked')">اسحب</button>
+                          } @else if (source.state === 'Proposed') {
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">اقبل</button>
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Denied')">ارفض</button>
+                          } @else if (source.state === 'Qualified') {
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Paused')">وقّف</button>
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Denied')">ارفض</button>
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Revoked')">اسحب</button>
+                          } @else if (source.state === 'Paused') {
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">رجّع</button>
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Denied')">ارفض</button>
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Revoked')">اسحب</button>
+                          } @else {
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">اقبل</button>
+                          }
+                        </div>
                       </li>
                     }
                   </ul>
@@ -69,32 +93,6 @@
                   <button class="ghost" type="button" (click)="askVisibility(row, 'Hidden')">اقفله</button>
                 } @else {
                   <button class="ghost" type="button" (click)="askVisibility(row, 'Visible')">رجّع ظهوره</button>
-                }
-                <!-- Two moves per source, not three: only the states it can actually go to next. A proposed source can be
-                     accepted or refused; an accepted one can be paused or refused; a paused one goes back to accepted or is
-                     refused; a refused one can be accepted again. Offering all three at once, as this did, read as debris -
-                     five buttons in a 197px cell - and asked the operator to choose a move that would change nothing. -->
-                @for (source of row.sources; track source.identityKey) {
-                  @if (source.state === 'Revoked') {
-                    <!-- Revocation is not undone by an ordinary click: this button asks for a new authorization and says so. -->
-                    <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified', true)">رجّع {{ kindLabel(source.kind) }} بصلاحية جديدة</button>
-                  } @else if (source.state === 'Expired') {
-                    <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">جدّد {{ kindLabel(source.kind) }}</button>
-                    <button class="ghost" type="button" (click)="askSource(row, source, 'Revoked')">اسحب {{ kindLabel(source.kind) }}</button>
-                  } @else if (source.state === 'Proposed') {
-                    <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">اقبل {{ kindLabel(source.kind) }}</button>
-                    <button class="ghost" type="button" (click)="askSource(row, source, 'Denied')">ارفض {{ kindLabel(source.kind) }}</button>
-                  } @else if (source.state === 'Qualified') {
-                    <button class="ghost" type="button" (click)="askSource(row, source, 'Paused')">وقّف {{ kindLabel(source.kind) }}</button>
-                    <button class="ghost" type="button" (click)="askSource(row, source, 'Denied')">ارفض {{ kindLabel(source.kind) }}</button>
-                    <button class="ghost" type="button" (click)="askSource(row, source, 'Revoked')">اسحب {{ kindLabel(source.kind) }}</button>
-                  } @else if (source.state === 'Paused') {
-                    <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">رجّع {{ kindLabel(source.kind) }}</button>
-                    <button class="ghost" type="button" (click)="askSource(row, source, 'Denied')">ارفض {{ kindLabel(source.kind) }}</button>
-                    <button class="ghost" type="button" (click)="askSource(row, source, 'Revoked')">اسحب {{ kindLabel(source.kind) }}</button>
-                  } @else {
-                    <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">اقبل {{ kindLabel(source.kind) }}</button>
-                  }
                 }
                 <button class="ghost" type="button" (click)="openTrail(row)">السجل</button>
                 </div>
@@ -124,6 +122,9 @@
         }
       </h2>
       <p class="hint">{{ row.title }}</p>
+      @if (askingSource(); as source) {
+        <p class="hint" dir="ltr">{{ source.value }}</p>
+      }
 
       @if (askingSource() && nextStatus() === 'Qualified') {
         <label>

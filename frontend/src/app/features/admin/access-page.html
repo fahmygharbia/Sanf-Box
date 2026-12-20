@@ -76,7 +76,7 @@
       <p class="muted">مفيش حاجة محفوظة في الكاش دلوقتي.</p>
     } @else {
       <app-table-wrap>
-        <table class="pack-table">
+        <table class="pack-table cards-table">
           <thead>
             <tr>
               <th>المصدر</th>
@@ -92,12 +92,12 @@
               <tr>
                 <!-- A handle or a URL is Latin text in a right-to-left table: without its own direction the bidi algorithm moves the
                      punctuation to the wrong end of the run, so a URL can read as if it ended somewhere it does not. -->
-                <td dir="ltr" class="source-cell">{{ row.source }}</td>
-                <td class="stamp">{{ cacheDate(row.builtAt) }}</td>
-                <td>{{ cacheReader(row.reader) }}</td>
-                <td>{{ arabicDigits(row.products) }}</td>
-                <td>{{ cacheSize(row.bytes) }}</td>
-                <td>
+                <td dir="ltr" class="source-cell" data-label="المصدر">{{ row.source }}</td>
+                <td class="stamp" data-label="اتعمل امتى">{{ cacheDate(row.builtAt) }}</td>
+                <td data-label="اللي قراه">{{ cacheReader(row.reader) }}</td>
+                <td data-label="منتجات">{{ arabicDigits(row.products) }}</td>
+                <td data-label="الحجم">{{ cacheSize(row.bytes) }}</td>
+                <td data-label="إجراءات">
                   <button class="ghost" type="button" (click)="deleteCacheEntry(row.id)">احذف</button>
                 </td>
               </tr>
@@ -138,7 +138,7 @@
     <p class="hint empty">مفيش إيميلات مسموحة لسه. أول إيميل تضيفه هو اللي هيدخل.</p>
   } @else {
     <app-table-wrap>
-      <table class="access-table">
+      <table class="access-table cards-table">
         <thead>
           <tr>
             <th class="select-col">
@@ -154,7 +154,7 @@
         <tbody>
           @for (row of rows(); track row.id) {
             <tr [class.picked]="selected().has(row.id)">
-              <td class="select-col">
+              <td class="select-col" data-label="اختيار">
                 <input
                   type="checkbox"
                   [attr.aria-label]="'اختار ' + row.email"
@@ -163,7 +163,7 @@
                   (change)="toggle(row)"
                 />
               </td>
-              <td>
+              <td data-label="البريد">
                 <div>{{ row.email }}</div>
                 @if (!row.hasPassword) {
                   <span class="chip">لسه ماعملش باسورد</span>
@@ -171,10 +171,10 @@
                   <span class="muted stamp">آخر دخول {{ stamp(row.lastSignInAt) }}</span>
                 }
               </td>
-              <td>
+              <td data-label="الحالة">
                 <span class="status" [class.off]="!row.isActive">{{ row.isActive ? 'مسموح' : 'ملغي' }}</span>
               </td>
-              <td>
+              <td data-label="المحاولات">
                 <div class="attempts">
                 <!-- The count comes first and "من" after it, so the cell reads "١٢ من ٤٠" and not "من ١٢ ٤٠": the preposition belongs between
                      the number used and the limit, and with it in front the phrase says "from twelve forty". The owner's row says the same
@@ -193,8 +193,8 @@
                 }
                 </div>
               </td>
-              <td class="muted">{{ row.createdAt ? 'اتضاف ' + dateOnly(row.createdAt) : '—' }}</td>
-              <td>
+              <td class="muted" data-label="اتضاف">{{ row.createdAt ? 'اتضاف ' + dateOnly(row.createdAt) : '—' }}</td>
+              <td data-label="إجراءات">
                 <div class="actions cell-actions">
                 @if (row.role === 'Owner') {
                   <span class="ghost-static">مالك الحساب</span>

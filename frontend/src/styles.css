@@ -1993,23 +1993,38 @@ select {
    as the accounts table, for the same reason. */
 .directory-table th:nth-child(1),
 .directory-table td:nth-child(1) {
-  width: 30%;
+  width: 26%;
 }
 
 .directory-table th:nth-child(2),
 .directory-table td:nth-child(2) {
-  width: 12%;
+  width: 10%;
 }
 
+/* The sources column carries each source's own actions now, so it takes the room the actions column gave up: a button
+   under the source it acts on, rather than one column of buttons belonging to nothing. */
 .directory-table th:nth-child(3),
 .directory-table td:nth-child(3) {
-  width: 30%;
+  width: 50%;
 }
 
 .directory-table th:nth-child(4),
 .directory-table td:nth-child(4) {
-  width: 28%;
+  width: 14%;
   white-space: normal;
+}
+
+.directory-table .source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.directory-table .source-actions button {
+  font-size: 12px;
+  padding: 4px 8px;
+  min-height: 30px;
 }
 
 .directory-table .actions {
@@ -2059,39 +2074,43 @@ select {
    wide table being wide. The row keeps its four fields, stacked with their labels, and the actions become full buttons under
    them. From the tablet width up the table is unchanged, and the scroll cue never appears because nothing is hidden. */
 @media (max-width: 767px) {
-  /* A later rule gives this table a 690px floor by name (`.table-wrap table.suppliers-table`), and a floor is what kept it
-     366px wider than a phone even after its rows became cards. The lift names the table twice as specifically, so it wins
-     wherever the floor sits in the file rather than by being written after it. */
-  .table-wrap table.suppliers-table.directory-table {
+  /* A table with this class is one card per row below the tablet width, rather than a table to drag sideways. At 390 the
+     directory's header and actions column were cut mid-word and the buttons hung off the edge, and the cue sentence asked
+     a phone user to drag a layout that had failed. One row is one card: the fields stacked under their labels, the actions
+     as full buttons beneath them. From 768 up the table returns. */
+  /* The class is named twice because a later rule gives these tables a 690px or 720px floor by name, and a floor is what
+     kept the directory 366px wider than a phone even after its rows became cards. Two classes beat that floor wherever it
+     sits in the file, rather than by being written after it. */
+  .table-wrap table.cards-table.cards-table {
     min-width: 0;
     table-layout: auto;
   }
 
-  .directory-table thead {
+  .cards-table thead {
     display: none;
   }
 
-  .directory-table,
-  .directory-table tbody,
-  .directory-table tr,
-  .directory-table td {
+  .cards-table,
+  .cards-table tbody,
+  .cards-table tr,
+  .cards-table td {
     display: block;
     width: 100%;
   }
 
-  .directory-table tr {
+  .cards-table tr {
     border: 1px solid var(--line);
     border-radius: 12px;
     padding: 10px 12px;
     margin: 0 0 12px;
   }
 
-  .directory-table td {
+  .cards-table td {
     padding: 6px 0;
     border: 0;
   }
 
-  .directory-table td::before {
+  .cards-table td::before {
     content: attr(data-label);
     display: block;
     font-size: 12px;
@@ -2099,15 +2118,25 @@ select {
     margin-bottom: 2px;
   }
 
-  .directory-table td[data-label="إجراءات"] .actions {
+  .cards-table td[data-label="إجراءات"] .actions,
+  .cards-table td[data-label="إجراءات"] .cell-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
   }
 
-  .directory-table td[data-label="إجراءات"] .actions button {
+  .cards-table td[data-label="إجراءات"] .actions button,
+  .cards-table td[data-label="إجراءات"] .cell-actions button,
+  .cards-table .source-actions button {
     flex: 1 1 calc(50% - 8px);
     min-height: 40px;
+  }
+
+  /* An address in a card is the whole address: in the table it is one line cut with an ellipsis, which on a card reads as
+     a different supplier rather than a shortened one. */
+  .cards-table .source-cell {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   /* The cue belongs to a table that is wider than its box. In card mode nothing is hidden, and the measurement still sees
