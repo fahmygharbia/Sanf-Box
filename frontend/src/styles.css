@@ -2132,6 +2132,30 @@ select {
     min-height: 40px;
   }
 
+  /* The results table is one card per product on a phone, the way the directory is: nine columns do not fit 324px, and a
+     table dragged sideways showed four of them. The card keeps what a person acts on - the product, its supplier, its code,
+     its price, its stock, the source link and the two buttons - and drops the unit and the reading date, which are evidence
+     to check on a wider screen rather than something to act on here. */
+  .cards-table td.card-hide {
+    display: none;
+  }
+
+  .cards-table td.pick::before {
+    content: none;
+  }
+
+  /* A code cell reads left to right in the table, because a SKU is Latin; on a card its label has to sit with every other
+     label on the card, so the cell follows the page's direction and the Latin value still reads the way it is written. */
+  .cards-table td.mono,
+  .cards-table td[dir="ltr"] {
+    direction: inherit;
+    text-align: start;
+  }
+
+  .cards-table td.pick {
+    padding-bottom: 0;
+  }
+
   /* An address in a card is the whole address: in the table it is one line cut with an ellipsis, which on a card reads as
      a different supplier rather than a shortened one. */
   .cards-table .source-cell {

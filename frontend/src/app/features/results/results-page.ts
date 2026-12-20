@@ -30,6 +30,24 @@ export class ResultsPage implements OnInit {
   /** The screen's words and digits come from the interface language, so one switch turns the whole page. */
   protected readonly language = inject(LanguageService);
 
+  /**
+   * The columns of the results table, in the order they are read: one list, and both the heading row and every body row are
+   * drawn from it. Two lists is how a heading and its cells end up describing different columns - a column added to one and
+   * not the other moves every value under its neighbour's name, and the table still renders. The list is the only place the
+   * order is written down.
+   */
+  protected readonly columns = [
+    { key: 'pick', label: 'results.pickColumn' },
+    { key: 'product', label: 'results.product' },
+    { key: 'supplier', label: 'results.supplier' },
+    { key: 'code', label: 'results.code' },
+    { key: 'unit', label: 'results.unit' },
+    { key: 'price', label: 'results.price' },
+    { key: 'stock', label: 'results.stock' },
+    { key: 'reading', label: 'results.reading' },
+    { key: 'source', label: 'results.source' },
+  ] as const;
+
   protected readonly stamp = stamp;
   protected readonly rows = signal<ResultRow[]>([]);
   protected readonly more = signal(false);

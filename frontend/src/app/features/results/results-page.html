@@ -105,60 +105,76 @@
     </div>
 
     <app-table-wrap>
-      <table class="results">
+      <table class="results cards-table">
         <thead>
           <tr>
-            <th scope="col" class="pick">{{ language.t('results.pickColumn') }}</th>
-            <th>{{ language.t('results.product') }}</th>
-            <th>{{ language.t('results.supplier') }}</th>
-            <th>{{ language.t('results.code') }}</th>
-            <th>{{ language.t('results.unit') }}</th>
-            <th>{{ language.t('results.price') }}</th>
-            <th>{{ language.t('results.stock') }}</th>
-            <th>{{ language.t('results.reading') }}</th>
-            <th>{{ language.t('results.source') }}</th>
+            @for (column of columns; track column.key) {
+              <th scope="col" [class.pick]="column.key === 'pick'">{{ language.t(column.label) }}</th>
+            }
           </tr>
         </thead>
         <tbody>
           @for (row of rows(); track row.offerId) {
             <tr>
-              <td class="pick">
-                <input
-                  type="checkbox"
-                  [checked]="isSelected(row.offerId)"
-                  (change)="toggle(row.offerId)"
-                  [disabled]="!isSelected(row.offerId) && !canPick()"
-                  [attr.aria-label]="language.t('results.selectFor', { name: row.title || row.sku || row.offerId })"
-                />
-              </td>
-              <td>
-                <span class="product-cell">
-                  <span>{{ row.title || language.t('results.noName') }}</span>
-                  <button class="ghost picture-button" type="button" (click)="openPicture(row)">{{ language.t('results.picture') }}</button>
-                  <button class="ghost" type="button" (click)="openContact(row)">{{ language.t('results.contact') }}</button>
-                </span>
-              </td>
-              <td [attr.title]="row.supplier ? null : row.supplierId">{{ row.supplier ?? language.t('results.unknown') }}</td>
-              <td class="mono">{{ row.sku || '—' }}</td>
-              <td>{{ row.unit || '—' }}</td>
-              <td>{{ price(row) }}</td>
-              <td>
-                @if (row.stock === 'Known' && row.stockQuantity !== null) {
-                  {{ language.number(row.stockQuantity) }}
-                } @else if (row.stock === 'Known') {
-                  {{ language.t('results.available') }}
-                } @else {
-                  {{ language.t('results.unknown') }}
+              @for (column of columns; track column.key) {
+                @switch (column.key) {
+                  @case ('pick') {
+                    <td class="pick" [attr.data-label]="language.t('results.pickColumn')">
+                      <input
+                        type="checkbox"
+                        [checked]="isSelected(row.offerId)"
+                        (change)="toggle(row.offerId)"
+                        [disabled]="!isSelected(row.offerId) && !canPick()"
+                        [attr.aria-label]="language.t('results.selectFor', { name: row.title || row.sku || row.offerId })"
+                      />
+                    </td>
+                  }
+                  @case ('product') {
+                    <td [attr.data-label]="language.t('results.product')">
+                      <span class="product-cell">
+                        <span>{{ row.title || language.t('results.noName') }}</span>
+                        <button class="ghost picture-button" type="button" (click)="openPicture(row)">{{ language.t('results.picture') }}</button>
+                        <button class="ghost" type="button" (click)="openContact(row)">{{ language.t('results.contact') }}</button>
+                      </span>
+                    </td>
+                  }
+                  @case ('supplier') {
+                    <td [attr.data-label]="language.t('results.supplier')" [attr.title]="row.supplier ? null : row.supplierId">{{ row.supplier ?? language.t('results.unknown') }}</td>
+                  }
+                  @case ('code') {
+                    <td class="mono" [attr.data-label]="language.t('results.code')">{{ row.sku || '—' }}</td>
+                  }
+                  @case ('unit') {
+                    <td class="card-hide" [attr.data-label]="language.t('results.unit')">{{ row.unit || '—' }}</td>
+                  }
+                  @case ('price') {
+                    <td [attr.data-label]="language.t('results.price')">{{ price(row) }}</td>
+                  }
+                  @case ('stock') {
+                    <td [attr.data-label]="language.t('results.stock')">
+                      @if (row.stock === 'Known' && row.stockQuantity !== null) {
+                        {{ language.number(row.stockQuantity) }}
+                      } @else if (row.stock === 'Known') {
+                        {{ language.t('results.available') }}
+                      } @else {
+                        {{ language.t('results.unknown') }}
+                      }
+                    </td>
+                  }
+                  @case ('reading') {
+                    <td class="card-hide" [attr.data-label]="language.t('results.reading')">{{ readAt(row) }}</td>
+                  }
+                  @case ('source') {
+                    <td [attr.data-label]="language.t('results.source')">
+                      @if (row.source) {
+                        <a [href]="row.source" target="_blank" rel="noopener noreferrer" dir="ltr">{{ language.t('results.source') }}</a>
+                      } @else {
+                        {{ language.t('results.noLink') }}
+                      }
+                    </td>
+                  }
                 }
-              </td>
-              <td>{{ readAt(row) }}</td>
-              <td>
-                @if (row.source) {
-                  <a [href]="row.source" target="_blank" rel="noopener noreferrer" dir="ltr">{{ language.t('results.source') }}</a>
-                } @else {
-                  {{ language.t('results.noLink') }}
-                }
-              </td>
+              }
             </tr>
           }
         </tbody>
@@ -197,13 +213,13 @@
                 <tr>
                   <th scope="row">{{ language.t('results.supplier') }}</th>
                   @for (row of compared(); track row.offerId) {
-                    <td [attr.title]="row.supplier ? null : row.supplierId">{{ row.supplier ?? language.t('results.unknown') }}</td>
+                    <td [attr.data-label]="language.t('results.supplier')" [attr.title]="row.supplier ? null : row.supplierId">{{ row.supplier ?? language.t('results.unknown') }}</td>
                   }
                 </tr>
                 <tr>
                   <th scope="row">{{ language.t('results.code') }}</th>
                   @for (row of compared(); track row.offerId) {
-                    <td class="mono">{{ row.sku || '—' }}</td>
+                    <td class="mono" [attr.data-label]="language.t('results.code')">{{ row.sku || '—' }}</td>
                   }
                 </tr>
                 <tr>
