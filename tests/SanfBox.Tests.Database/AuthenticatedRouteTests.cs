@@ -826,6 +826,61 @@ public sealed class AuthenticatedRouteTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ACachedPackWhoseSourceWasRevokedIsRefusedToItsOwnerOverHttp()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var (ownerId, _) = await AccountIdsAsync(cancellationToken);
+        var cache = _factory!.Services.GetRequiredService<SanfBox.Application.Suppliers.IPackCacheStore>();
+
+        // A supplier the directory knows, made visible, then its one source withdrawn - the state a pack built before the
+        // withdrawal must not be served in.
+        var supplierId = await NewSupplierAsync("revoked-source-shop");
+        var added = await _owner.PostAsJsonAsync(
+            $"/api/directory/{supplierId}/sources",
+            new { kind = "TelegramChannel", value = "@revoked-source-shop", status = "Qualified", reason = "found it" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, added.StatusCode);
+
+        var shown = await _owner.PostAsJsonAsync(
+            $"/api/directory/{supplierId}/visibility",
+            new { visibility = "Visible", reason = "listed in the directory" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, shown.StatusCode);
+
+        var revoked = await _owner.PostAsJsonAsync(
+            $"/api/directory/{supplierId}/source-status",
+            new { identityKey = "telegram:revoked-source-shop", status = "Revoked", reason = "the supplier withdrew permission" },
+            cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
+
+        // The pack the owner built while the source was allowed, served from the cache the way a restart leaves it.
+        var files = SanfBox.Infrastructure.Storage.PackFileStore.BesideApp();
+        var docxPath = files.Save([1, 2, 3], "docx");
+        await cache.SaveAsync(
+            new SanfBox.Application.Suppliers.PackCacheEntry(
+                "pack-of-the-revoked-source",
+                ownerId,
+                SanfBox.Application.Suppliers.SupplierKind.TelegramChannel,
+                "@revoked-source-shop",
+                null,
+                1,
+                0,
+                "{}",
+                [],
+                [],
+                DateTimeOffset.UtcNow,
+                docxPath,
+                null),
+            cancellationToken);
+
+        // The owner would have been served this a moment ago. Now the answer is a refusal that says why, not a file.
+        await ExpectAsync(
+            await _owner.GetAsync("/api/packs/pack-of-the-revoked-source/pack.docx", cancellationToken),
+            HttpStatusCode.Conflict,
+            "the owner downloading a pack whose source was revoked after it was built");
+    }
+
+    [Fact]
     public async Task ACachedPackIsServedToTheAccountThatBuiltItAndToNobodyElse()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

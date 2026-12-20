@@ -74,10 +74,19 @@ files them under from both sides of the shape rule - a handle to the channel key
 website key and never to a channel. The routes themselves have not been exercised against a database here; CI is where that
 happens.
 
-**What is still owed.** The end-to-end enforcement on every surface named in the plan - search, comparison,
-cache reads, exports, publication and direct API access - is proven today for the build path, the publish route,
-the results query and its counts, and the refresh pass; the cache-read and export paths are the next slice. The
-legacy artifacts written before sources were scoped are not yet audited for reachability.
+**Artifacts written before sources were scoped.** A cached pack row carries its account or it does not. A row with no owner
+belongs to nobody and is served to nobody; a row owned by an account is served to that account and to no other. Both are in
+`ACachedPackIsServedToTheAccountThatBuiltItAndToNobodyElse`, which runs in the CI database job, and the owner check is the
+guarantee those rows rely on rather than a scoping they never had. On top of it, a row whose source the directory knows is now
+refused when that source has been withdrawn, its owner included: `ACachedPackWhoseSourceWasRevokedIsRefusedToItsOwnerOverHttp`
+walks a supplier through visible, qualified and revoked, saves the pack the owner built while it was allowed, and expects a
+refusal rather than a file. What this does not do is delete or migrate those rows: they stay, scoped to their owner, and the
+next build of the same source replaces the row.
+
+**What is still owed.** The CI database job has not yet run the two cases added here - the revoked-source download and the
+earlier owner-scoping one - against a real engine, and this machine has none. Until that run is green the milestone stays
+PARTIAL: every rule above has a case, and the row moves to DONE_OUR_SIDE on the evidence of that run rather than on the
+reading of the code.
 
 **One address of one kind is one source.** Identity keys collapse the six ways a channel gets typed (`@x`, `x`,
 `t.me/x`, `t.me/s/x`, a link to a post, any capitalisation) and the four ways a website does
