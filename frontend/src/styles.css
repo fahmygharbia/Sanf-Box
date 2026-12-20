@@ -87,6 +87,10 @@ body {
   border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;
+  /* A sticky header that is only positioned is still painted under anything later in the document, so a card's labels showed
+     through it as the page scrolled: the header sat at top 0 with no stacking order of its own and the cards' labels were drawn
+     over it. The bar owns the top of the page, so it says so. Below the modal backdrop (20), so a dialog still covers it. */
+  z-index: 10;
   /* The bar is one row on a wide screen and may wrap on a phone, but it never runs off the edge. */
   flex-wrap: wrap;
   max-width: 100%;
