@@ -67,7 +67,13 @@ public static class HeldOutCommand
             return 2;
         }
 
-        var handle = ChannelHandle.TryCreate("held-out", out var created, out _) ? created : throw new InvalidOperationException("the held-out handle is not a handle");
+        // A handle the product accepts, because this runner is a fixture label and not a channel anybody can type: it was
+        // "held-out", which the validator refuses for its hyphen, and it only ever ran because the old canonicaliser deleted
+        // the hyphen and called it "heldout". What the set scores is the posts and the products, never the handle, so the
+        // label moves to the form the product accepts rather than the corpus gaining a case that cannot be scored.
+        var handle = ChannelHandle.TryCreate("heldout", out var created, out _)
+            ? created
+            : throw new InvalidOperationException("the held-out fixture handle is not a handle the product accepts");
         var posts = set.Select(post => post.ToPost(handle)).ToList();
         var pictures = set.Any(post => post.Pictures.Count > 0);
 

@@ -28,10 +28,6 @@ public sealed class SupplierSourceTests
     [InlineData(SourceKind.TelegramChannel, "@Tarek_Wholesale", "tarek_wholesale")]
     [InlineData(SourceKind.TelegramChannel, "https://t.me/s/tarek_wholesale", "tarek_wholesale")]
     [InlineData(SourceKind.TelegramChannel, "  tarek_wholesale  ", "tarek_wholesale")]
-    [InlineData(SourceKind.TelegramChannel, "@tarek-wholesale", "tarekwholesale")]
-    // The row a directory wrote before this form existed holds "telegram:tarek-wholesale"; the key derived from the
-    // value it stores is the one a lookup asks for today, which is what lets the lookup find that row at all.
-    [InlineData(SourceKind.TelegramChannel, "@old-shop", "oldshop")]
     [InlineData(SourceKind.Website, "https://Shop.Example/path?x=1", "https://shop.example")]
     [InlineData(SourceKind.Manual, "  record  ", "record")]
     public void AValueIsWrittenInOneCanonicalFormForItsKind(SourceKind kind, string typed, string stored)
@@ -44,6 +40,33 @@ public sealed class SupplierSourceTests
         // The identity key of the typed form and of the canonical form are the same key, which is what keeps one
         // source one source however it was written.
         Assert.Equal(SourceIdentity.Key(kind, typed), SourceIdentity.Key(kind, canonical));
+    }
+
+    /// <summary>
+    /// A value the product would have to change to accept is refused, not rewritten. These two used to be rows of the case
+    /// above, asserting that "@tarek-wholesale" was stored as "tarekwholesale" - which is a different channel, read and served
+    /// as if it were the one the person typed. Restated here as the refusal it now is.
+    /// </summary>
+    [Theory]
+    [InlineData(SourceKind.TelegramChannel, "@tarek-wholesale")]
+    [InlineData(SourceKind.TelegramChannel, "@old-shop")]
+    public void AValueTheProductWouldHaveToChangeIsRefusedRatherThanRewritten(SourceKind kind, string typed)
+    {
+        Assert.False(SourceIdentity.TryCanonical(kind, typed, out var canonical, out var reason));
+        Assert.Equal(string.Empty, canonical);
+        Assert.False(string.IsNullOrWhiteSpace(reason));
+    }
+
+    /// <summary>
+    /// A row a directory wrote before this form existed holds a key built from the hyphenated value it stored, and that row
+    /// still has to be findable: the key derived from what it holds is the one a lookup asks for, and reading it back gives
+    /// back exactly what was stored rather than a cleaned-up version of it.
+    /// </summary>
+    [Fact]
+    public void ARowHoldingAnOlderValueStillDerivesTheKeyALookupAsksFor()
+    {
+        Assert.Equal("telegram:tarek-wholesale", SourceIdentity.Key(SourceKind.TelegramChannel, "tarek-wholesale"));
+        Assert.Equal("tarek-wholesale", SourceIdentity.Canonical(SourceKind.TelegramChannel, "tarek-wholesale"));
     }
 
     [Fact]
