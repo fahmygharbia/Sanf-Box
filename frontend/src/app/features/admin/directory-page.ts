@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { DirectoryApi, DirectoryAudit, DirectoryEntry, DirectorySource, SourceStatus, Visibility } from '../../core/directory';
-import { arabicDigits, dateOnly, stamp } from '../../core/format';
+import { dateOnly, stamp } from '../../core/format';
+import { LanguageService } from '../../core/language';
 import { ApiError } from '../../core/models';
 import { TableWrap } from '../../core/table-wrap';
 import { DialogComponent } from '../../shared/dialog';
@@ -21,7 +22,8 @@ import { DialogComponent } from '../../shared/dialog';
 export class DirectoryPage implements OnInit {
   private readonly api = inject(DirectoryApi);
 
-  protected readonly arabicDigits = arabicDigits;
+  /** The screen's words and digits come from the interface language, so one switch turns the whole page. */
+  protected readonly language = inject(LanguageService);
 
   protected readonly rows = signal<DirectoryEntry[]>([]);
   protected readonly note = signal('');
@@ -44,11 +46,14 @@ export class DirectoryPage implements OnInit {
   /** The years the control offers: this one and the five after it. */
   protected readonly expiryYears = Array.from({ length: 6 }, (_, index) => new Date().getFullYear() + index);
 
-  /** The month names the control offers, in order, with the number a date needs. */
-  protected readonly expiryMonths = [
-    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
-  ];
+  /**
+   * The month names the control offers, in order, with the number a date needs. They come from the interface's language rather
+   * than from a list written here, so an English screen offers English months without a second list to keep in step.
+   */
+  protected readonly expiryMonths = computed(() => {
+    const locale = this.language.language() === 'en' ? 'en-GB' : 'ar-EG';
+    return Array.from({ length: 12 }, (_, month) => new Intl.DateTimeFormat(locale, { month: 'long' }).format(new Date(2026, month, 1)));
+  });
 
   /** True when the move being asked for brings a revoked source back, which is a new authorization rather than an edit. */
   protected readonly reauthorising = signal(false);
@@ -63,7 +68,7 @@ export class DirectoryPage implements OnInit {
   protected load(): void {
     this.api.list(this.visibleOnly()).subscribe({
       next: (rows) => this.rows.set(rows),
-      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'مقدرتش أقرأ الدليل.'),
+      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? this.language.t('directory.readFailed')),
     });
   }
 
@@ -114,14 +119,14 @@ export class DirectoryPage implements OnInit {
       this.close();
       this.load();
     };
-    const failed = (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'التغيير متمش.');
+    const failed = (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? this.language.t('directory.changeFailed'));
 
     if (source) {
       // The last day the permission holds: the chosen day runs to its end, so the moment it ends is 23:59:59 that day.
       const parts = [this.expiryYear(), this.expiryMonth(), this.expiryDay()].map(part => part.trim());
       const given = parts.filter(part => part.length > 0).length;
       if (given > 0 && given < 3) {
-        this.error.set('اكتب اليوم والشهر والسنة كلهم، أو سيبهم فاضيين لو الصلاحية من غير تاريخ.');
+        this.error.set(this.language.t('directory.expiryParts'));
         return;
       }
 
@@ -139,7 +144,7 @@ export class DirectoryPage implements OnInit {
         })
         .subscribe({
           next: () => {
-            this.note.set(this.reauthorising() ? 'المصدر رجع بصلاحية جديدة، والسجل فيه إنها إعادة تصريح.' : 'حالة المصدر اتغيرت.');
+            this.note.set(this.language.t(this.reauthorising() ? 'directory.noteReauthorised' : 'directory.noteSourceChanged'));
             done();
           },
           error: failed,
@@ -149,7 +154,7 @@ export class DirectoryPage implements OnInit {
 
     this.api.setVisibility(row.id, { visibility: this.nextVisibility(), reason: this.reason() }).subscribe({
       next: () => {
-        this.note.set(this.nextVisibility() === 'Visible' ? 'المورد بقى ظاهر.' : 'المورد اتقفل، ومش هينفع نبني منه.');
+        this.note.set(this.language.t(this.nextVisibility() === 'Visible' ? 'directory.noteShown' : 'directory.noteHidden'));
         done();
       },
       error: failed,
@@ -161,7 +166,7 @@ export class DirectoryPage implements OnInit {
     this.trail.set([]);
     this.api.audit(row.id).subscribe({
       next: (rows) => this.trail.set(rows),
-      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'مقدرتش أقرأ السجل.'),
+      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? this.language.t('directory.trailFailed')),
     });
   }
 
@@ -169,20 +174,21 @@ export class DirectoryPage implements OnInit {
     this.trailFor.set(null);
   }
 
+  /** The state in the operator's words, from the catalogue, so the screen and the audit trail say the same thing in both languages. */
   protected statusLabel(status: SourceStatus): string {
     switch (status) {
       case 'Qualified':
-        return 'مقبول';
+        return this.language.t('directory.statusQualified');
       case 'Denied':
-        return 'مرفوض';
+        return this.language.t('directory.statusDenied');
       case 'Paused':
-        return 'موقوف';
+        return this.language.t('directory.statusPaused');
       case 'Expired':
-        return 'صلاحيته خلصت';
+        return this.language.t('directory.statusExpired');
       case 'Revoked':
-        return 'اتسحب';
+        return this.language.t('directory.statusRevoked');
       default:
-        return 'مقترح';
+        return this.language.t('directory.statusProposed');
     }
   }
 
@@ -196,38 +202,39 @@ export class DirectoryPage implements OnInit {
     }
 
     const picked = new Date(Number(year), Number(month) - 1, Number(day), 23, 59, 59);
-    return dateOnly(picked.toISOString()) + ' ' + arabicDigits(Number(year));
+    return dateOnly(picked.toISOString()) + ' ' + this.language.number(Number(year));
   }
 
   /** The end date as a person reads it, in the product's own date form, or nothing when the source has none. */
   protected expiryLabel(expiresAt: string | null): string {
-    return expiresAt ? 'لحد ' + stamp(expiresAt) : '';
+    return expiresAt ? this.language.t('directory.until', { date: stamp(expiresAt) }) : '';
   }
 
   protected kindLabel(kind: string): string {
-    return kind === 'Website' ? 'موقع' : kind === 'Manual' ? 'إدخال يدوي' : kind === 'DirectFile' ? 'ملف' : 'قناة تلجرام';
+    return this.language.t(kind === 'Website' ? 'directory.kindWebsite' : kind === 'Manual' ? 'directory.kindManual' : kind === 'DirectFile' ? 'directory.kindFile' : 'directory.kindChannel');
   }
 
+  /** The trail's action in the operator's words; the action itself is an identifier the store writes. */
   protected actionLabel(action: string): string {
     switch (action) {
       case 'source-added':
-        return 'مصدر اتضاف';
+        return this.language.t('directory.actionAdded');
       case 'source-qualified':
-        return 'مصدر اتقبل';
+        return this.language.t('directory.actionQualified');
       case 'source-denied':
-        return 'مصدر اترفض';
+        return this.language.t('directory.actionDenied');
       case 'source-paused':
-        return 'مصدر اتوقف';
+        return this.language.t('directory.actionPaused');
       case 'source-expired':
-        return 'صلاحية المصدر خلصت';
+        return this.language.t('directory.actionExpired');
       case 'source-revoked':
-        return 'مصدر اتسحب';
+        return this.language.t('directory.actionRevoked');
       case 'source-reauthorised':
-        return 'مصدر رجع بصلاحية جديدة';
+        return this.language.t('directory.actionReauthorised');
       case 'supplier-shown':
-        return 'المورد بقى ظاهر';
+        return this.language.t('directory.actionShown');
       case 'supplier-hidden':
-        return 'المورد اتقفل';
+        return this.language.t('directory.actionHidden');
       default:
         return action;
     }

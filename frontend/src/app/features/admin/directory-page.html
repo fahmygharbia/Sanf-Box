@@ -1,49 +1,48 @@
 <section class="card">
-  <h1>الدليل</h1>
+  <h1>{{ language.t('directory.title') }}</h1>
   <p class="hint">
-    كل مورد، وظهوره، وكل مصدر بحالته. القفل هنا مش على الشاشة بس: البناء بيسأل الدليل قبل ما يبدأ، فمورد مقفول أو
-    مصدر مرفوض أو موقوف مش هيتقرأ.
+    {{ language.t('directory.intro') }}
   </p>
 
   <div class="actions">
     <button class="ghost" type="button" (click)="toggleVisibleOnly()">
-      {{ visibleOnly() ? 'وريني الكل' : 'الظاهر بس' }}
+      {{ visibleOnly() ? language.t('directory.showAll') : language.t('directory.visibleOnly') }}
     </button>
-    <button class="ghost" type="button" (click)="load()">حدّث</button>
+    <button class="ghost" type="button" (click)="load()">{{ language.t('directory.refresh') }}</button>
   </div>
 
   @if (rows().length === 0) {
-    <p class="hint empty">مفيش موردين في الدليل لسه.</p>
+    <p class="hint empty">{{ language.t('directory.empty') }}</p>
   } @else {
     <app-table-wrap>
       <table class="suppliers-table directory-table cards-table">
         <thead>
           <tr>
-            <th>المورد</th>
-            <th>الظهور</th>
-            <th>المصادر</th>
-            <th>إجراءات</th>
+            <th>{{ language.t('directory.colSupplier') }}</th>
+            <th>{{ language.t('directory.colVisibility') }}</th>
+            <th>{{ language.t('directory.colSources') }}</th>
+            <th>{{ language.t('directory.colActions') }}</th>
           </tr>
         </thead>
         <tbody>
           @for (row of rows(); track row.id) {
             <tr>
-              <td data-label="المورد">
+              <td [attr.data-label]="language.t('directory.colSupplier')">
                 <div class="supplier-name">{{ row.title }}</div>
                 @if (row.category) {
                   <span class="muted">{{ row.category }}</span>
                 }
               </td>
-              <td data-label="الظهور">
+              <td [attr.data-label]="language.t('directory.colVisibility')">
                 @if (row.visibility === 'Visible') {
-                  <span class="state">ظاهر</span>
+                  <span class="state">{{ language.t('directory.visible') }}</span>
                 } @else {
-                  <span class="state">مقفول</span>
+                  <span class="state">{{ language.t('directory.closed') }}</span>
                 }
               </td>
-              <td data-label="المصادر">
+              <td [attr.data-label]="language.t('directory.colSources')">
                 @if (row.sources.length === 0) {
-                  <span class="muted">مفيش مصادر</span>
+                  <span class="muted">{{ language.t('directory.noSources') }}</span>
                 } @else {
                   <ul class="tags">
                     @for (source of row.sources; track source.identityKey) {
@@ -55,7 +54,7 @@
                             · {{ expiryLabel(source.expiresAt) }}
                           }
                           @if (source.state === 'Expired') {
-                            · الصلاحية خلصت لوحدها، مش حد وقّفها
+                            · {{ language.t('directory.expiredByItself') }}
                           }
                         </span>
                         <!-- The actions belong to this source and sit under it. Flattened into one column they read as a
@@ -63,23 +62,23 @@
                              withdraw - which is a destructive act attributed to nothing. -->
                         <div class="source-actions">
                           @if (source.state === 'Revoked') {
-                            <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified', true)">رجّع بصلاحية جديدة</button>
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified', true)">{{ language.t('directory.reauthorise') }}</button>
                           } @else if (source.state === 'Expired') {
-                            <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">جدّد</button>
-                            <button class="ghost" type="button" (click)="askSource(row, source, 'Revoked')">اسحب</button>
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">{{ language.t('directory.renew') }}</button>
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Revoked')">{{ language.t('directory.revoke') }}</button>
                           } @else if (source.state === 'Proposed') {
-                            <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">اقبل</button>
-                            <button class="ghost" type="button" (click)="askSource(row, source, 'Denied')">ارفض</button>
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">{{ language.t('directory.accept') }}</button>
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Denied')">{{ language.t('directory.deny') }}</button>
                           } @else if (source.state === 'Qualified') {
-                            <button class="ghost" type="button" (click)="askSource(row, source, 'Paused')">وقّف</button>
-                            <button class="ghost" type="button" (click)="askSource(row, source, 'Denied')">ارفض</button>
-                            <button class="ghost" type="button" (click)="askSource(row, source, 'Revoked')">اسحب</button>
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Paused')">{{ language.t('directory.pause') }}</button>
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Denied')">{{ language.t('directory.deny') }}</button>
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Revoked')">{{ language.t('directory.revoke') }}</button>
                           } @else if (source.state === 'Paused') {
-                            <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">رجّع</button>
-                            <button class="ghost" type="button" (click)="askSource(row, source, 'Denied')">ارفض</button>
-                            <button class="ghost" type="button" (click)="askSource(row, source, 'Revoked')">اسحب</button>
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">{{ language.t('directory.restore') }}</button>
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Denied')">{{ language.t('directory.deny') }}</button>
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Revoked')">{{ language.t('directory.revoke') }}</button>
                           } @else {
-                            <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">اقبل</button>
+                            <button class="ghost" type="button" (click)="askSource(row, source, 'Qualified')">{{ language.t('directory.accept') }}</button>
                           }
                         </div>
                       </li>
@@ -87,14 +86,14 @@
                   </ul>
                 }
               </td>
-              <td data-label="إجراءات">
+              <td [attr.data-label]="language.t('directory.colActions')">
                 <div class="actions">
                 @if (row.visibility === 'Visible') {
-                  <button class="ghost" type="button" (click)="askVisibility(row, 'Hidden')">اقفله</button>
+                  <button class="ghost" type="button" (click)="askVisibility(row, 'Hidden')">{{ language.t('directory.closeIt') }}</button>
                 } @else {
-                  <button class="ghost" type="button" (click)="askVisibility(row, 'Visible')">رجّع ظهوره</button>
+                  <button class="ghost" type="button" (click)="askVisibility(row, 'Visible')">{{ language.t('directory.showAgain') }}</button>
                 }
-                <button class="ghost" type="button" (click)="openTrail(row)">السجل</button>
+                <button class="ghost" type="button" (click)="openTrail(row)">{{ language.t('directory.trail') }}</button>
                 </div>
               </td>
             </tr>
@@ -116,9 +115,9 @@
   <sb-dialog (dismiss)="close()">
       <h2>
         @if (askingSource(); as source) {
-          تغيير حالة {{ kindLabel(source.kind) }}
+          {{ language.t('directory.changeState', { kind: kindLabel(source.kind) }) }}
         } @else {
-          {{ nextVisibility() === 'Visible' ? 'رجّع ظهور المورد' : 'اقفل المورد' }}
+          {{ nextVisibility() === 'Visible' ? language.t('directory.restoreVisibility') : language.t('directory.closeSupplier') }}
         }
       </h2>
       <p class="hint">{{ row.title }}</p>
@@ -128,63 +127,59 @@
 
       @if (askingSource() && nextStatus() === 'Qualified') {
         <label>
-          <span>آخر يوم للصلاحية (اختياري)</span>
+          <span>{{ language.t('directory.expiry') }}</span>
           <div class="expiry-parts">
-            <select [ngModel]="expiryDay()" (ngModelChange)="expiryDay.set($event)" aria-label="اليوم">
-              <option value="">اليوم</option>
+            <select [ngModel]="expiryDay()" (ngModelChange)="expiryDay.set($event)" [attr.aria-label]="language.t('directory.day')">
+              <option value="">{{ language.t('directory.day') }}</option>
               @for (day of [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31]; track day) {
-                <option [value]="day">{{ arabicDigits(day) }}</option>
+                <option [value]="day">{{ language.number(day) }}</option>
               }
             </select>
-            <select [ngModel]="expiryMonth()" (ngModelChange)="expiryMonth.set($event)" aria-label="الشهر">
-              <option value="">الشهر</option>
-              @for (month of expiryMonths; track month; let index = $index) {
+            <select [ngModel]="expiryMonth()" (ngModelChange)="expiryMonth.set($event)" [attr.aria-label]="language.t('directory.month')">
+              <option value="">{{ language.t('directory.month') }}</option>
+              @for (month of expiryMonths(); track month; let index = $index) {
                 <option [value]="index + 1">{{ month }}</option>
               }
             </select>
-            <select [ngModel]="expiryYear()" (ngModelChange)="expiryYear.set($event)" aria-label="السنة">
-              <option value="">السنة</option>
+            <select [ngModel]="expiryYear()" (ngModelChange)="expiryYear.set($event)" [attr.aria-label]="language.t('directory.year')">
+              <option value="">{{ language.t('directory.year') }}</option>
               @for (year of expiryYears; track year) {
-                <option [value]="year">{{ arabicDigits(year) }}</option>
+                <option [value]="year">{{ language.number(year) }}</option>
               }
             </select>
           </div>
         </label>
         @if (chosenExpiryLabel()) {
-          <p class="hint">الصلاحية بتنتهي آخر يوم {{ chosenExpiryLabel() }}.</p>
+          <p class="hint">{{ language.t('directory.expiryEnds', { date: chosenExpiryLabel() }) }}</p>
         }
-        <p class="hint">
-          سيبها فاضية لو الصلاحية مفتوحة من غير تاريخ. لو حددت يوم، المصدر بيقف لوحده بعده، ومش محتاج حد يفتكر يوقفه.
-        </p>
+        <p class="hint">{{ language.t('directory.expiryHint') }}</p>
       }
 
       @if (reauthorising()) {
-        <p class="hint warn-text">
-          المصدر ده متسحوب. اللي جاي مش تعديل: ده تصريح جديد بيتسجل في السجل كإعادة تصريح، فاكتب السبب اللي بيسنده.
-        </p>
+        <p class="hint warn-text">{{ language.t('directory.reauthorising') }}</p>
       }
 
       @if (askingSource() && nextStatus() === 'Revoked') {
-        <p class="hint warn-text">السحب مش بيترجع لوحده، ومش بيترجع بزرار عادي بعد كده.</p>
+        <p class="hint warn-text">{{ language.t('directory.revoking') }}</p>
       }
 
       <label>
-        <span>السبب</span>
-        <input type="text" [ngModel]="reason()" (ngModelChange)="reason.set($event)" placeholder="ليه بتعمل التغيير ده؟" />
+        <span>{{ language.t('directory.reason') }}</span>
+        <input type="text" [ngModel]="reason()" (ngModelChange)="reason.set($event)" [placeholder]="language.t('directory.reasonPlaceholder')" />
       </label>
 
       <div class="actions">
-        <button class="primary" type="button" (click)="confirm()">أكد</button>
-        <button class="ghost" type="button" (click)="close()">إلغاء</button>
+        <button class="primary" type="button" (click)="confirm()">{{ language.t('directory.confirm') }}</button>
+        <button class="ghost" type="button" (click)="close()">{{ language.t('directory.cancel') }}</button>
       </div>
   </sb-dialog>
 }
 
 @if (trailFor(); as row) {
   <sb-dialog (dismiss)="closeTrail()">
-      <h2>سجل التغييرات — {{ row.title }}</h2>
+      <h2>{{ language.t('directory.trailTitle', { title: row.title }) }}</h2>
       @if (trail().length === 0) {
-        <p class="hint empty">مفيش تغييرات مسجلة.</p>
+        <p class="hint empty">{{ language.t('directory.noTrail') }}</p>
       } @else {
         <ul class="tags">
           @for (change of trail(); track change.at + change.action) {
@@ -197,6 +192,6 @@
           }
         </ul>
       }
-      <button class="ghost" type="button" (click)="closeTrail()">اقفل</button>
+      <button class="ghost" type="button" (click)="closeTrail()">{{ language.t('directory.close') }}</button>
   </sb-dialog>
 }
