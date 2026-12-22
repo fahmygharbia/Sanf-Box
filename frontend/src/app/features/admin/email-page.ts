@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 
 import { EmailApi, EmailKind, EmailProvider } from '../../core/email';
 import { stamp } from '../../core/format';
+import { LanguageService } from '../../core/language';
 import { ApiError } from '../../core/models';
 
 /**
@@ -20,11 +21,14 @@ import { ApiError } from '../../core/models';
 export class EmailPage implements OnInit {
   private readonly api = inject(EmailApi);
 
+  /** The screen's words come from the interface language, so one switch turns the whole page. */
+  protected readonly language = inject(LanguageService);
+
   protected readonly stamp = stamp;
   protected readonly current = signal<EmailProvider | null>(null);
   protected readonly lastSent = signal<{ recipient: string; subject: string; sentAt: string } | null>(null);
   protected readonly kind = signal<EmailKind>('smtp');
-  protected readonly name = signal('الإيميل الأساسي');
+  protected readonly name = signal('');
   protected readonly host = signal('');
   protected readonly port = signal<number | null>(587);
   protected readonly userName = signal('');
@@ -46,19 +50,24 @@ export class EmailPage implements OnInit {
 
         this.current.set(active);
         this.kind.set(active.kind);
-        this.name.set(active.name);
+        this.name.set(active.name || this.language.t('email.defaultName'));
         this.host.set(active.host ?? '');
         this.port.set(active.port);
         this.userName.set(active.userName ?? '');
         this.fromAddress.set(active.fromAddress);
       },
-      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'مقدرتش أقرأ إعدادات الإيميل.'),
+      error: (error: { error?: ApiError }) => this.error.set(this.serverError(error?.error?.error, 'email.readFailed')),
     });
 
     this.api.lastSent().subscribe({
       next: (last) => this.lastSent.set(last),
       error: () => this.lastSent.set(null),
     });
+  }
+
+  /** A refusal the server sent: its own words in Arabic, the screen's own sentence in English. */
+  private serverError(error: string | undefined, fallbackKey: string): string {
+    return this.language.isArabic() && error ? error : this.language.t(fallbackKey);
   }
 
   protected pickKind(kind: EmailKind): void {
@@ -68,18 +77,18 @@ export class EmailPage implements OnInit {
 
   /** The settings alone. A secret typed but not confirmed here is not sent. */
   protected save(): void {
-    this.send(null, 'الإعدادات اتحفظت. التغيير بيسري على الروابط اللي هتتبعت بعد كده.');
+    this.send(null, this.language.t('email.saved'));
   }
 
   /** The button beside the secret field: it replaces the secret with what was pasted next to it. */
   protected replaceSecret(): void {
     const secret = this.secretDraft().trim();
     if (!secret) {
-      this.error.set(this.kind() === 'smtp' ? 'الصق الباسورد الجديد الأول.' : 'الصق التوكن الجديد الأول.');
+      this.error.set(this.language.t(this.kind() === 'smtp' ? 'email.pastePasswordFirst' : 'email.pasteTokenFirst'));
       return;
     }
 
-    this.send(secret, this.kind() === 'smtp' ? 'الباسورد اتستبدل. اللي بيتعرض آخر ٤ حروف بس.' : 'التوكن اتستبدل. اللي بيتعرض آخر ٤ حروف بس.');
+    this.send(secret, this.language.t(this.kind() === 'smtp' ? 'email.passwordReplaced' : 'email.tokenReplaced'));
   }
 
   private send(secret: string | null, done: string): void {
@@ -102,7 +111,7 @@ export class EmailPage implements OnInit {
           this.note.set(done);
           this.current.update((row) => (row ? { ...row, name: saved.name, maskedTail: saved.maskedTail, isActive: saved.isActive } : row));
         },
-        error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'الإعدادات ماتحفظتش.'),
+        error: (error: { error?: ApiError }) => this.error.set(this.serverError(error?.error?.error, 'email.saveFailed')),
       });
   }
 

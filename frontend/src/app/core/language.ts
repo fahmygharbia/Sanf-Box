@@ -1850,6 +1850,134 @@ const STRINGS: Record<string, { ar: string; en: string }> = {
     ar: 'المفتاح ماتحفظش.',
     en: 'The key was not saved.',
   },
+  'email.title': {
+    ar: 'إيميل النظام',
+    en: 'System email',
+  },
+  'email.intro': {
+    ar: 'الإيميل ده هو اللي بيبعت روابط استعادة كلمة المرور. اختار طريقة الإرسال الأول، والباسورد أو التوكن بيتحفظ مشفّر وبيتعرض آخر ٤ حروف بس، ومش بيرجع بتقرير تاني بعد الحفظ.',
+    en: 'This is the address that sends password-reset links. Choose how it sends first; the password or token is stored encrypted and only its last four characters are shown, and it does not come back in a report after saving.',
+  },
+  'email.method': {
+    ar: 'طريقة الإرسال',
+    en: 'How it sends',
+  },
+  'email.smtpValue': {
+    ar: 'SMTP — سيرفر وبورت ومستخدم وباسورد',
+    en: 'SMTP - a server, a port, a user and a password',
+  },
+  'email.tokenValue': {
+    ar: 'API token — زي Brevo، توكن بس',
+    en: 'API token - like Brevo, a token only',
+  },
+  'email.smtpHint': {
+    ar: 'سيرفر وبورت ومستخدم وباسورد',
+    en: 'A server, a port, a user and a password',
+  },
+  'email.tokenHint': {
+    ar: 'زي Brevo — توكن بس',
+    en: 'Like Brevo - a token only',
+  },
+  'email.host': {
+    ar: 'السيرفر',
+    en: 'Server',
+  },
+  'email.port': {
+    ar: 'البورت',
+    en: 'Port',
+  },
+  'email.user': {
+    ar: 'المستخدم',
+    en: 'User',
+  },
+  'email.password': {
+    ar: 'الباسورد',
+    en: 'Password',
+  },
+  'email.token': {
+    ar: 'التوكن',
+    en: 'Token',
+  },
+  'email.stored': {
+    ar: 'محفوظ {tail}',
+    en: 'stored {tail}',
+  },
+  'email.notStored': {
+    ar: 'مش متسجل',
+    en: 'not stored',
+  },
+  'email.pastePassword': {
+    ar: 'الصق باسورد جديد',
+    en: 'Paste a new password',
+  },
+  'email.pasteToken': {
+    ar: 'الصق توكن جديد',
+    en: 'Paste a new token',
+  },
+  'email.replacePassword': {
+    ar: 'استبدل الباسورد',
+    en: 'Replace the password',
+  },
+  'email.replaceToken': {
+    ar: 'استبدل التوكن',
+    en: 'Replace the token',
+  },
+  'email.fromAddress': {
+    ar: 'الإيميل اللي بيتبعت منه',
+    en: 'The address it sends from',
+  },
+  'email.templateLink': {
+    ar: 'عدّل إيميل استعادة كلمة المرور',
+    en: 'Edit the password-reset email',
+  },
+  'email.footHint': {
+    ar: 'التغيير بيسري على الروابط اللي هتتبعت بعد الحفظ.',
+    en: 'The change applies to links sent after saving.',
+  },
+  'email.save': {
+    ar: 'احفظ الإعدادات',
+    en: 'Save the settings',
+  },
+  'email.lastSent': {
+    ar: 'آخر إيميل خرج من النظام: {subject} لـ {recipient} — {when}',
+    en: 'The last email that left the system: {subject} to {recipient} - {when}',
+  },
+  'email.noLastSent': {
+    ar: 'مفيش إيميل خرج من النظام لسه.',
+    en: 'No email has left the system yet.',
+  },
+  'email.readFailed': {
+    ar: 'مقدرتش أقرأ إعدادات الإيميل.',
+    en: 'I could not read the email settings.',
+  },
+  'email.saved': {
+    ar: 'الإعدادات اتحفظت. التغيير بيسري على الروابط اللي هتتبعت بعد كده.',
+    en: 'The settings were saved. The change applies to links sent after this.',
+  },
+  'email.pastePasswordFirst': {
+    ar: 'الصق الباسورد الجديد الأول.',
+    en: 'Paste the new password first.',
+  },
+  'email.pasteTokenFirst': {
+    ar: 'الصق التوكن الجديد الأول.',
+    en: 'Paste the new token first.',
+  },
+  'email.passwordReplaced': {
+    ar: 'الباسورد اتستبدل. اللي بيتعرض آخر ٤ حروف بس.',
+    en: 'The password was replaced. Only the last four characters are shown.',
+  },
+  'email.tokenReplaced': {
+    ar: 'التوكن اتستبدل. اللي بيتعرض آخر ٤ حروف بس.',
+    en: 'The token was replaced. Only the last four characters are shown.',
+  },
+  'email.saveFailed': {
+    ar: 'الإعدادات ماتحفظتش.',
+    en: 'The settings were not saved.',
+  },
+  'email.defaultName': {
+    ar: 'الإيميل الأساسي',
+    en: 'Main email',
+  },
   'table.widerThanScreen': {
     ar: 'الجدول أوسع من الشاشة، اسحبه أفقيًا عشان تشوف باقي الأعمدة.',
     en: 'The table is wider than the screen; drag it sideways to see the rest of the columns.',

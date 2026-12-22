@@ -1,16 +1,15 @@
 <section class="card">
-  <h1>إيميل النظام</h1>
+  <h1>{{ language.t('email.title') }}</h1>
   <p class="hint">
-    الإيميل ده هو اللي بيبعت روابط استعادة كلمة المرور. اختار طريقة الإرسال الأول، والباسورد أو التوكن
-    بيتحفظ مشفّر وبيتعرض آخر ٤ حروف بس، ومش بيرجع بتقرير تاني بعد الحفظ.
+    {{ language.t('email.intro') }}
   </p>
 
   <div class="settings-panel">
     <label>
-      <span>طريقة الإرسال</span>
+      <span>{{ language.t('email.method') }}</span>
       <button type="button" class="dropdown" (click)="kindOpen.set(!kindOpen())" [attr.aria-expanded]="kindOpen()">
         <span class="dropdown-value">
-          {{ kind() === 'smtp' ? 'SMTP — سيرفر وبورت ومستخدم وباسورد' : 'API token — زي Brevo، توكن بس' }}
+          {{ kind() === 'smtp' ? language.t('email.smtpValue') : language.t('email.tokenValue') }}
         </span>
         <span class="chevron" aria-hidden="true">⌄</span>
       </button>
@@ -23,7 +22,7 @@
             <span class="tick" aria-hidden="true">{{ kind() === 'smtp' ? '✓' : '' }}</span>
             <span class="item-main">
               <span class="item-label">SMTP</span>
-              <span class="item-id">سيرفر وبورت ومستخدم وباسورد</span>
+              <span class="item-id">{{ language.t('email.smtpHint') }}</span>
             </span>
           </button>
         </li>
@@ -32,7 +31,7 @@
             <span class="tick" aria-hidden="true">{{ kind() === 'token' ? '✓' : '' }}</span>
             <span class="item-main">
               <span class="item-label">API token</span>
-              <span class="item-id">زي Brevo — توكن بس</span>
+              <span class="item-id">{{ language.t('email.tokenHint') }}</span>
             </span>
           </button>
         </li>
@@ -42,28 +41,28 @@
     @if (kind() === 'smtp') {
       <div class="field-row">
         <label>
-          <span>السيرفر</span>
+          <span>{{ language.t('email.host') }}</span>
           <input type="text" name="host" dir="ltr" [ngModel]="host()" (ngModelChange)="host.set($event)" />
         </label>
         <label>
-          <span>البورت</span>
+          <span>{{ language.t('email.port') }}</span>
           <input type="text" inputmode="numeric" name="port" dir="ltr" [ngModel]="port()" (ngModelChange)="port.set($event)" />
         </label>
       </div>
 
       <label>
-        <span>المستخدم</span>
+        <span>{{ language.t('email.user') }}</span>
         <input type="text" name="user" dir="ltr" [ngModel]="userName()" (ngModelChange)="userName.set($event)" />
       </label>
     }
 
     <label>
-      <span>{{ kind() === 'smtp' ? 'الباسورد' : 'التوكن' }}</span>
+      <span>{{ kind() === 'smtp' ? language.t('email.password') : language.t('email.token') }}</span>
       <span class="muted secret-state">
         @if (current()?.maskedTail) {
-          محفوظ <bdi class="tail">{{ mask(current()?.maskedTail ?? null) }}</bdi>
+          {{ language.t('email.stored', { tail: mask(current()?.maskedTail ?? null) }) }}
         } @else {
-          مش متسجل
+          {{ language.t('email.notStored') }}
         }
       </span>
       <div class="secret-row">
@@ -72,19 +71,19 @@
           name="secret"
           dir="ltr"
           autocomplete="off"
-          [placeholder]="kind() === 'smtp' ? 'الصق باسورد جديد' : 'الصق توكن جديد'"
+          [placeholder]="kind() === 'smtp' ? language.t('email.pastePassword') : language.t('email.pasteToken')"
           [ngModel]="secretDraft()"
           (ngModelChange)="secretDraft.set($event)"
         />
         <button class="ghost" type="button" (click)="replaceSecret()">
-          {{ kind() === 'smtp' ? 'استبدل الباسورد' : 'استبدل التوكن' }}
+          {{ kind() === 'smtp' ? language.t('email.replacePassword') : language.t('email.replaceToken') }}
         </button>
       </div>
     </label>
 
     @if (kind() === 'token') {
       <label>
-        <span>الإيميل اللي بيتبعت منه</span>
+        <span>{{ language.t('email.fromAddress') }}</span>
         <input type="email" name="from" dir="ltr" [ngModel]="fromAddress()" (ngModelChange)="fromAddress.set($event)" />
       </label>
     }
@@ -97,16 +96,16 @@
     <p class="state error" role="status">{{ error() }}</p>
   }
 
-  <p class="hint"><a href="/admin/email/template">عدّل إيميل استعادة كلمة المرور</a></p>
+  <p class="hint"><a href="/admin/email/template">{{ language.t('email.templateLink') }}</a></p>
 
   <div class="form-foot">
-    <span class="hint">التغيير بيسري على الروابط اللي هتتبعت بعد الحفظ.</span>
-    <button class="primary" type="button" (click)="save()">احفظ الإعدادات</button>
+    <span class="hint">{{ language.t('email.footHint') }}</span>
+    <button class="primary" type="button" (click)="save()">{{ language.t('email.save') }}</button>
   </div>
 
   @if (lastSent(); as last) {
-    <p class="hint last-sent">آخر إيميل خرج من النظام: {{ last.subject }} لـ {{ last.recipient }} — {{ stamp(last.sentAt) }}</p>
+    <p class="hint last-sent">{{ language.t('email.lastSent', { subject: last.subject, recipient: last.recipient, when: stamp(last.sentAt) }) }}</p>
   } @else {
-    <p class="hint last-sent">مفيش إيميل خرج من النظام لسه.</p>
+    <p class="hint last-sent">{{ language.t('email.noLastSent') }}</p>
   }
 </section>
