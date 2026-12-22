@@ -488,9 +488,9 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
             error,
             "Unhandled {Type} on {Method} {Path}; inner: {Inner}",
             error.GetType().Name,
-            context.Request.Method,
-            context.Request.Path,
-            error.InnerException?.Message ?? "none");
+            LogValue.Escape(context.Request.Method),
+            LogValue.Escape(context.Request.Path.Value),
+            LogValue.Escape(error.InnerException?.Message ?? "none"));
     }
 
     context.Response.StatusCode = StatusCodes.Status500InternalServerError;
@@ -1535,7 +1535,7 @@ app.Use(async (context, next) =>
 
     var log = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("SanfBox.Requests");
     var started = System.Diagnostics.Stopwatch.StartNew();
-    log.LogInformation("{Method} {Path} received", context.Request.Method, context.Request.Path);
+    log.LogInformation("{Method} {Path} received", LogValue.Escape(context.Request.Method), LogValue.Escape(context.Request.Path.Value));
 
     try
     {
@@ -1543,14 +1543,14 @@ app.Use(async (context, next) =>
     }
     catch (Exception error)
     {
-        log.LogError(error, "{Method} {Path} threw before a result was written", context.Request.Method, context.Request.Path);
+        log.LogError(error, "{Method} {Path} threw before a result was written", LogValue.Escape(context.Request.Method), LogValue.Escape(context.Request.Path.Value));
         throw;
     }
 
     log.LogInformation(
         "{Method} {Path} answered {Status} in {Elapsed} ms",
-        context.Request.Method,
-        context.Request.Path,
+        LogValue.Escape(context.Request.Method),
+        LogValue.Escape(context.Request.Path.Value),
         context.Response.StatusCode,
         started.ElapsedMilliseconds);
 });
@@ -1570,11 +1570,11 @@ app.MapPost("/api/packs", async (
     var requestLog = services.GetRequiredService<ILoggerFactory>().CreateLogger("SanfBox.PackBuild");
     requestLog.LogInformation(
         "Build request reached the handler: channel={Channel} store={Store} days={Days} maxPosts={MaxPosts} buildId={BuildId}",
-        request.Channel,
-        request.Store,
+        LogValue.Escape(request.Channel),
+        LogValue.Escape(request.Store),
         request.Days,
         request.MaxPosts,
-        request.BuildId);
+        LogValue.Escape(request.BuildId));
 
     if (string.IsNullOrWhiteSpace(request.Channel) && string.IsNullOrWhiteSpace(request.Store))
     {
@@ -1688,7 +1688,7 @@ app.MapPost("/api/packs", async (
                 request.BuildId,
                 accountId));
 
-            requestLog.LogInformation("Build {BuildId} accepted and started in this process (no queue configured)", started);
+            requestLog.LogInformation("Build {BuildId} accepted and started in this process (no queue configured)", LogValue.Escape(started));
             return Results.Json(new { buildId = started, status = "running" }, statusCode: StatusCodes.Status202Accepted);
         }
 
@@ -1703,7 +1703,7 @@ app.MapPost("/api/packs", async (
                 cancellationToken)
             .ConfigureAwait(false);
 
-        requestLog.LogInformation("Build {BuildId} accepted and queued for the worker", id);
+        requestLog.LogInformation("Build {BuildId} accepted and queued for the worker", LogValue.Escape(id));
         return Results.Json(new { buildId = id, status = "running" }, statusCode: StatusCodes.Status202Accepted);
     }
     catch (Exception error)

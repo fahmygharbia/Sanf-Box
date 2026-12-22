@@ -97,7 +97,7 @@ public sealed class BuildJobs
                 }
                 catch (Exception error)
                 {
-                    logger.LogError(error, "Build {BuildId} threw outside its own guard", id);
+                    logger.LogError(error, "Build {BuildId} threw outside its own guard", LogValue.Escape(id));
                     var sentence = "البناء وقف: " + error.GetType().Name + " — " + error.Message;
                     _registry.Finish(id, sentence);
                     await FailJobAsync(id, sentence).ConfigureAwait(false);

@@ -157,8 +157,8 @@ internal static class PackBuild
 
         logger?.LogInformation(
             "Build {BuildId} started: channel={Channel} days={Days} maxPosts={MaxPosts} pictures={Pictures} force={Force}",
-            buildId ?? "-",
-            handle.Value,
+            LogValue.Escape(buildId ?? "-"),
+            LogValue.Escape(handle.Value),
             days,
             maxPosts,
             readPictures,
@@ -181,7 +181,7 @@ internal static class PackBuild
         catch (Exception error) when (error is not OperationCanceledException)
         {
             planFailure = error.GetType().Name + " — " + error.Message;
-            logger?.LogError(error, "Build {BuildId} could not resolve its plan; falling back to the local reader", buildId ?? "-");
+            logger?.LogError(error, "Build {BuildId} could not resolve its plan; falling back to the local reader", LogValue.Escape(buildId ?? "-"));
             plan = new PackPlanDecision(SanfBox.Domain.Catalogue.PackMode.Ocr, null, null) { Reason = "plan-failed" };
         }
         var recipe = string.Join(
@@ -266,9 +266,9 @@ internal static class PackBuild
             var failureReason = ChannelFailureReason.For(error.Status);
             logger?.LogWarning(
                 "Build {BuildId} stopped reading {Channel}: {Reason}",
-                buildId ?? "-",
-                handle.Value,
-                error.Message);
+                LogValue.Escape(buildId ?? "-"),
+                LogValue.Escape(handle.Value),
+                LogValue.Escape(error.Message));
             Finish(buildId, registry, error.Message);
             return new PackBuildOutcome(null, error.Message, StatusCodes.Status400BadRequest, failureReason);
         }
@@ -314,8 +314,8 @@ internal static class PackBuild
             {
                 logger?.LogWarning(
                     "Build {BuildId}: the vision reader failed - {Diagnostics}",
-                    buildId ?? "-",
-                    diagnostics);
+                    LogValue.Escape(buildId ?? "-"),
+                    LogValue.Escape(diagnostics));
 
                 // The admin sees this where the provider is configured, because a wrong model name is theirs
                 // to fix. Only the reader, the status and the time are kept; the words stay in this log line.
@@ -377,7 +377,7 @@ internal static class PackBuild
             {
                 // The comparison is an improvement on the pack, not a condition for building one: a cache that cannot be read
                 // leaves the pack as it was before this rule existed, and says so in the log rather than failing the build.
-                logger?.LogError(error, "Build {BuildId}: the previous reading could not be read, so no row was compared for withdrawal", buildId ?? "-");
+                logger?.LogError(error, "Build {BuildId}: the previous reading could not be read, so no row was compared for withdrawal", LogValue.Escape(buildId ?? "-"));
             }
         }
 
@@ -447,7 +447,7 @@ internal static class PackBuild
                 catch (Exception error) when (error is not OperationCanceledException)
                 {
                     // The cache is a convenience. Losing it must not lose the pack the person waited for.
-                    logger?.LogError(error, "Build {BuildId}: the cache row was not written; the files are on disk at {Docx} and {Pdf}", buildId ?? "-", docxPath, pdfPath);
+                    logger?.LogError(error, "Build {BuildId}: the cache row was not written; the files are on disk at {Docx} and {Pdf}", LogValue.Escape(buildId ?? "-"), LogValue.Escape(docxPath), LogValue.Escape(pdfPath));
                     registry?.Warn(buildId ?? string.Empty, "الكاش ماتحفظش، بس الملفين اتعملوا وجاهزين للتحميل");
                 }
             }
@@ -479,9 +479,9 @@ internal static class PackBuild
             logger?.LogError(
                 error,
                 "Build {BuildId} failed at stage {Stage}: channel={Channel} days={Days}",
-                buildId ?? "-",
+                LogValue.Escape(buildId ?? "-"),
                 Stage(stage),
-                handle.Value,
+                LogValue.Escape(handle.Value),
                 days);
             Finish(buildId, registry, sentence);
             return new PackBuildOutcome(null, sentence, StatusCodes.Status500InternalServerError);
@@ -511,7 +511,7 @@ internal static class PackBuild
         }
         catch (OperationCanceledException error) when (!cancellationToken.IsCancellationRequested)
         {
-            logger?.LogError(error, "Build {BuildId}: the {Step} database step did not finish within {Seconds}s", buildId ?? "-", step, DatabaseBudget.TotalSeconds);
+            logger?.LogError(error, "Build {BuildId}: the {Step} database step did not finish within {Seconds}s", LogValue.Escape(buildId ?? "-"), step, DatabaseBudget.TotalSeconds);
             throw new TimeoutException("خطوة «" + step + "» في قاعدة البيانات خدت أكتر من " + DatabaseBudget.TotalSeconds + " ثانية. شوف لو في استعلام قافل الجدول.", error);
         }
     }
@@ -588,14 +588,14 @@ internal static class PackBuild
 
             if (kept > 0)
             {
-                logger?.LogInformation("Build {BuildId}: kept {Kept} pictures so the next build does not fetch them again", sourceIdentityKey, kept);
+                logger?.LogInformation("Build {BuildId}: kept {Kept} pictures so the next build does not fetch them again", LogValue.Escape(sourceIdentityKey), kept);
             }
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
             // A picture that could not be kept must not fail a build that produced its documents: the pack is the deliverable,
             // the picture is what saves the next fetch. It is logged rather than swallowed silently.
-            logger?.LogWarning("Build {BuildId}: pictures were not kept - {Reason}", sourceIdentityKey, error.Message);
+            logger?.LogWarning("Build {BuildId}: pictures were not kept - {Reason}", LogValue.Escape(sourceIdentityKey), LogValue.Escape(error.Message));
         }
     }
 
@@ -636,7 +636,7 @@ internal static class PackBuild
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
-            logger?.LogWarning(error, "Build {BuildId} could not record the contacts it read from {Source}", buildId, sourceReference);
+            logger?.LogWarning(error, "Build {BuildId} could not record the contacts it read from {Source}", LogValue.Escape(buildId), LogValue.Escape(sourceReference));
         }
     }
 }

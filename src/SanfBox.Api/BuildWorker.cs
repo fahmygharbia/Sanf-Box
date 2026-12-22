@@ -107,7 +107,7 @@ public sealed class BuildWorker : BackgroundService
         }
         catch (Exception error)
         {
-            _logger.LogError(error, "Build {JobId} threw outside its own guard", job.Id);
+            _logger.LogError(error, "Build {JobId} threw outside its own guard", LogValue.Escape(job.Id));
             await _queue!
                 .FailAsync(job.Id, WorkerName, "البناء وقف: " + error.GetType().Name + " — " + error.Message, CancellationToken.None)
                 .ConfigureAwait(false);

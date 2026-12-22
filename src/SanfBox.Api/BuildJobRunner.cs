@@ -50,7 +50,7 @@ public sealed class BuildJobRunner
         catch (JsonException error)
         {
             // A payload nobody can read is a failed job with a sentence a person can act on, not a crash in the worker.
-            _logger.LogError(error, "Build job {JobId} carries a payload that does not parse", job.Id);
+            _logger.LogError(error, "Build job {JobId} carries a payload that does not parse", LogValue.Escape(job.Id));
             return "طلب البناء اللي في المهمة مش مقروء، فمينفعش يتنفذ.";
         }
 
@@ -117,7 +117,7 @@ public sealed class BuildJobRunner
         }
         catch (Exception error)
         {
-            _logger.LogError(error, "Build job {JobId} threw outside its own guard", job.Id);
+            _logger.LogError(error, "Build job {JobId} threw outside its own guard", LogValue.Escape(job.Id));
             var sentence = "البناء وقف: " + error.GetType().Name + " — " + error.Message;
             _registry.Finish(job.Id, sentence);
             return sentence;
