@@ -111,18 +111,21 @@ export const stamp = (value: string | null | undefined): string => {
 
 /** A job's state as the queue words it, said the way the screen says it. The queue's own words are identifiers, and an identifier
  *  inside Arabic copy is a defect the sweep found on this very screen: "Running 1 Done 1 Failed 1" above a table of Arabic. */
+/** A word in the interface's language: the Arabic one is what the product has always said, the English one its translation. */
+const said = (arabic: string, english: string): string => (interfaceLanguage === 'en' ? english : arabic);
+
 export const jobState = (value: string | null | undefined): string => {
   switch (value) {
     case 'Queued':
-      return 'في الطابور';
+      return said('في الطابور', 'Queued');
     case 'Running':
-      return 'شغال';
+      return said('شغال', 'Running');
     case 'Done':
-      return 'خلص';
+      return said('خلص', 'Done');
     case 'Failed':
-      return 'وقف';
+      return said('وقف', 'Failed');
     case 'Cancelled':
-      return 'اتلغى';
+      return said('اتلغى', 'Cancelled');
     default:
       return orDash(value);
   }
@@ -132,7 +135,7 @@ export const jobState = (value: string | null | undefined): string => {
 export const jobKind = (value: string | null | undefined): string => {
   switch (value) {
     case 'build':
-      return 'بناء';
+      return said('بناء', 'Build');
     default:
       return orDash(value);
   }
@@ -142,9 +145,9 @@ export const jobKind = (value: string | null | undefined): string => {
 export const cacheKind = (value: string | null | undefined): string => {
   switch (value) {
     case 'TelegramChannel':
-      return 'تليجرام';
+      return said('تليجرام', 'Telegram');
     case 'Website':
-      return 'موقع';
+      return said('موقع', 'Website');
     default:
       return orDash(value);
   }
@@ -154,9 +157,9 @@ export const cacheKind = (value: string | null | undefined): string => {
 export const cacheReader = (value: string | null | undefined): string => {
   switch (value) {
     case 'vision':
-      return 'قراءة صور';
+      return said('قراءة صور', 'Picture reading');
     case 'ocr':
-      return 'قراءة نص';
+      return said('قراءة نص', 'Text reading');
     default:
       return orDash(value);
   }

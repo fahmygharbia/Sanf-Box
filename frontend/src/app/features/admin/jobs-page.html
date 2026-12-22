@@ -1,17 +1,17 @@
 <section class="card">
-  <h1>المهام</h1>
+  <h1>{{ language.t('jobs.title') }}</h1>
   <p class="hint">
-    كل شغلانة اشتغلت أو لسه بتشتغل، حالتها، وسبب وقوفها لو وقفت. الصفحة دي للمشرفين بس، وأي حد تاني مش هيشوفها.
+    {{ language.t('jobs.intro') }}
   </p>
 
   <div class="actions">
-    <button class="ghost" type="button" (click)="load()" [disabled]="loading()">حدّث</button>
+    <button class="ghost" type="button" (click)="load()" [disabled]="loading()">{{ language.t('jobs.refresh') }}</button>
   </div>
 
   @if (counts().length > 0) {
     <ul class="state-strip">
       @for (pair of counts(); track pair[0]) {
-        <li><span class="badge">{{ jobState(pair[0]) }}</span> {{ arabicDigits(pair[1]) }}</li>
+        <li><span class="badge">{{ jobState(pair[0]) }}</span> {{ language.number(pair[1]) }}</li>
       }
     </ul>
   }
@@ -19,34 +19,34 @@
   @if (error()) {
     <div class="state warn" role="alert">
       <p class="hint">{{ error() }}</p>
-      <button class="ghost" type="button" (click)="load()">حاول تاني</button>
+      <button class="ghost" type="button" (click)="load()">{{ language.t('jobs.tryAgain') }}</button>
     </div>
   } @else if (loading()) {
-    <p class="hint">بنقرا الطابور…</p>
+    <p class="hint">{{ language.t('jobs.reading') }}</p>
   } @else if (jobs().length === 0) {
-    <p class="hint empty">الطابور فاضي دلوقتي: مفيش مهام متسجلة.</p>
+    <p class="hint empty">{{ language.t('jobs.empty') }}</p>
   } @else {
     <app-table-wrap>
-      <table>
+      <table class="cards-table">
         <thead>
           <tr>
-            <th>النوع</th>
-            <th>المصدر</th>
-            <th>الحالة</th>
-            <th>المحاولات</th>
-            <th>التقدم</th>
-            <th>آخر خطأ</th>
+            <th>{{ language.t('jobs.colKind') }}</th>
+            <th>{{ language.t('jobs.colSource') }}</th>
+            <th>{{ language.t('jobs.colState') }}</th>
+            <th>{{ language.t('jobs.colAttempts') }}</th>
+            <th>{{ language.t('jobs.colProgress') }}</th>
+            <th>{{ language.t('jobs.colLastError') }}</th>
           </tr>
         </thead>
         <tbody>
           @for (job of jobs(); track job.id) {
             <tr (click)="open(job)" [class.selected]="selected()?.id === job.id" tabindex="0" (keydown.enter)="open(job)">
-              <td>{{ jobKind(job.kind) }}</td>
-              <td class="mono">{{ job.source }}</td>
-              <td><span class="badge">{{ jobState(job.status) }}</span></td>
-              <td>{{ arabicDigits(job.attempts) }}</td>
-              <td>{{ job.progress ? arabicDigits(job.progress) : '—' }}</td>
-              <td class="mono">{{ job.lastError ? (job.lastError.length > 60 ? (job.lastError.slice(0, 60) + '…') : job.lastError) : '—' }}</td>
+              <td [attr.data-label]="language.t('jobs.colKind')">{{ jobKind(job.kind) }}</td>
+              <td class="mono" [attr.data-label]="language.t('jobs.colSource')">{{ job.source }}</td>
+              <td [attr.data-label]="language.t('jobs.colState')"><span class="badge">{{ jobState(job.status) }}</span></td>
+              <td [attr.data-label]="language.t('jobs.colAttempts')">{{ language.number(job.attempts) }}</td>
+              <td [attr.data-label]="language.t('jobs.colProgress')">{{ job.progress ? language.number(job.progress) : '—' }}</td>
+              <td class="mono" [attr.data-label]="language.t('jobs.colLastError')">{{ job.lastError ? (job.lastError.length > 60 ? (job.lastError.slice(0, 60) + '…') : job.lastError) : '—' }}</td>
             </tr>
           }
         </tbody>
@@ -55,25 +55,25 @@
   }
 
   @if (selected(); as job) {
-    <div class="detail-card" role="region" aria-label="تفاصيل المهمة">
+    <div class="detail-card" role="region" [attr.aria-label]="language.t('jobs.detailAria')">
       <div class="detail-head">
         <h2>{{ jobKind(job.kind) }}</h2>
-        <button class="ghost" type="button" (click)="close()">اقفل</button>
+        <button class="ghost" type="button" (click)="close()">{{ language.t('jobs.close') }}</button>
       </div>
       <dl>
-        <dt>المهمة</dt><dd class="mono">{{ job.id }}</dd>
-        <dt>المصدر</dt><dd class="mono">{{ job.source }}</dd>
-        <dt>الحالة</dt><dd>{{ jobState(job.status) }}</dd>
-        <dt>المحاولات</dt><dd>{{ arabicDigits(job.attempts) }}</dd>
-        <dt>التقدم</dt><dd>{{ job.progress ? arabicDigits(job.progress) : '—' }}</dd>
-        <dt>مين شغال عليها</dt><dd class="mono">{{ job.leaseOwner || '—' }}</dd>
-        <dt>الحيازة بتنتهي</dt><dd>{{ job.leaseExpiresAt ? stamp(job.leaseExpiresAt) : '—' }}</dd>
+        <dt>{{ language.t('jobs.fieldJob') }}</dt><dd class="mono">{{ job.id }}</dd>
+        <dt>{{ language.t('jobs.fieldSource') }}</dt><dd class="mono">{{ job.source }}</dd>
+        <dt>{{ language.t('jobs.fieldState') }}</dt><dd>{{ jobState(job.status) }}</dd>
+        <dt>{{ language.t('jobs.fieldAttempts') }}</dt><dd>{{ language.number(job.attempts) }}</dd>
+        <dt>{{ language.t('jobs.fieldProgress') }}</dt><dd>{{ job.progress ? language.number(job.progress) : '—' }}</dd>
+        <dt>{{ language.t('jobs.fieldLeaseOwner') }}</dt><dd class="mono">{{ job.leaseOwner || '—' }}</dd>
+        <dt>{{ language.t('jobs.fieldLeaseExpires') }}</dt><dd>{{ job.leaseExpiresAt ? stamp(job.leaseExpiresAt) : '—' }}</dd>
       </dl>
       @if (job.lastError) {
-        <h3>ليه وقفت</h3>
+        <h3>{{ language.t('jobs.whyStopped') }}</h3>
         <pre class="error-block">{{ job.lastError }}</pre>
       } @else {
-        <p class="hint">مفيش خطأ مسجل على المهمة دي.</p>
+        <p class="hint">{{ language.t('jobs.noError') }}</p>
       }
     </div>
   }

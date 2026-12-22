@@ -790,6 +790,102 @@ const STRINGS: Record<string, { ar: string; en: string }> = {
     ar: 'الطلب {reference} اترد، والتنزيل اتقفل.',
     en: 'Order {reference} was refunded and the download closed.',
   },
+  'jobs.title': {
+    ar: 'المهام',
+    en: 'Jobs',
+  },
+  'jobs.intro': {
+    ar: 'كل شغلانة اشتغلت أو لسه بتشتغل، حالتها، وسبب وقوفها لو وقفت. الصفحة دي للمشرفين بس، وأي حد تاني مش هيشوفها.',
+    en: 'Every job that ran or is still running, its state, and why it stopped if it did. This screen is for supervisors only, and nobody else sees it.',
+  },
+  'jobs.refresh': {
+    ar: 'حدّث',
+    en: 'Refresh',
+  },
+  'jobs.tryAgain': {
+    ar: 'حاول تاني',
+    en: 'Try again',
+  },
+  'jobs.reading': {
+    ar: 'بنقرا الطابور…',
+    en: 'Reading the queue…',
+  },
+  'jobs.empty': {
+    ar: 'الطابور فاضي دلوقتي: مفيش مهام متسجلة.',
+    en: 'The queue is empty right now: no jobs recorded.',
+  },
+  'jobs.colKind': {
+    ar: 'النوع',
+    en: 'Kind',
+  },
+  'jobs.colSource': {
+    ar: 'المصدر',
+    en: 'Source',
+  },
+  'jobs.colState': {
+    ar: 'الحالة',
+    en: 'State',
+  },
+  'jobs.colAttempts': {
+    ar: 'المحاولات',
+    en: 'Attempts',
+  },
+  'jobs.colProgress': {
+    ar: 'التقدم',
+    en: 'Progress',
+  },
+  'jobs.colLastError': {
+    ar: 'آخر خطأ',
+    en: 'Last error',
+  },
+  'jobs.detailAria': {
+    ar: 'تفاصيل المهمة',
+    en: 'Job details',
+  },
+  'jobs.close': {
+    ar: 'اقفل',
+    en: 'Close',
+  },
+  'jobs.fieldJob': {
+    ar: 'المهمة',
+    en: 'Job',
+  },
+  'jobs.fieldSource': {
+    ar: 'المصدر',
+    en: 'Source',
+  },
+  'jobs.fieldState': {
+    ar: 'الحالة',
+    en: 'State',
+  },
+  'jobs.fieldAttempts': {
+    ar: 'المحاولات',
+    en: 'Attempts',
+  },
+  'jobs.fieldProgress': {
+    ar: 'التقدم',
+    en: 'Progress',
+  },
+  'jobs.fieldLeaseOwner': {
+    ar: 'مين شغال عليها',
+    en: 'Being worked on by',
+  },
+  'jobs.fieldLeaseExpires': {
+    ar: 'الحيازة بتنتهي',
+    en: 'Lease ends',
+  },
+  'jobs.whyStopped': {
+    ar: 'ليه وقفت',
+    en: 'Why it stopped',
+  },
+  'jobs.noError': {
+    ar: 'مفيش خطأ مسجل على المهمة دي.',
+    en: 'No error is recorded on this job.',
+  },
+  'jobs.readFailed': {
+    ar: 'مش قادرين نجيب المهام دلوقتي.',
+    en: 'We cannot read the jobs right now.',
+  },
   'table.widerThanScreen': {
     ar: 'الجدول أوسع من الشاشة، اسحبه أفقيًا عشان تشوف باقي الأعمدة.',
     en: 'The table is wider than the screen; drag it sideways to see the rest of the columns.',
