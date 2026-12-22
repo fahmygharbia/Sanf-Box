@@ -886,6 +886,242 @@ const STRINGS: Record<string, { ar: string; en: string }> = {
     ar: 'مش قادرين نجيب المهام دلوقتي.',
     en: 'We cannot read the jobs right now.',
   },
+  'quality.title': {
+    ar: 'طابور المراجعة',
+    en: 'Review queue',
+  },
+  'quality.intro': {
+    ar: 'الصفوف اللي الباقات المبنية علّمت عليها، من كل الباقات في مكان واحد، وكل صف جنبه اللي ناقصه في كلام المنتج نفسه. القرار اللي بيتسجل هنا بيمشي على الباقة الجاية، ومحدش بيقدر يغيّر صف من غير سبب مكتوب.',
+    en: 'The rows the built packs flagged, from every pack in one place, each with what is missing from it in the product\'s own words. A decision recorded here carries to the next pack, and nobody changes a row without a written reason.',
+  },
+  'quality.refresh': {
+    ar: 'حدّث',
+    en: 'Refresh',
+  },
+  'quality.tryAgain': {
+    ar: 'حاول تاني',
+    en: 'Try again',
+  },
+  'quality.reading': {
+    ar: 'بنقرا الطابور…',
+    en: 'Reading the queue…',
+  },
+  'quality.historyUnknown': {
+    ar: 'مقدرناش نقرا سجل القرارات، فحالة كل صف مش معروفة. الصفوف كلها معروضة بدل ما نخبي منها حاجة.',
+    en: 'We could not read the decisions record, so each row\'s state is unknown. Every row is shown rather than hiding some of them.',
+  },
+  'quality.unreadablePacksOne': {
+    ar: 'باقة محفوظة واحدة مقدرناش نقرا صفوفها، فهي مش في الطابور ده.',
+    en: '{count} saved pack could not be read, so it is not in this queue.',
+  },
+  'quality.unreadablePacks': {
+    ar: '{count} باقة محفوظة مقدرناش نقرا صفوفها، فهي مش في الطابور ده.',
+    en: '{count} saved packs could not be read, so they are not in this queue.',
+  },
+  'quality.truncated': {
+    ar: 'الطابور أطول من اللي الصفحة بتعرضه، فده أول {count} صف بس.',
+    en: 'The queue is longer than this page shows, so this is only the first {count} rows.',
+  },
+  'quality.dialogAria': {
+    ar: 'تسجيل قرار',
+    en: 'Record a decision',
+  },
+  'quality.decisionOn': {
+    ar: 'قرار على «{name}»:',
+    en: 'A decision on «{name}»:',
+  },
+  'quality.rowNoName': {
+    ar: 'صف من غير اسم',
+    en: 'a row with no name',
+  },
+  'quality.approve': {
+    ar: 'اعتماد زي ما هو',
+    en: 'Approve as it is',
+  },
+  'quality.suppress': {
+    ar: 'استبعاد من الباقات',
+    en: 'Take out of the packs',
+  },
+  'quality.restore': {
+    ar: 'رجوع للباقات',
+    en: 'Back into the packs',
+  },
+  'quality.correct': {
+    ar: 'تصحيح قيمة',
+    en: 'Correct a value',
+  },
+  'quality.field': {
+    ar: 'الحقل',
+    en: 'Field',
+  },
+  'quality.fieldPlaceholder': {
+    ar: 'name أو price',
+    en: 'name or price',
+  },
+  'quality.newValue': {
+    ar: 'القيمة الجديدة',
+    en: 'New value',
+  },
+  'quality.reason': {
+    ar: 'السبب (مطلوب)',
+    en: 'Reason (required)',
+  },
+  'quality.reasonHint': {
+    ar: 'السبب هو اللي بيخلي القرار قابل للمراجعة بعدين، فمن غيره القرار مش هيتسجل - والزرار مش هيتفتح غير لما تكتبه.',
+    en: 'The reason is what makes the decision reviewable later, so without it the decision is not recorded - and the button does not open until you write it.',
+  },
+  'quality.saving': {
+    ar: 'بنسجل…',
+    en: 'Saving…',
+  },
+  'quality.record': {
+    ar: 'سجّل القرار',
+    en: 'Record the decision',
+  },
+  'quality.leave': {
+    ar: 'لأ، سيبه',
+    en: 'No, leave it',
+  },
+  'quality.empty': {
+    ar: 'مفيش صفوف محتاجة قرار دلوقتي.',
+    en: 'No rows need a decision right now.',
+  },
+  'quality.inQueue': {
+    ar: '{count} صف في الطابور.',
+    en: '{count} rows in the queue.',
+  },
+  'quality.rowOne': {
+    ar: 'صف واحد في الطابور.',
+    en: '1 row in the queue.',
+  },
+  'quality.colRow': {
+    ar: 'الصف',
+    en: 'Row',
+  },
+  'quality.colPack': {
+    ar: 'الباقة',
+    en: 'Pack',
+  },
+  'quality.colState': {
+    ar: 'الحالة',
+    en: 'State',
+  },
+  'quality.colMissing': {
+    ar: 'اللي ناقصه',
+    en: 'What is missing',
+  },
+  'quality.colActions': {
+    ar: 'إجراءات',
+    en: 'Actions',
+  },
+  'quality.noName': {
+    ar: 'من غير اسم',
+    en: 'No name',
+  },
+  'quality.actApprove': {
+    ar: 'اعتمده',
+    en: 'Approve',
+  },
+  'quality.actCorrect': {
+    ar: 'صحّح',
+    en: 'Correct',
+  },
+  'quality.actRestore': {
+    ar: 'رجّعه',
+    en: 'Put it back',
+  },
+  'quality.actSuppress': {
+    ar: 'استبعده',
+    en: 'Take it out',
+  },
+  'quality.readFailed': {
+    ar: 'مقدرتش أقرأ الطابور.',
+    en: 'I could not read the queue.',
+  },
+  'quality.saved': {
+    ar: 'اتسجل القرار. الباقة الجاية هتمشي عليه.',
+    en: 'The decision was recorded. The next pack will follow it.',
+  },
+  'quality.saveFailed': {
+    ar: 'القرار ميتسجلش.',
+    en: 'The decision was not recorded.',
+  },
+  'quality.decisionNotShown': {
+    ar: 'مش معروض',
+    en: 'Not shown',
+  },
+  'quality.decisionAccepted': {
+    ar: 'مقبول زي ما هو',
+    en: 'Accepted as it is',
+  },
+  'quality.decisionUnknown': {
+    ar: 'مش عارفين',
+    en: 'Unknown',
+  },
+  'quality.decisionNone': {
+    ar: 'لسه من غير قرار',
+    en: 'No decision yet',
+  },
+  'quality.statusValid': {
+    ar: 'سليم',
+    en: 'Valid',
+  },
+  'quality.statusNeedsReview': {
+    ar: 'محتاج مراجعة',
+    en: 'Needs review',
+  },
+  'quality.statusRejected': {
+    ar: 'مرفوض',
+    en: 'Rejected',
+  },
+  'quality.problemNoName': {
+    ar: 'من غير اسم',
+    en: 'No name',
+  },
+  'quality.problemNoPrice': {
+    ar: 'من غير سعر',
+    en: 'No price',
+  },
+  'quality.problemNoSku': {
+    ar: 'من غير كود',
+    en: 'No SKU',
+  },
+  'quality.problemNoUnits': {
+    ar: 'من غير عدد في الكرتونة',
+    en: 'No units per carton',
+  },
+  'quality.problemTextOnly': {
+    ar: 'من النص بس، الصورة متقرتش',
+    en: 'Text only, the picture was not read',
+  },
+  'quality.problemNeedsReview': {
+    ar: 'محتاج مراجعة',
+    en: 'Needs review',
+  },
+  'quality.fieldName': {
+    ar: 'الاسم',
+    en: 'Name',
+  },
+  'quality.fieldPrice': {
+    ar: 'السعر',
+    en: 'Price',
+  },
+  'quality.fieldSku': {
+    ar: 'الكود',
+    en: 'SKU',
+  },
+  'quality.fieldUnits': {
+    ar: 'عدد الكرتونة',
+    en: 'Units per carton',
+  },
+  'quality.fieldUnit': {
+    ar: 'الوحدة',
+    en: 'Unit',
+  },
+  'quality.fieldMinimum': {
+    ar: 'أقل كمية',
+    en: 'Minimum order',
+  },
   'table.widerThanScreen': {
     ar: 'الجدول أوسع من الشاشة، اسحبه أفقيًا عشان تشوف باقي الأعمدة.',
     en: 'The table is wider than the screen; drag it sideways to see the rest of the columns.',

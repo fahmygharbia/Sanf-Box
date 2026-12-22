@@ -1,18 +1,17 @@
 <section class="card">
-  <h1>طابور المراجعة</h1>
+  <h1>{{ language.t('quality.title') }}</h1>
   <p class="hint">
-    الصفوف اللي الباقات المبنية علّمت عليها، من كل الباقات في مكان واحد، وكل صف جنبه اللي ناقصه في كلام المنتج نفسه.
-    القرار اللي بيتسجل هنا بيمشي على الباقة الجاية، ومحدش بيقدر يغيّر صف من غير سبب مكتوب.
+    {{ language.t('quality.intro') }}
   </p>
 
   <div class="actions">
-    <button class="ghost" type="button" (click)="load()" [disabled]="loading()">حدّث</button>
+    <button class="ghost" type="button" (click)="load()" [disabled]="loading()">{{ language.t('quality.refresh') }}</button>
   </div>
 
   @if (error()) {
     <div class="state warn" role="alert">
       <p class="hint">{{ error() }}</p>
-      <button class="ghost" type="button" (click)="load()">حاول تاني</button>
+      <button class="ghost" type="button" (click)="load()">{{ language.t('quality.tryAgain') }}</button>
     </div>
   }
 
@@ -21,115 +20,115 @@
   }
 
   @if (loading()) {
-    <p class="hint">بنقرا الطابور…</p>
+    <p class="hint">{{ language.t('quality.reading') }}</p>
   } @else if (queue(); as current) {
     <!-- The three facts that make a queue partial. Without them a queue that could not see a pack, or stopped at the limit,
          reads exactly like a queue with nothing left in it, which is the wrong thing to act on. -->
     @if (!current.historyKnown) {
       <p class="state warn" role="alert">
-        مقدرناش نقرا سجل القرارات، فحالة كل صف مش معروفة. الصفوف كلها معروضة بدل ما نخبي منها حاجة.
+        {{ language.t('quality.historyUnknown') }}
       </p>
     }
     @if (current.unreadablePacks > 0) {
       <p class="state warn" role="alert">
-        {{ arabicDigits(current.unreadablePacks) }} باقة محفوظة مقدرناش نقرا صفوفها، فهي مش في الطابور ده.
+        {{ packsText(current.unreadablePacks) }}
       </p>
     }
     @if (current.truncated) {
       <p class="state warn" role="alert">
-        الطابور أطول من اللي الصفحة بتعرضه، فده أول {{ arabicDigits(current.count) }} صف بس.
+        {{ language.t('quality.truncated', { count: current.count }) }}
       </p>
     }
 
   @if (asking(); as row) {
-    <div class="state warn" role="dialog" aria-label="تسجيل قرار">
+    <div class="state warn" role="dialog" [attr.aria-label]="language.t('quality.dialogAria')">
       <p>
-        قرار على «{{ row.name ?? 'صف من غير اسم' }}»:
+        {{ language.t('quality.decisionOn', { name: row.name ?? language.t('quality.rowNoName') }) }}
         @switch (decision()) {
-          @case ('Approve') { اعتماد زي ما هو }
-          @case ('Suppress') { استبعاد من الباقات }
-          @case ('Restore') { رجوع للباقات }
-          @case ('Correct') { تصحيح قيمة }
+          @case ('Approve') { {{ language.t('quality.approve') }} }
+          @case ('Suppress') { {{ language.t('quality.suppress') }} }
+          @case ('Restore') { {{ language.t('quality.restore') }} }
+          @case ('Correct') { {{ language.t('quality.correct') }} }
         }
       </p>
 
       @if (correcting()) {
         <div class="row">
           <label>
-            <span>الحقل</span>
-            <input type="text" [ngModel]="field()" (ngModelChange)="field.set($event)" placeholder="name أو price" dir="ltr" />
+            <span>{{ language.t('quality.field') }}</span>
+            <input type="text" [ngModel]="field()" (ngModelChange)="field.set($event)" [placeholder]="language.t('quality.fieldPlaceholder')" dir="ltr" />
           </label>
           <label>
-            <span>القيمة الجديدة</span>
+            <span>{{ language.t('quality.newValue') }}</span>
             <input type="text" [ngModel]="newValue()" (ngModelChange)="newValue.set($event)" />
           </label>
         </div>
       }
 
       <label>
-        <span>السبب (مطلوب)</span>
+        <span>{{ language.t('quality.reason') }}</span>
         <input type="text" [ngModel]="reason()" (ngModelChange)="reason.set($event)" />
       </label>
       <p class="hint">
-        السبب هو اللي بيخلي القرار قابل للمراجعة بعدين، فمن غيره القرار مش هيتسجل - والزرار مش هيتفتح غير لما تكتبه.
+        {{ language.t('quality.reasonHint') }}
       </p>
 
       <div class="actions">
         <button class="primary" type="button" (click)="confirm()" [disabled]="saving() || !canConfirm()">
-          {{ saving() ? 'بنسجل…' : 'سجّل القرار' }}
+          {{ saving() ? language.t('quality.saving') : language.t('quality.record') }}
         </button>
-        <button class="ghost" type="button" (click)="close()" [disabled]="saving()">لأ، سيبه</button>
+        <button class="ghost" type="button" (click)="close()" [disabled]="saving()">{{ language.t('quality.leave') }}</button>
       </div>
     </div>
   }
 
     @if (current.rows.length === 0) {
-      <p class="hint empty">مفيش صفوف محتاجة قرار دلوقتي.</p>
+      <p class="hint empty">{{ language.t('quality.empty') }}</p>
     } @else {
-      <p class="hint">{{ arabicDigits(current.count) }} صف في الطابور.</p>
+      <p class="hint">{{ inQueueText(current.count) }}</p>
       <app-table-wrap>
-        <table class="quality-table">
+        <table class="quality-table cards-table">
           <thead>
             <tr>
-              <th>الصف</th>
-              <th>الباقة</th>
-              <th>الحالة</th>
-              <th>اللي ناقصه</th>
-              <th>إجراءات</th>
+              <th>{{ language.t('quality.colRow') }}</th>
+              <th>{{ language.t('quality.colPack') }}</th>
+              <th>{{ language.t('quality.colState') }}</th>
+              <th>{{ language.t('quality.colMissing') }}</th>
+              <th>{{ language.t('quality.colActions') }}</th>
             </tr>
           </thead>
           <tbody>
             @for (row of current.rows; track row.rowKey) {
               <tr>
-                <td>
-                  <div class="supplier-name">{{ row.name ?? 'من غير اسم' }}</div>
-                  <span class="muted">#{{ arabicDigits(row.position) }}</span>
+                <td [attr.data-label]="language.t('quality.colRow')">
+                  <div class="supplier-name">{{ row.name ?? language.t('quality.noName') }}</div>
+                  <span class="muted">#{{ language.number(row.position) }}</span>
                 </td>
-                <td>
+                <td [attr.data-label]="language.t('quality.colPack')">
                   <div class="mono" dir="ltr">{{ row.source ?? row.packId }}</div>
                   <span class="muted stamp">{{ stamp(row.builtAt) }}</span>
                 </td>
-                <td>
+                <td [attr.data-label]="language.t('quality.colState')">
                   <span class="state">{{ statusOf(row) }}</span>
                   <div class="muted">{{ decisionOf(row) }}</div>
                   @if (correctionsOf(row); as corrections) {
                     <div class="muted" [title]="rawCorrectionsOf(row)">{{ corrections }}</div>
                   }
                 </td>
-                <td class="why">
+                <td class="why" [attr.data-label]="language.t('quality.colMissing')">
                   <p class="hint">{{ row.sentence }}</p>
                   @if (row.reasons.length > 0) {
                     <span class="muted" [title]="row.reasons.join(', ')">{{ problemsOf(row) }}</span>
                   }
                 </td>
-                <td>
+                <td [attr.data-label]="language.t('quality.colActions')">
                   <div class="actions">
-                    <button class="ghost" type="button" (click)="ask(row, 'Approve')">اعتمده</button>
-                    <button class="ghost" type="button" (click)="ask(row, 'Correct')">صحّح</button>
+                    <button class="ghost" type="button" (click)="ask(row, 'Approve')">{{ language.t('quality.actApprove') }}</button>
+                    <button class="ghost" type="button" (click)="ask(row, 'Correct')">{{ language.t('quality.actCorrect') }}</button>
                     @if (row.suppressed === true) {
-                      <button class="ghost" type="button" (click)="ask(row, 'Restore')">رجّعه</button>
+                      <button class="ghost" type="button" (click)="ask(row, 'Restore')">{{ language.t('quality.actRestore') }}</button>
                     } @else {
-                      <button class="ghost" type="button" (click)="ask(row, 'Suppress')">استبعده</button>
+                      <button class="ghost" type="button" (click)="ask(row, 'Suppress')">{{ language.t('quality.actSuppress') }}</button>
                     }
                   </div>
                 </td>

@@ -3,7 +3,8 @@ import { FormsModule } from '@angular/forms';
 
 import { ApiError } from '../../core/models';
 import { QualityAction, QualityApi, QualityQueue, QualityRow } from '../../core/quality';
-import { arabicDigits, stamp } from '../../core/format';
+import { stamp } from '../../core/format';
+import { LanguageService } from '../../core/language';
 import { TableWrap } from '../../core/table-wrap';
 
 /**
@@ -54,7 +55,9 @@ import { TableWrap } from '../../core/table-wrap';
 export class QualityPage implements OnInit {
   private readonly api = inject(QualityApi);
 
-  protected readonly arabicDigits = arabicDigits;
+  /** The screen's words and digits come from the interface language, so one switch turns the whole page. */
+  protected readonly language = inject(LanguageService);
+
   protected readonly stamp = stamp;
 
   protected readonly queue = signal<QualityQueue | null>(null);
@@ -84,15 +87,30 @@ export class QualityPage implements OnInit {
         this.queue.set(answer && Array.isArray(answer.rows) ? answer : null);
         this.loading.set(false);
         if (!answer || !Array.isArray(answer.rows)) {
-          this.error.set('مقدرتش أقرأ الطابور.');
+          this.error.set(this.language.t('quality.readFailed'));
         }
       },
       error: (failure: { error?: ApiError }) => {
         this.queue.set(null);
         this.loading.set(false);
-        this.error.set(failure?.error?.error ?? 'مقدرتش أقرأ الطابور.');
+        this.error.set(this.serverError(failure?.error?.error, 'quality.readFailed'));
       },
     });
+  }
+
+  /** A refusal the server sent: its own words in Arabic, the screen's own sentence in English. */
+  private serverError(error: string | undefined, fallbackKey: string): string {
+    return this.language.isArabic() && error ? error : this.language.t(fallbackKey);
+  }
+
+  /** Packs the queue could not read, counted in the language's own plural. */
+  protected packsText(count: number): string {
+    return this.language.t(count === 1 ? 'quality.unreadablePacksOne' : 'quality.unreadablePacks', { count });
+  }
+
+  /** How many rows the queue holds, counted in the language's own plural. */
+  protected inQueueText(count: number): string {
+    return this.language.t(count === 1 ? 'quality.rowOne' : 'quality.inQueue', { count });
   }
 
   protected rows(): QualityRow[] {
@@ -153,12 +171,12 @@ export class QualityPage implements OnInit {
         next: () => {
           this.saving.set(false);
           this.close();
-          this.notice.set('اتسجل القرار. الباقة الجاية هتمشي عليه.');
+          this.notice.set(this.language.t('quality.saved'));
           this.load();
         },
         error: (failure: { error?: ApiError }) => {
           this.saving.set(false);
-          this.error.set(failure?.error?.error ?? 'القرار ميتسجلش.');
+          this.error.set(this.serverError(failure?.error?.error, 'quality.saveFailed'));
         },
       });
   }
@@ -166,29 +184,29 @@ export class QualityPage implements OnInit {
   /** The decision on a row in one word, including the case where nobody could read it. */
   protected decisionOf(row: QualityRow): string {
     if (row.suppressed === true) {
-      return 'مش معروض';
+      return this.language.t('quality.decisionNotShown');
     }
 
     if (row.approved === true) {
-      return 'مقبول زي ما هو';
+      return this.language.t('quality.decisionAccepted');
     }
 
     if (row.suppressed === null && row.approved === null) {
-      return 'مش عارفين';
+      return this.language.t('quality.decisionUnknown');
     }
 
-    return 'لسه من غير قرار';
+    return this.language.t('quality.decisionNone');
   }
 
   /** The row's status in the product's own words: the three the build records, and nothing invented for a fourth. */
   protected statusOf(row: QualityRow): string {
     switch (row.status) {
       case 'Valid':
-        return 'سليم';
+        return this.language.t('quality.statusValid');
       case 'NeedsReview':
-        return 'محتاج مراجعة';
+        return this.language.t('quality.statusNeedsReview');
       case 'Rejected':
-        return 'مرفوض';
+        return this.language.t('quality.statusRejected');
       default:
         return row.status;
     }
@@ -201,17 +219,17 @@ export class QualityPage implements OnInit {
   protected problemLabel(problem: string): string {
     switch (problem) {
       case 'NoName':
-        return 'من غير اسم';
+        return this.language.t('quality.problemNoName');
       case 'NoPrice':
-        return 'من غير سعر';
+        return this.language.t('quality.problemNoPrice');
       case 'NoSku':
-        return 'من غير كود';
+        return this.language.t('quality.problemNoSku');
       case 'NoUnitsPerCarton':
-        return 'من غير عدد في الكرتونة';
+        return this.language.t('quality.problemNoUnits');
       case 'TextOnly':
-        return 'من النص بس، الصورة متقرتش';
+        return this.language.t('quality.problemTextOnly');
       case 'NeedsReview':
-        return 'محتاج مراجعة';
+        return this.language.t('quality.problemNeedsReview');
       default:
         return problem;
     }
@@ -245,17 +263,17 @@ export class QualityPage implements OnInit {
   protected fieldLabel(name: string): string {
     switch (name.toLowerCase()) {
       case 'name':
-        return 'الاسم';
+        return this.language.t('quality.fieldName');
       case 'price':
-        return 'السعر';
+        return this.language.t('quality.fieldPrice');
       case 'sku':
-        return 'الكود';
+        return this.language.t('quality.fieldSku');
       case 'unitspercarton':
-        return 'عدد الكرتونة';
+        return this.language.t('quality.fieldUnits');
       case 'unit':
-        return 'الوحدة';
+        return this.language.t('quality.fieldUnit');
       case 'minimumorderquantity':
-        return 'أقل كمية';
+        return this.language.t('quality.fieldMinimum');
       default:
         return name;
     }
