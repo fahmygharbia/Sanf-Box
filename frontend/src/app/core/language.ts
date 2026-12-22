@@ -190,6 +190,14 @@ const STRINGS: Record<string, { ar: string; en: string }> = {
     ar: 'هيتحفظ',
     en: 'Will be saved',
   },
+  'import.serverRowRefusal': {
+    ar: 'الخادم رفض الصف ({code}).',
+    en: 'The server refused this row ({code}).',
+  },
+  'import.serverRefusal': {
+    ar: 'الخادم رفض الملف ({code}).',
+    en: 'The server refused the file ({code}).',
+  },
   'import.rowOne': {
     ar: 'صف واحد',
     en: '1 row',

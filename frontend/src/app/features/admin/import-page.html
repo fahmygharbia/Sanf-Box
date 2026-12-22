@@ -58,7 +58,7 @@
       @if (outcome.faults.length > 0) {
         <ul class="tags faults">
           @for (fault of outcome.faults; track fault.code + fault.detail) {
-            <li class="fault">{{ fault.detail }}</li>
+            <li class="fault">{{ serverFault(fault.detail, fault.code) }}</li>
           }
         </ul>
       }

@@ -124,9 +124,9 @@ export class ImportPage implements OnInit {
             this.supplierId.set(this.suppliers()[0].id);
           }
         },
-        error: (failure: { error?: ApiError }) => this.error.set(failure?.error?.error ?? this.language.t('import.suppliersUnreadable')),
+        error: (failure: { error?: ApiError }) => this.error.set(this.serverError(failure?.error?.error, 'import.suppliersUnreadable')),
       }),
-      error: (failure: { error?: ApiError }) => this.error.set(failure?.error?.error ?? this.language.t('import.suppliersUnreadable')),
+      error: (failure: { error?: ApiError }) => this.error.set(this.serverError(failure?.error?.error, 'import.suppliersUnreadable')),
     });
   }
 
@@ -169,7 +169,7 @@ export class ImportPage implements OnInit {
         this.previewing.set(false);
       },
       error: (failure: { error?: ApiError }) => {
-        this.error.set(failure?.error?.error ?? this.language.t('import.fileUnreadable'));
+        this.error.set(this.serverError(failure?.error?.error, 'import.fileUnreadable'));
         this.previewing.set(false);
       },
     });
@@ -194,7 +194,7 @@ export class ImportPage implements OnInit {
         this.loadRuns();
       },
       error: (failure: { error?: ApiError }) => {
-        this.error.set(failure?.error?.error ?? this.language.t('import.saveFailed'));
+        this.error.set(this.serverError(failure?.error?.error, 'import.saveFailed'));
         this.committing.set(false);
       },
     });
@@ -204,9 +204,25 @@ export class ImportPage implements OnInit {
    * The one rule for a fault's sentence, on every path: a row fault reads "the field's word: the reason" and a file fault is
    * its own sentence. The word comes from the server with the fault, so no path has to know a payload's vocabulary - and a path
    * that printed only the reason would be the same defect as one that printed the raw key.
+   *
+   * The server writes those sentences in Arabic only. An English screen printing them mid-sentence reads as a translation bug
+   * rather than as a server message, so it says what the server did and names the code it used, while the Arabic screen keeps
+   * the server's own words.
    */
-  private faultSentence(fault: { fieldLabel: string; detail: string }): string {
-    return `${fault.fieldLabel}: ${fault.detail}`;
+  private faultSentence(fault: { code?: string; fieldLabel: string; detail: string }): string {
+    return this.language.isArabic()
+      ? `${fault.fieldLabel}: ${fault.detail}`
+      : this.language.t('import.serverRowRefusal', { code: fault.code || '—' });
+  }
+
+  /** A file fault's sentence, by the same rule: the server's words in Arabic, its code in English. */
+  protected serverFault(detail: string, code: string): string {
+    return this.language.isArabic() ? detail : this.language.t('import.serverRefusal', { code: code || '—' });
+  }
+
+  /** A refusal the server sent without a fault list: its own words in Arabic, the screen's own sentence in English. */
+  private serverError(error: string | undefined, fallbackKey: string): string {
+    return this.language.isArabic() && error ? error : this.language.t(fallbackKey);
   }
 
   /** One field of the typed product, so the form does not need a signal per input. */
@@ -248,9 +264,9 @@ export class ImportPage implements OnInit {
         },
         error: (failure: { error?: ManualProductResult }) => {
           const body = failure?.error;
-          this.productError.set(body?.error ?? this.language.t('import.productFailed'));
+          this.productError.set(this.serverError(body?.error, 'import.productFailed'));
           this.productFaults.set([
-            ...(body?.faults ?? []).map((fault) => fault.detail),
+            ...(body?.faults ?? []).map((fault) => this.serverFault(fault.detail, fault.code)),
             ...(body?.rowFaults ?? []).map((fault) => this.faultSentence(fault)),
           ]);
           this.savingProduct.set(false);
@@ -285,18 +301,18 @@ export class ImportPage implements OnInit {
       next: (outcome) => {
         this.batchNote.set(this.language.t('import.batchMade', { saved: outcome.committed, rows: outcome.rows }));
         this.batchFaults.set([
-          ...outcome.faults.map((fault) => fault.detail),
+          ...outcome.faults.map((fault) => this.serverFault(fault.detail, fault.code)),
           ...outcome.rowFaults.map((fault) => this.faultSentence(fault)),
         ]);
         this.sendingBatch.set(false);
         this.batch.set([]);
         this.loadRuns();
       },
-      error: (failure: { error?: { error?: string; faults?: { detail: string }[]; rowFaults?: { field: string; fieldLabel: string; detail: string }[] } }) => {
+      error: (failure: { error?: { error?: string; faults?: { code: string; detail: string }[]; rowFaults?: { code?: string; field: string; fieldLabel: string; detail: string }[] } }) => {
         const body = failure?.error;
-        this.batchError.set(body?.error ?? this.language.t('import.picturesFailed'));
+        this.batchError.set(this.serverError(body?.error, 'import.picturesFailed'));
         this.batchFaults.set([
-          ...(body?.faults ?? []).map((fault) => fault.detail),
+          ...(body?.faults ?? []).map((fault) => this.serverFault(fault.detail, fault.code)),
           ...(body?.rowFaults ?? []).map((fault) => this.faultSentence(fault)),
         ]);
         this.sendingBatch.set(false);
