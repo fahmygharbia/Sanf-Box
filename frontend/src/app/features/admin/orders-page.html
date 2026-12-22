@@ -1,18 +1,17 @@
 <section class="card">
-  <h1>طلبات البايلوت</h1>
+  <h1>{{ language.t('orders.title') }}</h1>
   <p class="hint">
-    الطلب بيتبني على نسخة باقة، وبينزل عليه الباك اللي اخترته، وبالسعر اللي كتبته. تسجيل الطلب مش بيبعت حاجة للمشتري: اللينك بيتفتح لما
-    تأكد الدفع بنفسك. المنتج ده مش بياخد فلوس: مفيش بوابة دفع ولا كارت ولا تحصيل تلقائي.
+    {{ language.t('orders.intro') }}
   </p>
 
   <div class="actions">
-    <button class="ghost" type="button" (click)="load()" [disabled]="loading()">حدّث</button>
+    <button class="ghost" type="button" (click)="load()" [disabled]="loading()">{{ language.t('orders.refresh') }}</button>
   </div>
 
   @if (error()) {
     <div class="state warn" role="alert">
       <p class="hint">{{ error() }}</p>
-      <button class="ghost" type="button" (click)="load()">حاول تاني</button>
+      <button class="ghost" type="button" (click)="load()">{{ language.t('orders.tryAgain') }}</button>
     </div>
   }
 
@@ -22,41 +21,43 @@
     </div>
   }
 
-  <h2>طلب جديد</h2>
+  <h2>{{ language.t('orders.newOrder') }}</h2>
 
   @if (drafts().length === 0) {
-    <p class="hint empty">مفيش نسخ باقة لسه. اعمل باقة من صفحة الباقة الأول، وبعدها الطلب هيلاقيها هنا.</p>
+    <p class="hint empty">{{ language.t('orders.noDrafts') }}</p>
   } @else {
     <div class="form">
       <label>
-        <span>نسخة الباقة</span>
+        <span>{{ language.t('orders.draft') }}</span>
         <select [value]="chosen().draftId" (change)="chooseDraft($any($event.target).value)">
-          <option value="">اختار نسخة</option>
+          <option value="">{{ language.t('orders.chooseDraft') }}</option>
           @for (draft of drafts(); track draft.id) {
             <option [value]="draft.id">
-              نسخة {{ draft.version }} — {{ draft.id.slice(0, 8) }}{{ draft.hasApprovedPrice ? ' — سعر معتمد: ' + money(draft.approvedPrice, draft.approvedPriceCurrency) : '' }}
+              {{ draft.hasApprovedPrice
+                ? language.t('orders.versionApproved', { version: draft.version, id: draft.id.slice(0, 8), price: money(draft.approvedPrice, draft.approvedPriceCurrency) })
+                : language.t('orders.versionOption', { version: draft.version, id: draft.id.slice(0, 8) }) }}
             </option>
           }
         </select>
       </label>
 
       <label>
-        <span>الباك اللي بيتسلّم</span>
+        <span>{{ language.t('orders.pack') }}</span>
         <select [value]="chosen().packId" (change)="chooseBuild($any($event.target).value)">
-          <option value="">من غير باك (يتحدد بعدين)</option>
+          <option value="">{{ language.t('orders.noPack') }}</option>
           @for (build of builds(); track build.id) {
-            <option [value]="build.id">{{ build.value }} — {{ stamp(build.builtAt) }} — {{ arabicDigits(build.productCount) }} صف</option>
+            <option [value]="build.id">{{ language.t('orders.packOption', { name: build.value, when: stamp(build.builtAt), rows: rowsText(build.productCount) }) }}</option>
           }
         </select>
       </label>
 
       <label>
-        <span>المبلغ</span>
+        <span>{{ language.t('orders.amount') }}</span>
         <input type="number" min="0" step="0.01" [value]="chosen().amount ?? ''" (input)="setAmount($any($event.target).value)" />
       </label>
 
       <label>
-        <span>العملة</span>
+        <span>{{ language.t('orders.currency') }}</span>
         <input
           type="text"
           [value]="currencyMark(chosen().currency)"
@@ -66,39 +67,39 @@
     </div>
 
     <div class="actions">
-      <button class="primary" type="button" (click)="place()" [disabled]="placing()">سجّل الطلب</button>
+      <button class="primary" type="button" (click)="place()" [disabled]="placing()">{{ language.t('orders.place') }}</button>
     </div>
   }
 </section>
 
 <section class="card">
-  <h2>الإجماليات</h2>
-  <p class="hint">المحصّل هو اللي اتأكد استلامه، والمردود اللي رجع، والصافي الفرق بينهم. اللي لسه ما اتدفعش مش داخل في المحصّل.</p>
+  <h2>{{ language.t('orders.totals') }}</h2>
+  <p class="hint">{{ language.t('orders.totalsHint') }}</p>
 
   @if (receipts().length === 0) {
-    <p class="hint empty">مفيش إجماليات لسه. بتبان أول ما أول طلب يتأكد.</p>
+    <p class="hint empty">{{ language.t('orders.noTotals') }}</p>
   } @else {
     <app-table-wrap>
-      <table>
+      <table class="cards-table">
         <thead>
           <tr>
-            <th>العملة</th>
-            <th>طلبات</th>
-            <th>مؤكد</th>
-            <th>المحصّل</th>
-            <th>المردود</th>
-            <th>الصافي</th>
+            <th>{{ language.t('orders.colCurrency') }}</th>
+            <th>{{ language.t('orders.colOrders') }}</th>
+            <th>{{ language.t('orders.colConfirmed') }}</th>
+            <th>{{ language.t('orders.colCollected') }}</th>
+            <th>{{ language.t('orders.colRefunded') }}</th>
+            <th>{{ language.t('orders.colNet') }}</th>
           </tr>
         </thead>
         <tbody>
           @for (row of receipts(); track row.currency) {
             <tr>
-              <td>{{ currencyMark(row.currency) }}</td>
-              <td>{{ arabicDigits(row.orders) }}</td>
-              <td>{{ arabicDigits(row.confirmed) }}</td>
-              <td>{{ money(row.gross, row.currency) }}</td>
-              <td>{{ money(row.refunded, row.currency) }}</td>
-              <td>{{ money(row.kept, row.currency) }}</td>
+              <td [attr.data-label]="language.t('orders.colCurrency')">{{ currencyMark(row.currency) }}</td>
+              <td [attr.data-label]="language.t('orders.colOrders')">{{ language.number(row.orders) }}</td>
+              <td [attr.data-label]="language.t('orders.colConfirmed')">{{ language.number(row.confirmed) }}</td>
+              <td [attr.data-label]="language.t('orders.colCollected')">{{ money(row.gross, row.currency) }}</td>
+              <td [attr.data-label]="language.t('orders.colRefunded')">{{ money(row.refunded, row.currency) }}</td>
+              <td [attr.data-label]="language.t('orders.colNet')">{{ money(row.kept, row.currency) }}</td>
             </tr>
           }
         </tbody>
@@ -108,41 +109,41 @@
 </section>
 
 <section class="card">
-  <h2>الطلبات</h2>
+  <h2>{{ language.t('orders.list') }}</h2>
 
   @if (loading()) {
-    <p class="hint">بنقرا الطلبات…</p>
+    <p class="hint">{{ language.t('orders.reading') }}</p>
   } @else if (orders().length === 0) {
-    <p class="hint empty">مفيش طلبات متسجلة لسه.</p>
+    <p class="hint empty">{{ language.t('orders.noOrders') }}</p>
   } @else {
     <app-table-wrap>
-      <table>
+      <table class="cards-table">
         <thead>
           <tr>
-            <th>المرجع</th>
-            <th>الحالة</th>
-            <th>النسخة</th>
-            <th>التحميل</th>
-            <th>الإجراء</th>
+            <th>{{ language.t('orders.colReference') }}</th>
+            <th>{{ language.t('orders.colState') }}</th>
+            <th>{{ language.t('orders.colVersion') }}</th>
+            <th>{{ language.t('orders.colDownload') }}</th>
+            <th>{{ language.t('orders.colAction') }}</th>
           </tr>
         </thead>
         <tbody>
           @for (order of orders(); track order.reference) {
             <tr>
-              <td>
+              <td [attr.data-label]="language.t('orders.colReference')">
                 <span dir="ltr">{{ order.reference }}</span>
                 <span class="order-amount">{{ money(order.amount, order.currency) }}</span>
                 <span class="hint stamp">{{ stamp(order.placedAt) }}</span>
               </td>
-              <td>{{ stateWords(order.state) }}</td>
-              <td>{{ order.version }}</td>
-              <td>{{ order.canDownload ? 'مفتوح' : 'مقفول' }}</td>
-              <td class="row-actions">
+              <td [attr.data-label]="language.t('orders.colState')">{{ stateWords(order.state) }}</td>
+              <td [attr.data-label]="language.t('orders.colVersion')">{{ language.number(order.version) }}</td>
+              <td [attr.data-label]="language.t('orders.colDownload')">{{ order.canDownload ? language.t('orders.open') : language.t('orders.locked') }}</td>
+              <td class="row-actions" [attr.data-label]="language.t('orders.colAction')">
                 @if (order.state === 'Pending') {
-                  <button class="ghost" type="button" (click)="ask('confirm', order)" [disabled]="acting()">أكّد الدفع</button>
-                  <button class="ghost" type="button" (click)="ask('reject', order)" [disabled]="acting()">ارفض</button>
+                  <button class="ghost" type="button" (click)="ask('confirm', order)" [disabled]="acting()">{{ language.t('orders.confirmPayment') }}</button>
+                  <button class="ghost" type="button" (click)="ask('reject', order)" [disabled]="acting()">{{ language.t('orders.reject') }}</button>
                 } @else if (order.state === 'Confirmed') {
-                  <button class="ghost" type="button" (click)="ask('refund', order)" [disabled]="acting()">رد المبلغ</button>
+                  <button class="ghost" type="button" (click)="ask('refund', order)" [disabled]="acting()">{{ language.t('orders.refund') }}</button>
                 }
               </td>
             </tr>
@@ -155,59 +156,58 @@
 @if (pending(); as action) {
   <sb-dialog (dismiss)="closeDialog()">
     @if (action.kind === 'confirm') {
-      <h2>تأكيد دفع {{ action.order.reference }}؟</h2>
+      <h2>{{ language.t('orders.confirmTitle', { reference: action.order.reference }) }}</h2>
       <p class="hint">
-        التأكيد بيفتح التنزيل للمشتري وبيبدأ نافذة التلاتين يوم. مش هينفع ترجّع الطلب لـ«مستني التأكيد» بعد كده، والحاجة الوحيدة اللي
-        تفضل قدامك هي رد المبلغ.
+        {{ language.t('orders.confirmHint') }}
       </p>
     } @else if (action.kind === 'reject') {
-      <h2>رفض {{ action.order.reference }}؟</h2>
-      <p class="hint warn-text">الرفض نهائي: الطلب المرفوض مش هينفع يتأكد بعد كده. اكتب السبب، لأنه بيفضل على الطلب.</p>
+      <h2>{{ language.t('orders.rejectTitle', { reference: action.order.reference }) }}</h2>
+      <p class="hint warn-text">{{ language.t('orders.rejectHint') }}</p>
     } @else {
-      <h2>رد مبلغ {{ action.order.reference }}؟</h2>
+      <h2>{{ language.t('orders.refundTitle', { reference: action.order.reference }) }}</h2>
       <p class="hint warn-text">
-        الرد نهائي ومش هينفع يترجع، وبيقفل تنزيل المشتري على طول - حتى لو لسه فيه وقت باقي في النافذة.
+        {{ language.t('orders.refundHint') }}
       </p>
     }
 
     @if (action.kind !== 'reject') {
       <label>
-        <span>المبلغ</span>
+        <span>{{ language.t('orders.amount') }}</span>
         <input type="number" min="0" step="0.01" [value]="amount() ?? ''" (input)="amount.set($any($event.target).value === '' ? null : +$any($event.target).value)" />
       </label>
     }
 
     @if (action.kind === 'confirm') {
       <label>
-        <span>مرجع التحويل</span>
+        <span>{{ language.t('orders.transferReference') }}</span>
         <input type="text" [value]="settlement()" (input)="settlement.set($any($event.target).value)" />
       </label>
     }
 
     @if (action.kind === 'reject' || action.kind === 'refund') {
       <label>
-        <span>السبب</span>
+        <span>{{ language.t('orders.reason') }}</span>
         <input type="text" [value]="reason()" (input)="reason.set($any($event.target).value)" />
       </label>
     }
 
     @if (action.kind === 'confirm') {
       <label>
-        <span>اللي أكّد</span>
+        <span>{{ language.t('orders.confirmedBy') }}</span>
         <input type="text" [value]="verifiedBy()" (input)="verifiedBy.set($any($event.target).value)" />
       </label>
     } @else if (action.kind === 'refund') {
       <label>
-        <span>اللي رد</span>
+        <span>{{ language.t('orders.refundedBy') }}</span>
         <input type="text" [value]="verifiedBy()" (input)="verifiedBy.set($any($event.target).value)" />
       </label>
     }
 
     <div class="actions">
       <button class="primary" type="button" (click)="act()" [disabled]="acting()">
-        @if (action.kind === 'confirm') { أكّد الدفع } @else if (action.kind === 'reject') { ارفض الطلب } @else { رد المبلغ }
+        @if (action.kind === 'confirm') { {{ language.t('orders.confirmPayment') }} } @else if (action.kind === 'reject') { {{ language.t('orders.rejectOrder') }} } @else { {{ language.t('orders.refundAmount') }} }
       </button>
-      <button class="ghost" type="button" (click)="closeDialog()" [disabled]="acting()">سيبها</button>
+      <button class="ghost" type="button" (click)="closeDialog()" [disabled]="acting()">{{ language.t('orders.leave') }}</button>
     </div>
   </sb-dialog>
 }

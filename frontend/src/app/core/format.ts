@@ -52,13 +52,19 @@ export const money = (value: number | null | undefined, currency: string | null 
  * exported so a form field cannot hold a second copy of it.
  */
 export const currencyMark = (code: string | null | undefined): string =>
-  code ? currencyMarks[code.toUpperCase()] ?? code : '';
+  code ? (interfaceLanguage === 'en' ? code.toUpperCase() : currencyMarks[code.toUpperCase()] ?? code) : '';
 
 /** The code behind a mark, so a person can type either and the API still receives EGP. An unknown value is passed through unchanged. */
 export const currencyCode = (typed: string | null | undefined): string => {
   const text = String(typed ?? '').trim();
   const found = Object.entries(currencyMarks).find(([, mark]) => mark === text);
-  return found ? found[0] : text.toUpperCase();
+  if (found) {
+    return found[0];
+  }
+
+  // An English screen shows the code rather than the Arabic mark, so a person typing it back is typing a code the map knows.
+  const upper = text.toUpperCase();
+  return upper in currencyMarks ? upper : upper;
 };
 
 /**

@@ -3,7 +3,8 @@ import { FormsModule } from '@angular/forms';
 
 import { ApiError } from '../../core/models';
 import { OrderBuild, OrderDraft, OrderReceiptRow, OrderRow, OrdersApi } from '../../core/orders';
-import { arabicDigits, money, stamp, currencyMark, currencyCode } from '../../core/format';
+import { money, stamp, currencyMark, currencyCode } from '../../core/format';
+import { LanguageService } from '../../core/language';
 import { TableWrap } from '../../core/table-wrap';
 import { DialogComponent } from '../../shared/dialog';
 
@@ -23,6 +24,9 @@ import { DialogComponent } from '../../shared/dialog';
 export class OrdersPage implements OnInit {
   private readonly api = inject(OrdersApi);
 
+  /** The screen's words and digits come from the interface language, so one switch turns the whole page. */
+  protected readonly language = inject(LanguageService);
+
   protected readonly stamp = stamp;
 
   /** A price as this product prints one: Arabic-Indic digits and the currency beside them, the same rule every other screen uses. */
@@ -37,7 +41,6 @@ export class OrdersPage implements OnInit {
   protected readonly placing = signal(false);
 
   protected readonly currencyMark = currencyMark;
-  protected readonly arabicDigits = arabicDigits;
   protected readonly currencyCode = currencyCode;
 
   /** The order whose ending is being confirmed, and what the operator has typed so far. */
@@ -59,6 +62,21 @@ export class OrdersPage implements OnInit {
     this.load();
   }
 
+  /** A count with the word it counts, in the language's own plural. */
+  private counted(value: number, one: string, many: string): string {
+    return this.language.t(value === 1 ? one : many, { count: value });
+  }
+
+  /** Rows, counted in the operator's words. */
+  protected rowsText(value: number): string {
+    return this.counted(value, 'orders.rowOne', 'orders.rows');
+  }
+
+  /** A refusal the server sent: its own words in Arabic, the screen's own sentence in English. */
+  private serverError(error: string | undefined, fallbackKey: string): string {
+    return this.language.isArabic() && error ? error : this.language.t(fallbackKey);
+  }
+
   protected load(): void {
     this.loading.set(true);
     this.error.set('');
@@ -75,7 +93,7 @@ export class OrdersPage implements OnInit {
       },
       // The API answers its refusals as { error }: the screen shows that sentence when there is one.
       error: (failure: { error?: ApiError }) => {
-        this.error.set(failure?.error?.error ?? 'مش قادرين نجيب الطلبات دلوقتي.');
+        this.error.set(this.serverError(failure?.error?.error, 'orders.readFailed'));
         this.loading.set(false);
       },
     });
@@ -118,7 +136,7 @@ export class OrdersPage implements OnInit {
   protected place(): void {
     const chosen = this.chosen();
     if (!chosen.draftId || chosen.amount === null || !chosen.currency) {
-      this.error.set('الطلب محتاج باقة وسعر وعملة.');
+      this.error.set(this.language.t('orders.needsThree'));
       return;
     }
 
@@ -136,12 +154,12 @@ export class OrdersPage implements OnInit {
       .subscribe({
         next: (order) => {
           this.placing.set(false);
-          this.notice.set(`الطلب ${order.reference} اتسجل. مش هيتبعت للمشتري قبل ما تأكد الدفع.`);
+          this.notice.set(this.language.t('orders.placed', { reference: order.reference }));
           this.load();
         },
         error: (failure: { error?: ApiError }) => {
           this.placing.set(false);
-          this.error.set(failure?.error?.error ?? 'الطلب مأسجلش. جرّب تاني.');
+          this.error.set(this.serverError(failure?.error?.error, 'orders.placeFailed'));
         },
       });
   }
@@ -150,15 +168,15 @@ export class OrdersPage implements OnInit {
   protected stateWords(state: string): string {
     switch (state) {
       case 'Confirmed':
-        return 'مدفوع ومتأكد';
+        return this.language.t('orders.stateConfirmed');
       case 'Refunded':
-        return 'اترد';
+        return this.language.t('orders.stateRefunded');
       case 'Rejected':
-        return 'مرفوض';
+        return this.language.t('orders.stateRejected');
       case 'Delivered':
-        return 'اتسلّم';
+        return this.language.t('orders.stateDelivered');
       default:
-        return 'مستني التأكيد';
+        return this.language.t('orders.statePending');
     }
   }
 
@@ -196,7 +214,7 @@ export class OrdersPage implements OnInit {
       },
       error: (failure: { error?: ApiError }) => {
         this.acting.set(false);
-        this.error.set(failure?.error?.error ?? 'الحاجة دي مأسجلتش. جرّب تاني.');
+        this.error.set(this.serverError(failure?.error?.error, 'orders.actionFailed'));
       },
     };
 
@@ -224,14 +242,14 @@ export class OrdersPage implements OnInit {
   /** What the screen says once the server has answered, in the buyer's and the operator's terms rather than the state's name. */
   private doneWords(kind: 'confirm' | 'reject' | 'refund', order: OrderRow): string {
     if (kind === 'confirm') {
-      return `الطلب ${order.reference} اتأكد، والتنزيل اتفتح للمشتري.`;
+      return this.language.t('orders.doneConfirmed', { reference: order.reference });
     }
 
     if (kind === 'reject') {
-      return `الطلب ${order.reference} اترفض، ومش هيتأكد تاني.`;
+      return this.language.t('orders.doneRejected', { reference: order.reference });
     }
 
-    return `الطلب ${order.reference} اترد، والتنزيل اتقفل.`;
+    return this.language.t('orders.doneRefunded', { reference: order.reference });
   }
 
 }

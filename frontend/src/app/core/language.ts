@@ -526,6 +526,270 @@ const STRINGS: Record<string, { ar: string; en: string }> = {
     ar: 'مقدرتش أجهز المعاينة.',
     en: 'I could not prepare the preview.',
   },
+  'orders.title': {
+    ar: 'طلبات البايلوت',
+    en: 'Pilot orders',
+  },
+  'orders.intro': {
+    ar: 'الطلب بيتبني على نسخة باقة، وبينزل عليه الباك اللي اخترته، وبالسعر اللي كتبته. تسجيل الطلب مش بيبعت حاجة للمشتري: اللينك بيتفتح لما تأكد الدفع بنفسك. المنتج ده مش بياخد فلوس: مفيش بوابة دفع ولا كارت ولا تحصيل تلقائي.',
+    en: 'An order is built on a package version, carries the pack you choose, at the price you type. Recording an order sends the buyer nothing: the link opens when you confirm the payment yourself. This product takes no money: no payment gateway, no card, no automatic collection.',
+  },
+  'orders.refresh': {
+    ar: 'حدّث',
+    en: 'Refresh',
+  },
+  'orders.tryAgain': {
+    ar: 'حاول تاني',
+    en: 'Try again',
+  },
+  'orders.newOrder': {
+    ar: 'طلب جديد',
+    en: 'A new order',
+  },
+  'orders.noDrafts': {
+    ar: 'مفيش نسخ باقة لسه. اعمل باقة من صفحة الباقة الأول، وبعدها الطلب هيلاقيها هنا.',
+    en: 'No package versions yet. Make a package from the package screen first, and the order will find it here.',
+  },
+  'orders.draft': {
+    ar: 'نسخة الباقة',
+    en: 'Package version',
+  },
+  'orders.chooseDraft': {
+    ar: 'اختار نسخة',
+    en: 'Choose a version',
+  },
+  'orders.versionOption': {
+    ar: 'نسخة {version} — {id}',
+    en: 'Version {version} — {id}',
+  },
+  'orders.versionApproved': {
+    ar: 'نسخة {version} — {id} — سعر معتمد: {price}',
+    en: 'Version {version} — {id} — approved price: {price}',
+  },
+  'orders.pack': {
+    ar: 'الباك اللي بيتسلّم',
+    en: 'The pack that is delivered',
+  },
+  'orders.noPack': {
+    ar: 'من غير باك (يتحدد بعدين)',
+    en: 'No pack (decided later)',
+  },
+  'orders.packOption': {
+    ar: '{name} — {when} — {rows}',
+    en: '{name} — {when} — {rows}',
+  },
+  'orders.rows': {
+    ar: '{count} صف',
+    en: '{count} rows',
+  },
+  'orders.rowOne': {
+    ar: 'صف واحد',
+    en: '1 row',
+  },
+  'orders.amount': {
+    ar: 'المبلغ',
+    en: 'Amount',
+  },
+  'orders.currency': {
+    ar: 'العملة',
+    en: 'Currency',
+  },
+  'orders.place': {
+    ar: 'سجّل الطلب',
+    en: 'Record the order',
+  },
+  'orders.totals': {
+    ar: 'الإجماليات',
+    en: 'Totals',
+  },
+  'orders.totalsHint': {
+    ar: 'المحصّل هو اللي اتأكد استلامه، والمردود اللي رجع، والصافي الفرق بينهم. اللي لسه ما اتدفعش مش داخل في المحصّل.',
+    en: 'Collected is what was confirmed received, refunded is what went back, and net is the difference. Anything not yet paid is not in collected.',
+  },
+  'orders.noTotals': {
+    ar: 'مفيش إجماليات لسه. بتبان أول ما أول طلب يتأكد.',
+    en: 'No totals yet. They appear as soon as the first order is confirmed.',
+  },
+  'orders.colCurrency': {
+    ar: 'العملة',
+    en: 'Currency',
+  },
+  'orders.colOrders': {
+    ar: 'طلبات',
+    en: 'Orders',
+  },
+  'orders.colConfirmed': {
+    ar: 'مؤكد',
+    en: 'Confirmed',
+  },
+  'orders.colCollected': {
+    ar: 'المحصّل',
+    en: 'Collected',
+  },
+  'orders.colRefunded': {
+    ar: 'المردود',
+    en: 'Refunded',
+  },
+  'orders.colNet': {
+    ar: 'الصافي',
+    en: 'Net',
+  },
+  'orders.list': {
+    ar: 'الطلبات',
+    en: 'Orders',
+  },
+  'orders.reading': {
+    ar: 'بنقرا الطلبات…',
+    en: 'Reading the orders…',
+  },
+  'orders.noOrders': {
+    ar: 'مفيش طلبات متسجلة لسه.',
+    en: 'No orders recorded yet.',
+  },
+  'orders.colReference': {
+    ar: 'المرجع',
+    en: 'Reference',
+  },
+  'orders.colState': {
+    ar: 'الحالة',
+    en: 'State',
+  },
+  'orders.colVersion': {
+    ar: 'النسخة',
+    en: 'Version',
+  },
+  'orders.colDownload': {
+    ar: 'التحميل',
+    en: 'Download',
+  },
+  'orders.colAction': {
+    ar: 'الإجراء',
+    en: 'Action',
+  },
+  'orders.open': {
+    ar: 'مفتوح',
+    en: 'Open',
+  },
+  'orders.locked': {
+    ar: 'مقفول',
+    en: 'Locked',
+  },
+  'orders.confirmPayment': {
+    ar: 'أكّد الدفع',
+    en: 'Confirm the payment',
+  },
+  'orders.reject': {
+    ar: 'ارفض',
+    en: 'Reject',
+  },
+  'orders.refund': {
+    ar: 'رد المبلغ',
+    en: 'Refund',
+  },
+  'orders.confirmTitle': {
+    ar: 'تأكيد دفع {reference}؟',
+    en: 'Confirm the payment for {reference}?',
+  },
+  'orders.rejectTitle': {
+    ar: 'رفض {reference}؟',
+    en: 'Reject {reference}?',
+  },
+  'orders.refundTitle': {
+    ar: 'رد مبلغ {reference}؟',
+    en: 'Refund {reference}?',
+  },
+  'orders.confirmHint': {
+    ar: 'التأكيد بيفتح التنزيل للمشتري وبيبدأ نافذة التلاتين يوم. مش هينفع ترجّع الطلب لـ«مستني التأكيد» بعد كده، والحاجة الوحيدة اللي تفضل قدامك هي رد المبلغ.',
+    en: 'Confirming opens the download for the buyer and starts the thirty-day window. The order cannot go back to waiting for confirmation after this, and the only thing left in front of you is a refund.',
+  },
+  'orders.rejectHint': {
+    ar: 'الرفض نهائي: الطلب المرفوض مش هينفع يتأكد بعد كده. اكتب السبب، لأنه بيفضل على الطلب.',
+    en: 'A rejection is final: a rejected order cannot be confirmed afterwards. Write the reason, because it stays on the order.',
+  },
+  'orders.refundHint': {
+    ar: 'الرد نهائي ومش هينفع يترجع، وبيقفل تنزيل المشتري على طول - حتى لو لسه فيه وقت باقي في النافذة.',
+    en: 'A refund is final and cannot be undone, and it closes the buyer\'s download straight away, even if there is time left in the window.',
+  },
+  'orders.transferReference': {
+    ar: 'مرجع التحويل',
+    en: 'Transfer reference',
+  },
+  'orders.reason': {
+    ar: 'السبب',
+    en: 'Reason',
+  },
+  'orders.confirmedBy': {
+    ar: 'اللي أكّد',
+    en: 'Confirmed by',
+  },
+  'orders.refundedBy': {
+    ar: 'اللي رد',
+    en: 'Refunded by',
+  },
+  'orders.rejectOrder': {
+    ar: 'ارفض الطلب',
+    en: 'Reject the order',
+  },
+  'orders.refundAmount': {
+    ar: 'رد المبلغ',
+    en: 'Refund the amount',
+  },
+  'orders.leave': {
+    ar: 'سيبها',
+    en: 'Leave it',
+  },
+  'orders.readFailed': {
+    ar: 'مش قادرين نجيب الطلبات دلوقتي.',
+    en: 'We cannot read the orders right now.',
+  },
+  'orders.needsThree': {
+    ar: 'الطلب محتاج باقة وسعر وعملة.',
+    en: 'An order needs a package, a price and a currency.',
+  },
+  'orders.placed': {
+    ar: 'الطلب {reference} اتسجل. مش هيتبعت للمشتري قبل ما تأكد الدفع.',
+    en: 'Order {reference} was recorded. Nothing is sent to the buyer until you confirm the payment.',
+  },
+  'orders.placeFailed': {
+    ar: 'الطلب مأسجلش. جرّب تاني.',
+    en: 'The order was not recorded. Try again.',
+  },
+  'orders.stateConfirmed': {
+    ar: 'مدفوع ومتأكد',
+    en: 'Paid and confirmed',
+  },
+  'orders.stateRefunded': {
+    ar: 'اترد',
+    en: 'Refunded',
+  },
+  'orders.stateRejected': {
+    ar: 'مرفوض',
+    en: 'Rejected',
+  },
+  'orders.stateDelivered': {
+    ar: 'اتسلّم',
+    en: 'Delivered',
+  },
+  'orders.statePending': {
+    ar: 'مستني التأكيد',
+    en: 'Waiting for confirmation',
+  },
+  'orders.actionFailed': {
+    ar: 'الحاجة دي مأسجلتش. جرّب تاني.',
+    en: 'That was not recorded. Try again.',
+  },
+  'orders.doneConfirmed': {
+    ar: 'الطلب {reference} اتأكد، والتنزيل اتفتح للمشتري.',
+    en: 'Order {reference} was confirmed and the download opened for the buyer.',
+  },
+  'orders.doneRejected': {
+    ar: 'الطلب {reference} اترفض، ومش هيتأكد تاني.',
+    en: 'Order {reference} was rejected and will not be confirmed.',
+  },
+  'orders.doneRefunded': {
+    ar: 'الطلب {reference} اترد، والتنزيل اتقفل.',
+    en: 'Order {reference} was refunded and the download closed.',
+  },
   'table.widerThanScreen': {
     ar: 'الجدول أوسع من الشاشة، اسحبه أفقيًا عشان تشوف باقي الأعمدة.',
     en: 'The table is wider than the screen; drag it sideways to see the rest of the columns.',
