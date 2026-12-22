@@ -21,9 +21,14 @@ public sealed class OcrProbe
 
     public async Task<OcrReadiness> CheckAsync(CancellationToken cancellationToken)
     {
+        if (!TesseractExecutable.TryResolve(_options.TesseractPath, out var executablePath))
+        {
+            return new OcrReadiness(false, [], Wanted(_options.Languages), "tesseract-not-found");
+        }
+
         var start = new ProcessStartInfo
         {
-            FileName = _options.TesseractPath,
+            FileName = executablePath,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,

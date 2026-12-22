@@ -12,9 +12,14 @@ public sealed class TesseractOcr
 
     public async Task<IReadOnlyList<OcrToken>> ReadAsync(string imagePath, CancellationToken cancellationToken)
     {
+        if (!TesseractExecutable.TryResolve(_options.TesseractPath, out var executablePath))
+        {
+            throw new OcrUnavailableException("Tesseract is not installed or not on PATH.");
+        }
+
         var start = new ProcessStartInfo
         {
-            FileName = _options.TesseractPath,
+            FileName = executablePath,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,

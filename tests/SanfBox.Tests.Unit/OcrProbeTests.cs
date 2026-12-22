@@ -9,6 +9,30 @@ namespace SanfBox.Tests.Unit;
 public sealed class OcrProbeTests
 {
     [Fact]
+    public void Accepts_the_documented_path_command_and_existing_tesseract_path_only()
+    {
+        Assert.True(TesseractExecutable.TryResolve("tesseract", out var pathCommand));
+        Assert.Equal("tesseract", pathCommand);
+
+        var folder = Directory.CreateTempSubdirectory("tesseract-path-");
+        try
+        {
+            var program = Path.Combine(folder.FullName, "tesseract");
+            File.WriteAllText(program, "not executed");
+
+            Assert.True(TesseractExecutable.TryResolve(program, out var fullPath));
+            Assert.Equal(program, fullPath);
+            Assert.False(TesseractExecutable.TryResolve(Path.Combine(folder.FullName, "other"), out _));
+            Assert.False(TesseractExecutable.TryResolve("tesseract\\n--list-langs", out _));
+            Assert.False(TesseractExecutable.TryResolve("", out _));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task A_missing_program_is_named_as_the_program_and_not_as_a_language()
     {
         var options = new ImageReaderOptions { TesseractPath = "/nonexistent/tesseract-that-is-not-there" };
