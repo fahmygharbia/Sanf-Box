@@ -2162,6 +2162,12 @@ select {
     border: 0;
   }
 
+  /* The table gives each column a width by its position, which on a card leaves the actions cell 42px wide and wraps its
+     button into "Close / it". On a card every cell is the card's width; the column widths belong to the table. */
+  .cards-table td:nth-child(n) {
+    width: 100%;
+  }
+
   .cards-table td::before {
     content: attr(data-label);
     display: block;
@@ -2170,15 +2176,18 @@ select {
     margin-bottom: 2px;
   }
 
-  .cards-table td[data-label="إجراءات"] .actions,
-  .cards-table td[data-label="إجراءات"] .cell-actions {
+  /* Keyed on a class, not on the label text: the label is translated now, so a rule that looked for the Arabic word stopped
+     matching on an English screen and its buttons wrapped mid-label ("Close / it"). A class says what the cell is, in either
+     language. */
+  .cards-table td.actions-cell .actions,
+  .cards-table td.actions-cell .cell-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
   }
 
-  .cards-table td[data-label="إجراءات"] .actions button,
-  .cards-table td[data-label="إجراءات"] .cell-actions button,
+  .cards-table td.actions-cell .actions button,
+  .cards-table td.actions-cell .cell-actions button,
   .cards-table .source-actions button {
     flex: 1 1 calc(50% - 8px);
     min-height: 40px;

@@ -86,7 +86,7 @@
                   </ul>
                 }
               </td>
-              <td [attr.data-label]="language.t('directory.colActions')">
+              <td class="actions-cell" [attr.data-label]="language.t('directory.colActions')">
                 <div class="actions">
                 @if (row.visibility === 'Visible') {
                   <button class="ghost" type="button" (click)="askVisibility(row, 'Hidden')">{{ language.t('directory.closeIt') }}</button>
