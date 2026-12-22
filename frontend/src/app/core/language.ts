@@ -1282,6 +1282,386 @@ const STRINGS: Record<string, { ar: string; en: string }> = {
     ar: 'ساعة واحدة',
     en: '1 hour',
   },
+  'access.title': {
+    ar: 'الصلاحيات',
+    en: 'Access',
+  },
+  'access.intro': {
+    ar: 'اللي في القائمة دي بس هو اللي بيدخل. مفيش تسجيل، والأدمن هو اللي بيضيف الإيميل ويشيله، ويحدد لكل واحد كام محاولة بيبي. لو المحاولات خلصت، الاستخراج بيتوقف لحد ما تزوّدها. ولو حد نسي الباسورد، تفضّره من هنا من غير إيميل — وبعدها بيعمل باسورد جديد أول ما يدخل.',
+    en: 'Only the people on this list get in. There is no sign-up: an admin adds and removes each email, and sets how many tries each person gets. When the tries run out, extraction stops until you raise them. And if somebody forgets their password, you clear it from here without an email - they set a new one the first time they sign in.',
+  },
+  'access.sampleLabel': {
+    ar: 'عدد المنتجات اللي جدول النتائج بيعرضها (عيّنة — الملف بياخد كل المنتجات)',
+    en: 'How many products the results table shows (a sample - the file carries every product)',
+  },
+  'access.sampleShows': {
+    ar: 'الجدول بيعرض {count} منتج، والملف بياخد كل المنتجات.',
+    en: 'The table shows {count} products, and the file carries every product.',
+  },
+  'access.emptySearches': {
+    ar: 'البحث اللي مارجعش ولا منتج يتحسب من المحاولات',
+    en: 'A search that came back with nothing counts against the tries',
+  },
+  'access.countingOn': {
+    ar: 'بيتحسب دلوقتي',
+    en: 'counted now',
+  },
+  'access.countingOff': {
+    ar: 'مش بيتحسب دلوقتي',
+    en: 'not counted now',
+  },
+  'access.localOnly': {
+    ar: 'من غير أي مزود — قراءة محلية بس',
+    en: 'No provider at all - the local reader only',
+  },
+  'access.localOnlyOn': {
+    ar: 'البناء مش بيستخدم أي API',
+    en: 'the build uses no API',
+  },
+  'access.localOnlyOff': {
+    ar: 'البناء ممكن يستخدم مزود',
+    en: 'the build may use a provider',
+  },
+  'access.running': {
+    ar: 'شغال',
+    en: 'on',
+  },
+  'access.off': {
+    ar: 'مقفول',
+    en: 'off',
+  },
+  'access.cacheTitle': {
+    ar: 'الكاش',
+    en: 'Cache',
+  },
+  'access.cacheIntro': {
+    ar: 'الباكات المحفوظة من آخر بناء لكل مصدر. لو المصدر مفيش فيه جديد، البناء بيرجّع الملف المحفوظ بدل ما ينزّل تاني. حذف أي صف معناه إن أول بناء للمصدر ده هيبقى بناء حقيقي من الأول.',
+    en: 'The packs saved from the last build of each source. If a source has nothing new, a build returns the saved file instead of downloading again. Deleting a row means the next build of that source is a real build from the start.',
+  },
+  'access.cacheEmpty': {
+    ar: 'مفيش حاجة محفوظة في الكاش دلوقتي.',
+    en: 'Nothing is stored in the cache right now.',
+  },
+  'access.colSource': {
+    ar: 'المصدر',
+    en: 'Source',
+  },
+  'access.colBuilt': {
+    ar: 'اتعمل امتى',
+    en: 'Built',
+  },
+  'access.colReader': {
+    ar: 'اللي قراه',
+    en: 'Read by',
+  },
+  'access.colProducts': {
+    ar: 'منتجات',
+    en: 'Products',
+  },
+  'access.colSize': {
+    ar: 'الحجم',
+    en: 'Size',
+  },
+  'access.colActions': {
+    ar: 'إجراءات',
+    en: 'Actions',
+  },
+  'access.colSelect': {
+    ar: 'اختيار',
+    en: 'Select',
+  },
+  'access.colEmail': {
+    ar: 'البريد',
+    en: 'Email',
+  },
+  'access.colState': {
+    ar: 'الحالة',
+    en: 'State',
+  },
+  'access.colAttempts': {
+    ar: 'المحاولات',
+    en: 'Tries',
+  },
+  'access.colAdded': {
+    ar: 'اتضاف',
+    en: 'Added',
+  },
+  'access.delete': {
+    ar: 'احذف',
+    en: 'Delete',
+  },
+  'access.clearConfirm': {
+    ar: 'متأكد؟ اضغط تاني وده هيفضي الكاش كله',
+    en: 'Sure? Press again and this empties the whole cache',
+  },
+  'access.clearAll': {
+    ar: 'امسح الكاش كله',
+    en: 'Empty the whole cache',
+  },
+  'access.selected': {
+    ar: '{count} مختارين',
+    en: '{count} selected',
+  },
+  'access.selectedOne': {
+    ar: 'واحد مختار',
+    en: '1 selected',
+  },
+  'access.revoke': {
+    ar: 'الغي الصلاحية',
+    en: 'Revoke access',
+  },
+  'access.counterLabel': {
+    ar: 'كاونتر موحد',
+    en: 'One counter for all',
+  },
+  'access.apply': {
+    ar: 'طبّق',
+    en: 'Apply',
+  },
+  'access.emailsTitle': {
+    ar: 'الإيميلات المسموحة',
+    en: 'Allowed emails',
+  },
+  'access.addEmail': {
+    ar: 'ضيف إيميل',
+    en: 'Add an email',
+  },
+  'access.noEmails': {
+    ar: 'مفيش إيميلات مسموحة لسه. أول إيميل تضيفه هو اللي هيدخل.',
+    en: 'No allowed emails yet. The first email you add is the one that gets in.',
+  },
+  'access.selectAll': {
+    ar: 'اختار الكل',
+    en: 'Select all',
+  },
+  'access.selectRow': {
+    ar: 'اختار {email}',
+    en: 'Select {email}',
+  },
+  'access.allowanceAria': {
+    ar: 'محاولات {email}',
+    en: 'Tries for {email}',
+  },
+  'access.noPassword': {
+    ar: 'لسه ماعملش باسورد',
+    en: 'No password yet',
+  },
+  'access.lastSignIn': {
+    ar: 'آخر دخول {date}',
+    en: 'Last sign-in {date}',
+  },
+  'access.allowed': {
+    ar: 'مسموح',
+    en: 'Allowed',
+  },
+  'access.revoked': {
+    ar: 'ملغي',
+    en: 'Revoked',
+  },
+  'access.of': {
+    ar: 'من',
+    en: 'of',
+  },
+  'access.usedOf': {
+    ar: '{used} من',
+    en: '{used} of',
+  },
+  'access.unlimited': {
+    ar: 'غير حد',
+    en: 'no limit',
+  },
+  'access.addedOn': {
+    ar: 'اتضاف {date}',
+    en: 'Added {date}',
+  },
+  'access.ownerRow': {
+    ar: 'مالك الحساب',
+    en: 'Account owner',
+  },
+  'access.newPassword': {
+    ar: 'باسورد جديد',
+    en: 'New password',
+  },
+  'access.reallow': {
+    ar: 'ارجع الصلاحية',
+    en: 'Restore access',
+  },
+  'access.bulkRevokeTitle': {
+    ar: 'توقف {count} حسابات؟',
+    en: 'Stop {count} accounts?',
+  },
+  'access.bulkDeleteTitle': {
+    ar: 'تحذف {count} حسابات؟',
+    en: 'Delete {count} accounts?',
+  },
+  'access.bulkAllowanceTitle': {
+    ar: 'تحدد كاونتر {count} حسابات؟',
+    en: 'Set the counter for {count} accounts?',
+  },
+  'access.allowanceCount': {
+    ar: 'عدد المحاولات',
+    en: 'Number of tries',
+  },
+  'access.bulkRevokeBody': {
+    ar: 'الحسابات دي مش هتقدر تدخل، بس بتفضل في القائمة بكاونترها وسجلها، وتقدر ترجعها في أي وقت.',
+    en: 'These accounts cannot sign in, but they stay in the list with their counter and history, and you can bring them back at any time.',
+  },
+  'access.bulkDeleteBody': {
+    ar: 'الحذف مش زي إلغاء الصلاحية: الحساب بيتشال خالص هو وعدّاده ومش بيرجع تاني. اللي محتاج توقفه بس، الغي صلاحيته.',
+    en: 'Deleting is not the same as revoking: the account goes with its counter and does not come back. If you only need it stopped, revoke it.',
+  },
+  'access.bulkAllowanceBody': {
+    ar: 'الرقم ده هو اللي كل حساب مختار هياخده. اللي استخدموه خلاص بيتحسب، والباقي بيتحسب من الرقم الجديد.',
+    en: 'This number is what every selected account gets. What they already used still counts, and the rest counts from the new number.',
+  },
+  'access.deleteFinal': {
+    ar: 'احذف نهائي',
+    en: 'Delete for good',
+  },
+  'access.leave': {
+    ar: 'سيبها',
+    en: 'Leave it',
+  },
+  'access.resetTitle': {
+    ar: 'تصفّر باسورد {email}؟',
+    en: 'Reset the password for {email}?',
+  },
+  'access.rowDeleteTitle': {
+    ar: 'تحذف {email} خالص؟',
+    en: 'Delete {email} for good?',
+  },
+  'access.rowRevokeTitle': {
+    ar: 'تلغي صلاحية {email}؟',
+    en: 'Revoke access for {email}?',
+  },
+  'access.resetBody': {
+    ar: 'كلمة المرور الحالية هتتشال، وأول ما يدخل بالإيميل ده هيتطلب منه يحدد كلمة مرور جديدة. المحاولات والصلاحية زي ما هما.',
+    en: 'The current password is removed, and the first sign-in with this email asks for a new one. The tries and the access stay as they are.',
+  },
+  'access.rowDeleteBody': {
+    ar: 'الحذف مش زي إلغاء الصلاحية: الحساب بيتشال هو وعدّاده ولينكات الباسورد بتاعته، ومش بيرجع تاني. لو محتاج توقفه بس، الغي صلاحيته.',
+    en: 'Deleting is not the same as revoking: the account goes with its counter and its password links, and does not come back. If you only need it stopped, revoke it.',
+  },
+  'access.rowRevokeBody': {
+    ar: 'الحساب مش هيقدر يدخل، بس بيفضل في القائمة بكاونتره وسجله، وتقدر ترجعه في أي وقت.',
+    en: 'The account cannot sign in, but it stays in the list with its counter and history, and you can bring it back at any time.',
+  },
+  'access.resetButton': {
+    ar: 'صفّر الباسورد',
+    en: 'Reset the password',
+  },
+  'access.newEmailTitle': {
+    ar: 'ضيف إيميل جديد',
+    en: 'Add a new email',
+  },
+  'access.addButton': {
+    ar: 'ضيف الإيميل',
+    en: 'Add the email',
+  },
+  'access.addHint': {
+    ar: 'عدد المحاولات اللي هيتدخل بيها الاستخراج، تقدر تزوّدها أو تقللها بعدين من القائمة.',
+    en: 'How many tries they get for extraction; you can raise or lower it later from the list.',
+  },
+  'access.cacheDeleted': {
+    ar: 'اتمسح. أول بناء للمصدر ده هيبقى بناء حقيقي.',
+    en: 'Removed. The next build of this source is a real build.',
+  },
+  'access.deleteFailed': {
+    ar: 'الحذف ماتمش.',
+    en: 'The delete did not go through.',
+  },
+  'access.cacheCleared': {
+    ar: 'الكاش اتفضى: {count} ملف. أول بناء لأي مصدر هيبقى بناء حقيقي.',
+    en: 'The cache was emptied: {count} files. The next build of any source is a real build.',
+  },
+  'access.clearFailed': {
+    ar: 'مسح الكاش مامشيش.',
+    en: 'Emptying the cache did not go through.',
+  },
+  'access.sampleRange': {
+    ar: 'عدد المنتجات في الجدول لازم يكون من {min} لـ {max}.',
+    en: 'The products in the table have to be between {min} and {max}.',
+  },
+  'access.settingsSaved': {
+    ar: 'اتحفظ.',
+    en: 'Saved.',
+  },
+  'access.settingsFailed': {
+    ar: 'الإعداد ماتحفظش.',
+    en: 'The setting was not saved.',
+  },
+  'access.bulkDeleted': {
+    ar: 'اتشال {count} حساب.',
+    en: '{count} accounts were removed.',
+  },
+  'access.bulkRevoked': {
+    ar: 'اتوقف {count} حساب. الحسابات لسه في القائمة.',
+    en: '{count} accounts were stopped. They stay in the list.',
+  },
+  'access.bulkAllowance': {
+    ar: 'الكاونتر اتحدد لـ {count} حساب.',
+    en: 'The counter was set for {count} accounts.',
+  },
+  'access.bulkFailed': {
+    ar: 'الإجراء ماتنفذش.',
+    en: 'The action did not go through.',
+  },
+  'access.accountsUnreadable': {
+    ar: 'مقدرتش أقرأ الحسابات.',
+    en: 'I could not read the accounts.',
+  },
+  'access.writeEmail': {
+    ar: 'اكتب الإيميل.',
+    en: 'Write the email.',
+  },
+  'access.emailAdded': {
+    ar: 'الإيميل اتضاف. أول دخول ليه هيحدد كلمة السر.',
+    en: 'The email was added. The first sign-in sets the password.',
+  },
+  'access.emailFailed': {
+    ar: 'الإيميل ماتضافش.',
+    en: 'The email was not added.',
+  },
+  'access.allowanceFailed': {
+    ar: 'الحد ماتحفظش.',
+    en: 'The limit was not saved.',
+  },
+  'access.accountDeleted': {
+    ar: 'الحساب اتشال خالص.',
+    en: 'The account was removed.',
+  },
+  'access.accountDeleteFailed': {
+    ar: 'الحساب ماتشالش.',
+    en: 'The account was not removed.',
+  },
+  'access.passwordCleared': {
+    ar: 'الباسورد اتشال. أول دخول جديد هيحدد واحد.',
+    en: 'The password was removed. The next sign-in sets one.',
+  },
+  'access.passwordClearFailed': {
+    ar: 'مقدرتش أشيل الباسورد.',
+    en: 'I could not remove the password.',
+  },
+  'access.revokedNote': {
+    ar: 'الصلاحية اتشالت.',
+    en: 'Access was revoked.',
+  },
+  'access.revokeFailed': {
+    ar: 'الصلاحية ماتشالتش.',
+    en: 'Access was not revoked.',
+  },
+  'access.reallowFailed': {
+    ar: 'الصلاحية ماترجعتش.',
+    en: 'Access was not restored.',
+  },
+  'access.counterInteger': {
+    ar: 'الكاونتر لازم يكون رقم صحيح.',
+    en: 'The counter has to be a whole number.',
+  },
+  'access.counterRange': {
+    ar: 'الكاونتر لازم يكون من صفر لـ {max}.',
+    en: 'The counter has to be between 0 and {max}.',
+  },
   'table.widerThanScreen': {
     ar: 'الجدول أوسع من الشاشة، اسحبه أفقيًا عشان تشوف باقي الأعمدة.',
     en: 'The table is wider than the screen; drag it sideways to see the rest of the columns.',

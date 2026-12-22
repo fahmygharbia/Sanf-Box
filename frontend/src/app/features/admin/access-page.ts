@@ -3,7 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 
 import { ALLOWANCE_RANGE, API_BASE } from '../../core/config';
-import { arabicDigits, dateOnly, latinDigits, stamp, megabytes, cacheReader } from '../../core/format';
+import { dateOnly, latinDigits, stamp, megabytes, cacheReader } from '../../core/format';
+import { LanguageService } from '../../core/language';
 
 type BulkAction = 'revoke' | 'delete' | 'allowance';
 import { AccountRow, ApiError } from '../../core/models';
@@ -23,9 +24,11 @@ import { DialogComponent } from '../../shared/dialog';
 export class AccessPage implements OnInit {
   private readonly http = inject(HttpClient);
 
+  /** The screen's words and digits come from the interface language, so one switch turns the whole page. */
+  protected readonly language = inject(LanguageService);
+
   protected readonly stamp = stamp;
   protected readonly dateOnly = dateOnly;
-  protected readonly arabicDigits = arabicDigits;
   protected readonly latinDigits = latinDigits;
   protected readonly rows = signal<AccountRow[]>([]);
   protected readonly note = signal('');
@@ -79,10 +82,10 @@ export class AccessPage implements OnInit {
   protected deleteCacheEntry(id: string): void {
     this.http.delete<{ deleted: string }>(`${API_BASE}/cache/${id}`).subscribe({
       next: () => {
-        this.cacheNote.set('اتمسح. أول بناء للمصدر ده هيبقى بناء حقيقي.');
+        this.cacheNote.set(this.language.t('access.cacheDeleted'));
         this.loadCache();
       },
-      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'الحذف ماتمش.'),
+      error: (error: { error?: ApiError }) => this.error.set(this.serverError(error?.error?.error, 'access.deleteFailed')),
     });
   }
 
@@ -95,12 +98,12 @@ export class AccessPage implements OnInit {
     this.http.delete<{ cleared: number }>(`${API_BASE}/cache`).subscribe({
       next: (answer) => {
         this.confirmClear.set(false);
-        this.cacheNote.set('الكاش اتفضى: ' + arabicDigits(answer.cleared) + ' ملف. أول بناء لأي مصدر هيبقى بناء حقيقي.');
+        this.cacheNote.set(this.language.t('access.cacheCleared', { count: answer.cleared }));
         this.loadCache();
       },
       error: (error: { error?: ApiError }) => {
         this.confirmClear.set(false);
-        this.error.set(error?.error?.error ?? 'مسح الكاش مامشيش.');
+        this.error.set(this.serverError(error?.error?.error, 'access.clearFailed'));
       },
     });
   }
@@ -165,7 +168,7 @@ export class AccessPage implements OnInit {
   protected setTableSampleSize(value: string): void {
     const typed = Number(latinDigits(value));
     if (!Number.isInteger(typed) || typed < 1 || typed > 500) {
-      this.error.set('عدد المنتجات في الجدول لازم يكون من ١ لـ ٥٠٠.');
+      this.error.set(this.language.t('access.sampleRange', { min: 1, max: 500 }));
       return;
     }
 
@@ -194,11 +197,22 @@ export class AccessPage implements OnInit {
           this.localOnly.set(saved.localOnly);
           this.geminiEnabled.set(saved.geminiEnabled);
           this.cloudflareEnabled.set(saved.cloudflareEnabled);
-          this.settingsNote.set('اتحفظ.');
+          this.settingsNote.set(this.language.t('access.settingsSaved'));
           this.error.set('');
         },
-        error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'الإعداد ماتحفظش.'),
+        error: (error: { error?: ApiError }) => this.error.set(this.serverError(error?.error?.error, 'access.settingsFailed')),
       });
+  }
+
+  /** A refusal the server sent: its own words in Arabic, the screen's own sentence in English. */
+  private serverError(error: string | undefined, fallbackKey: string): string {
+    return this.language.isArabic() && error ? error : this.language.t(fallbackKey);
+  }
+
+  /** How many rows are selected, counted in the language's own plural. */
+  protected selectedText(): string {
+    const count = this.selected().size;
+    return this.language.t(count === 1 ? 'access.selectedOne' : 'access.selected', { count });
   }
 
   /** The owner is never selectable, so no bulk action can ever be aimed at it. */
@@ -261,17 +275,20 @@ export class AccessPage implements OnInit {
           this.bulk.set(null);
           this.selected.set(new Set<string>());
           this.note.set(
-            pending.action === 'delete'
-              ? 'اتشال ' + arabicDigits(result.applied) + ' حساب.'
-              : pending.action === 'revoke'
-                ? 'اتوقف ' + arabicDigits(result.applied) + ' حساب. الحسابات لسه في القائمة.'
-                : 'الكاونتر اتحدد لـ ' + arabicDigits(result.applied) + ' حساب.',
+            this.language.t(
+              pending.action === 'delete'
+                ? 'access.bulkDeleted'
+                : pending.action === 'revoke'
+                  ? 'access.bulkRevoked'
+                  : 'access.bulkAllowance',
+              { count: result.applied },
+            ),
           );
           this.load();
         },
         error: (error: { error?: ApiError }) => {
           this.bulk.set(null);
-          this.error.set(error?.error?.error ?? 'الإجراء ماتنفذش.');
+          this.error.set(this.serverError(error?.error?.error, 'access.bulkFailed'));
         },
       });
   }
@@ -279,7 +296,7 @@ export class AccessPage implements OnInit {
   protected load(): void {
     this.http.get<AccountRow[]>(`${API_BASE}/accounts`).subscribe({
       next: (rows) => this.rows.set(rows),
-      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'مقدرتش أقرأ الحسابات.'),
+      error: (error: { error?: ApiError }) => this.error.set(this.serverError(error?.error?.error, 'access.accountsUnreadable')),
     });
   }
 
@@ -303,7 +320,7 @@ export class AccessPage implements OnInit {
   protected add(): void {
     const email = this.draftEmail().trim();
     if (!email) {
-      this.error.set('اكتب الإيميل.');
+      this.error.set(this.language.t('access.writeEmail'));
       return;
     }
 
@@ -312,17 +329,17 @@ export class AccessPage implements OnInit {
       .subscribe({
         next: () => {
           this.modalOpen.set(false);
-          this.note.set('الإيميل اتضاف. أول دخول ليه هيحدد كلمة السر.');
+          this.note.set(this.language.t('access.emailAdded'));
           this.load();
         },
-        error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'الإيميل ماتضافش.'),
+        error: (error: { error?: ApiError }) => this.error.set(this.serverError(error?.error?.error, 'access.emailFailed')),
       });
   }
 
   protected setAllowance(row: AccountRow, allowance: number): void {
     this.http.put(`${API_BASE}/accounts/${row.id}/allowance`, { allowance }).subscribe({
       next: () => this.load(),
-      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'الحد ماتحفظش.'),
+      error: (error: { error?: ApiError }) => this.error.set(this.serverError(error?.error?.error, 'access.allowanceFailed')),
     });
   }
 
@@ -357,7 +374,7 @@ export class AccessPage implements OnInit {
   protected remove(row: AccountRow): void {
     this.http.delete(`${API_BASE}/accounts/${row.id}`).subscribe({
       next: () => {
-        this.note.set('الحساب اتشال خالص.');
+        this.note.set(this.language.t('access.accountDeleted'));
         this.selected.update((current) => {
           const next = new Set(current);
           next.delete(row.id);
@@ -365,17 +382,17 @@ export class AccessPage implements OnInit {
         });
         this.load();
       },
-      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'الحساب ماتشالش.'),
+      error: (error: { error?: ApiError }) => this.error.set(this.serverError(error?.error?.error, 'access.accountDeleteFailed')),
     });
   }
 
   protected resetPassword(row: AccountRow): void {
     this.http.post(`${API_BASE}/accounts/${row.id}/reset-password`, {}).subscribe({
       next: () => {
-        this.note.set('الباسورد اتشال. أول دخول جديد هيحدد واحد.');
+        this.note.set(this.language.t('access.passwordCleared'));
         this.load();
       },
-      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'مقدرتش أشيل الباسورد.'),
+      error: (error: { error?: ApiError }) => this.error.set(this.serverError(error?.error?.error, 'access.passwordClearFailed')),
     });
   }
 
@@ -383,28 +400,28 @@ export class AccessPage implements OnInit {
   protected revoke(row: AccountRow): void {
     this.http.post(`${API_BASE}/accounts/${row.id}/revoke`, {}).subscribe({
       next: () => {
-        this.note.set('الصلاحية اتشالت.');
+        this.note.set(this.language.t('access.revokedNote'));
         this.load();
       },
-      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'الصلاحية ماتشالتش.'),
+      error: (error: { error?: ApiError }) => this.error.set(this.serverError(error?.error?.error, 'access.revokeFailed')),
     });
   }
 
   protected reallow(row: AccountRow): void {
     this.http.post(`${API_BASE}/accounts/${row.id}/reallow`, {}).subscribe({
       next: () => this.load(),
-      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'الصلاحية ماترجعتش.'),
+      error: (error: { error?: ApiError }) => this.error.set(this.serverError(error?.error?.error, 'access.reallowFailed')),
     });
   }
 
   /** The one rule for the counter, shared with the bulk dialog: a whole number in the range, or a message. */
   private refusalFor(allowance: number): string | null {
     if (!Number.isFinite(allowance) || !Number.isInteger(allowance)) {
-      return 'الكاونتر لازم يكون رقم صحيح.';
+      return this.language.t('access.counterInteger');
     }
 
     if (allowance < ALLOWANCE_RANGE.min || allowance > ALLOWANCE_RANGE.max) {
-      return 'الكاونتر لازم يكون من صفر لـ ' + arabicDigits(ALLOWANCE_RANGE.max) + '.';
+      return this.language.t('access.counterRange', { max: ALLOWANCE_RANGE.max });
     }
 
     return null;

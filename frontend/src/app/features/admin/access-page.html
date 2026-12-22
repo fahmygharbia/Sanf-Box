@@ -1,20 +1,18 @@
 <section class="card">
-  <h1>الصلاحيات</h1>
+  <h1>{{ language.t('access.title') }}</h1>
   <p class="hint">
-    اللي في القائمة دي بس هو اللي بيدخل. مفيش تسجيل، والأدمن هو اللي بيضيف الإيميل ويشيله، ويحدد لكل واحد
-    كام محاولة بيبي. لو المحاولات خلصت، الاستخراج بيتوقف لحد ما تزوّدها. ولو حد نسي الباسورد، تفضّره من هنا
-    من غير إيميل — وبعدها بيعمل باسورد جديد أول ما يدخل.
+    {{ language.t('access.intro') }}
   </p>
   <div class="settings-block">
     <label class="sample-setting">
-      <span class="muted">عدد المنتجات اللي جدول النتائج بيعرضها (عيّنة — الملف بياخد كل المنتجات)</span>
+      <span class="muted">{{ language.t('access.sampleLabel') }}</span>
       <input
         type="text"
         inputmode="numeric"
-        [value]="arabicDigits(tableSampleSize())"
+        [value]="language.number(tableSampleSize())"
         (change)="setTableSampleSize($any($event.target).value)"
       />
-      <span class="muted">الجدول بيعرض {{ arabicDigits(tableSampleSize()) }} منتج، والملف بياخد كل المنتجات.</span>
+      <span class="muted">{{ language.t('access.sampleShows', { count: tableSampleSize() }) }}</span>
       @if (settingsNote()) {
         <span class="muted">{{ settingsNote() }}</span>
       }
@@ -27,8 +25,8 @@
       (change)="setCountEmptySearches($any($event.target).checked)"
     />
     <span>
-      البحث اللي مارجعش ولا منتج يتحسب من المحاولات
-      <span class="muted">({{ countEmptySearches() ? 'بيتحسب دلوقتي' : 'مش بيتحسب دلوقتي' }})</span>
+      {{ language.t('access.emptySearches') }}
+      <span class="muted">({{ countEmptySearches() ? language.t('access.countingOn') : language.t('access.countingOff') }})</span>
     </span>
   </label>
   <label class="switch-line">
@@ -38,8 +36,8 @@
       (change)="setLocalOnly($any($event.target).checked)"
     />
     <span>
-      من غير أي مزود — قراءة محلية بس
-      <span class="muted">({{ localOnly() ? 'البناء مش بيستخدم أي API' : 'البناء ممكن يستخدم مزود' }})</span>
+      {{ language.t('access.localOnly') }}
+      <span class="muted">({{ localOnly() ? language.t('access.localOnlyOn') : language.t('access.localOnlyOff') }})</span>
     </span>
   </label>
 
@@ -50,7 +48,7 @@
       [disabled]="localOnly()"
       (change)="setProviderEnabled('gemini', $any($event.target).checked)"
     />
-    <span>Gemini <span class="muted">({{ geminiEnabled() ? 'شغال' : 'مقفول' }})</span></span>
+    <span>Gemini <span class="muted">({{ geminiEnabled() ? language.t('access.running') : language.t('access.off') }})</span></span>
   </label>
 
   <label class="switch-line">
@@ -60,31 +58,30 @@
       [disabled]="localOnly()"
       (change)="setProviderEnabled('cloudflare', $any($event.target).checked)"
     />
-    <span>Cloudflare <span class="muted">({{ cloudflareEnabled() ? 'شغال' : 'مقفول' }})</span></span>
+    <span>Cloudflare <span class="muted">({{ cloudflareEnabled() ? language.t('access.running') : language.t('access.off') }})</span></span>
   </label>
   </div>
 
   <div class="cache-block">
-    <h2>الكاش</h2>
+    <h2>{{ language.t('access.cacheTitle') }}</h2>
     <p class="hint">
-      الباكات المحفوظة من آخر بناء لكل مصدر. لو المصدر مفيش فيه جديد، البناء بيرجّع الملف المحفوظ بدل ما
-      ينزّل تاني. حذف أي صف معناه إن أول بناء للمصدر ده هيبقى بناء حقيقي من الأول.
+      {{ language.t('access.cacheIntro') }}
     </p>
     @if (cacheNote()) {
       <p class="muted">{{ cacheNote() }}</p>
     }
     @if (cacheRows().length === 0) {
-      <p class="muted">مفيش حاجة محفوظة في الكاش دلوقتي.</p>
+      <p class="muted">{{ language.t('access.cacheEmpty') }}</p>
     } @else {
       <app-table-wrap>
         <table class="pack-table cards-table">
           <thead>
             <tr>
-              <th>المصدر</th>
-              <th>اتعمل امتى</th>
-              <th>اللي قراه</th>
-              <th>منتجات</th>
-              <th>الحجم</th>
+              <th>{{ language.t('access.colSource') }}</th>
+              <th>{{ language.t('access.colBuilt') }}</th>
+              <th>{{ language.t('access.colReader') }}</th>
+              <th>{{ language.t('access.colProducts') }}</th>
+              <th>{{ language.t('access.colSize') }}</th>
               <th></th>
             </tr>
           </thead>
@@ -93,13 +90,13 @@
               <tr>
                 <!-- A handle or a URL is Latin text in a right-to-left table: without its own direction the bidi algorithm moves the
                      punctuation to the wrong end of the run, so a URL can read as if it ended somewhere it does not. -->
-                <td dir="ltr" class="source-cell" data-label="المصدر">{{ row.source }}</td>
-                <td class="stamp" data-label="اتعمل امتى">{{ cacheDate(row.builtAt) }}</td>
-                <td data-label="اللي قراه">{{ cacheReader(row.reader) }}</td>
-                <td data-label="منتجات">{{ arabicDigits(row.products) }}</td>
-                <td data-label="الحجم">{{ cacheSize(row.bytes) }}</td>
-                <td data-label="إجراءات">
-                  <button class="ghost" type="button" (click)="deleteCacheEntry(row.id)">احذف</button>
+                <td dir="ltr" class="source-cell" [attr.data-label]="language.t('access.colSource')">{{ row.source }}</td>
+                <td class="stamp" [attr.data-label]="language.t('access.colBuilt')">{{ cacheDate(row.builtAt) }}</td>
+                <td [attr.data-label]="language.t('access.colReader')">{{ cacheReader(row.reader) }}</td>
+                <td [attr.data-label]="language.t('access.colProducts')">{{ language.number(row.products) }}</td>
+                <td [attr.data-label]="language.t('access.colSize')">{{ cacheSize(row.bytes) }}</td>
+                <td [attr.data-label]="language.t('access.colActions')">
+                  <button class="ghost" type="button" (click)="deleteCacheEntry(row.id)">{{ language.t('access.delete') }}</button>
                 </td>
               </tr>
             }
@@ -107,7 +104,7 @@
         </table>
       </app-table-wrap>
       <button class="ghost danger" type="button" (click)="clearCache()">
-        {{ confirmClear() ? 'متأكد؟ اضغط تاني وده هيفضي الكاش كله' : 'امسح الكاش كله' }}
+        {{ confirmClear() ? language.t('access.clearConfirm') : language.t('access.clearAll') }}
       </button>
     }
   </div>
@@ -115,98 +112,98 @@
 
   @if (selected().size > 0) {
     <div class="selection-bar">
-      <strong>{{ arabicDigits(selected().size) }} مختارين</strong>
-      <button class="ghost" type="button" (click)="askBulk('revoke')">الغي الصلاحية</button>
-      <button class="ghost" type="button" (click)="askBulk('delete')">احذف</button>
-      <span class="muted counter-label">كاونتر موحد</span>
+      <strong>{{ selectedText() }}</strong>
+      <button class="ghost" type="button" (click)="askBulk('revoke')">{{ language.t('access.revoke') }}</button>
+      <button class="ghost" type="button" (click)="askBulk('delete')">{{ language.t('access.delete') }}</button>
+      <span class="muted counter-label">{{ language.t('access.counterLabel') }}</span>
       <input
         class="counter-input"
         type="text"
         inputmode="numeric"
-        [value]="arabicDigits(counterDraft())"
+        [value]="language.number(counterDraft())"
         (input)="counterDraft.set(latinDigits($any($event.target).value))"
       />
-      <button class="primary" type="button" (click)="askBulk('allowance')">طبّق</button>
+      <button class="primary" type="button" (click)="askBulk('allowance')">{{ language.t('access.apply') }}</button>
     </div>
   }
 
-  <h2>الإيميلات المسموحة</h2>
+  <h2>{{ language.t('access.emailsTitle') }}</h2>
   <div class="actions">
-    <button class="primary" type="button" (click)="openModal()">ضيف إيميل</button>
+    <button class="primary" type="button" (click)="openModal()">{{ language.t('access.addEmail') }}</button>
   </div>
 
   @if (rows().length === 0) {
-    <p class="hint empty">مفيش إيميلات مسموحة لسه. أول إيميل تضيفه هو اللي هيدخل.</p>
+    <p class="hint empty">{{ language.t('access.noEmails') }}</p>
   } @else {
     <app-table-wrap>
       <table class="access-table cards-table">
         <thead>
           <tr>
             <th class="select-col">
-              <input type="checkbox" aria-label="اختار الكل" [checked]="allSelected()" (change)="toggleAll()" />
+              <input type="checkbox" [attr.aria-label]="language.t('access.selectAll')" [checked]="allSelected()" (change)="toggleAll()" />
             </th>
-            <th>البريد</th>
-            <th>الحالة</th>
-            <th>المحاولات</th>
-            <th>اتضاف</th>
-            <th>إجراءات</th>
+            <th>{{ language.t('access.colEmail') }}</th>
+            <th>{{ language.t('access.colState') }}</th>
+            <th>{{ language.t('access.colAttempts') }}</th>
+            <th>{{ language.t('access.colAdded') }}</th>
+            <th>{{ language.t('access.colActions') }}</th>
           </tr>
         </thead>
         <tbody>
           @for (row of rows(); track row.id) {
             <tr [class.picked]="selected().has(row.id)">
-              <td class="select-col" data-label="اختيار">
+              <td class="select-col" [attr.data-label]="language.t('access.colSelect')">
                 <input
                   type="checkbox"
-                  [attr.aria-label]="'اختار ' + row.email"
+                  [attr.aria-label]="language.t('access.selectRow', { email: row.email })"
                   [checked]="selected().has(row.id)"
                   [disabled]="row.role === 'Owner'"
                   (change)="toggle(row)"
                 />
               </td>
-              <td data-label="البريد">
+              <td [attr.data-label]="language.t('access.colEmail')">
                 <div>{{ row.email }}</div>
                 @if (!row.hasPassword) {
-                  <span class="chip">لسه ماعملش باسورد</span>
+                  <span class="chip">{{ language.t('access.noPassword') }}</span>
                 } @else if (row.lastSignInAt) {
-                  <span class="muted stamp">آخر دخول {{ stamp(row.lastSignInAt) }}</span>
+                  <span class="muted stamp">{{ language.t('access.lastSignIn', { date: stamp(row.lastSignInAt) }) }}</span>
                 }
               </td>
-              <td data-label="الحالة">
-                <span class="status" [class.off]="!row.isActive">{{ row.isActive ? 'مسموح' : 'ملغي' }}</span>
+              <td [attr.data-label]="language.t('access.colState')">
+                <span class="status" [class.off]="!row.isActive">{{ row.isActive ? language.t('access.allowed') : language.t('access.revoked') }}</span>
               </td>
-              <td data-label="المحاولات">
+              <td [attr.data-label]="language.t('access.colAttempts')">
                 <div class="attempts">
                 <!-- The count comes first and "من" after it, so the cell reads "١٢ من ٤٠" and not "من ١٢ ٤٠": the preposition belongs between
                      the number used and the limit, and with it in front the phrase says "from twelve forty". The owner's row says the same
                      sentence in words rather than a chip whose two words sat against each other. -->
-                <span class="muted">{{ arabicDigits(row.used) }} من</span>
+                <span class="muted">{{ language.t('access.usedOf', { used: row.used }) }}</span>
                 @if (row.role === 'Owner') {
-                  <span class="muted">غير حد</span>
+                  <span class="muted">{{ language.t('access.unlimited') }}</span>
                 } @else {
                   <input
                     type="text"
                     inputmode="numeric"
-                    [value]="arabicDigits(row.allowance)"
+                    [value]="language.number(row.allowance)"
                     (change)="onAllowanceInput(row, $any($event.target).value)"
-                    [attr.aria-label]="'محاولات ' + row.email"
+                    [attr.aria-label]="language.t('access.allowanceAria', { email: row.email })"
                   />
                 }
                 </div>
               </td>
-              <td class="muted" data-label="اتضاف">{{ row.createdAt ? 'اتضاف ' + dateOnly(row.createdAt) : '—' }}</td>
-              <td data-label="إجراءات">
+              <td class="muted" [attr.data-label]="language.t('access.colAdded')">{{ row.createdAt ? language.t('access.addedOn', { date: dateOnly(row.createdAt) }) : '—' }}</td>
+              <td [attr.data-label]="language.t('access.colActions')">
                 <div class="actions cell-actions">
                 @if (row.role === 'Owner') {
-                  <span class="ghost-static">مالك الحساب</span>
+                  <span class="ghost-static">{{ language.t('access.ownerRow') }}</span>
                 } @else {
-                  <button class="ghost" type="button" (click)="askRow('reset', row)">باسورد جديد</button>
+                  <button class="ghost" type="button" (click)="askRow('reset', row)">{{ language.t('access.newPassword') }}</button>
                   @if (row.isActive) {
-                    <button class="ghost" type="button" (click)="askRow('revoke', row)">الغي الصلاحية</button>
+                    <button class="ghost" type="button" (click)="askRow('revoke', row)">{{ language.t('access.revoke') }}</button>
                   } @else {
-                    <button class="ghost" type="button" (click)="reallow(row)">ارجع الصلاحية</button>
+                    <button class="ghost" type="button" (click)="reallow(row)">{{ language.t('access.reallow') }}</button>
                   }
-                  <button class="ghost danger-text" type="button" (click)="askRow('delete', row)">احذف</button>
+                  <button class="ghost danger-text" type="button" (click)="askRow('delete', row)">{{ language.t('access.delete') }}</button>
                 }
                 </div>
               </td>
@@ -244,32 +241,32 @@
       </span>
       <h2>
         @if (pending.action === 'revoke') {
-          توقف {{ arabicDigits(pending.count) }} حسابات؟
+          {{ language.t('access.bulkRevokeTitle', { count: pending.count }) }}
         } @else if (pending.action === 'delete') {
-          تحذف {{ arabicDigits(pending.count) }} حسابات؟
+          {{ language.t('access.bulkDeleteTitle', { count: pending.count }) }}
         } @else {
-          تحدد كاونتر {{ arabicDigits(pending.count) }} حسابات؟
+          {{ language.t('access.bulkAllowanceTitle', { count: pending.count }) }}
         }
       </h2>
       @if (pending.action === 'allowance') {
         <div class="counter-inline">
-          <span>عدد المحاولات</span>
+          <span>{{ language.t('access.allowanceCount') }}</span>
           <input
             class="counter-input"
             type="text"
             inputmode="numeric"
-            [value]="arabicDigits(counterDraft())"
+            [value]="language.number(counterDraft())"
             (input)="counterDraft.set(latinDigits($any($event.target).value))"
           />
         </div>
       }
       <p class="hint">
         @if (pending.action === 'revoke') {
-          الحسابات دي مش هتقدر تدخل، بس بتفضل في القائمة بكاونترها وسجلها، وتقدر ترجعها في أي وقت.
+          {{ language.t('access.bulkRevokeBody') }}
         } @else if (pending.action === 'delete') {
-          الحذف مش زي إلغاء الصلاحية: الحساب بيتشال خالص هو وعدّاده ومش بيرجع تاني. اللي محتاج توقفه بس، الغي صلاحيته.
+          {{ language.t('access.bulkDeleteBody') }}
         } @else {
-          الرقم ده هو اللي كل حساب مختار هياخده. اللي استخدموه خلاص بيتحسب، والباقي بيتحسب من الرقم الجديد.
+          {{ language.t('access.bulkAllowanceBody') }}
         }
       </p>
       <div class="modal-actions">
@@ -280,14 +277,14 @@
           (click)="runBulk()"
         >
           @if (pending.action === 'revoke') {
-            الغي الصلاحية
+            {{ language.t('access.revoke') }}
           } @else if (pending.action === 'delete') {
-            احذف نهائي
+            {{ language.t('access.deleteFinal') }}
           } @else {
-            طبّق
+            {{ language.t('access.apply') }}
           }
         </button>
-        <button class="ghost" type="button" (click)="cancelBulk()">سيبها</button>
+        <button class="ghost" type="button" (click)="cancelBulk()">{{ language.t('access.leave') }}</button>
       </div>
   </sb-dialog>
 }
@@ -309,33 +306,31 @@
       </span>
       <h2>
         @if (pending.action === 'reset') {
-          تصفّر باسورد {{ pending.row.email }}؟
+          {{ language.t('access.resetTitle', { email: pending.row.email }) }}
         } @else if (pending.action === 'delete') {
-          تحذف {{ pending.row.email }} خالص؟
+          {{ language.t('access.rowDeleteTitle', { email: pending.row.email }) }}
         } @else {
-          تلغي صلاحية {{ pending.row.email }}؟
+          {{ language.t('access.rowRevokeTitle', { email: pending.row.email }) }}
         }
       </h2>
       <p class="hint">
         @if (pending.action === 'reset') {
-          كلمة المرور الحالية هتتشال، وأول ما يدخل بالإيميل ده هيتطلب منه يحدد كلمة مرور جديدة. المحاولات
-          والصلاحية زي ما هما.
+          {{ language.t('access.resetBody') }}
         } @else if (pending.action === 'delete') {
-          الحذف مش زي إلغاء الصلاحية: الحساب بيتشال هو وعدّاده ولينكات الباسورد بتاعته، ومش بيرجع تاني. لو
-          محتاج توقفه بس، الغي صلاحيته.
+          {{ language.t('access.rowDeleteBody') }}
         } @else {
-          الحساب مش هيقدر يدخل، بس بيفضل في القائمة بكاونتره وسجله، وتقدر ترجعه في أي وقت.
+          {{ language.t('access.rowRevokeBody') }}
         }
       </p>
       <div class="modal-actions">
         @if (pending.action === 'reset') {
-          <button class="primary" type="button" (click)="runRow()">صفّر الباسورد</button>
+          <button class="primary" type="button" (click)="runRow()">{{ language.t('access.resetButton') }}</button>
         } @else if (pending.action === 'delete') {
-          <button class="danger" type="button" (click)="runRow()">احذف نهائي</button>
+          <button class="danger" type="button" (click)="runRow()">{{ language.t('access.deleteFinal') }}</button>
         } @else {
-          <button class="primary" type="button" (click)="runRow()">الغي الصلاحية</button>
+          <button class="primary" type="button" (click)="runRow()">{{ language.t('access.revoke') }}</button>
         }
-        <button class="ghost" type="button" (click)="cancelRow()">سيبها</button>
+        <button class="ghost" type="button" (click)="cancelRow()">{{ language.t('access.leave') }}</button>
       </div>
   </sb-dialog>
 }
@@ -348,10 +343,10 @@
           <path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6" />
         </svg>
       </span>
-      <h2>ضيف إيميل جديد</h2>
+      <h2>{{ language.t('access.newEmailTitle') }}</h2>
 
       <label>
-        <span>البريد</span>
+        <span>{{ language.t('access.colEmail') }}</span>
         <input
           type="email"
           name="newEmail"
@@ -363,20 +358,20 @@
       </label>
 
       <label>
-        <span>المحاولات</span>
+        <span>{{ language.t('access.colAttempts') }}</span>
         <input
           type="text"
           inputmode="numeric"
           name="allowance"
-          [value]="arabicDigits(draftAllowance())"
+          [value]="language.number(draftAllowance())"
           (input)="onDraftAllowance($any($event.target).value)"
         />
       </label>
-      <p class="hint">عدد المحاولات اللي هيتدخل بيها الاستخراج، تقدر تزوّدها أو تقللها بعدين من القائمة.</p>
+      <p class="hint">{{ language.t('access.addHint') }}</p>
 
       <div class="modal-actions">
-        <button class="primary" type="button" (click)="add()">ضيف الإيميل</button>
-        <button class="ghost" type="button" (click)="closeModal()">سيبها</button>
+        <button class="primary" type="button" (click)="add()">{{ language.t('access.addButton') }}</button>
+        <button class="ghost" type="button" (click)="closeModal()">{{ language.t('access.leave') }}</button>
       </div>
   </sb-dialog>
 }
