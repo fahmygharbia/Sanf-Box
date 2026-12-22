@@ -1,9 +1,9 @@
 <section class="card settings-page">
-  <h1>الإعدادات</h1>
-  <p class="hint">اللي هنا هو اللي البناء بيمشي عليه، مش اقتراح. الحفظ بيمسك الصف كله مرة واحدة.</p>
+  <h1>{{ language.t('settings.title') }}</h1>
+  <p class="hint">{{ language.t('settings.intro') }}</p>
 
   @if (loading()) {
-    <p class="hint">بنقرا الإعدادات…</p>
+    <p class="hint">{{ language.t('settings.reading') }}</p>
   } @else {
     @if (error()) {
       <p class="hint warn-text" role="alert">{{ error() }}</p>
@@ -12,15 +12,15 @@
       <p class="hint ok-text">{{ notice() }}</p>
     }
 
-    <h2>مين بيقرا</h2>
+    <h2>{{ language.t('settings.whoReads') }}</h2>
     <p class="hint">
-      القراءة المحلية بتشتغل دايمًا. لو «محلي بس» شغال، مفيش مزود بيتنادى مهما كان مفتوح - القرار ده بيكسب على أي مفتاح.
+      {{ language.t('settings.readersHint') }}
     </p>
 
     <div class="settings-switches">
       <label class="switch">
         <input type="checkbox" [checked]="localOnly()" (change)="localOnly.set($any($event.target).checked)" />
-        <span>قراءة محلية بس</span>
+        <span>{{ language.t('settings.localOnly') }}</span>
       </label>
       <label class="switch" [class.off]="localOnly()">
         <input type="checkbox" [checked]="gemini()" [disabled]="localOnly()" (change)="gemini.set($any($event.target).checked)" />
@@ -33,36 +33,35 @@
     </div>
 
     @if (localOnly()) {
-      <p class="hint">«محلي بس» شغال، فالمزودين مش هيتنادوا حتى لو مفتوحين.</p>
+      <p class="hint">{{ language.t('settings.localOnlyOn') }}</p>
     }
 
-    <h2>الحدود</h2>
+    <h2>{{ language.t('settings.limits') }}</h2>
     <div class="import-grid">
       <label>
-        <span>عدد المنتجات في الجدول</span>
+        <span>{{ language.t('settings.sampleSize') }}</span>
         <input
           type="text"
           inputmode="numeric"
-          [value]="sampleSize() === null ? '' : arabicDigits(sampleSize()!)"
+          [value]="sampleSize() === null ? '' : language.number(sampleSize()!)"
           (input)="setSampleSize($any($event.target).value)"
         />
-        @if (view(); as view) {
-          <span class="hint">{{ rangeText(view.sampleSizeRange.min, view.sampleSizeRange.max) }}.</span>
+        @if (view()?.sampleSizeRange; as range) {
+          <span class="hint">{{ rangeText(range.min, range.max) }}.</span>
         }
       </label>
       <label>
-        <span>مدة الكاش بالساعات</span>
+        <span>{{ language.t('settings.cacheHours') }}</span>
         <input
           type="text"
           inputmode="numeric"
-          [value]="cacheHours() === null ? '' : arabicDigits(cacheHours()!)"
+          [value]="cacheHours() === null ? '' : language.number(cacheHours()!)"
           (input)="setCacheHours($any($event.target).value)"
-          placeholder="سيبه فاضي للافتراضي"
+          [placeholder]="language.t('settings.cachePlaceholder')"
         />
-        @if (view(); as view) {
+        @if (view()?.cacheHoursRange; as range) {
           <span class="hint">
-            {{ rangeText(view.cacheHoursRange.min, view.cacheHoursRange.max) }}. فاضي يعني الافتراضي:
-            {{ arabicDigits(view.supplierCacheHoursDefault) }} ساعة.
+            {{ language.t('settings.cacheHint', { range: rangeText(range.min, range.max), default: hoursText(view()?.supplierCacheHoursDefault ?? 0) }) }}
           </span>
         }
       </label>
@@ -71,13 +70,13 @@
     <div class="settings-switches">
       <label class="switch">
         <input type="checkbox" [checked]="countEmptySearches()" (change)="countEmptySearches.set($any($event.target).checked)" />
-        <span>البحث الفاضي بيتحسب من الاستخدام</span>
+        <span>{{ language.t('settings.countEmpty') }}</span>
       </label>
     </div>
 
     <div class="actions">
       <button class="primary" type="button" (click)="save()" [disabled]="saving()">
-        {{ saving() ? 'بنحفظ…' : 'احفظ' }}
+        {{ saving() ? language.t('settings.saving') : language.t('settings.save') }}
       </button>
     </div>
   }

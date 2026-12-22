@@ -178,4 +178,6 @@ export const megabytes = (bytes: number | null | undefined): string => {
 /** A range as this product prints one: two Arabic-Indic numbers and the words between them. A range written by hand is a range that
  *  disagrees with the API the day the API's limits change, which is what happened on two screens at once. */
 export const rangeText = (min: number | null | undefined, max: number | null | undefined): string =>
-  `من ${arabicDigits(min ?? 0)} إلى ${arabicDigits(max ?? 0)}`;
+  interfaceLanguage === 'en'
+    ? `from ${min ?? 0} to ${max ?? 0}`
+    : `من ${arabicDigits(min ?? 0)} إلى ${arabicDigits(max ?? 0)}`;

@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { arabicDigits, rangeText, latinDigits } from '../../core/format';
+import { rangeText, latinDigits } from '../../core/format';
+import { LanguageService } from '../../core/language';
 import { ApiError } from '../../core/models';
 import { SettingsApi, SettingsBody, SettingsView } from '../../core/settings';
 
@@ -21,7 +22,8 @@ import { SettingsApi, SettingsBody, SettingsView } from '../../core/settings';
 export class SettingsPage implements OnInit {
   private readonly api = inject(SettingsApi);
 
-  protected readonly arabicDigits = arabicDigits;
+  /** The screen's words and digits come from the interface language, so one switch turns the whole page. */
+  protected readonly language = inject(LanguageService);
   protected readonly view = signal<SettingsView | null>(null);
 
   /**
@@ -39,6 +41,16 @@ export class SettingsPage implements OnInit {
     this.cacheHours.set(latin === '' ? null : Number(latin));
   }
   protected readonly rangeText = rangeText;
+
+  /** An hour count in the language's own plural. */
+  protected hoursText(count: number): string {
+    return this.language.t(count === 1 ? 'cache.hoursOne' : 'cache.hoursMany', { count });
+  }
+
+  /** A refusal the server sent: its own words in Arabic, the screen's own sentence in English. */
+  private serverError(error: string | undefined, fallbackKey: string): string {
+    return this.language.isArabic() && error ? error : this.language.t(fallbackKey);
+  }
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
   protected readonly error = signal('');
@@ -69,7 +81,7 @@ export class SettingsPage implements OnInit {
         this.loading.set(false);
       },
       error: (failure: { error?: ApiError }) => {
-        this.error.set(failure?.error?.error ?? 'مقدرتش أقرا الإعدادات.');
+        this.error.set(this.serverError(failure?.error?.error, 'settings.readFailed'));
         this.loading.set(false);
       },
     });
@@ -92,13 +104,13 @@ export class SettingsPage implements OnInit {
 
     this.api.save(body).subscribe({
       next: () => {
-        this.notice.set('اتحفظت الإعدادات.');
+        this.notice.set(this.language.t('settings.saved'));
         this.saving.set(false);
         // Read back, so the numbers on the screen are the ones the server now holds rather than the ones typed.
         this.load();
       },
       error: (failure: { error?: ApiError }) => {
-        this.error.set(failure?.error?.error ?? 'الإعدادات مش اتحفظت.');
+        this.error.set(this.serverError(failure?.error?.error, 'settings.saveFailed'));
         this.saving.set(false);
       },
     });

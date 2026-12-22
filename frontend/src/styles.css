@@ -1663,7 +1663,9 @@ select {
 /* A name needs the row; a SKU, a price and a count do not. Eight stacked fields made the page a screen and a half tall. */
 .import-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  /* Wide enough for a placeholder to be read: at 150px two columns fit a phone and each one clipped its own text, which is how
+     "Leave it empty for the default" arrived cut in half. A column that cannot hold its longest word takes the whole row instead. */
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 10px 12px;
 }
 

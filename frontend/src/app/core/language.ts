@@ -1662,6 +1662,78 @@ const STRINGS: Record<string, { ar: string; en: string }> = {
     ar: 'الكاونتر لازم يكون من صفر لـ {max}.',
     en: 'The counter has to be between 0 and {max}.',
   },
+  'settings.title': {
+    ar: 'الإعدادات',
+    en: 'Settings',
+  },
+  'settings.intro': {
+    ar: 'اللي هنا هو اللي البناء بيمشي عليه، مش اقتراح. الحفظ بيمسك الصف كله مرة واحدة.',
+    en: 'What is here is what a build follows, not a suggestion. Saving takes the whole row at once.',
+  },
+  'settings.reading': {
+    ar: 'بنقرا الإعدادات…',
+    en: 'Reading the settings…',
+  },
+  'settings.whoReads': {
+    ar: 'مين بيقرا',
+    en: 'Who reads',
+  },
+  'settings.readersHint': {
+    ar: 'القراءة المحلية بتشتغل دايمًا. لو «محلي بس» شغال، مفيش مزود بيتنادى مهما كان مفتوح - القرار ده بيكسب على أي مفتاح.',
+    en: 'The local reader always runs. If «local only» is on, no provider is called however open it is - that decision wins over any key.',
+  },
+  'settings.localOnly': {
+    ar: 'قراءة محلية بس',
+    en: 'The local reader only',
+  },
+  'settings.localOnlyOn': {
+    ar: '«محلي بس» شغال، فالمزودين مش هيتنادوا حتى لو مفتوحين.',
+    en: '«Local only» is on, so the providers are not called even when they are open.',
+  },
+  'settings.limits': {
+    ar: 'الحدود',
+    en: 'Limits',
+  },
+  'settings.sampleSize': {
+    ar: 'عدد المنتجات في الجدول',
+    en: 'Products in the table',
+  },
+  'settings.cacheHours': {
+    ar: 'مدة الكاش بالساعات',
+    en: 'Cache duration in hours',
+  },
+  'settings.cachePlaceholder': {
+    ar: 'سيبه فاضي للافتراضي',
+    en: 'Leave it empty for the default',
+  },
+  'settings.cacheHint': {
+    ar: '{range}. فاضي يعني الافتراضي: {default} ساعة.',
+    en: '{range}. Empty means the default: {default}.',
+  },
+  'settings.countEmpty': {
+    ar: 'البحث الفاضي بيتحسب من الاستخدام',
+    en: 'An empty search counts against usage',
+  },
+  'settings.saving': {
+    ar: 'بنحفظ…',
+    en: 'Saving…',
+  },
+  'settings.save': {
+    ar: 'احفظ',
+    en: 'Save',
+  },
+  'settings.readFailed': {
+    ar: 'مقدرتش أقرا الإعدادات.',
+    en: 'I could not read the settings.',
+  },
+  'settings.saved': {
+    ar: 'اتحفظت الإعدادات.',
+    en: 'The settings were saved.',
+  },
+  'settings.saveFailed': {
+    ar: 'الإعدادات مش اتحفظت.',
+    en: 'The settings were not saved.',
+  },
   'table.widerThanScreen': {
     ar: 'الجدول أوسع من الشاشة، اسحبه أفقيًا عشان تشوف باقي الأعمدة.',
     en: 'The table is wider than the screen; drag it sideways to see the rest of the columns.',
