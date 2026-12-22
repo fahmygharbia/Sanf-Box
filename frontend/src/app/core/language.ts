@@ -126,6 +126,302 @@ const STRINGS: Record<string, { ar: string; en: string }> = {
   'adminSuppliers.contactFailed': { ar: 'جهة الاتصال ماتحفظتش.', en: 'The contact was not saved.' },
   'adminSuppliers.removed': { ar: 'المورد اتشال من القائمة.', en: 'The supplier was taken off the list.' },
   'adminSuppliers.removeFailed': { ar: 'المورد ماتشالش.', en: 'The supplier was not removed.' },
+  'import.title': {
+    ar: 'استيراد',
+    en: 'Import',
+  },
+  'import.intro': {
+    ar: 'تلات طرق تدخل بيها منتجات: ملف عندك، منتج بتكتبه، أو دفعة صور. كل واحدة في تاب لوحدها، ومفيش حاجة بتتحفظ غير لما تقول.',
+    en: 'Three ways to bring products in: a file you already have, a product you type, or a batch of pictures. Each has its own tab, and nothing is saved until you say so.',
+  },
+  'import.waysAria': {
+    ar: 'طرق الاستيراد',
+    en: 'Ways of importing',
+  },
+  'import.tabFile': {
+    ar: 'ملف',
+    en: 'File',
+  },
+  'import.tabProduct': {
+    ar: 'منتج بإيدك',
+    en: 'Type a product',
+  },
+  'import.tabPictures': {
+    ar: 'دفعة صور',
+    en: 'Picture batch',
+  },
+  'import.supplier': {
+    ar: 'المورد',
+    en: 'Supplier',
+  },
+  'import.file': {
+    ar: 'الملف',
+    en: 'File',
+  },
+  'import.chooseFile': {
+    ar: 'اختار ملف',
+    en: 'Choose a file',
+  },
+  'import.noFileChosen': {
+    ar: 'مافيش ملف مختار',
+    en: 'No file chosen',
+  },
+  'import.readingFile': {
+    ar: 'بنقرا الملف…',
+    en: 'Reading the file…',
+  },
+  'import.preview': {
+    ar: 'اعرض قبل الحفظ',
+    en: 'Preview before saving',
+  },
+  'import.saving': {
+    ar: 'بنحفظ…',
+    en: 'Saving…',
+  },
+  'import.save': {
+    ar: 'احفظ',
+    en: 'Save',
+  },
+  'import.alreadyImported': {
+    ar: 'الملف ده اتستورد قبل كده بنفس المحتوى، فالنتيجة اللي تحت هي اللي اتسجلت وقتها.',
+    en: 'This file was imported before with the same content, so the result below is what was recorded then.',
+  },
+  'import.willSave': {
+    ar: 'هيتحفظ',
+    en: 'Will be saved',
+  },
+  'import.rowOne': {
+    ar: 'صف واحد',
+    en: '1 row',
+  },
+  'import.pictureOneChosen': {
+    ar: 'صورة واحدة مختارة',
+    en: '1 picture chosen',
+  },
+  'import.rows': {
+    ar: '{count} صف',
+    en: '{count} rows',
+  },
+  'import.willNotSave': {
+    ar: 'مش هيتحفظ',
+    en: 'Will not be saved',
+  },
+  'import.savedForReal': {
+    ar: 'اتحفظ فعلاً',
+    en: 'Actually saved',
+  },
+  'import.importState': {
+    ar: 'حالة الاستيراد',
+    en: 'Import state',
+  },
+  'import.colRow': {
+    ar: 'صف',
+    en: 'Row',
+  },
+  'import.colName': {
+    ar: 'الاسم',
+    en: 'Name',
+  },
+  'import.colCode': {
+    ar: 'الكود',
+    en: 'Code',
+  },
+  'import.colUnitPrice': {
+    ar: 'سعر الوحدة',
+    en: 'Unit price',
+  },
+  'import.colCartonPrice': {
+    ar: 'سعر الكرتونة',
+    en: 'Carton price',
+  },
+  'import.colUnit': {
+    ar: 'الوحدة',
+    en: 'Unit',
+  },
+  'import.colProblem': {
+    ar: 'مشكلة',
+    en: 'Problem',
+  },
+  'import.rowRefused': {
+    ar: 'الصف ده مش هيتحفظ',
+    en: 'This row will not be saved',
+  },
+  'import.productHint': {
+    ar: 'الاسم بس هو المطلوب. الباقي لو عندك، ولو مفيش صورة ممكن تسيبه.',
+    en: 'The name is all that is required. The rest only if you have it, and with no picture you can leave that out.',
+  },
+  'import.name': {
+    ar: 'الاسم',
+    en: 'Name',
+  },
+  'import.namePlaceholder': {
+    ar: 'شامبو جوز الهند ٤٠٠ مل',
+    en: 'Coconut shampoo 400 ml',
+  },
+  'import.category': {
+    ar: 'التصنيف',
+    en: 'Category',
+  },
+  'import.unitsPerCarton': {
+    ar: 'الكرتونة كام',
+    en: 'Units per carton',
+  },
+  'import.minimumOrder': {
+    ar: 'أقل طلب',
+    en: 'Minimum order',
+  },
+  'import.unitPlaceholder': {
+    ar: 'كرتونة',
+    en: 'carton',
+  },
+  'import.pictureOptional': {
+    ar: 'صورة (اختياري)',
+    en: 'Picture (optional)',
+  },
+  'import.choosePicture': {
+    ar: 'اختار صورة',
+    en: 'Choose a picture',
+  },
+  'import.noPictureChosen': {
+    ar: 'مافيش صورة مختارة',
+    en: 'No picture chosen',
+  },
+  'import.savingProduct': {
+    ar: 'بنسجل…',
+    en: 'Saving…',
+  },
+  'import.saveProduct': {
+    ar: 'سجّل المنتج',
+    en: 'Save the product',
+  },
+  'import.picturesHint': {
+    ar: 'كل صورة بتتحول لمنتج، واسمه بيتاخد من اسم الملف وميتعلم عليه إنه مستنتج. الصورة اللي مش مقبولة بتتسمى ومعاها السبب، والباقي بيدخل.',
+    en: 'Each picture becomes a product, its name taken from the file name and marked as inferred. A picture that is not accepted is named with its reason, and the rest go in.',
+  },
+  'import.pictures': {
+    ar: 'الصور',
+    en: 'Pictures',
+  },
+  'import.choosePictures': {
+    ar: 'اختار صور',
+    en: 'Choose pictures',
+  },
+  'import.uploading': {
+    ar: 'بنرفع…',
+    en: 'Uploading…',
+  },
+  'import.uploadPictures': {
+    ar: 'ارفع الصور',
+    en: 'Upload the pictures',
+  },
+  'import.historyClose': {
+    ar: 'اقفل الاستيرادات اللي فاتت',
+    en: 'Close past imports',
+  },
+  'import.historyShow': {
+    ar: 'الاستيرادات اللي فاتت',
+    en: 'Past imports',
+  },
+  'import.noRuns': {
+    ar: 'مفيش استيراد اتسجل لسه.',
+    en: 'No import has been recorded yet.',
+  },
+  'import.colFile': {
+    ar: 'الملف',
+    en: 'File',
+  },
+  'import.colSource': {
+    ar: 'المصدر',
+    en: 'Source',
+  },
+  'import.colState': {
+    ar: 'الحالة',
+    en: 'State',
+  },
+  'import.colRows': {
+    ar: 'صفوف',
+    en: 'Rows',
+  },
+  'import.colProblems': {
+    ar: 'مشاكل',
+    en: 'Problems',
+  },
+  'import.problemsTitle': {
+    ar: 'كل مشكلة في الملف: مشاكل الصفوف ومشاكل الملف نفسه',
+    en: 'Every problem in the file: row problems and problems with the file itself',
+  },
+  'import.colSaved': {
+    ar: 'اتحفظ',
+    en: 'Saved',
+  },
+  'import.colWhen': {
+    ar: 'امتى',
+    en: 'When',
+  },
+  'import.suppliersUnreadable': {
+    ar: 'مقدرتش أقرأ الموردين.',
+    en: 'I could not read the suppliers.',
+  },
+  'import.pickSupplierAndFile': {
+    ar: 'اختار المورد والملف الأول.',
+    en: 'Choose the supplier and the file first.',
+  },
+  'import.fileUnreadable': {
+    ar: 'مقدرتش أقرا الملف.',
+    en: 'I could not read the file.',
+  },
+  'import.savedRows': {
+    ar: 'اتحفظ {count} صف.',
+    en: 'Saved {count} rows.',
+  },
+  'import.saveFailed': {
+    ar: 'مقدرتش أحفظ الاستيراد.',
+    en: 'I could not save the import.',
+  },
+  'import.productRecorded': {
+    ar: 'اتسجل المنتج، والصف اللي بيحمل سعره اتعمل معاه.',
+    en: 'The product was recorded, and the row carrying its price was made with it.',
+  },
+  'import.productFailed': {
+    ar: 'المنتج مش اتسجل.',
+    en: 'The product was not recorded.',
+  },
+  'import.noPicturesChosen': {
+    ar: 'مافيش صور مختارة',
+    en: 'No pictures chosen',
+  },
+  'import.picturesChosen': {
+    ar: '{count} صورة مختارة',
+    en: '{count} pictures chosen',
+  },
+  'import.pickSupplierAndPictures': {
+    ar: 'اختار المورد والصور الأول.',
+    en: 'Choose the supplier and the pictures first.',
+  },
+  'import.batchMade': {
+    ar: 'منتجات اتعملت من الصور: {saved} من {rows}.',
+    en: 'Products made from pictures: {saved} of {rows}.',
+  },
+  'import.picturesFailed': {
+    ar: 'الصور مش اترفعت.',
+    en: 'The pictures were not uploaded.',
+  },
+  'import.commitWithRefused': {
+    ar: 'هيتحفظ {saved}، و{refused} مش هيتحفظ لأن فيه مشكلة.',
+    en: '{saved} will be saved, and {refused} will not, because of a problem.',
+  },
+  'import.commitOnly': {
+    ar: 'هيتحفظ {saved}.',
+    en: '{saved} will be saved.',
+  },
+  'import.statePreviewed': {
+    ar: 'اتقرا ولسه متحفظش',
+    en: 'Read, not yet saved',
+  },
+  'import.stateCommitted': {
+    ar: 'اتحفظ',
+    en: 'Saved',
+  },
   'table.widerThanScreen': {
     ar: 'الجدول أوسع من الشاشة، اسحبه أفقيًا عشان تشوف باقي الأعمدة.',
     en: 'The table is wider than the screen; drag it sideways to see the rest of the columns.',

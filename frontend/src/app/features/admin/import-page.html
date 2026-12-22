@@ -1,19 +1,19 @@
 <section class="card import-page">
-  <h1>استيراد</h1>
+  <h1>{{ language.t('import.title') }}</h1>
   <p class="hint">
-    تلات طرق تدخل بيها منتجات: ملف عندك، منتج بتكتبه، أو دفعة صور. كل واحدة في تاب لوحدها، ومفيش حاجة بتتحفظ غير لما تقول.
+    {{ language.t('import.intro') }}
   </p>
 
-  <div class="import-tabs" role="tablist" aria-label="طرق الاستيراد">
-    <button type="button" role="tab" [class.on]="panel() === 'file'" [attr.aria-selected]="panel() === 'file'" (click)="choose('file')">ملف</button>
-    <button type="button" role="tab" [class.on]="panel() === 'product'" [attr.aria-selected]="panel() === 'product'" (click)="choose('product')">منتج بإيدك</button>
-    <button type="button" role="tab" [class.on]="panel() === 'pictures'" [attr.aria-selected]="panel() === 'pictures'" (click)="choose('pictures')">دفعة صور</button>
+  <div class="import-tabs" role="tablist" [attr.aria-label]="language.t('import.waysAria')">
+    <button type="button" role="tab" [class.on]="panel() === 'file'" [attr.aria-selected]="panel() === 'file'" (click)="choose('file')">{{ language.t('import.tabFile') }}</button>
+    <button type="button" role="tab" [class.on]="panel() === 'product'" [attr.aria-selected]="panel() === 'product'" (click)="choose('product')">{{ language.t('import.tabProduct') }}</button>
+    <button type="button" role="tab" [class.on]="panel() === 'pictures'" [attr.aria-selected]="panel() === 'pictures'" (click)="choose('pictures')">{{ language.t('import.tabPictures') }}</button>
   </div>
 
   @if (panel() === 'file') {
     <div class="form-row">
       <label>
-        <span>المورد</span>
+        <span>{{ language.t('import.supplier') }}</span>
         <select [value]="supplierId()" (change)="supplierId.set($any($event.target).value)">
           @for (supplier of suppliers(); track supplier.id) {
             <option [value]="supplier.id">{{ supplier.title }}</option>
@@ -23,20 +23,20 @@
       <!-- The browser's own file control says "Choose File" and "No file chosen" in English, in Latin letters, in the middle of an Arabic
            form. It is hidden and its work is done by a button that says اختار ملف, with the chosen name printed beside it. -->
       <label class="file-pick">
-        <span>الملف</span>
+        <span>{{ language.t('import.file') }}</span>
         <input #fileInput type="file" accept=".csv,.xlsx,.docx,.pdf" (change)="chooseFile($event)" hidden />
-        <button type="button" class="ghost" (click)="fileInput.click()">اختار ملف</button>
-        <span class="muted">{{ chosenFileName() || 'مافيش ملف مختار' }}</span>
+        <button type="button" class="ghost" (click)="fileInput.click()">{{ language.t('import.chooseFile') }}</button>
+        <span class="muted">{{ chosenFileName() || language.t('import.noFileChosen') }}</span>
       </label>
     </div>
 
     <div class="actions">
       <button class="primary" type="button" (click)="preview()" [disabled]="previewing() || committing()">
-        {{ previewing() ? 'بنقرا الملف…' : 'اعرض قبل الحفظ' }}
+        {{ previewing() ? language.t('import.readingFile') : language.t('import.preview') }}
       </button>
       @if (outcome()?.id && outcome()?.state !== 'Committed') {
         <button class="ghost" type="button" (click)="commit()" [disabled]="committing()">
-          {{ committing() ? 'بنحفظ…' : 'احفظ' }}
+          {{ committing() ? language.t('import.saving') : language.t('import.save') }}
         </button>
       }
     </div>
@@ -52,7 +52,7 @@
       <p class="hint">{{ commitSentence() }}</p>
 
       @if (outcome.alreadyImported) {
-        <p class="hint">الملف ده اتستورد قبل كده بنفس المحتوى، فالنتيجة اللي تحت هي اللي اتسجلت وقتها.</p>
+        <p class="hint">{{ language.t('import.alreadyImported') }}</p>
       }
 
       @if (outcome.faults.length > 0) {
@@ -67,48 +67,48 @@
            as one half-sentence, and the operator could not tell which number was which. -->
       <dl class="facts">
         <div>
-          <dt>هيتحفظ</dt>
-          <dd>{{ arabicDigits(outcome.rows) }} صف</dd>
+          <dt>{{ language.t('import.willSave') }}</dt>
+          <dd>{{ rowsText(outcome.rows) }}</dd>
         </div>
         @if (refusedRows().length > 0) {
           <div>
-            <dt>مش هيتحفظ</dt>
-            <dd>{{ arabicDigits(refusedRows().length) }} صف</dd>
+            <dt>{{ language.t('import.willNotSave') }}</dt>
+            <dd>{{ rowsText(refusedRows().length) }}</dd>
           </div>
         }
         <div>
-          <dt>اتحفظ فعلاً</dt>
-          <dd>{{ arabicDigits(outcome.committed) }} صف</dd>
+          <dt>{{ language.t('import.savedForReal') }}</dt>
+          <dd>{{ rowsText(outcome.committed) }}</dd>
         </div>
         <div>
-          <dt>حالة الاستيراد</dt>
+          <dt>{{ language.t('import.importState') }}</dt>
           <dd>{{ stateLabel(outcome.state) }}</dd>
         </div>
       </dl>
 
       <app-table-wrap>
-        <table class="pack-table import-table">
+        <table class="pack-table import-table cards-table">
           <thead>
             <tr>
-              <th>صف</th>
-              <th>الاسم</th>
-              <th>الكود</th>
-              <th>سعر الوحدة</th>
-              <th>سعر الكرتونة</th>
-              <th>الوحدة</th>
-              <th>مشكلة</th>
+              <th>{{ language.t('import.colRow') }}</th>
+              <th>{{ language.t('import.colName') }}</th>
+              <th>{{ language.t('import.colCode') }}</th>
+              <th>{{ language.t('import.colUnitPrice') }}</th>
+              <th>{{ language.t('import.colCartonPrice') }}</th>
+              <th>{{ language.t('import.colUnit') }}</th>
+              <th>{{ language.t('import.colProblem') }}</th>
             </tr>
           </thead>
           <tbody>
             @for (row of tableRows(); track row.row) {
               <tr [class.refused]="row.refused">
-                <td>{{ arabicDigits(row.row) }}</td>
-                <td>{{ row.title || (row.refused ? 'الصف ده مش هيتحفظ' : '—') }}</td>
-                <td dir="ltr">{{ row.sku || '—' }}</td>
-                <td dir="ltr">{{ row.unitPrice || '—' }}</td>
-                <td dir="ltr">{{ row.cartonPrice || '—' }}</td>
-                <td>{{ row.unit || '—' }}</td>
-                <td>
+                <td [attr.data-label]="language.t('import.colRow')">{{ language.number(row.row) }}</td>
+                <td [attr.data-label]="language.t('import.colName')">{{ row.title || (row.refused ? language.t('import.rowRefused') : '—') }}</td>
+                <td dir="ltr" [attr.data-label]="language.t('import.colCode')">{{ row.sku || '—' }}</td>
+                <td dir="ltr" [attr.data-label]="language.t('import.colUnitPrice')">{{ row.unitPrice || '—' }}</td>
+                <td dir="ltr" [attr.data-label]="language.t('import.colCartonPrice')">{{ row.cartonPrice || '—' }}</td>
+                <td [attr.data-label]="language.t('import.colUnit')">{{ row.unit || '—' }}</td>
+                <td [attr.data-label]="language.t('import.colProblem')">
                   @for (problem of row.problems; track problem) {
                     <span class="fault">{{ problem }}</span>
                   }
@@ -122,7 +122,7 @@
   }
 
   @if (panel() === 'product') {
-    <p class="hint">الاسم بس هو المطلوب. الباقي لو عندك، ولو مفيش صورة ممكن تسيبه.</p>
+    <p class="hint">{{ language.t('import.productHint') }}</p>
 
     @if (productError()) {
       <p class="hint warn-text" role="alert">{{ productError() }}</p>
@@ -140,57 +140,56 @@
 
     <div class="import-grid">
       <label class="wide">
-        <span>الاسم</span>
-        <input type="text" [value]="draft().title" (input)="setField('title', $any($event.target).value)" placeholder="شامبو جوز الهند ٤٠٠ مل" />
+        <span>{{ language.t('import.name') }}</span>
+        <input type="text" [value]="draft().title" (input)="setField('title', $any($event.target).value)" [placeholder]="language.t('import.namePlaceholder')" />
       </label>
       <label>
-        <span>الكود</span>
+        <span>{{ language.t('import.colCode') }}</span>
         <input type="text" dir="ltr" [value]="draft().sku" (input)="setField('sku', $any($event.target).value)" placeholder="SB-1001" />
       </label>
       <label>
-        <span>التصنيف</span>
+        <span>{{ language.t('import.category') }}</span>
         <input type="text" [value]="draft().category" (input)="setField('category', $any($event.target).value)" />
       </label>
       <label>
-        <span>سعر الوحدة</span>
+        <span>{{ language.t('import.colUnitPrice') }}</span>
         <input type="text" dir="ltr" [value]="draft().unitPrice" (input)="setField('unitPrice', $any($event.target).value)" placeholder="48.00" />
       </label>
       <label>
-        <span>سعر الكرتونة</span>
+        <span>{{ language.t('import.colCartonPrice') }}</span>
         <input type="text" dir="ltr" [value]="draft().cartonPrice" (input)="setField('cartonPrice', $any($event.target).value)" placeholder="576.00" />
       </label>
       <label>
-        <span>الوحدة</span>
-        <input type="text" [value]="draft().unit" (input)="setField('unit', $any($event.target).value)" placeholder="كرتونة" />
+        <span>{{ language.t('import.colUnit') }}</span>
+        <input type="text" [value]="draft().unit" (input)="setField('unit', $any($event.target).value)" [placeholder]="language.t('import.unitPlaceholder')" />
       </label>
       <label>
-        <span>الكرتونة كام</span>
+        <span>{{ language.t('import.unitsPerCarton') }}</span>
         <input type="text" dir="ltr" [value]="draft().unitsPerCarton" (input)="setField('unitsPerCarton', $any($event.target).value)" placeholder="12" />
       </label>
       <label>
-        <span>أقل طلب</span>
+        <span>{{ language.t('import.minimumOrder') }}</span>
         <input type="text" dir="ltr" [value]="draft().minimumOrder" (input)="setField('minimumOrder', $any($event.target).value)" placeholder="12" />
       </label>
       <!-- The browser's own control says Choose File in English; the pickers on this screen use the same Arabic button as the file field. -->
       <label class="wide file-pick">
-        <span>صورة (اختياري)</span>
+        <span>{{ language.t('import.pictureOptional') }}</span>
         <input #productImage type="file" accept="image/*" (change)="chooseProductImage($event)" hidden />
-        <button type="button" class="ghost" (click)="productImage.click()">اختار صورة</button>
-        <span class="muted">{{ draftImageName() || 'مافيش صورة مختارة' }}</span>
+        <button type="button" class="ghost" (click)="productImage.click()">{{ language.t('import.choosePicture') }}</button>
+        <span class="muted">{{ draftImageName() || language.t('import.noPictureChosen') }}</span>
       </label>
     </div>
 
     <div class="actions">
       <button class="primary" type="button" (click)="saveProduct()" [disabled]="savingProduct()">
-        {{ savingProduct() ? 'بنسجل…' : 'سجّل المنتج' }}
+        {{ savingProduct() ? language.t('import.savingProduct') : language.t('import.saveProduct') }}
       </button>
     </div>
   }
 
   @if (panel() === 'pictures') {
     <p class="hint">
-      كل صورة بتتحول لمنتج، واسمه بيتاخد من اسم الملف وميتعلم عليه إنه مستنتج. الصورة اللي مش مقبولة بتتسمى ومعاها السبب،
-      والباقي بيدخل.
+      {{ language.t('import.picturesHint') }}
     </p>
 
     @if (batchError()) {
@@ -209,52 +208,52 @@
 
     <div class="form-row">
       <label class="file-pick">
-        <span>الصور</span>
+        <span>{{ language.t('import.pictures') }}</span>
         <input #batchImages type="file" accept="image/*" multiple (change)="chooseBatch($event)" hidden />
-        <button type="button" class="ghost" (click)="batchImages.click()">اختار صور</button>
+        <button type="button" class="ghost" (click)="batchImages.click()">{{ language.t('import.choosePictures') }}</button>
         <span class="muted">{{ batchNames() }}</span>
       </label>
     </div>
 
     <div class="actions">
       <button class="primary" type="button" (click)="sendBatch()" [disabled]="sendingBatch()">
-        {{ sendingBatch() ? 'بنرفع…' : 'ارفع الصور' }}
+        {{ sendingBatch() ? language.t('import.uploading') : language.t('import.uploadPictures') }}
       </button>
     </div>
   }
 
   <div class="import-history">
     <button class="ghost" type="button" (click)="historyOpen.set(!historyOpen())" [attr.aria-expanded]="historyOpen()">
-      {{ historyOpen() ? 'اقفل الاستيرادات اللي فاتت' : 'الاستيرادات اللي فاتت' }}
+      {{ historyOpen() ? language.t('import.historyClose') : language.t('import.historyShow') }}
     </button>
 
     @if (historyOpen()) {
       @if (runs().length === 0) {
-        <p class="hint empty">مفيش استيراد اتسجل لسه.</p>
+        <p class="hint empty">{{ language.t('import.noRuns') }}</p>
       } @else {
         <app-table-wrap>
-          <table class="pack-table runs-table">
+          <table class="pack-table runs-table cards-table">
             <thead>
               <tr>
-                <th>الملف</th>
-                <th>المصدر</th>
-                <th>الحالة</th>
-                <th>صفوف</th>
-                <th title="كل مشكلة في الملف: مشاكل الصفوف ومشاكل الملف نفسه">مشاكل</th>
-                <th>اتحفظ</th>
-                <th>امتى</th>
+                <th>{{ language.t('import.colFile') }}</th>
+                <th>{{ language.t('import.colSource') }}</th>
+                <th>{{ language.t('import.colState') }}</th>
+                <th>{{ language.t('import.colRows') }}</th>
+                <th [title]="language.t('import.problemsTitle')">{{ language.t('import.colProblems') }}</th>
+                <th>{{ language.t('import.colSaved') }}</th>
+                <th>{{ language.t('import.colWhen') }}</th>
               </tr>
             </thead>
             <tbody>
               @for (run of runs(); track run.id) {
                 <tr>
-                  <td dir="ltr">{{ run.fileName }}</td>
-                  <td>{{ run.source }}</td>
-                  <td>{{ stateLabel(run.state) }}</td>
-                  <td>{{ arabicDigits(run.rows) }}</td>
-                  <td>{{ arabicDigits(run.faults) }}</td>
-                  <td>{{ arabicDigits(run.committed) }}</td>
-                  <td class="muted stamp">{{ stamp(run.createdAt) }}</td>
+                  <td dir="ltr" [attr.data-label]="language.t('import.colFile')">{{ run.fileName }}</td>
+                  <td [attr.data-label]="language.t('import.colSource')">{{ run.source }}</td>
+                  <td [attr.data-label]="language.t('import.colState')">{{ stateLabel(run.state) }}</td>
+                  <td [attr.data-label]="language.t('import.colRows')">{{ language.number(run.rows) }}</td>
+                  <td [attr.data-label]="language.t('import.colProblems')">{{ language.number(run.faults) }}</td>
+                  <td [attr.data-label]="language.t('import.colSaved')">{{ language.number(run.committed) }}</td>
+                  <td class="muted stamp" [attr.data-label]="language.t('import.colWhen')">{{ stamp(run.createdAt) }}</td>
                 </tr>
               }
             </tbody>

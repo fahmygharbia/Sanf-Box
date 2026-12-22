@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { arabicDigits, stamp } from '../../core/format';
+import { stamp } from '../../core/format';
 import { ImportsApi, ImportOutcome, ImportRun, ManualProductResult } from '../../core/imports';
+import { LanguageService } from '../../core/language';
 import { ApiError } from '../../core/models';
 import { Supplier, SuppliersApi } from '../../core/suppliers';
 import { TableWrap } from '../../core/table-wrap';
@@ -44,7 +45,9 @@ export class ImportPage implements OnInit {
   private readonly router = inject(Router);
 
   protected readonly stamp = stamp;
-  protected readonly arabicDigits = arabicDigits;
+
+  /** The screen's words and digits come from the interface language, so one switch turns the whole page. */
+  protected readonly language = inject(LanguageService);
 
   /**
    * The three ways in, one at a time. All three open at once made the page a screen and a half of scrolling before an
@@ -121,9 +124,9 @@ export class ImportPage implements OnInit {
             this.supplierId.set(this.suppliers()[0].id);
           }
         },
-        error: (failure: { error?: ApiError }) => this.error.set(failure?.error?.error ?? 'مقدرتش أقرأ الموردين.'),
+        error: (failure: { error?: ApiError }) => this.error.set(failure?.error?.error ?? this.language.t('import.suppliersUnreadable')),
       }),
-      error: (failure: { error?: ApiError }) => this.error.set(failure?.error?.error ?? 'مقدرتش أقرأ الموردين.'),
+      error: (failure: { error?: ApiError }) => this.error.set(failure?.error?.error ?? this.language.t('import.suppliersUnreadable')),
     });
   }
 
@@ -151,7 +154,7 @@ export class ImportPage implements OnInit {
   protected preview(): void {
     const file = this.file();
     if (!file || !this.supplierId()) {
-      this.error.set('اختار المورد والملف الأول.');
+      this.error.set(this.language.t('import.pickSupplierAndFile'));
       return;
     }
 
@@ -166,7 +169,7 @@ export class ImportPage implements OnInit {
         this.previewing.set(false);
       },
       error: (failure: { error?: ApiError }) => {
-        this.error.set(failure?.error?.error ?? 'مقدرتش أقرا الملف.');
+        this.error.set(failure?.error?.error ?? this.language.t('import.fileUnreadable'));
         this.previewing.set(false);
       },
     });
@@ -186,12 +189,12 @@ export class ImportPage implements OnInit {
     this.imports.commit(outcome.id).subscribe({
       next: (committed) => {
         this.outcome.set(committed);
-        this.notice.set(`اتحفظ ${this.arabicDigits(committed.committed)} صف.`);
+        this.notice.set(this.language.t('import.savedRows', { count: committed.committed }));
         this.committing.set(false);
         this.loadRuns();
       },
       error: (failure: { error?: ApiError }) => {
-        this.error.set(failure?.error?.error ?? 'مقدرتش أحفظ الاستيراد.');
+        this.error.set(failure?.error?.error ?? this.language.t('import.saveFailed'));
         this.committing.set(false);
       },
     });
@@ -237,7 +240,7 @@ export class ImportPage implements OnInit {
         next: (result: ManualProductResult) => {
           this.lastProductIds.set([result.productId ?? '', result.offerId ?? '']);
           // The ids are not something a person reads, so the sentence says what happened rather than which opaque row it was.
-          this.productNote.set('اتسجل المنتج، والصف اللي بيحمل سعره اتعمل معاه.');
+          this.productNote.set(this.language.t('import.productRecorded'));
           this.savingProduct.set(false);
           this.draft.set({ ...draft, title: '', sku: '', category: '', unitPrice: '', cartonPrice: '', unitsPerCarton: '', minimumOrder: '' });
           this.draftImage.set(null);
@@ -245,7 +248,7 @@ export class ImportPage implements OnInit {
         },
         error: (failure: { error?: ManualProductResult }) => {
           const body = failure?.error;
-          this.productError.set(body?.error ?? 'المنتج مش اتسجل.');
+          this.productError.set(body?.error ?? this.language.t('import.productFailed'));
           this.productFaults.set([
             ...(body?.faults ?? []).map((fault) => fault.detail),
             ...(body?.rowFaults ?? []).map((fault) => this.faultSentence(fault)),
@@ -258,7 +261,7 @@ export class ImportPage implements OnInit {
   /** How many pictures are chosen, because a batch can be twenty and the browser would say "20 files" in English. */
   protected readonly batchNames = computed(() => {
     const count = this.batch().length;
-    return count === 0 ? 'مافيش صور مختارة' : `${arabicDigits(count)} صورة مختارة`;
+    return count === 0 ? this.language.t('import.noPicturesChosen') : this.counted(count, 'import.pictureOneChosen', 'import.picturesChosen');
   });
 
   protected chooseBatch(event: Event): void {
@@ -269,7 +272,7 @@ export class ImportPage implements OnInit {
   /** Sends the batch. Each picture that is refused is named with its reason; the rest still goes in. */
   protected sendBatch(): void {
     if (this.batch().length === 0 || !this.supplierId()) {
-      this.batchError.set('اختار المورد والصور الأول.');
+      this.batchError.set(this.language.t('import.pickSupplierAndPictures'));
       return;
     }
 
@@ -280,7 +283,7 @@ export class ImportPage implements OnInit {
 
     this.imports.createFromPictures(this.supplierId(), this.batch()).subscribe({
       next: (outcome) => {
-        this.batchNote.set(`اتعمل ${this.arabicDigits(outcome.committed)} منتج من ${this.arabicDigits(outcome.rows)} صورة.`);
+        this.batchNote.set(this.language.t('import.batchMade', { saved: outcome.committed, rows: outcome.rows }));
         this.batchFaults.set([
           ...outcome.faults.map((fault) => fault.detail),
           ...outcome.rowFaults.map((fault) => this.faultSentence(fault)),
@@ -291,7 +294,7 @@ export class ImportPage implements OnInit {
       },
       error: (failure: { error?: { error?: string; faults?: { detail: string }[]; rowFaults?: { field: string; fieldLabel: string; detail: string }[] } }) => {
         const body = failure?.error;
-        this.batchError.set(body?.error ?? 'الصور مش اترفعت.');
+        this.batchError.set(body?.error ?? this.language.t('import.picturesFailed'));
         this.batchFaults.set([
           ...(body?.faults ?? []).map((fault) => fault.detail),
           ...(body?.rowFaults ?? []).map((fault) => this.faultSentence(fault)),
@@ -312,11 +315,10 @@ export class ImportPage implements OnInit {
       return '';
     }
 
-    const saved = this.arabicDigits(outcome.rows);
     const refused = this.refusedRows().length;
     return refused > 0
-      ? `هيتحفظ ${saved} صف، و${this.arabicDigits(refused)} صف مش هيتحفظ لأن فيه مشكلة.`
-      : `هيتحفظ ${saved} صف.`;
+      ? this.language.t('import.commitWithRefused', { saved: this.rowsText(outcome.rows), refused: this.rowsText(refused) })
+      : this.language.t('import.commitOnly', { saved: this.rowsText(outcome.rows) });
   }
 
   /** The file's line numbers the API refused, one entry each however many faults a row carries. */
@@ -377,12 +379,22 @@ export class ImportPage implements OnInit {
     return [...saved, ...refused].sort((left, right) => left.row - right.row);
   }
 
+  /** A count with the word it counts, in the language's own plural: "4 rows" in English, "٤ صف" in Arabic. */
+  private counted(value: number, one: string, many: string): string {
+    return this.language.t(value === 1 ? one : many, { count: value });
+  }
+
+  /** Rows, counted in the operator's words. */
+  protected rowsText(value: number): string {
+    return this.counted(value, 'import.rowOne', 'import.rows');
+  }
+
   protected stateLabel(state: string | null): string {
     switch (state) {
       case 'Previewed':
-        return 'اتقرا ولسه متحفظش';
+        return this.language.t('import.statePreviewed');
       case 'Committed':
-        return 'اتحفظ';
+        return this.language.t('import.stateCommitted');
       default:
         return state ?? '—';
     }
