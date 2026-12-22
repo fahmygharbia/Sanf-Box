@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 
 import { contactKindWords } from '../../core/contact-words';
 import { dateOnly } from '../../core/format';
+import { LanguageService } from '../../core/language';
 import { ApiError } from '../../core/models';
 import { Supplier, SupplierContactRow, SupplierKind, SuppliersApi } from '../../core/suppliers';
 import { TableWrap } from '../../core/table-wrap';
@@ -19,6 +20,9 @@ import { DialogComponent } from '../../shared/dialog';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SuppliersAdminPage implements OnInit {
+  /** The screen's words come from the interface language, so one switch turns the whole page. */
+  protected readonly language = inject(LanguageService);
+
   private readonly api = inject(SuppliersApi);
 
   protected readonly dateOnly = dateOnly;
@@ -57,9 +61,9 @@ export class SuppliersAdminPage implements OnInit {
         this.api.list('website', '').subscribe({
           // Channels and sites are one list, newest first: a supplier just added is at the top.
           next: (sites) => this.rows.set([...channels, ...sites].sort((left, right) => right.createdAt.localeCompare(left.createdAt))),
-          error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'مقدرتش أقرأ الموردين.'),
+          error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? this.language.t('adminSuppliers.readFailed')),
         }),
-      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'مقدرتش أقرأ الموردين.'),
+      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? this.language.t('adminSuppliers.readFailed')),
     });
   }
 
@@ -79,7 +83,7 @@ export class SuppliersAdminPage implements OnInit {
     this.draftKind.set(supplier.kind);
     this.draftTitle.set(supplier.title);
     this.draftValue.set(supplier.value);
-    this.draftTags.set(supplier.tags.join('، '));
+    this.draftTags.set(supplier.tags.join(this.language.language() === 'en' ? ', ' : '\u060c '));
     this.note.set('');
     this.error.set('');
     this.formOpen.set(true);
@@ -91,12 +95,12 @@ export class SuppliersAdminPage implements OnInit {
 
   protected save(): void {
     const tags = this.draftTags()
-      .split(/[,،]/)
+      .split(/[,\u060c]/)
       .map((tag) => tag.trim())
       .filter((tag) => tag.length > 0);
 
     if (!this.draftTitle().trim()) {
-      this.error.set('اكتب عنوان للمورد.');
+      this.error.set(this.language.t('adminSuppliers.titleRequired'));
       return;
     }
 
@@ -113,10 +117,10 @@ export class SuppliersAdminPage implements OnInit {
     request.subscribe({
       next: () => {
         this.formOpen.set(false);
-        this.note.set(editing ? 'المورد اتعدل.' : 'المورد اتضاف.');
+        this.note.set(editing ? this.language.t('adminSuppliers.saved') : this.language.t('adminSuppliers.added'));
         this.load();
       },
-      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'المورد ماتحفظش.'),
+      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? this.language.t('adminSuppliers.saveFailed')),
     });
   }
 
@@ -140,7 +144,7 @@ export class SuppliersAdminPage implements OnInit {
       },
       error: (error: { error?: ApiError }) => {
         this.contactsState.set('failed');
-        this.error.set(error?.error?.error ?? 'مقدرتش أقرأ جهات الاتصال.');
+        this.error.set(error?.error?.error ?? this.language.t('adminSuppliers.contactsFailed'));
       },
     });
   }
@@ -159,7 +163,7 @@ export class SuppliersAdminPage implements OnInit {
   protected recordContact(): void {
     const supplier = this.contactsFor();
     if (!supplier || !this.contactValue().trim()) {
-      this.contactError.set('اكتب جهة الاتصال الأول.');
+      this.contactError.set(this.language.t('adminSuppliers.contactRequired'));
       return;
     }
 
@@ -174,14 +178,14 @@ export class SuppliersAdminPage implements OnInit {
       },
       error: (error: { error?: ApiError }) => {
         this.savingContact.set(false);
-        this.contactError.set(error?.error?.error ?? 'جهة الاتصال ماتحفظتش.');
+        this.contactError.set(error?.error?.error ?? this.language.t('adminSuppliers.contactFailed'));
       },
     });
   }
 
   /** Where a contact came from, in the operator's words: a page reading or somebody's own record. */
   protected originWords(origin: string): string {
-    return origin === 'typed' ? 'من إيدك' : 'من الصفحة';
+    return origin === 'typed' ? this.language.t('adminSuppliers.originTyped') : this.language.t('adminSuppliers.originPage');
   }
 
   /** The ready-to-send message, copied rather than opened: nothing is sent from here. */
@@ -212,10 +216,10 @@ export class SuppliersAdminPage implements OnInit {
       next: () => {
         this.removeOpen.set(false);
         this.removing.set(null);
-        this.note.set('المورد اتشال من القائمة.');
+        this.note.set(this.language.t('adminSuppliers.removed'));
         this.load();
       },
-      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'المورد ماتشالش.'),
+      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? this.language.t('adminSuppliers.removeFailed')),
     });
   }
 }

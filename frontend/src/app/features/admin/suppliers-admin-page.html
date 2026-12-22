@@ -1,20 +1,20 @@
 <section class="card">
-  <h1>الموردين</h1>
-  <p class="hint">الأدمن بس هو اللي بيضيف ويعدل ويشيل. مفيش مورد بيتحفظ لوحده لما حد يفتح قناة أو يدوّر — الإضافة من هنا بس.</p>
-  <button class="primary" type="button" (click)="openAdd()">ضيف مورد</button>
+  <h1>{{ language.t('adminSuppliers.title') }}</h1>
+  <p class="hint">{{ language.t('adminSuppliers.intro') }}</p>
+  <button class="primary" type="button" (click)="openAdd()">{{ language.t('adminSuppliers.add') }}</button>
 
   @if (rows().length === 0) {
-    <p class="hint empty">مفيش موردين لسه. ضيف أول واحد من الزرار اللي فوق.</p>
+    <p class="hint empty">{{ language.t('adminSuppliers.empty') }}</p>
   } @else {
     <app-table-wrap>
       <table class="suppliers-table">
         <thead>
           <tr>
-            <th>المورد</th>
-            <th>النوع</th>
-            <th>التصنيفات</th>
-            <th>اتضاف</th>
-            <th>إجراءات</th>
+            <th>{{ language.t('adminSuppliers.colSupplier') }}</th>
+            <th>{{ language.t('adminSuppliers.colKind') }}</th>
+            <th>{{ language.t('adminSuppliers.colTags') }}</th>
+            <th>{{ language.t('adminSuppliers.colAdded') }}</th>
+            <th>{{ language.t('adminSuppliers.colActions') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -24,7 +24,7 @@
                 <div class="supplier-name">{{ row.title }}</div>
                 <span class="muted" dir="ltr">{{ row.kind === 'telegram' ? '@' + row.value : row.value }}</span>
               </td>
-              <td>{{ row.kind === 'telegram' ? 'قناة تلجرام' : 'موقع' }}</td>
+              <td>{{ row.kind === 'telegram' ? language.t('adminSuppliers.kindChannel') : language.t('adminSuppliers.kindWebsite') }}</td>
               <td>
                 <ul class="tags">
                   @for (tag of row.tags; track tag) {
@@ -32,12 +32,12 @@
                   }
                 </ul>
               </td>
-              <td class="muted">اتضاف {{ dateOnly(row.createdAt) }}</td>
+              <td class="muted">{{ language.t('adminSuppliers.addedOn', { date: dateOnly(row.createdAt) }) }}</td>
               <td>
                 <div class="actions">
-                <button class="ghost" type="button" (click)="openEdit(row)">عدّل</button>
-                <button class="ghost" type="button" (click)="openContacts(row)">جهات الاتصال</button>
-                <button class="ghost" type="button" (click)="askRemove(row)">شيل</button>
+                <button class="ghost" type="button" (click)="openEdit(row)">{{ language.t('adminSuppliers.edit') }}</button>
+                <button class="ghost" type="button" (click)="openContacts(row)">{{ language.t('adminSuppliers.contacts') }}</button>
+                <button class="ghost" type="button" (click)="askRemove(row)">{{ language.t('adminSuppliers.remove') }}</button>
                 </div>
               </td>
             </tr>
@@ -58,27 +58,27 @@
 @if (formOpen()) {
   <sb-dialog (dismiss)="closeForm()">
       <span class="modal-icon" aria-hidden="true">✈</span>
-      <h2>{{ editing() ? 'عدّل المورد' : 'ضيف مورد جديد' }}</h2>
+      <h2>{{ editing() ? language.t('adminSuppliers.editTitle') : language.t('adminSuppliers.addTitle') }}</h2>
 
       <label>
-        <span>النوع</span>
+        <span>{{ language.t('adminSuppliers.kind') }}</span>
         <div class="segmented">
           <button type="button" [class.on]="draftKind() === 'telegram'" [disabled]="editing() !== null" (click)="draftKind.set('telegram')">
-            قناة تلجرام
+            {{ language.t('adminSuppliers.kindChannel') }}
           </button>
           <button type="button" [class.on]="draftKind() === 'website'" [disabled]="editing() !== null" (click)="draftKind.set('website')">
-            موقع
+            {{ language.t('adminSuppliers.kindWebsite') }}
           </button>
         </div>
       </label>
 
       <label>
-        <span>العنوان</span>
-        <input type="text" name="title" placeholder="اسم المورد زي ما هو معروف" [ngModel]="draftTitle()" (ngModelChange)="draftTitle.set($event)" />
+        <span>{{ language.t('adminSuppliers.titleLabel') }}</span>
+        <input type="text" name="title" [placeholder]="language.t('adminSuppliers.titlePlaceholder')" [ngModel]="draftTitle()" (ngModelChange)="draftTitle.set($event)" />
       </label>
 
       <label>
-        <span>اللينك</span>
+        <span>{{ language.t('adminSuppliers.link') }}</span>
         <input
           type="text"
           name="value"
@@ -91,14 +91,14 @@
       </label>
 
       <label>
-        <span>التصنيفات</span>
-        <input type="text" name="tags" placeholder="مثال: قماش، ملابس جاهزة" [ngModel]="draftTags()" (ngModelChange)="draftTags.set($event)" />
+        <span>{{ language.t('adminSuppliers.tags') }}</span>
+        <input type="text" name="tags" [placeholder]="language.t('adminSuppliers.tagsPlaceholder')" [ngModel]="draftTags()" (ngModelChange)="draftTags.set($event)" />
       </label>
-      <p class="hint">افصل بين التصنيفات بفاصلة. التصنيف هو اللي بيطلّع المورد في البحث.</p>
+      <p class="hint">{{ language.t('adminSuppliers.tagsHint') }}</p>
 
       <div class="modal-actions">
-        <button class="primary" type="button" (click)="save()">{{ editing() ? 'احفظ' : 'ضيف المورد' }}</button>
-        <button class="ghost" type="button" (click)="closeForm()">سيبها</button>
+        <button class="primary" type="button" (click)="save()">{{ editing() ? language.t('adminSuppliers.save') : language.t('adminSuppliers.addSave') }}</button>
+        <button class="ghost" type="button" (click)="closeForm()">{{ language.t('adminSuppliers.leaveIt') }}</button>
       </div>
   </sb-dialog>
 }
@@ -106,50 +106,49 @@
 @if (removeOpen()) {
   <sb-dialog (dismiss)="cancelRemove()">
       <span class="modal-icon danger" aria-hidden="true">⚠</span>
-      <h2>تشيل مورد {{ removing()?.title }}؟</h2>
+      <h2>{{ language.t('adminSuppliers.removeTitle', { title: removing()?.title ?? '' }) }}</h2>
       <p class="hint">
-        هيختفي من قائمة الموردين عند كل اللي بيدوروا. القناة نفسها مش بتتأثر، إحنا بنشيلها من القائمة بس
-        وتقدر تضيفها تاني في أي وقت.
+        {{ language.t('adminSuppliers.removeBody') }}
       </p>
       <div class="modal-actions">
-        <button class="danger" type="button" (click)="confirmRemove()">شيل المورد</button>
-        <button class="ghost" type="button" (click)="cancelRemove()">سيبها</button>
+        <button class="danger" type="button" (click)="confirmRemove()">{{ language.t('adminSuppliers.removeConfirm') }}</button>
+        <button class="ghost" type="button" (click)="cancelRemove()">{{ language.t('adminSuppliers.leaveIt') }}</button>
       </div>
   </sb-dialog>
 }
 
 @if (contactsOpen()) {
   <sb-dialog (dismiss)="closeContacts()">
-      <h2>جهات الاتصال — {{ contactsFor()?.title }}</h2>
+      <h2>{{ language.t('adminSuppliers.contactsTitle', { title: contactsFor()?.title ?? '' }) }}</h2>
 
       <div class="contact-form">
         <label>
-          <span>النوع</span>
+          <span>{{ language.t('adminSuppliers.contactKind') }}</span>
           <select [value]="draftContactKind()" (change)="draftContactKind.set($any($event.target).value)">
-            <option value="whatsapp">واتساب</option>
-            <option value="phone">تليفون</option>
-            <option value="email">إيميل</option>
-            <option value="username">حساب</option>
-            <option value="website">موقع</option>
-            <option value="other">تاني</option>
+            <option value="whatsapp">{{ language.t('adminSuppliers.kindWhatsApp') }}</option>
+            <option value="phone">{{ language.t('adminSuppliers.kindPhone') }}</option>
+            <option value="email">{{ language.t('adminSuppliers.kindEmail') }}</option>
+            <option value="username">{{ language.t('adminSuppliers.kindUsername') }}</option>
+            <option value="website">{{ language.t('adminSuppliers.kindWebsite') }}</option>
+            <option value="other">{{ language.t('adminSuppliers.kindOther') }}</option>
           </select>
         </label>
         <label>
-          <span>جهة الاتصال</span>
+          <span>{{ language.t('adminSuppliers.contactValue') }}</span>
           <input type="text" dir="ltr" [value]="contactValue()" (input)="contactValue.set($any($event.target).value)" placeholder="+201001234567" />
         </label>
-        <button class="primary" type="button" (click)="recordContact()" [disabled]="savingContact()">سجّل جهة الاتصال</button>
+        <button class="primary" type="button" (click)="recordContact()" [disabled]="savingContact()">{{ language.t('adminSuppliers.recordContact') }}</button>
       </div>
       @if (contactError()) {
         <p class="state error" role="alert">{{ contactError() }}</p>
       }
 
       @if (contactsState() === 'loading') {
-        <p class="hint">بنقرا جهات الاتصال…</p>
+        <p class="hint">{{ language.t('adminSuppliers.readingContacts') }}</p>
       } @else if (contactsState() === 'never-read') {
-        <p class="hint empty">المورد ده لسه ماتقراش، ومفيش حد سجل جهة اتصال بإيده. أول قراءة لصفحته هتسجل اللي هي بتطبعه.</p>
+        <p class="hint empty">{{ language.t('adminSuppliers.neverRead') }}</p>
       } @else if (contacts().length === 0) {
-        <p class="hint empty">آخر قراءة لصفحة المورد مالقيتش جهة اتصال. مفيش حاجة مخترعة هنا.</p>
+        <p class="hint empty">{{ language.t('adminSuppliers.readNone') }}</p>
       } @else {
         <ul class="contact-list">
           @for (contact of contacts(); track contact.kind + contact.value) {
@@ -158,19 +157,19 @@
               <span class="badge">{{ originWords(contact.origin) }}</span>
               <span class="contact-value" dir="ltr">{{ contact.value }}</span>
               <div class="actions">
-                <a class="ghost" [href]="contact.link" target="_blank" rel="noopener">افتح</a>
+                <a class="ghost" [href]="contact.link" target="_blank" rel="noopener">{{ language.t('adminSuppliers.open') }}</a>
                 <button class="ghost" type="button" (click)="copy(contact)">
-                  {{ copied() === contact.value ? 'اتنسخت' : 'انسخ الرسالة' }}
+                  {{ copied() === contact.value ? language.t('adminSuppliers.copied') : language.t('adminSuppliers.copyMessage') }}
                 </button>
               </div>
             </li>
           }
         </ul>
-        <p class="hint">الرسالة جاهزة للنسخ، ومفيش حاجة بتتبعت من هنا.</p>
+        <p class="hint">{{ language.t('adminSuppliers.messageReady') }}</p>
       }
 
       <div class="actions">
-        <button class="ghost" type="button" (click)="closeContacts()">اقفل</button>
+        <button class="ghost" type="button" (click)="closeContacts()">{{ language.t('adminSuppliers.close') }}</button>
       </div>
   </sb-dialog>
 }
