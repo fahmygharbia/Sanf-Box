@@ -72,6 +72,7 @@ builder.Services.AddSingleton(sp =>
     var options = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<ImageReaderOptions>>().Value;
     return options;
 });
+builder.Services.AddSingleton<SanfBox.Infrastructure.Images.OcrProbe>();
 builder.Services.AddSingleton<SanfBox.Api.BuildProgressRegistry>();
 builder.Services.AddSingleton<SanfBox.Api.ProviderProblems>();
 
@@ -1498,18 +1499,9 @@ app.MapDelete("/api/cache", async (
 // cannot disagree. A key in the database or in configuration is enough; a model pick refines it.
 // What the local reader can do here: the program, and each language the settings ask for. The screen says
 // which of the two is missing, because a missing language and a missing program need different fixes.
-app.MapGet("/api/ocr", async ([FromServices] SanfBox.Infrastructure.Images.ImageReaderOptions options, CancellationToken cancellationToken) =>
-{
-    var readiness = await new SanfBox.Infrastructure.Images.OcrProbe(options).CheckAsync(cancellationToken).ConfigureAwait(false);
-    return Results.Ok(new
-    {
-        ready = readiness.Ready,
-        binaryFound = readiness.BinaryFound,
-        languages = readiness.Languages,
-        missingLanguages = readiness.MissingLanguages,
-        detail = readiness.Detail,
-    });
-}).RequireAuthorization().WithName("OcrReadiness");
+app.MapGet("/api/ocr", SanfBox.Api.OcrReadinessEndpoint.GetAsync)
+    .RequireAuthorization()
+    .WithName("OcrReadiness");
 
 app.MapGet("/api/packs/plan", async (IServiceProvider services, CancellationToken cancellationToken) =>
 {
