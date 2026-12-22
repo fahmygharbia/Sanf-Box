@@ -166,8 +166,14 @@ export const cacheReader = (value: string | null | undefined): string => {
 };
 
 /** A size in megabytes as this product prints one: Arabic-Indic digits, one decimal, and the short unit the column uses. */
-export const megabytes = (bytes: number | null | undefined): string =>
-  bytes === null || bytes === undefined ? '—' : arabicDigits((bytes / 1048576).toFixed(1)) + ' م.ب';
+export const megabytes = (bytes: number | null | undefined): string => {
+  if (bytes === null || bytes === undefined) {
+    return '—';
+  }
+
+  const size = (bytes / 1048576).toFixed(1);
+  return interfaceLanguage === 'en' ? `${size} MB` : `${arabicDigits(size)} م.ب`;
+};
 
 /** A range as this product prints one: two Arabic-Indic numbers and the words between them. A range written by hand is a range that
  *  disagrees with the API the day the API's limits change, which is what happened on two screens at once. */

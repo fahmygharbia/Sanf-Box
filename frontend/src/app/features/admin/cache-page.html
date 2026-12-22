@@ -1,17 +1,17 @@
 <section class="card">
-  <h1>الكاش</h1>
+  <h1>{{ language.t('cache.title') }}</h1>
   <p class="hint">
-    الملفات اللي اتبنت قبل كده ومحفوظة عندنا، عشان البناء الجاي لنفس المصدر ميقريش المصدر تاني. الصفحة دي للمشرفين بس.
+    {{ language.t('cache.intro') }}
   </p>
 
   <div class="actions">
-    <button class="ghost" type="button" (click)="load()" [disabled]="loading()">حدّث</button>
+    <button class="ghost" type="button" (click)="load()" [disabled]="loading()">{{ language.t('cache.refresh') }}</button>
   </div>
 
   @if (error()) {
     <div class="state warn" role="alert">
       <p class="hint">{{ error() }}</p>
-      <button class="ghost" type="button" (click)="load()">حاول تاني</button>
+      <button class="ghost" type="button" (click)="load()">{{ language.t('cache.tryAgain') }}</button>
     </div>
   }
 
@@ -20,15 +20,15 @@
   }
 
   @if (settings(); as current) {
-    <h2>مدة استخدام الملفات المحفوظة</h2>
+    <h2>{{ language.t('cache.hoursTitle') }}</h2>
     <p class="hint">
-      البناء بيستخدم الملف المحفوظ طول المدة دي، وبعدها بيقرا المصدر من الأول.
-      <strong>المحفوظ دلوقتي: {{ inForce() }}</strong>
+      {{ language.t('cache.hoursIntro') }}
+      <strong>{{ language.t('cache.inForceNow', { value: inForce() }) }}</strong>
     </p>
 
     <div class="row">
       <label>
-        <span>مدة جديدة بالساعات</span>
+        <span>{{ language.t('cache.newHours') }}</span>
         <input
           type="number"
           [min]="current.cacheHoursRange.min"
@@ -37,47 +37,46 @@
           (ngModelChange)="draft.set($event)" />
       </label>
       <button class="primary" type="button" (click)="save()" [disabled]="saving()">
-        {{ saving() ? 'بنحفظ…' : 'احفظ المدة' }}
+        {{ saving() ? language.t('cache.saving') : language.t('cache.save') }}
       </button>
     </div>
     <!-- The range used to sit in the field as its placeholder, so an empty field read "من ١ إلى ٧٢٠" and looked like another value on a
          screen that already states the number in force and the default. The range is a sentence now and the field is empty until someone
          types in it. -->
     <p class="hint">
-      الافتراضي لو مفيش حاجة محفوظة: {{ arabicDigits(current.supplierCacheHoursDefault) }} ساعة. المدى المسموح: من
-      {{ arabicDigits(current.cacheHoursRange.min) }} إلى {{ arabicDigits(current.cacheHoursRange.max) }} ساعة. سيب الخانة فاضية ترجع للافتراضي.
+      {{ language.t('cache.rangeHint', { default: hoursText(current.supplierCacheHoursDefault), min: language.number(current.cacheHoursRange.min), max: language.number(current.cacheHoursRange.max) }) }}
     </p>
   }
 
-  <h2>اللي محفوظ دلوقتي</h2>
+  <h2>{{ language.t('cache.storedTitle') }}</h2>
 
   @if (loading()) {
-    <p class="hint">بنقرا الكاش…</p>
+    <p class="hint">{{ language.t('cache.reading') }}</p>
   } @else if (entries().length === 0) {
-    <p class="hint empty">كل بناء بيقرا مصدره من الأول.</p>
+    <p class="hint empty">{{ language.t('cache.empty') }}</p>
   } @else {
-    <p class="hint">{{ arabicDigits(entries().length) }} ملف محفوظ، إجمالي {{ megabytes(totalBytes()) }}.</p>
+    <p class="hint">{{ summaryText() }}</p>
     <app-table-wrap>
-      <table>
+      <table class="cards-table">
         <thead>
           <tr>
-            <th>المصدر</th>
-            <th>النوع</th>
-            <th>اتبنى إمتى</th>
-            <th>المنتجات</th>
-            <th>القارئ</th>
-            <th>الحجم</th>
+            <th>{{ language.t('cache.colSource') }}</th>
+            <th>{{ language.t('cache.colKind') }}</th>
+            <th>{{ language.t('cache.colBuilt') }}</th>
+            <th>{{ language.t('cache.colProducts') }}</th>
+            <th>{{ language.t('cache.colReader') }}</th>
+            <th>{{ language.t('cache.colSize') }}</th>
           </tr>
         </thead>
         <tbody>
           @for (entry of entries(); track entry.id) {
             <tr>
-              <td class="mono">{{ entry.source }}</td>
-              <td>{{ cacheKind(entry.kind) }}</td>
-              <td class="stamp">{{ stamp(entry.builtAt) }}</td>
-              <td>{{ arabicDigits(entry.products) }}</td>
-              <td>{{ cacheReader(entry.reader) }}</td>
-              <td>{{ megabytes(entry.bytes) }}</td>
+              <td class="mono" [attr.data-label]="language.t('cache.colSource')">{{ entry.source }}</td>
+              <td [attr.data-label]="language.t('cache.colKind')">{{ cacheKind(entry.kind) }}</td>
+              <td class="stamp" [attr.data-label]="language.t('cache.colBuilt')">{{ stamp(entry.builtAt) }}</td>
+              <td [attr.data-label]="language.t('cache.colProducts')">{{ language.number(entry.products) }}</td>
+              <td [attr.data-label]="language.t('cache.colReader')">{{ cacheReader(entry.reader) }}</td>
+              <td [attr.data-label]="language.t('cache.colSize')">{{ megabytes(entry.bytes) }}</td>
             </tr>
           }
         </tbody>
@@ -85,25 +84,24 @@
     </app-table-wrap>
   }
 
-  <h2>مسح الكاش</h2>
+  <h2>{{ language.t('cache.clearTitle') }}</h2>
   @if (!asking()) {
     <p class="hint">
-      المسح بيشيل كل الملفات المحفوظة. أول بناء لكل مصدر بعد كده هيقرا المصدر من الأول تاني.
+      {{ language.t('cache.clearHint') }}
     </p>
     <button class="ghost" type="button" (click)="askToClear()" [disabled]="clearing() || entries().length === 0">
-      امسح الكاش
+      {{ language.t('cache.clearButton') }}
     </button>
   } @else {
     <div class="state warn" role="alertdialog">
       <p>
-        لو مسحت الكاش، أول بناء للمصادر دي هيرجع يقرا المصدر من الأول ويصرف قراءة حقيقية.
-        تكمل؟
+        {{ language.t('cache.clearAsk') }}
       </p>
       <div class="actions">
         <button class="primary" type="button" (click)="clear()" [disabled]="clearing()">
-          {{ clearing() ? 'بنمسح…' : 'أيوه، امسح' }}
+          {{ clearing() ? language.t('cache.clearing') : language.t('cache.clearYes') }}
         </button>
-        <button class="ghost" type="button" (click)="cancelClear()" [disabled]="clearing()">لأ، سيبه</button>
+        <button class="ghost" type="button" (click)="cancelClear()" [disabled]="clearing()">{{ language.t('cache.leave') }}</button>
       </div>
     </div>
   }

@@ -1122,6 +1122,166 @@ const STRINGS: Record<string, { ar: string; en: string }> = {
     ar: 'أقل كمية',
     en: 'Minimum order',
   },
+  'cache.title': {
+    ar: 'الكاش',
+    en: 'Cache',
+  },
+  'cache.intro': {
+    ar: 'الملفات اللي اتبنت قبل كده ومحفوظة عندنا، عشان البناء الجاي لنفس المصدر ميقريش المصدر تاني. الصفحة دي للمشرفين بس.',
+    en: 'The files built before and kept here, so the next build of the same source does not read the source again. This screen is for supervisors only.',
+  },
+  'cache.refresh': {
+    ar: 'حدّث',
+    en: 'Refresh',
+  },
+  'cache.tryAgain': {
+    ar: 'حاول تاني',
+    en: 'Try again',
+  },
+  'cache.hoursTitle': {
+    ar: 'مدة استخدام الملفات المحفوظة',
+    en: 'How long a stored file is used',
+  },
+  'cache.hoursIntro': {
+    ar: 'البناء بيستخدم الملف المحفوظ طول المدة دي، وبعدها بيقرا المصدر من الأول.',
+    en: 'A build uses the stored file for this long, then reads the source from the start.',
+  },
+  'cache.inForceNow': {
+    ar: 'المحفوظ دلوقتي: {value}',
+    en: 'In force now: {value}',
+  },
+  'cache.newHours': {
+    ar: 'مدة جديدة بالساعات',
+    en: 'A new duration in hours',
+  },
+  'cache.saving': {
+    ar: 'بنحفظ…',
+    en: 'Saving…',
+  },
+  'cache.save': {
+    ar: 'احفظ المدة',
+    en: 'Save the duration',
+  },
+  'cache.rangeHint': {
+    ar: 'الافتراضي لو مفيش حاجة محفوظة: {default}. المدى المسموح: من {min} إلى {max} ساعة. سيب الخانة فاضية ترجع للافتراضي.',
+    en: 'The default when nothing is saved: {default}. Allowed range: {min} to {max} hours. Leave the box empty to go back to the default.',
+  },
+  'cache.storedTitle': {
+    ar: 'اللي محفوظ دلوقتي',
+    en: 'What is stored now',
+  },
+  'cache.reading': {
+    ar: 'بنقرا الكاش…',
+    en: 'Reading the cache…',
+  },
+  'cache.empty': {
+    ar: 'كل بناء بيقرا مصدره من الأول.',
+    en: 'Every build reads its source from the start.',
+  },
+  'cache.summary': {
+    ar: '{count} ملف محفوظ، إجمالي {total}.',
+    en: '{count} stored files, {total} in total.',
+  },
+  'cache.summaryOne': {
+    ar: 'ملف محفوظ واحد، إجمالي {total}.',
+    en: '1 stored file, {total} in total.',
+  },
+  'cache.colSource': {
+    ar: 'المصدر',
+    en: 'Source',
+  },
+  'cache.colKind': {
+    ar: 'النوع',
+    en: 'Kind',
+  },
+  'cache.colBuilt': {
+    ar: 'اتبنى إمتى',
+    en: 'Built',
+  },
+  'cache.colProducts': {
+    ar: 'المنتجات',
+    en: 'Products',
+  },
+  'cache.colReader': {
+    ar: 'القارئ',
+    en: 'Reader',
+  },
+  'cache.colSize': {
+    ar: 'الحجم',
+    en: 'Size',
+  },
+  'cache.clearTitle': {
+    ar: 'مسح الكاش',
+    en: 'Empty the cache',
+  },
+  'cache.clearHint': {
+    ar: 'المسح بيشيل كل الملفات المحفوظة. أول بناء لكل مصدر بعد كده هيقرا المصدر من الأول تاني.',
+    en: 'Emptying removes every stored file. The next build of each source reads the source again from the start.',
+  },
+  'cache.clearButton': {
+    ar: 'امسح الكاش',
+    en: 'Empty the cache',
+  },
+  'cache.clearAsk': {
+    ar: 'لو مسحت الكاش، أول بناء للمصادر دي هيرجع يقرا المصدر من الأول ويصرف قراءة حقيقية. تكمل؟',
+    en: 'If you empty the cache, the next build of these sources reads the source again and spends a real read. Continue?',
+  },
+  'cache.clearing': {
+    ar: 'بنمسح…',
+    en: 'Emptying…',
+  },
+  'cache.clearYes': {
+    ar: 'أيوه، امسح',
+    en: 'Yes, empty it',
+  },
+  'cache.leave': {
+    ar: 'لأ، سيبه',
+    en: 'No, leave it',
+  },
+  'cache.settingsUnreadable': {
+    ar: 'مش قادرين نقرا الإعدادات دلوقتي.',
+    en: 'We cannot read the settings right now.',
+  },
+  'cache.cacheUnreadable': {
+    ar: 'مش قادرين نقرا الكاش دلوقتي.',
+    en: 'We cannot read the cache right now.',
+  },
+  'cache.saved': {
+    ar: 'اتحفظ. البناء الجاي هيمشي على الرقم ده.',
+    en: 'Saved. The next build will follow this number.',
+  },
+  'cache.saveFailed': {
+    ar: 'مش قادرين نحفظ الرقم ده.',
+    en: 'We cannot save this number.',
+  },
+  'cache.cleared': {
+    ar: 'اتمسح {count} ملف محفوظ. البناء الجاي للمصادر دي هيقرا المصدر من الأول.',
+    en: '{count} stored files were removed. The next build of these sources reads the source from the start.',
+  },
+  'cache.clearedOne': {
+    ar: 'اتمسح ملف محفوظ واحد. البناء الجاي للمصادر دي هيقرا المصدر من الأول.',
+    en: '1 stored file was removed. The next build of these sources reads the source from the start.',
+  },
+  'cache.clearFailed': {
+    ar: 'مش قادرين نمسح الكاش دلوقتي.',
+    en: 'We cannot empty the cache right now.',
+  },
+  'cache.hoursDefault': {
+    ar: '{hours} — مفيش حاجة محفوظة، فده الافتراضي',
+    en: '{hours} — nothing is saved, so this is the default',
+  },
+  'cache.hoursMine': {
+    ar: '{hours} — انت اللي ظبطتها',
+    en: '{hours} — you set this one',
+  },
+  'cache.hoursMany': {
+    ar: '{count} ساعة',
+    en: '{count} hours',
+  },
+  'cache.hoursOne': {
+    ar: 'ساعة واحدة',
+    en: '1 hour',
+  },
   'table.widerThanScreen': {
     ar: 'الجدول أوسع من الشاشة، اسحبه أفقيًا عشان تشوف باقي الأعمدة.',
     en: 'The table is wider than the screen; drag it sideways to see the rest of the columns.',

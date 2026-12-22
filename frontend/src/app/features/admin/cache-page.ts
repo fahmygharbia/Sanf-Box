@@ -4,7 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { CacheApi, CacheEntry } from '../../core/cache';
 import { SettingsApi, SettingsView } from '../../core/settings';
 import { ApiError } from '../../core/models';
-import { stamp, arabicDigits, cacheKind, cacheReader, megabytes, rangeText } from '../../core/format';
+import { stamp, cacheKind, cacheReader, megabytes, rangeText } from '../../core/format';
+import { LanguageService } from '../../core/language';
 import { TableWrap } from '../../core/table-wrap';
 
 /**
@@ -24,11 +25,13 @@ export class CachePage implements OnInit {
   private readonly cache = inject(CacheApi);
   private readonly settingsApi = inject(SettingsApi);
 
+  /** The screen's words and digits come from the interface language, so one switch turns the whole page. */
+  protected readonly language = inject(LanguageService);
+
   protected readonly stamp = stamp;
   protected readonly cacheKind = cacheKind;
   protected readonly cacheReader = cacheReader;
   protected readonly megabytes = megabytes;
-  protected readonly arabicDigits = arabicDigits;
   protected readonly entries = signal<CacheEntry[]>([]);
   protected readonly settings = signal<SettingsView | null>(null);
   protected readonly loading = signal(true);
@@ -59,10 +62,27 @@ export class CachePage implements OnInit {
     // systems in one product again.
     // Three hour figures can be true at once - what is saved, what the default is, and what someone is typing - so the saved one says which
     // it is in words rather than leaving a reader to work out whether the number they are looking at is theirs or the deployment's.
-    return current.supplierCacheHours === null
-      ? `${arabicDigits(current.supplierCacheHoursInForce)} ساعة — مفيش حاجة محفوظة، فده الافتراضي`
-      : `${arabicDigits(current.supplierCacheHoursInForce)} ساعة — انت اللي ظبطتها`;
+    return this.language.t(
+      current.supplierCacheHours === null ? 'cache.hoursDefault' : 'cache.hoursMine',
+      { hours: this.hoursText(current.supplierCacheHoursInForce) },
+    );
   });
+
+  /** An hour count in the language's own plural: "1 hour" in English, "ساعة واحدة" in Arabic. */
+  protected hoursText(count: number): string {
+    return this.language.t(count === 1 ? 'cache.hoursOne' : 'cache.hoursMany', { count });
+  }
+
+  /** How many files are stored and what they take, in one sentence. */
+  protected summaryText(): string {
+    const count = this.entries().length;
+    return this.language.t(count === 1 ? 'cache.summaryOne' : 'cache.summary', { count, total: this.megabytes(this.totalBytes()) });
+  }
+
+  /** A refusal the server sent: its own words in Arabic, the screen's own sentence in English. */
+  private serverError(error: string | undefined, fallbackKey: string): string {
+    return this.language.isArabic() && error ? error : this.language.t(fallbackKey);
+  }
 
   protected readonly totalBytes = computed(() =>
     this.entries().reduce((sum, entry) => sum + entry.bytes, 0));
@@ -82,7 +102,7 @@ export class CachePage implements OnInit {
         this.draft.set(current.supplierCacheHours);
       },
       error: (failure: { error?: ApiError }) => {
-        this.error.set(failure?.error?.error ?? 'مش قادرين نقرا الإعدادات دلوقتي.');
+        this.error.set(this.serverError(failure?.error?.error, 'cache.settingsUnreadable'));
         this.loading.set(false);
         return;
       },
@@ -96,7 +116,7 @@ export class CachePage implements OnInit {
         this.loading.set(false);
       },
       error: (failure: { error?: ApiError }) => {
-        this.error.set(failure?.error?.error ?? 'مش قادرين نقرا الكاش دلوقتي.');
+        this.error.set(this.serverError(failure?.error?.error, 'cache.cacheUnreadable'));
         this.loading.set(false);
       },
     });
@@ -127,11 +147,11 @@ export class CachePage implements OnInit {
         next: () => {
           this.saving.set(false);
           this.load();
-          this.notice.set('اتحفظ. البناء الجاي هيمشي على الرقم ده.');
+          this.notice.set(this.language.t('cache.saved'));
         },
         error: (failure: { error?: ApiError }) => {
           this.saving.set(false);
-          this.error.set(failure?.error?.error ?? 'مش قادرين نحفظ الرقم ده.');
+          this.error.set(this.serverError(failure?.error?.error, 'cache.saveFailed'));
         },
       });
   }
@@ -153,12 +173,12 @@ export class CachePage implements OnInit {
     this.cache.clear().subscribe({
       next: (answer) => {
         this.clearing.set(false);
-        this.notice.set(`اتمسح ${answer.cleared} ملف محفوظ. البناء الجاي للمصادر دي هيقرا المصدر من الأول.`);
+        this.notice.set(this.language.t(answer.cleared === 1 ? 'cache.clearedOne' : 'cache.cleared', { count: answer.cleared }));
         this.load();
       },
       error: (failure: { error?: ApiError }) => {
         this.clearing.set(false);
-        this.error.set(failure?.error?.error ?? 'مش قادرين نمسح الكاش دلوقتي.');
+        this.error.set(this.serverError(failure?.error?.error, 'cache.clearFailed'));
       },
     });
   }
