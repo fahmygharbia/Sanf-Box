@@ -7,7 +7,7 @@
     <p class="hint empty">{{ language.t('adminSuppliers.empty') }}</p>
   } @else {
     <app-table-wrap>
-      <table class="suppliers-table">
+      <table class="suppliers-table cards-table">
         <thead>
           <tr>
             <th>{{ language.t('adminSuppliers.colSupplier') }}</th>
@@ -20,20 +20,20 @@
         <tbody>
           @for (row of rows(); track row.id) {
             <tr>
-              <td>
+              <td [attr.data-label]="language.t('adminSuppliers.colSupplier')">
                 <div class="supplier-name">{{ row.title }}</div>
                 <span class="muted" dir="ltr">{{ row.kind === 'telegram' ? '@' + row.value : row.value }}</span>
               </td>
-              <td>{{ row.kind === 'telegram' ? language.t('adminSuppliers.kindChannel') : language.t('adminSuppliers.kindWebsite') }}</td>
-              <td>
+              <td [attr.data-label]="language.t('adminSuppliers.colKind')">{{ row.kind === 'telegram' ? language.t('adminSuppliers.kindChannel') : language.t('adminSuppliers.kindWebsite') }}</td>
+              <td [attr.data-label]="language.t('adminSuppliers.colTags')">
                 <ul class="tags">
                   @for (tag of row.tags; track tag) {
                     <li>{{ tag }}</li>
                   }
                 </ul>
               </td>
-              <td class="muted">{{ language.t('adminSuppliers.addedOn', { date: dateOnly(row.createdAt) }) }}</td>
-              <td>
+              <td class="muted" [attr.data-label]="language.t('adminSuppliers.colAdded')">{{ language.t('adminSuppliers.addedOn', { date: dateOnly(row.createdAt) }) }}</td>
+              <td class="actions-cell" [attr.data-label]="language.t('adminSuppliers.colActions')">
                 <div class="actions">
                 <button class="ghost" type="button" (click)="openEdit(row)">{{ language.t('adminSuppliers.edit') }}</button>
                 <button class="ghost" type="button" (click)="openContacts(row)">{{ language.t('adminSuppliers.contacts') }}</button>

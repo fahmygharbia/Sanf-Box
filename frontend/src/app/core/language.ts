@@ -126,6 +126,10 @@ const STRINGS: Record<string, { ar: string; en: string }> = {
   'adminSuppliers.contactFailed': { ar: 'جهة الاتصال ماتحفظتش.', en: 'The contact was not saved.' },
   'adminSuppliers.removed': { ar: 'المورد اتشال من القائمة.', en: 'The supplier was taken off the list.' },
   'adminSuppliers.removeFailed': { ar: 'المورد ماتشالش.', en: 'The supplier was not removed.' },
+  'table.widerThanScreen': {
+    ar: 'الجدول أوسع من الشاشة، اسحبه أفقيًا عشان تشوف باقي الأعمدة.',
+    en: 'The table is wider than the screen; drag it sideways to see the rest of the columns.',
+  },
   'directory.title': { ar: 'الدليل', en: 'Directory' },
   'directory.intro': {
     ar: 'كل مورد، وظهوره، وكل مصدر بحالته. القفل هنا مش على الشاشة بس: البناء بيسأل الدليل قبل ما يبدأ، فمورد مقفول أو مصدر مرفوض أو موقوف مش هيتقرأ.',

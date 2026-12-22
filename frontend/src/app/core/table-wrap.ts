@@ -1,3 +1,4 @@
+import { LanguageService } from './language';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -49,7 +50,7 @@ export function asksToScroll(hidden: number): boolean {
       <ng-content />
     </div>
     @if (asks()) {
-      <p class="hint table-cue" role="status">الجدول أوسع من الشاشة، اسحبه أفقيًا عشان تشوف باقي الأعمدة.</p>
+      <p class="hint table-cue" role="status">{{ language.t('table.widerThanScreen') }}</p>
     }
   `,
   styles: `
@@ -61,6 +62,9 @@ export function asksToScroll(hidden: number): boolean {
 export class TableWrap implements AfterViewInit, OnDestroy {
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
   private readonly zone = inject(NgZone);
+
+  /** The cue's words come from the interface language, like every other word on the page. */
+  protected readonly language = inject(LanguageService);
 
   protected readonly hidden = signal(0);
   protected readonly asks = computed(() => asksToScroll(this.hidden()));
