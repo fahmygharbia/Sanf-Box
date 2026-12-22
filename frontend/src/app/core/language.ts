@@ -1734,6 +1734,122 @@ const STRINGS: Record<string, { ar: string; en: string }> = {
     ar: 'الإعدادات مش اتحفظت.',
     en: 'The settings were not saved.',
   },
+  'keys.title': {
+    ar: 'مفاتيح البروفايدرز',
+    en: 'Provider keys',
+  },
+  'keys.intro': {
+    ar: 'اختار البروفايدر من القائمة، وبعدها الموديل. المفتاح بيتحفظ مشفّر وبيتعرض آخر ٤ حروف بس، والموديل اللي فيه رؤية هو اللي بيقرا صور المنتجات.',
+    en: 'Choose the provider from the list, then the model. The key is stored encrypted and only its last four characters are shown, and a model with vision is the one that reads product pictures.',
+  },
+  'keys.provider': {
+    ar: 'البروفايدر',
+    en: 'Provider',
+  },
+  'keys.model': {
+    ar: 'الموديل',
+    en: 'Model',
+  },
+  'keys.chooseModel': {
+    ar: 'اختار موديل',
+    en: 'Choose a model',
+  },
+  'keys.hasVision': {
+    ar: 'فيه رؤية',
+    en: 'Has vision',
+  },
+  'keys.textOnly': {
+    ar: 'نص بس',
+    en: 'Text only',
+  },
+  'keys.keyOf': {
+    ar: 'مفتاح {name}',
+    en: '{name} key',
+  },
+  'keys.stored': {
+    ar: 'محفوظ …{tail}',
+    en: 'stored …{tail}',
+  },
+  'keys.notStored': {
+    ar: 'مش متسجل',
+    en: 'not stored',
+  },
+  'keys.lastUpdated': {
+    ar: 'آخر تحديث {date}',
+    en: 'Last updated {date}',
+  },
+  'keys.replaceKey': {
+    ar: 'استبدل المفتاح',
+    en: 'Replace the key',
+  },
+  'keys.pickHint': {
+    ar: 'الاختيار بيتحفظ على طول. لو الموديل المختار مالوش رؤية، الدور يتساب والملفوف تطلع بالاسم والنص بس.',
+    en: 'The choice is saved straight away. If the chosen model has no vision, the turn is skipped and the packs come out with the name and text only.',
+  },
+  'keys.rolePrimary': {
+    ar: 'الأساسي',
+    en: 'Primary',
+  },
+  'keys.roleBackup': {
+    ar: 'الاحتياطي',
+    en: 'Backup',
+  },
+  'keys.problemNotFound': {
+    ar: 'الموديل المختار مش موجود عند البروفايدر (404). اختار موديل تاني من هنا، والبناء الجاي هيقرا الصور.',
+    en: 'The chosen model is not at the provider (404). Choose another model here, and the next build reads the pictures.',
+  },
+  'keys.problemNoAnswer': {
+    ar: 'آخر بناء جرّب يقرا الصور، الموديل مردش. الملفات بتتعمل من نص البوستات لحد ما المشكلة تتظبط — التفاصيل في اللوج.',
+    en: 'The last build tried to read pictures and the model did not answer. Files are made from the post text until this is fixed - the details are in the log.',
+  },
+  'keys.dialogTitle': {
+    ar: 'تستبدل مفتاح {name}؟',
+    en: 'Replace the {name} key?',
+  },
+  'keys.newKey': {
+    ar: 'المفتاح الجديد',
+    en: 'The new key',
+  },
+  'keys.keyPlaceholder': {
+    ar: 'الصق مفتاح جديد',
+    en: 'Paste a new key',
+  },
+  'keys.replaceHint': {
+    ar: 'المفتاح القديم مش بيرجع تاني، أي ملف منتجات هيتعمل بعد كده هيستخدم المفتاح الجديد. والملفات اللي اتعملت خلاص مش بتتأثر.',
+    en: 'The old key does not come back; any pack made after this uses the new key. Packs already made are unaffected.',
+  },
+  'keys.leave': {
+    ar: 'سيبها',
+    en: 'Leave it',
+  },
+  'keys.readFailed': {
+    ar: 'مقدرتش أقرأ المفاتيح المحفوظة.',
+    en: 'I could not read the stored keys.',
+  },
+  'keys.modelSavedVision': {
+    ar: 'الموديل اتحفظ. بيقرا الصور، فملف المنتجات هيستخدمه.',
+    en: 'The model was saved. It reads pictures, so the pack will use it.',
+  },
+  'keys.modelSavedText': {
+    ar: 'الموديل اتحفظ. مش بيقرا صور، فملف المنتجات هيتعمل بالاسم والنص بس.',
+    en: 'The model was saved. It does not read pictures, so the pack is made from the name and text only.',
+  },
+  'keys.modelFailed': {
+    ar: 'الموديل ماتحفظش.',
+    en: 'The model was not saved.',
+  },
+  'keys.pasteFirst': {
+    ar: 'الصق المفتاح الجديد الأول.',
+    en: 'Paste the new key first.',
+  },
+  'keys.keyReplaced': {
+    ar: 'المفتاح اتستبدل. اللي بيتعرض آخر ٤ حروف بس.',
+    en: 'The key was replaced. Only the last four characters are shown.',
+  },
+  'keys.keyFailed': {
+    ar: 'المفتاح ماتحفظش.',
+    en: 'The key was not saved.',
+  },
   'table.widerThanScreen': {
     ar: 'الجدول أوسع من الشاشة، اسحبه أفقيًا عشان تشوف باقي الأعمدة.',
     en: 'The table is wider than the screen; drag it sideways to see the rest of the columns.',

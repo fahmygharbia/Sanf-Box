@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 
 import { PackApi } from '../../core/api';
 import { dateOnly } from '../../core/format';
+import { LanguageService } from '../../core/language';
 import { ApiError, ProviderCredential, ProviderModel } from '../../core/models';
 import { DialogComponent } from '../../shared/dialog';
 
@@ -29,6 +30,9 @@ interface ProviderRow {
 export class AdminPage implements OnInit {
   private readonly api = inject(PackApi);
 
+  /** The screen's words come from the interface language, so one switch turns the whole page. */
+  protected readonly language = inject(LanguageService);
+
   protected readonly providers = signal<ProviderCredential[]>([]);
   protected readonly models = signal<Record<string, ProviderModel[]>>({});
   protected readonly chosen = signal('gemini');
@@ -49,9 +53,7 @@ export class AdminPage implements OnInit {
       return '';
     }
 
-    return problem.status === 404
-      ? 'الموديل المختار مش موجود عند البروفايدر (404). اختار موديل تاني من هنا، والبناء الجاي هيقرا الصور.'
-      : 'آخر بناء جرّب يقرا الصور، الموديل مردش. الملفات بتتعمل من نص البوستات لحد ما المشكلة تتظبط — التفاصيل في اللوج.';
+    return this.language.t(problem.status === 404 ? 'keys.problemNotFound' : 'keys.problemNoAnswer');
   });
 
   protected readonly dateOnly = dateOnly;
@@ -68,7 +70,7 @@ export class AdminPage implements OnInit {
       return {
         provider,
         label: provider === 'gemini' ? 'Gemini' : 'Cloudflare',
-        role: provider === 'gemini' ? 'الأساسي' : 'الاحتياطي',
+        role: this.language.t(provider === 'gemini' ? 'keys.rolePrimary' : 'keys.roleBackup'),
         stored: row,
         models: this.models()[provider] ?? [],
         selected: row?.selectedModel ?? null,
@@ -96,8 +98,13 @@ export class AdminPage implements OnInit {
           this.loadModels(row.provider);
         }
       },
-      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'مقدرتش أقرأ المفاتيح المحفوظة.'),
+      error: (error: { error?: ApiError }) => this.error.set(this.serverError(error?.error?.error, 'keys.readFailed')),
     });
+  }
+
+  /** A refusal the server sent: its own words in Arabic, the screen's own sentence in English. */
+  private serverError(error: string | undefined, fallbackKey: string): string {
+    return this.language.isArabic() && error ? error : this.language.t(fallbackKey);
   }
 
   protected loadModels(provider: string): void {
@@ -125,9 +132,9 @@ export class AdminPage implements OnInit {
         this.providers.update((rows) =>
           rows.map((entry) => (entry.provider === row.provider ? { ...entry, selectedModel: row.selectedModel } : entry)),
         );
-        this.note.set(row.supportsVision ? 'الموديل اتحفظ. بيقرا الصور، فملف المنتجات هيستخدمه.' : 'الموديل اتحفظ. مش بيقرا صور، فملف المنتجات هيتعمل بالاسم والنص بس.');
+        this.note.set(this.language.t(row.supportsVision ? 'keys.modelSavedVision' : 'keys.modelSavedText'));
       },
-      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'الموديل ماتحفظش.'),
+      error: (error: { error?: ApiError }) => this.error.set(this.serverError(error?.error?.error, 'keys.modelFailed')),
     });
   }
 
@@ -164,7 +171,7 @@ export class AdminPage implements OnInit {
 
     if (!secret) {
       // A visible refusal, not a click that does nothing.
-      this.replaceError.set('الصق المفتاح الجديد الأول.');
+      this.replaceError.set(this.language.t('keys.pasteFirst'));
       return;
     }
 
@@ -174,10 +181,10 @@ export class AdminPage implements OnInit {
         this.draft.set('');
         this.replaceOpen.set(false);
         this.replaceFor.set(null);
-        this.note.set('المفتاح اتستبدل. اللي بيتعرض آخر ٤ حروف بس.');
+        this.note.set(this.language.t('keys.keyReplaced'));
         this.loadModels(provider);
       },
-      error: (error: { error?: ApiError }) => this.error.set(error?.error?.error ?? 'المفتاح ماتحفظش.'),
+      error: (error: { error?: ApiError }) => this.error.set(this.serverError(error?.error?.error, 'keys.keyFailed')),
     });
   }
 }

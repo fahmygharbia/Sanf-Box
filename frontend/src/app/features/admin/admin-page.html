@@ -1,8 +1,7 @@
 <section class="card">
-  <h1>مفاتيح البروفايدرز</h1>
+  <h1>{{ language.t('keys.title') }}</h1>
   <p class="hint">
-    اختار البروفايدر من القائمة، وبعدها الموديل. المفتاح بيتحفظ مشفّر وبيتعرض آخر ٤ حروف بس، والموديل اللي
-    فيه رؤية هو اللي بيقرا صور المنتجات.
+    {{ language.t('keys.intro') }}
   </p>
 
   @if (problemLine()) {
@@ -10,7 +9,7 @@
   }
 
   <label>
-    <span>البروفايدر</span>
+    <span>{{ language.t('keys.provider') }}</span>
     <select [ngModel]="chosen()" (ngModelChange)="pickProvider($event)">
       @for (row of rows(); track row.provider) {
         <option [value]="row.provider">{{ row.label }} — {{ row.role }}</option>
@@ -20,7 +19,7 @@
 
   @if (current(); as provider) {
     <label>
-      <span>الموديل</span>
+      <span>{{ language.t('keys.model') }}</span>
       <button type="button" class="dropdown" (click)="toggleModels()" [attr.aria-expanded]="modelsOpen()">
         <span class="dropdown-value">
           @if (currentModel(); as model) {
@@ -28,11 +27,11 @@
           } @else if (provider.selected) {
             {{ provider.selected }}
           } @else {
-            اختار موديل
+            {{ language.t('keys.chooseModel') }}
           }
         </span>
         @if (currentModel()?.supportsVision) {
-          <span class="vision-chip">فيه رؤية</span>
+          <span class="vision-chip">{{ language.t('keys.hasVision') }}</span>
         }
         <span class="chevron" aria-hidden="true">⌄</span>
       </button>
@@ -48,7 +47,7 @@
                 <span class="item-label">{{ model.label }}</span>
                 <span class="item-id" dir="ltr">{{ model.id }}</span>
               </span>
-              <span class="vision-chip" [class.off]="!model.supportsVision">{{ model.supportsVision ? 'فيه رؤية' : 'نص بس' }}</span>
+              <span class="vision-chip" [class.off]="!model.supportsVision">{{ model.supportsVision ? language.t('keys.hasVision') : language.t('keys.textOnly') }}</span>
             </button>
           </li>
         }
@@ -59,20 +58,20 @@
   @for (row of rows(); track row.provider) {
     <div class="key-row">
       <div class="key-state">
-        <strong>مفتاح {{ row.label }}</strong>
+        <strong>{{ language.t('keys.keyOf', { name: row.label }) }}</strong>
         @if (row.stored?.maskedTail) {
-          <span class="muted">محفوظ <bdi class="tail">…{{ row.stored?.maskedTail }}</bdi></span>
+          <span class="muted">{{ language.t('keys.stored', { tail: row.stored?.maskedTail ?? '' }) }}</span>
         } @else {
-          <span class="muted">مش متسجل</span>
+          <span class="muted">{{ language.t('keys.notStored') }}</span>
         }
         <span class="muted">{{ row.role }}</span>
         @if (row.stored?.updatedAt) {
-          <span class="muted">آخر تحديث {{ dateOnly(row.stored?.updatedAt) }}</span>
+          <span class="muted">{{ language.t('keys.lastUpdated', { date: dateOnly(row.stored?.updatedAt) }) }}</span>
         } @else {
           <span class="muted"></span>
         }
       </div>
-      <button class="ghost" type="button" (click)="askReplace(row)">استبدل المفتاح</button>
+      <button class="ghost" type="button" (click)="askReplace(row)">{{ language.t('keys.replaceKey') }}</button>
     </div>
   }
 
@@ -84,7 +83,7 @@
   }
 
   <p class="hint">
-    الاختيار بيتحفظ على طول. لو الموديل المختار مالوش رؤية، الدور يتساب والملفوف تطلع بالاسم والنص بس.
+    {{ language.t('keys.pickHint') }}
   </p>
 </section>
 
@@ -98,29 +97,28 @@
           <path d="M20 12v2.4" />
         </svg>
       </span>
-      <h2>تستبدل مفتاح {{ replaceLabel() }}؟</h2>
+      <h2>{{ language.t('keys.dialogTitle', { name: replaceLabel() }) }}</h2>
       <label>
-        <span>المفتاح الجديد</span>
+        <span>{{ language.t('keys.newKey') }}</span>
         <input
           type="password"
           dir="ltr"
           autocomplete="off"
-          placeholder="الصق مفتاح جديد"
+          [placeholder]="language.t('keys.keyPlaceholder')"
           [name]="'key-' + (replaceFor() ?? '')"
           [ngModel]="draft()"
           (ngModelChange)="setDraft($event)"
         />
       </label>
       <p class="hint">
-        المفتاح القديم مش بيرجع تاني، أي ملف منتجات هيتعمل بعد كده هيستخدم المفتاح الجديد. والملفات اللي
-        اتعملت خلاص مش بتتأثر.
+        {{ language.t('keys.replaceHint') }}
       </p>
       @if (replaceError()) {
         <p class="state error" role="status">{{ replaceError() }}</p>
       }
       <div class="modal-actions">
-        <button class="danger" type="button" (click)="confirmReplace()">استبدل المفتاح</button>
-        <button class="ghost" type="button" (click)="cancelReplace()">سيبها</button>
+        <button class="danger" type="button" (click)="confirmReplace()">{{ language.t('keys.replaceKey') }}</button>
+        <button class="ghost" type="button" (click)="cancelReplace()">{{ language.t('keys.leave') }}</button>
       </div>
   </sb-dialog>
 }
