@@ -1,15 +1,14 @@
 <section class="card package-page">
-  <h1>الباقة قبل البناء</h1>
+  <h1>{{ language.t('package.title') }}</h1>
   <p class="hint">
-    دي الصفوف اللي هتدخل الباقة بالظبط، من نفس الاستعلام اللي شاشة النتائج بتقرا بيه - عشان المعاينة متختلفش عن اللي
-    البناء هيكتبه. الباقة نفسها لسه بتتبني من شاشة الاستخراج.
+    {{ language.t('package.intro') }}
   </p>
 
   <div class="form-row">
     <label>
-      <span>المورد</span>
+      <span>{{ language.t('package.supplier') }}</span>
       <select [value]="supplierId()" (change)="supplierId.set($any($event.target).value); preview()">
-        <option value="">كل الموردين</option>
+        <option value="">{{ language.t('package.allSuppliers') }}</option>
         @for (supplier of suppliers(); track supplier.id) {
           <option [value]="supplier.id">{{ supplier.title }}</option>
         }
@@ -21,44 +20,44 @@
     <p class="hint warn-text" role="alert">{{ error() }}</p>
   }
   @if (loading()) {
-    <p class="hint">بنجهز المعاينة…</p>
+    <p class="hint">{{ language.t('package.loading') }}</p>
   } @else if (page(); as page) {
     <!-- Each fact is its label and its value on one line: a number that lands after a sentence is not a fact. -->
     <dl class="facts inline">
       <div>
-        <dt>الصفوف في المعاينة</dt>
-        <dd>{{ arabicDigits(page.rows.length) }}</dd>
+        <dt>{{ language.t('package.rowsInPreview') }}</dt>
+        <dd>{{ language.number(page.rows.length) }}</dd>
       </div>
       <div>
-        <dt>فيه أكتر؟</dt>
-        <dd>{{ page.more ? 'أيوه' : 'لأ' }}</dd>
+        <dt>{{ language.t('package.more') }}</dt>
+        <dd>{{ page.more ? language.t('package.yes') : language.t('package.no') }}</dd>
       </div>
       <div>
-        <dt>صفوف مش مربوطة بمنتج</dt>
-        <dd>{{ arabicDigits(page.unlinked ?? 0) }}</dd>
+        <dt>{{ language.t('package.unlinked') }}</dt>
+        <dd>{{ language.number(page.unlinked ?? 0) }}</dd>
       </div>
     </dl>
 
     @if (page.rows.length === 0) {
-      <p class="hint empty">مفيش صفوف لسه. الباقة بتتملى من قراءة مورد أو استيراد ملف.</p>
+      <p class="hint empty">{{ language.t('package.empty') }}</p>
     } @else {
       <app-table-wrap>
-        <table class="pack-table preview-table">
+        <table class="pack-table preview-table cards-table">
           <thead>
             <tr>
-              <th>المنتج</th>
-              <th>الكود</th>
-              <th>الوحدة</th>
-              <th>السعر</th>
-              <th>المصدر</th>
-              <th>اتقرا</th>
-              <th>مشكلة</th>
+              <th>{{ language.t('package.colProduct') }}</th>
+              <th>{{ language.t('package.colCode') }}</th>
+              <th>{{ language.t('package.colUnit') }}</th>
+              <th>{{ language.t('package.colPrice') }}</th>
+              <th>{{ language.t('package.colSource') }}</th>
+              <th>{{ language.t('package.colRead') }}</th>
+              <th>{{ language.t('package.colProblem') }}</th>
             </tr>
           </thead>
           <tbody>
             @for (row of page.rows; track row.offerId) {
               <tr [class.refused]="blocked(row)">
-                <td>
+                <td [attr.data-label]="language.t('package.colProduct')">
                   {{ row.title || '—' }}
                   @if (rowProblems(row).length > 0) {
                     <span class="fault-inline">
@@ -68,12 +67,12 @@
                     </span>
                   }
                 </td>
-                <td dir="ltr">{{ row.sku || '—' }}</td>
-                <td>{{ row.unit || '—' }}</td>
-                <td>{{ money(row.price, row.currency) }}</td>
-                <td dir="ltr">{{ breakableSource(row.source) || '—' }}</td>
-                <td class="muted stamp">{{ row.readAt ? stamp(row.readAt) : '—' }}</td>
-                <td>
+                <td dir="ltr" [attr.data-label]="language.t('package.colCode')">{{ row.sku || '—' }}</td>
+                <td [attr.data-label]="language.t('package.colUnit')">{{ row.unit || '—' }}</td>
+                <td [attr.data-label]="language.t('package.colPrice')">{{ money(row.price, row.currency) }}</td>
+                <td dir="ltr" [attr.data-label]="language.t('package.colSource')">{{ breakableSource(row.source) || '—' }}</td>
+                <td class="muted stamp" [attr.data-label]="language.t('package.colRead')">{{ row.readAt ? stamp(row.readAt) : '—' }}</td>
+                <td [attr.data-label]="language.t('package.colProblem')">
                   @for (problem of rowProblems(row); track problem) {
                     <span class="fault">{{ problem }}</span>
                   }

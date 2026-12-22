@@ -430,6 +430,102 @@ const STRINGS: Record<string, { ar: string; en: string }> = {
     ar: 'اتحفظ',
     en: 'Saved',
   },
+  'package.title': {
+    ar: 'الباقة قبل البناء',
+    en: 'The package before the build',
+  },
+  'package.intro': {
+    ar: 'دي الصفوف اللي هتدخل الباقة بالظبط، من نفس الاستعلام اللي شاشة النتائج بتقرا بيه - عشان المعاينة متختلفش عن اللي البناء هيكتبه. الباقة نفسها لسه بتتبني من شاشة الاستخراج.',
+    en: 'These are exactly the rows the package will carry, read through the same query the results screen uses, so the preview cannot disagree with what a build writes. The package itself is still built from the extract screen.',
+  },
+  'package.supplier': {
+    ar: 'المورد',
+    en: 'Supplier',
+  },
+  'package.allSuppliers': {
+    ar: 'كل الموردين',
+    en: 'All suppliers',
+  },
+  'package.loading': {
+    ar: 'بنجهز المعاينة…',
+    en: 'Preparing the preview…',
+  },
+  'package.rowsInPreview': {
+    ar: 'الصفوف في المعاينة',
+    en: 'Rows in the preview',
+  },
+  'package.more': {
+    ar: 'فيه أكتر؟',
+    en: 'Anything more?',
+  },
+  'package.yes': {
+    ar: 'أيوه',
+    en: 'Yes',
+  },
+  'package.no': {
+    ar: 'لأ',
+    en: 'No',
+  },
+  'package.unlinked': {
+    ar: 'صفوف مش مربوطة بمنتج',
+    en: 'Rows not linked to a product',
+  },
+  'package.empty': {
+    ar: 'مفيش صفوف لسه. الباقة بتتملى من قراءة مورد أو استيراد ملف.',
+    en: 'No rows yet. The package fills up from reading a supplier or importing a file.',
+  },
+  'package.colProduct': {
+    ar: 'المنتج',
+    en: 'Product',
+  },
+  'package.colCode': {
+    ar: 'الكود',
+    en: 'Code',
+  },
+  'package.colUnit': {
+    ar: 'الوحدة',
+    en: 'Unit',
+  },
+  'package.colPrice': {
+    ar: 'السعر',
+    en: 'Price',
+  },
+  'package.colSource': {
+    ar: 'المصدر',
+    en: 'Source',
+  },
+  'package.colRead': {
+    ar: 'اتقرا',
+    en: 'Read',
+  },
+  'package.colProblem': {
+    ar: 'مشكلة',
+    en: 'Problem',
+  },
+  'package.problemPrice': {
+    ar: 'السعر ناقص',
+    en: 'Price missing',
+  },
+  'package.problemUnit': {
+    ar: 'الوحدة ناقصة',
+    en: 'Unit missing',
+  },
+  'package.problemSource': {
+    ar: 'المصدر مش مسجل',
+    en: 'Source not recorded',
+  },
+  'package.problemReadAt': {
+    ar: 'مفيش تاريخ قراءة',
+    en: 'No reading date',
+  },
+  'package.suppliersUnreadable': {
+    ar: 'مقدرتش أقرا الموردين.',
+    en: 'I could not read the suppliers.',
+  },
+  'package.previewFailed': {
+    ar: 'مقدرتش أجهز المعاينة.',
+    en: 'I could not prepare the preview.',
+  },
   'table.widerThanScreen': {
     ar: 'الجدول أوسع من الشاشة، اسحبه أفقيًا عشان تشوف باقي الأعمدة.',
     en: 'The table is wider than the screen; drag it sideways to see the rest of the columns.',

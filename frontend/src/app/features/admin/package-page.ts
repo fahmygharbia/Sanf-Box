@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { arabicDigits, breakableSource, money, stamp } from '../../core/format';
+import { breakableSource, money, stamp } from '../../core/format';
+import { LanguageService } from '../../core/language';
 import { ApiError } from '../../core/models';
 import { ResultPage, ResultRow, ResultsApi } from '../../core/results';
 import { Supplier, SuppliersApi } from '../../core/suppliers';
@@ -24,7 +25,9 @@ export class PackagePage implements OnInit {
   private readonly results = inject(ResultsApi);
   private readonly suppliersApi = inject(SuppliersApi);
 
-  protected readonly arabicDigits = arabicDigits;
+  /** The screen's words and digits come from the interface language, so one switch turns the whole page. */
+  protected readonly language = inject(LanguageService);
+
   protected readonly money = money;
   protected readonly stamp = stamp;
   protected readonly breakableSource = breakableSource;
@@ -42,9 +45,9 @@ export class PackagePage implements OnInit {
           this.suppliers.set([...channels, ...sites]);
           this.preview();
         },
-        error: (failure: { error?: ApiError }) => this.error.set(failure?.error?.error ?? 'مقدرتش أقرا الموردين.'),
+        error: (failure: { error?: ApiError }) => this.error.set(this.serverError(failure?.error?.error, 'package.suppliersUnreadable')),
       }),
-      error: (failure: { error?: ApiError }) => this.error.set(failure?.error?.error ?? 'مقدرتش أقرا الموردين.'),
+      error: (failure: { error?: ApiError }) => this.error.set(this.serverError(failure?.error?.error, 'package.suppliersUnreadable')),
     });
   }
 
@@ -56,16 +59,16 @@ export class PackagePage implements OnInit {
   protected rowProblems(row: ResultRow): string[] {
     const problems: string[] = [];
     if (row.price === null) {
-      problems.push('السعر ناقص');
+      problems.push(this.language.t('package.problemPrice'));
     }
     if (!row.unit) {
-      problems.push('الوحدة ناقصة');
+      problems.push(this.language.t('package.problemUnit'));
     }
     if (!row.source) {
-      problems.push('المصدر مش مسجل');
+      problems.push(this.language.t('package.problemSource'));
     }
     if (!row.readAt) {
-      problems.push('مفيش تاريخ قراءة');
+      problems.push(this.language.t('package.problemReadAt'));
     }
     return problems;
   }
@@ -73,6 +76,11 @@ export class PackagePage implements OnInit {
   /** A row the package cannot carry, marked so it cannot be read as an ordinary row. */
   protected blocked(row: ResultRow): boolean {
     return row.price === null;
+  }
+
+  /** A refusal the server sent: its own words in Arabic, the screen's own sentence in English. */
+  private serverError(error: string | undefined, fallbackKey: string): string {
+    return this.language.isArabic() && error ? error : this.language.t(fallbackKey);
   }
 
   protected preview(): void {
@@ -84,7 +92,7 @@ export class PackagePage implements OnInit {
         this.loading.set(false);
       },
       error: (failure: { error?: ApiError }) => {
-        this.error.set(failure?.error?.error ?? 'مقدرتش أجهز المعاينة.');
+        this.error.set(this.serverError(failure?.error?.error, 'package.previewFailed'));
         this.loading.set(false);
       },
     });
